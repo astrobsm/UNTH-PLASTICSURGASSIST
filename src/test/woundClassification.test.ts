@@ -5,6 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import * as tax from '../data/woundTaxonomy';
 import {
   ACUTE_WOUND_TYPES, CHRONIC_WOUND_TYPES, WOUND_TYPES, OTHER_OPTION, LEGACY_WOUND_TYPES,
   chronicityOf, canonicalWoundType, encodeOtherWoundType, otherWoundTypeText, flatten,
@@ -98,5 +99,69 @@ describe('every wound-classifying form uses the shared picker', () => {
     expect(s).toContain('<WoundClassificationSelect');
     expect(s).not.toMatch(/const WOUND_TYPES\s*=/);
     expect(s).not.toContain('<option value="surgical">');
+  });
+});
+
+describe('the cause list follows the class', () => {
+  const opts = (c: 'acute' | 'chronic' | null) => tax.flatten(tax.etiologiesFor(c));
+  const groups = (c: 'acute' | 'chronic' | null) => tax.etiologiesFor(c).map((g) => g.group);
+
+  it('offers every cause until the wound is classified', () => {
+    expect(opts(null)).toEqual(tax.flatten(tax.WOUND_ETIOLOGIES));
+  });
+
+  it('an acute wound is not offered pressure, vascular or chronic-infection causes', () => {
+    const a = opts('acute');
+    for (const t of ['Pressure injury', 'Diabetic foot ulcer', 'Venous leg ulcer', 'Sickle cell ulcer', 'Buruli ulcer', "Marjolin's ulcer"]) {
+      expect(a, t).not.toContain(t);
+    }
+    for (const t of ['Crush injury', 'Avulsion injury', 'Road traffic accident', 'Flame burn', 'Dog bite', 'Necrotising fasciitis', 'Compartment syndrome sequela', 'Squamous cell carcinoma']) {
+      expect(a, t).toContain(t);
+    }
+  });
+
+  it('a chronic wound is not offered acute-only causes', () => {
+    const c = opts('chronic');
+    for (const t of ['Stevens-Johnson syndrome / TEN', 'Abscess', 'Gas gangrene', 'Skin graft donor site', 'Keloid']) {
+      expect(c, t).not.toContain(t);
+    }
+    for (const t of ['Diabetic foot ulcer', 'Venous leg ulcer', 'Sickle cell ulcer', 'Pressure injury', "Marjolin's ulcer", 'Buruli ulcer']) {
+      expect(c, t).toContain(t);
+    }
+  });
+
+  it('a chronic wound keeps the injury it began as, listed after the chronic causes', () => {
+    const c = opts('chronic');
+    expect(c).toContain('Road traffic accident');
+    expect(c).toContain('Flame burn');
+    const g = groups('chronic');
+    expect(g).toContain('Original injury — trauma');
+    expect(g.indexOf('Original injury — trauma')).toBeGreaterThan(g.indexOf('Vascular'));
+    expect(g[g.length - 1]).toBe('Other causes');
+  });
+
+  it('both classes can say the cause is unknown', () => {
+    expect(opts('acute')).toContain('Cause unknown');
+    expect(opts('chronic')).toContain('Cause unknown');
+  });
+
+  it('no group is left empty', () => {
+    for (const c of ['acute', 'chronic'] as const) for (const g of tax.etiologiesFor(c)) expect(g.options.length, g.group).toBeGreaterThan(0);
+  });
+
+  it('every excluded name is a real cause (no typo silently excluding nothing)', () => {
+    const all = new Set(tax.flatten(tax.WOUND_ETIOLOGIES));
+    for (const name of [...tax.NOT_FOR_ACUTE, ...tax.NOT_FOR_CHRONIC]) expect(all.has(name), name).toBe(true);
+    expect(opts('acute').length).toBe(all.size - tax.NOT_FOR_ACUTE.size);
+    expect(opts('chronic').length).toBe(all.size - tax.NOT_FOR_CHRONIC.size);
+  });
+
+  it('a cause that no longer applies is cleared; one that does, or free text, is kept', () => {
+    expect(tax.etiologyStillApplies('Abscess', 'chronic')).toBe(false);
+    expect(tax.etiologyStillApplies('Diabetic foot ulcer', 'acute')).toBe(false);
+    expect(tax.etiologyStillApplies('Road traffic accident', 'chronic')).toBe(true);
+    expect(tax.etiologyStillApplies('Road traffic accident', 'acute')).toBe(true);
+    expect(tax.etiologyStillApplies('Fell off a ladder at the market', 'chronic')).toBe(true);
+    expect(tax.etiologyStillApplies('', 'acute')).toBe(true);
   });
 });

@@ -39,7 +39,7 @@ import type { TraceApplied } from '../components/wound/TraceCapture';
 import { tissueTotalExceeds100, type SavedTrace } from '../services/woundPatchTrace';
 import type { WoundPhotoMeta } from '../services/woundMonitorService';
 import {
-  ANATOMICAL_SITES, WOUND_ETIOLOGIES, BODY_SIDES,
+  ANATOMICAL_SITES, BODY_SIDES, etiologiesFor, chronicityOf, etiologyStillApplies,
 } from '../data/woundTaxonomy';
 
 /**
@@ -689,6 +689,9 @@ const NewWoundModal: React.FC<{ patient: any; onClose: () => void; onCreated: (w
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const set = (patch: Partial<Wound>) => setForm(f => ({ ...f, ...patch }));
+  // The class is kept as chosen, so the cause list follows it before a type is picked.
+  const [woundClass, setWoundClass] = useState(() => chronicityOf(form.wound_type));
+  const etiologyGroups = React.useMemo(() => etiologiesFor(woundClass), [woundClass]);
 
   const submit = async () => {
     if (saving) return;
@@ -722,7 +725,16 @@ const NewWoundModal: React.FC<{ patient: any; onClose: () => void; onCreated: (w
     <Modal title="Register wound" onClose={onClose}>
       <div className="space-y-3">
         <Field label="Wound classification *">
-          <WoundClassificationSelect value={form.wound_type || ''} onChange={v => set({ wound_type: v })} required />
+          <WoundClassificationSelect
+            value={form.wound_type || ''}
+            onChange={(v, c) => {
+              setWoundClass(c);
+              // A cause that does not apply to the new class is cleared, not kept silently.
+              const keep = etiologyStillApplies(form.etiology, c);
+              set({ wound_type: v, ...(keep ? {} : { etiology: '' }) });
+            }}
+            required
+          />
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Anatomical location *">
@@ -747,7 +759,7 @@ const NewWoundModal: React.FC<{ patient: any; onClose: () => void; onCreated: (w
         </div>
         <Field label="Etiology / cause">
           <TaxonomySelect
-            groups={WOUND_ETIOLOGIES}
+            groups={etiologyGroups}
             value={form.etiology || ''}
             onChange={v => set({ etiology: v })}
             placeholder="Select the cause…"

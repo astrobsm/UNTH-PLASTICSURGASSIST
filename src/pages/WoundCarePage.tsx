@@ -33,6 +33,8 @@ import { putLocalImage } from '../services/woundImageStore';
 import { syncPendingWoundImages } from '../services/woundImageSync';
 import { WoundTrackingPanel } from '../components/wound/WoundTrackingPanel';
 import { WoundClassificationSelect } from '../components/wound/WoundClassificationSelect';
+import { TaxonomySelect } from '../components/wound/TaxonomySelect';
+import { etiologiesFor, chronicityOf, etiologyStillApplies } from '../data/woundTaxonomy';
 const WoundImageGallery = lazy(() => import('../components/WoundImageGallery'));
 // Lazy-load chart.js (~200 KB) only when the wound-progress panel actually renders
 const WoundProgressChart = lazy(() => import('../components/WoundProgressChart'));
@@ -270,6 +272,10 @@ const WoundCarePage: React.FC = () => {
     periwound_condition: '',
     notes: ''
   });
+  // The cause list follows the acute/chronic classification.
+  const [chosenClass, setChosenClass] = useState<ReturnType<typeof chronicityOf>>(null);
+  const woundClass = chronicityOf(formData.wound_type) ?? chosenClass;
+  const etiologyGroups = React.useMemo(() => etiologiesFor(woundClass), [woundClass]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -1484,7 +1490,11 @@ const WoundCarePage: React.FC = () => {
             <label className="block text-sm font-medium text-gray-700 mb-1">Wound classification *</label>
             <WoundClassificationSelect
               value={formData.wound_type}
-              onChange={(v) => setFormData(prev => ({ ...prev, wound_type: v }))}
+              onChange={(v, c) => { setChosenClass(c); setFormData(prev => {
+                // A cause that does not apply to the new class is cleared, not kept silently.
+                const keep = etiologyStillApplies(prev.etiology, c);
+                return { ...prev, wound_type: v, ...(keep ? {} : { etiology: '' }) };
+              }); }}
               required
             />
           </div>
@@ -1492,12 +1502,12 @@ const WoundCarePage: React.FC = () => {
 
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Etiology *</label>
-          <input
-            type="text"
+          <TaxonomySelect
+            groups={etiologyGroups}
             value={formData.etiology}
-            onChange={(e) => setFormData(prev => ({ ...prev, etiology: e.target.value }))}
-            placeholder="Cause of wound"
-            className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary-500"
+            onChange={(v) => setFormData(prev => ({ ...prev, etiology: v }))}
+            placeholder={woundClass ? 'Select the cause…' : 'Classify the wound first, or select the cause…'}
+            otherPlaceholder="Describe the cause"
           />
         </div>
 

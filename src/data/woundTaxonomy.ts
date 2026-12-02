@@ -487,6 +487,70 @@ export function chronicityOf(value: string | null | undefined): WoundChronicity 
   return LOOKUP.get(v.toLowerCase())?.chronicity ?? null;
 }
 
+// ---------------------------------------------------------------------------
+// Causes offered for an acute or a chronic wound
+// ---------------------------------------------------------------------------
+
+/**
+ * The cause list follows the acute/chronic choice — but by removing what
+ * cannot apply, not by hiding whole categories. A chronic wound very often
+ * began as an injury (a post-traumatic venous ulcer after a road accident, an
+ * unhealed flame burn), so for a chronic wound the injury causes stay, listed
+ * after the chronic ones as "Original injury — …". An acute wound can follow
+ * the excision of a tumour or a scar, so those stay for acute wounds.
+ */
+export const NOT_FOR_ACUTE = new Set<string>([
+  // Pressure & neuropathic — all of them
+  'Pressure injury', 'Diabetic foot ulcer', 'Neuropathic ulcer', 'Spinal cord injury related',
+  'Device-related pressure injury', 'Plaster / cast pressure sore',
+  // Vascular, except compartment syndrome, which is an acute event
+  'Venous leg ulcer', 'Arterial / ischaemic ulcer', 'Mixed arteriovenous ulcer', 'Sickle cell ulcer',
+  'Vasculitic ulcer', 'Lymphoedema-related ulcer',
+  // Chronic infections
+  'Osteomyelitis-related', 'Buruli ulcer', 'Tropical phagedenic ulcer', 'Tuberculous ulcer',
+  'Leprosy-related ulcer',
+  // Chronic inflammatory disease
+  'Pyoderma gangrenosum', 'Hidradenitis suppurativa', 'Calciphylaxis',
+  // Chronic iatrogenic and malignant ulceration
+  'Amputation stump breakdown', "Marjolin's ulcer", 'Fungating tumour', 'Radionecrosis',
+]);
+
+export const NOT_FOR_CHRONIC = new Set<string>([
+  'Stevens-Johnson syndrome / TEN', 'Abscess', 'Cellulitis', 'Gas gangrene', 'Tetanus-related',
+  'Post-measles / post-varicella', 'Skin graft donor site', 'Post-excision defect',
+  'Contracture release defect', 'Tourniquet injury', 'Keloid', 'Hypertrophic scar',
+  'Congenital anomaly', 'Giant naevus',
+]);
+
+/** Injury groups that, for a chronic wound, describe how it began. */
+const ORIGINAL_INJURY_GROUPS = new Set(['Burns', 'Trauma', 'Bites & envenomation']);
+
+/** The causes to offer for a wound of this class; every cause when the class is not yet known. */
+export function etiologiesFor(chronicity: WoundChronicity | null | undefined): TaxonomyGroup[] {
+  if (!chronicity) return WOUND_ETIOLOGIES;
+  const drop = chronicity === 'acute' ? NOT_FOR_ACUTE : NOT_FOR_CHRONIC;
+  const kept = WOUND_ETIOLOGIES
+    .map((g) => ({ group: g.group, options: g.options.filter((o) => !drop.has(o)) }))
+    .filter((g) => g.options.length > 0);
+  if (chronicity === 'acute') return kept;
+  const injury = kept
+    .filter((g) => ORIGINAL_INJURY_GROUPS.has(g.group))
+    .map((g) => ({ group: `Original injury — ${g.group.toLowerCase()}`, options: g.options }));
+  const rest = kept.filter((g) => !ORIGINAL_INJURY_GROUPS.has(g.group));
+  const other = rest.filter((g) => g.group === 'Other causes');
+  return [...rest.filter((g) => g.group !== 'Other causes'), ...injury, ...other];
+}
+
+/**
+ * Whether a cause already chosen still applies after the wound is (re)classed.
+ * Free text typed under "Other" always stays: it was the clinician's own words.
+ */
+export function etiologyStillApplies(etiology: string | null | undefined, chronicity: WoundChronicity | null | undefined): boolean {
+  if (!etiology) return true;
+  if (!isListed(WOUND_ETIOLOGIES, etiology)) return true;
+  return isListed(etiologiesFor(chronicity), etiology);
+}
+
 /** Flat list of every option in a taxonomy, for validation and search. */
 export function flatten(groups: TaxonomyGroup[]): string[] {
   return groups.flatMap((g) => g.options);

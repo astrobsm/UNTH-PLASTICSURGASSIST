@@ -43,8 +43,9 @@ export function WoundClassificationSelect({ value, onChange, required, defaultCh
   const choose = (c: WoundChronicity) => {
     if (c === chronicity) return;
     setChronicity(c);
-    // A type from the other class no longer applies.
-    if (value && chronicityOf(value) !== c) onChange('', c);
+    // Always report the class, so fields that follow it (the cause list) can
+    // change before a type is picked. A type from the other class is cleared.
+    onChange(value && chronicityOf(value) === c ? value : '', c);
   };
 
   return (
