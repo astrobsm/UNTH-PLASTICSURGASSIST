@@ -20,7 +20,7 @@
 import { toAnalyte } from '../../services/clinicianAssistant/analyteMapping';
 import { analyse as engineAnalyse } from '../../services/clinicianAssistant/engine/analyse';
 import { emptyExtraction } from '../../services/clinicianAssistant/engine/context';
-import { emptyPatient, type Analyte, type Finding, type PatientContext } from '../../services/clinicianAssistant/engine/types';
+import { emptyPatient, type Analyte, type AnalysisResult, type Finding, type PatientContext } from '../../services/clinicianAssistant/engine/types';
 import { akiStage, ckdEpi2021, ckdStage, cockcroftGault } from '../../services/clinicianAssistant/engine/modules/renal';
 import { interpretAcidBase } from '../../services/clinicianAssistant/engine/modules/abg';
 import { totalBodyWater } from '../../services/clinicianAssistant/engine/modules/electrolytes';
@@ -92,7 +92,17 @@ function readLabs(input: CcInput) {
 
 const ECG_HYPERK = /peaked|tented|wide qrs|broad qrs|sine|absent p|loss of p|bradycard|heart block/i;
 
+/** The critical-care report. */
 export function analyseCritical(input: CcInput, now = new Date()): CcReport {
+  return analyseCriticalWithEngine(input, now).report;
+}
+
+/**
+ * The report and the laboratory engine's own analysis it was built on, for
+ * callers (the clinical scribe) that show the per-result interpretation too —
+ * so the engine runs once, on the same values.
+ */
+export function analyseCriticalWithEngine(input: CcInput, now = new Date()): { report: CcReport; engine: AnalysisResult } {
   const R = emptyReport();
   const P = input.patient || {};
   const sex = P.sex === 'male' || P.sex === 'female' ? P.sex : null;
@@ -487,7 +497,7 @@ export function analyseCritical(input: CcInput, now = new Date()): CcReport {
     overall: essentials >= 3 || R.data_quality.implausible_values.length ? 'low' : essentials ? 'moderate' : 'high',
     limitations: ['Rule-based analysis: calculations are deterministic; the differential lists patterns, not a clinical judgement', ...R.data_quality.missing_essential.map(m => `Missing: ${m}`), ...(steady ? [] : ['Renal function not at steady state'])],
   };
-  return R;
+  return { report: R, engine };
 }
 
 function band(crcl: number) { return crcl > 50 ? 'CrCl > 50 mL/min' : crcl >= 30 ? 'CrCl 30–50 mL/min' : crcl >= 10 ? 'CrCl 10–29 mL/min' : 'CrCl < 10 mL/min'; }

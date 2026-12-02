@@ -17,6 +17,7 @@ import { speechToTextService } from '../services/speechToTextService';
 import { ocrService } from '../services/ocrService';
 import { DocumentScannerModal } from '../components/DocumentScannerModal';
 import FluidBalanceChart from '../components/FluidBalanceChart';
+const ClinicalScribePanel = lazy(() => import('../components/scribe/ClinicalScribePanel'));
 const PatientWoundMonitor = lazy(() => import('../pages/WoundProgressMonitorPage').then(m => ({ default: m.PatientWoundMonitor })));
 import BloodTransfusionTab from '../components/BloodTransfusionTab';
 import BloodGlucoseTab from '../components/BloodGlucoseTab';
@@ -357,7 +358,8 @@ export const PatientProfile: React.FC = () => {
   // filed something.
   const tabs = [
     { id: 'encounters', name: 'Encounters', icon: '📋' },
-    { id: 'summary', name: 'Summary', icon: '📄' }
+    { id: 'summary', name: 'Summary', icon: '📄' },
+    { id: 'scribe', name: 'Medical Scribe', icon: '🩺' },
   ];
 
   const toggleSection = (sectionId: string) => {
@@ -475,6 +477,13 @@ export const PatientProfile: React.FC = () => {
   };
 
   const renderTabContent = () => {
+    if (activeTab === 'scribe') {
+      return (
+        <Suspense fallback={<div className="h-40 bg-gray-50 rounded-xl animate-pulse" />}>
+          <ClinicalScribePanel patient={patient} />
+        </Suspense>
+      );
+    }
     if (activeTab === 'summary') {
       return (
         <>
