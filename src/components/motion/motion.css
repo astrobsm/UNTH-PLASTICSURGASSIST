@@ -1,0 +1,264 @@
+/*
+ * The motion system's CSS. Animates transform / scale / translate and opacity
+ * only (plus one clip-path reveal, in usePageTransition). Curves come from the
+ * --spring-* variables written at boot by installMotionEnvironment(); the
+ * cubic-beziers here are the fallbacks.
+ */
+
+:root {
+  --spring-snappy: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --spring-snappy-ms: 290ms;
+  --spring-gentle: cubic-bezier(0.22, 1, 0.36, 1);
+  --spring-gentle-ms: 340ms;
+  --spring-sheet: cubic-bezier(0.18, 1.12, 0.3, 1);
+  --spring-sheet-ms: 350ms;
+}
+
+/* ── 2. Press feedback ──────────────────────────────────────────────── */
+:where(button, [role="button"], .pressable) {
+  transition: scale 160ms cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(button, .btn):not(:disabled):not([data-no-press]):active,
+  [role="button"]:not([aria-disabled="true"]):not([data-no-press]):active,
+  .pressable:active {
+    scale: 0.97;
+  }
+}
+
+/* ── 4. Sheet backdrop ──────────────────────────────────────────────── */
+.fx-sheet-backdrop {
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.fx-low .fx-sheet-backdrop {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Safety net: overlays not yet moved onto the Sheet. A dark full-screen
+   backdrop fades in; its white panel pops in (or, bottom-aligned on a phone,
+   rises like a sheet). Anything with an inline style or data-motion animates
+   itself and is left alone. */
+@keyframes fx-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fx-pop-in { from { opacity: 0; scale: 0.95; } to { opacity: 1; scale: 1; } }
+@keyframes fx-rise-in { from { translate: 0 100%; } to { translate: 0 0; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .fixed.inset-0:is([class*="bg-black"], [class*="bg-gray-900"], [class*="bg-slate-900"], [class*="bg-opacity-"]):not([style]):not([data-motion]) {
+    animation: fx-fade-in 180ms ease-out;
+  }
+  .fixed.inset-0:is([class*="bg-black"], [class*="bg-gray-900"], [class*="bg-slate-900"], [class*="bg-opacity-"]):not([style]):not([data-motion]) > .bg-white:not([style]):not([data-motion]) {
+    animation: fx-pop-in var(--spring-snappy-ms) var(--spring-snappy) both;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (max-width: 639px) {
+  .fixed.inset-0.items-end:is([class*="bg-black"], [class*="bg-gray-900"], [class*="bg-slate-900"], [class*="bg-opacity-"]):not([style]):not([data-motion]) > .bg-white:not([style]):not([data-motion]) {
+    animation: fx-rise-in var(--spring-sheet-ms) var(--spring-sheet) both;
+  }
+}
+
+/* ── 6. Toasts ──────────────────────────────────────────────────────── */
+.fx-toaster {
+  position: fixed;
+  z-index: 9999;
+  top: max(12px, env(safe-area-inset-top));
+  left: 12px;
+  right: 12px;
+  pointer-events: none;
+}
+.fx-toast-slot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  transition: transform 230ms cubic-bezier(0.2, 0.9, 0.25, 1);
+  transition-timing-function: var(--spring-snappy);
+}
+.fx-toaster-centre .fx-toast-slot { justify-content: center; }
+.fx-toaster-right .fx-toast-slot { justify-content: flex-end; }
+
+.fx-toast {
+  pointer-events: auto;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(380px, calc(100vw - 24px));
+  padding: 10px 14px;
+  border-radius: 16px;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  color: #0f172a;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 12px 32px -10px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(15, 23, 42, 0.08);
+}
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  html:not(.fx-low) .fx-toast {
+    background: rgba(255, 255, 255, 0.78);
+    -webkit-backdrop-filter: saturate(180%) blur(18px);
+    backdrop-filter: saturate(180%) blur(18px);
+  }
+}
+.fx-toast-error {
+  box-shadow: 0 12px 32px -10px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(239, 68, 68, 0.35);
+}
+.fx-toast-message { min-width: 0; overflow-wrap: anywhere; }
+.fx-toast-unmeasured { visibility: hidden; }
+
+@keyframes fx-toast-in {
+  from { opacity: 0; transform: translateY(-120%) scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fx-toast-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(-30%) scale(0.96); }
+}
+.fx-toast-in { animation: fx-toast-in var(--spring-sheet-ms) var(--spring-sheet) both; }
+.fx-toast-out { animation: fx-toast-out 200ms ease-in both; pointer-events: none; }
+
+.fx-toast-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.fx-toast-emoji { flex: none; font-size: 1rem; line-height: 1; }
+.fx-toast-badge svg { stroke: #fff; stroke-width: 2.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.fx-toast-spinner {
+  border: 2px solid #E0E7FF;
+  border-top-color: #4F46E5;
+  animation: fx-spin 700ms linear infinite;
+}
+.fx-toast-badge { animation: fx-pop-in 220ms cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+
+.fx-toast-sweep {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  overflow: hidden;
+}
+.fx-toast-sweep::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, #4F46E5, #818CF8, transparent);
+  animation: fx-sweep 1.6s ease-in-out infinite;
+}
+
+/* ── 7. Async button ────────────────────────────────────────────────── */
+.fx-async.fx-async-working:disabled { opacity: 1; cursor: progress; }
+.fx-async-faces { display: inline-grid; }
+.fx-async-face {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  opacity: 0;
+  transform: scale(0.8);
+  pointer-events: none;
+  transition: opacity 160ms ease-out, transform var(--spring-snappy-ms) var(--spring-snappy);
+}
+.fx-async-face[data-on] { opacity: 1; transform: none; pointer-events: auto; }
+.fx-spinner {
+  width: 1em;
+  height: 1em;
+  border-radius: 999px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: fx-spin 700ms linear infinite;
+}
+.fx-tick { stroke: currentColor; stroke-width: 2.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+
+.fx-draw {
+  stroke-dasharray: 22;
+  stroke-dashoffset: 22;
+  animation: fx-draw 320ms 60ms ease-out forwards;
+}
+@keyframes fx-draw { to { stroke-dashoffset: 0; } }
+@keyframes fx-spin { to { transform: rotate(360deg); } }
+
+@keyframes fx-shake {
+  0%, 100% { translate: 0 0; }
+  20% { translate: -6px 0; }
+  40% { translate: 5px 0; }
+  60% { translate: -3px 0; }
+  80% { translate: 2px 0; }
+}
+.fx-shake { animation: fx-shake 420ms ease-in-out; }
+
+/* ── 8. Skeletons ───────────────────────────────────────────────────── */
+.fx-skeleton {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: #e5e7eb;
+  border-radius: 6px;
+}
+.fx-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+  animation: fx-shimmer 1.5s ease-in-out infinite;
+}
+@keyframes fx-shimmer { to { transform: translateX(100%); } }
+
+/* ── 9. Long-task progress ──────────────────────────────────────────── */
+.fx-progress-track {
+  position: relative;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #e5e7eb;
+}
+.fx-progress-fill,
+.fx-progress-sweep {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 999px;
+  background: var(--fx-progress, #4F46E5);
+}
+.fx-progress-fill {
+  width: 100%;
+  transform-origin: left center;
+  transition: transform var(--spring-gentle-ms) var(--spring-gentle);
+}
+.fx-progress-sweep { width: 40%; animation: fx-sweep 1.6s ease-in-out infinite; }
+@keyframes fx-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+.fx-progress-indigo { --fx-progress: #4F46E5; }
+.fx-progress-purple { --fx-progress: #9333EA; }
+.fx-progress-emerald { --fx-progress: #10B981; }
+.fx-progress-white { --fx-progress: #ffffff; }
+.fx-progress-white .fx-progress-track { background: rgba(255, 255, 255, 0.3); }
+
+/* ── Reduced motion: no movement, scaling, sweeping or shimmer ──────── */
+@media (prefers-reduced-motion: reduce) {
+  :where(button, [role="button"], .pressable) { transition: none; }
+  .fx-toast-in { animation: fx-fade-in 160ms ease-out both; }
+  .fx-toast-out { animation: fx-fade-in 160ms ease-in reverse both; }
+  .fx-toast-slot { transition: none; }
+  .fx-toast-badge { animation: fx-fade-in 160ms ease-out both; }
+  .fx-toast-sweep::after { animation: none; left: 30%; }
+  .fx-async-face { transform: none; transition: opacity 120ms ease-out; }
+  .fx-shake { animation: none; }
+  .fx-draw { animation: none; stroke-dashoffset: 0; }
+  .fx-spinner, .fx-toast-spinner { animation-duration: 1.6s; }
+  .fx-skeleton::after { animation: none; display: none; }
+  .fx-progress-fill { transition: none; }
+  .fx-progress-sweep { animation: none; left: 30%; opacity: 0.6; }
+}

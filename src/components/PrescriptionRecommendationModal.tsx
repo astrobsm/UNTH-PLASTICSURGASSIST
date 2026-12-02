@@ -11,6 +11,7 @@
  * clinician remains responsible for the final prescription.
  */
 import React, { useMemo, useState } from 'react';
+import { Sheet } from './motion';
 import {
   X, Sparkles, AlertTriangle, AlertCircle, Info, Check, Plus, Search, Pill, ShieldAlert, Calculator,
 } from 'lucide-react';
@@ -205,8 +206,8 @@ export const PrescriptionRecommendationModal: React.FC<Props> = ({ open, onClose
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-2 sm:p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-5xl max-h-[95vh] flex flex-col overflow-hidden">
+    <Sheet open onClose={onClose} label="Prescription recommendations" size="5xl" dismissible={false} scroll={false}>
+      {(close) => (<>
         {/* Header */}
         <div className="flex items-center justify-between px-4 sm:px-6 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 text-white">
           <div className="flex items-center gap-2 min-w-0">
@@ -216,7 +217,7 @@ export const PrescriptionRecommendationModal: React.FC<Props> = ({ open, onClose
               <p className="text-[11px] text-purple-100">Clinical Decision Support — clinician approval required</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1 hover:bg-white/20 rounded-lg" aria-label="Close">
+          <button onClick={close} className="p-1 hover:bg-white/20 rounded-lg" aria-label="Close">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -484,7 +485,7 @@ export const PrescriptionRecommendationModal: React.FC<Props> = ({ open, onClose
                 ← Back
               </button>
             )}
-            <button onClick={onClose} className="px-3 py-1.5 text-sm text-gray-700 border border-gray-300 rounded hover:bg-white">Cancel</button>
+            <button onClick={close} className="px-3 py-1.5 text-sm text-gray-700 border border-gray-300 rounded hover:bg-white">Cancel</button>
             {step === 'intake' ? (
               <button onClick={runEngine} disabled={!primaryDx.trim()} className="px-4 py-1.5 text-sm bg-purple-600 text-white rounded hover:bg-purple-700 disabled:opacity-50 inline-flex items-center gap-1.5">
                 <Sparkles className="w-4 h-4" /> Generate recommendations
@@ -496,8 +497,8 @@ export const PrescriptionRecommendationModal: React.FC<Props> = ({ open, onClose
             )}
           </div>
         </div>
-      </div>
-    </div>
+      </>)}
+    </Sheet>
   );
 };
 

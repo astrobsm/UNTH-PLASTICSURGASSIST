@@ -10,6 +10,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Search, X, User, BedDouble, Pill, FileText, Activity, Calendar, FlaskConical, ClipboardList } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { offlineSearch, SearchResult } from '../services/offlineSearchService';
+import { Sheet } from './motion';
 
 const TYPE_META: Record<SearchResult['type'], { icon: typeof User; color: string; label: string }> = {
   patient:        { icon: User,          color: 'text-blue-600 bg-blue-50',    label: 'Patient' },
@@ -84,24 +85,10 @@ export function OfflineSearchModal({ open, onClose }: OfflineSearchModalProps) {
     }
   };
 
-  // Close on Escape
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    if (open) window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
-
+  // Escape, the backdrop and focus are the Sheet's. A search box holds no
+  // work to lose, so typing in it never blocks closing.
   return (
-    <div className="fixed inset-0 z-[100] flex items-start justify-center pt-[10vh] px-4">
-      {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
-      
-      {/* Modal */}
-      <div className="relative w-full max-w-lg bg-white rounded-xl shadow-2xl overflow-hidden">
+    <Sheet open={open} onClose={onClose} label="Search offline records" placement="center" size="lg" hasUnsavedInput={false} scroll={false}>
         {/* Search input */}
         <div className="flex items-center border-b px-4 py-3">
           <Search className="w-5 h-5 text-gray-400 mr-3 flex-shrink-0" />
@@ -163,7 +150,6 @@ export function OfflineSearchModal({ open, onClose }: OfflineSearchModalProps) {
           </span>
           <kbd className="px-1.5 py-0.5 rounded border text-[10px]">ESC</kbd>
         </div>
-      </div>
-    </div>
+    </Sheet>
   );
 }

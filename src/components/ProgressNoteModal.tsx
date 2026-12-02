@@ -1,4 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { Sheet } from './motion';
 import { useAuthStore } from '../store/authStore';
 import { patientActivityService } from '../services/patientActivityService';
 import { apiClient } from '../services/apiClient';
@@ -349,13 +351,10 @@ export const ProgressNoteModal: React.FC<ProgressNoteModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
-      <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-        <div className="fixed inset-0 transition-opacity bg-gray-500 bg-opacity-75" onClick={handleClose}></div>
-
-        <span className="hidden sm:inline-block sm:align-middle sm:h-screen">&#8203;</span>
-
-        <div className="inline-block w-full max-w-4xl px-4 pt-5 pb-4 overflow-hidden text-left align-bottom transition-all transform bg-white rounded-lg shadow-xl sm:my-8 sm:align-middle sm:p-6">
+    <>
+    <Sheet open onClose={handleClose} label="Add progress note" size="4xl">
+      {(close) => (<>
+        <div className="px-4 pt-5 pb-4 sm:p-6 text-left">
           {/* Header */}
           <div className="flex items-center justify-between mb-6">
             <div>
@@ -385,7 +384,7 @@ export const ProgressNoteModal: React.FC<ProgressNoteModalProps> = ({
                 <span className="hidden sm:inline">Scan Document</span>
               </button>
               <button
-                onClick={handleClose}
+                onClick={close}
                 className="text-gray-400 hover:text-gray-600"
               >
                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -731,7 +730,7 @@ export const ProgressNoteModal: React.FC<ProgressNoteModalProps> = ({
             </div>
             <div className="flex gap-3">
               <button
-                onClick={handleClose}
+                onClick={close}
                 className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50"
               >
                 Cancel
@@ -746,7 +745,8 @@ export const ProgressNoteModal: React.FC<ProgressNoteModalProps> = ({
             </div>
           </div>
         </div>
-      </div>
+      </>)}
+    </Sheet>
 
       {/* AI Document Scanner Modal */}
       <DocumentScannerModal
@@ -758,7 +758,9 @@ export const ProgressNoteModal: React.FC<ProgressNoteModalProps> = ({
       />
 
       {/* AI Medical Scribe Recording Panel */}
-      {showScribePanel && (
+      {/* Its own layer above the Sheet: the panel is position:fixed at z-50,
+          which would otherwise sit under the sheet's backdrop. */}
+      {showScribePanel && createPortal(<div style={{ position: 'relative', zIndex: 110 }}>
         <ScribeRecordingPanel
           patientId={patientId}
           patientName={patientName}
@@ -770,7 +772,7 @@ export const ProgressNoteModal: React.FC<ProgressNoteModalProps> = ({
           onApplyToForm={handleScribeApplyToForm}
           onClose={() => setShowScribePanel(false)}
         />
-      )}
-    </div>
+      </div>, document.body)}
+    </>
   );
 };

@@ -1,4 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
+import { Sheet } from './motion';
 import {
   Camera, Upload, X, AlertTriangle,
   RotateCw, Scan, Brain, Clipboard, Eye
@@ -527,8 +528,8 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-0 sm:p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col">
+    <Sheet open onClose={() => { resetState(); onClose(); }} label="AI document scanner" size="2xl" dismissible={false} scroll={false}>
+      {(close) => (<>
         {/* Header */}
         <div className="flex items-center justify-between px-3 sm:px-6 py-3 sm:py-4 border-b border-gray-200">
           <div className="flex items-center space-x-3">
@@ -545,7 +546,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
               </p>
             </div>
           </div>
-          <button onClick={() => { resetState(); onClose(); }} className="p-2 hover:bg-gray-100 rounded-lg">
+          <button onClick={close} className="p-2 hover:bg-gray-100 rounded-lg">
             <X className="h-5 w-5 text-gray-500" />
           </button>
         </div>
@@ -822,7 +823,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
           </div>
           <div className="flex space-x-3">
             <button
-              onClick={() => { resetState(); onClose(); }}
+              onClick={close}
               className="px-4 py-2 text-sm text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300 transition"
             >
               Cancel
@@ -839,8 +840,8 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
             )}
           </div>
         </div>
-      </div>
-    </div>
+      </>)}
+    </Sheet>
   );
 };
 

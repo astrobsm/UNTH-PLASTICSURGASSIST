@@ -1,5 +1,6 @@
 // Investigation Ordering Modal with Result Tracking and Normal Value Checking
 import React, { useState } from 'react';
+import { Sheet } from './motion';
 import { X, Plus, TestTube, AlertTriangle, CheckCircle, Search, Trash2, FileText } from 'lucide-react';
 import { format } from 'date-fns';
 import { 
@@ -286,8 +287,8 @@ export const InvestigationOrderingModal: React.FC<InvestigationOrderingModalProp
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-0 sm:p-4">
-      <div className="bg-white rounded-none sm:rounded-lg shadow-xl sm:max-w-6xl w-full h-full sm:h-auto sm:max-h-[90vh] flex flex-col">
+    <Sheet open onClose={onClose} label="Investigation management" size="6xl" dismissible={false} scroll={false}>
+      {(close) => (<>
         {/* Header */}
         <div className="border-b border-gray-200 px-3 sm:px-6 py-3 sm:py-4 flex items-center justify-between flex-shrink-0">
           <div className="min-w-0 flex-1">
@@ -297,7 +298,7 @@ export const InvestigationOrderingModal: React.FC<InvestigationOrderingModalProp
             </p>
           </div>
           <button
-            onClick={onClose}
+            onClick={close}
             className="text-gray-400 hover:text-gray-600 transition-colors"
           >
             <X className="w-6 h-6" />
@@ -724,7 +725,7 @@ export const InvestigationOrderingModal: React.FC<InvestigationOrderingModalProp
         {/* Footer */}
         <div className="border-t border-gray-200 px-6 py-4 bg-gray-50 flex justify-between">
           <button
-            onClick={onClose}
+            onClick={close}
             className="px-6 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-100"
           >
             Cancel
@@ -739,7 +740,7 @@ export const InvestigationOrderingModal: React.FC<InvestigationOrderingModalProp
             Save Investigations ({investigations.length})
           </button>
         </div>
-      </div>
-    </div>
+      </>)}
+    </Sheet>
   );
 };

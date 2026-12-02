@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Sheet } from './motion';
 import MedicalAutocompleteTextarea from './MedicalAutocompleteTextarea';
 import { useAuthStore } from '../store/authStore';
 import { MEDICATION_DATABASE } from '../data/medicationDatabase';
@@ -192,13 +193,10 @@ export const PrescriptionModal: React.FC<PrescriptionModalProps> = ({
   const allMedications = Object.values(MEDICATION_DATABASE).flat() as any[];
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
-      <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-        <div className="fixed inset-0 transition-opacity bg-gray-500 bg-opacity-75" onClick={handleClose}></div>
-
-        <span className="hidden sm:inline-block sm:align-middle sm:h-screen">&#8203;</span>
-
-        <div className="inline-block w-full max-w-5xl px-4 pt-5 pb-4 overflow-hidden text-left align-bottom transition-all transform bg-white rounded-lg shadow-xl sm:my-8 sm:align-middle sm:p-6">
+    <>
+    <Sheet open onClose={handleClose} label="Prescribe medication" size="5xl">
+      {(close) => (<>
+        <div className="px-4 pt-5 pb-4 sm:p-6 text-left">
           {/* Header */}
           <div className="flex items-center justify-between mb-6">
             <div>
@@ -211,7 +209,7 @@ export const PrescriptionModal: React.FC<PrescriptionModalProps> = ({
               </p>
             </div>
             <button
-              onClick={handleClose}
+              onClick={close}
               className="text-gray-400 hover:text-gray-600"
             >
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -375,7 +373,7 @@ export const PrescriptionModal: React.FC<PrescriptionModalProps> = ({
             </div>
             <div className="flex gap-3">
               <button
-                onClick={handleClose}
+                onClick={close}
                 className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50"
               >
                 Cancel
@@ -390,7 +388,8 @@ export const PrescriptionModal: React.FC<PrescriptionModalProps> = ({
             </div>
           </div>
         </div>
-      </div>
-    </div>
+      </>)}
+    </Sheet>
+    </>
   );
 };

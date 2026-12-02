@@ -1,5 +1,6 @@
 // Medication Ordering Modal with Drug Database and Interaction Checking
 import React, { useState, useEffect } from 'react';
+import { Sheet } from './motion';
 import { X, Plus, Pill, AlertTriangle, Search, Trash2, Ban, RotateCcw } from 'lucide-react';
 import { format } from 'date-fns';
 import { db } from '../db/database';
@@ -525,8 +526,8 @@ export const MedicationOrderingModal: React.FC<MedicationOrderingModalProps> = (
   const interactions = checkInteractions();
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[100] p-0 sm:p-4">
-      <div className="bg-white rounded-none sm:rounded-lg shadow-xl sm:max-w-6xl w-full h-full sm:h-auto sm:max-h-[95vh] flex flex-col">
+    <Sheet open onClose={onClose} label="Medication ordering" size="6xl" dismissible={false} scroll={false}>
+      {(close) => (<>
         {/* Header */}
         <div className="border-b border-gray-200 px-3 sm:px-6 py-3 sm:py-4 flex items-center justify-between flex-shrink-0">
           <div className="min-w-0 flex-1">
@@ -534,7 +535,7 @@ export const MedicationOrderingModal: React.FC<MedicationOrderingModalProps> = (
             <p className="text-xs sm:text-sm text-gray-600 mt-1 truncate">{patientName}</p>
           </div>
           <button
-            onClick={onClose}
+            onClick={close}
             className="text-gray-400 hover:text-gray-600 transition-colors"
           >
             <X className="w-6 h-6" />
@@ -836,7 +837,7 @@ export const MedicationOrderingModal: React.FC<MedicationOrderingModalProps> = (
         {/* Footer */}
         <div className="border-t border-gray-200 px-6 py-4 bg-gray-50 flex justify-between">
           <button
-            onClick={onClose}
+            onClick={close}
             className="px-6 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-100"
           >
             Cancel
@@ -851,7 +852,7 @@ export const MedicationOrderingModal: React.FC<MedicationOrderingModalProps> = (
             Save Medications ({medications.length})
           </button>
         </div>
-      </div>
-    </div>
+      </>)}
+    </Sheet>
   );
 };

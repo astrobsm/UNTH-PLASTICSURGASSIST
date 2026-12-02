@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BellRing, CheckCircle, Copy, Loader2, MessageCircle, X } from 'lucide-react';
+import { BellRing, CheckCircle, Copy, Loader2, MessageCircle } from 'lucide-react';
+import { Sheet } from './motion';
 import { getChaseDigest, recordChaseDigest, type ChaseDigestPerson } from '../services/consultsModuleService';
 import { normalizeForWhatsApp } from './PhoneActions';
 
@@ -46,12 +47,12 @@ const ConsultChaseModal: React.FC<{ focusConsultId?: number; onClose: () => void
     (['emergency', 'urgent', 'routine'] as const).filter(u => p.counts[u]).map(u => `${p.counts[u]} ${u}`).join(' · ');
 
   return (
-    <div className="fixed inset-0 z-[60] bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={onClose}>
-      <div className="bg-white w-full sm:max-w-2xl rounded-t-xl sm:rounded-xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between px-4 py-3 border-b sticky top-0 bg-white z-10">
-          <h2 className="font-semibold flex items-center gap-2"><BellRing className="w-5 h-5 text-amber-600" /> Chase consult responses</h2>
-          <button onClick={onClose} aria-label="Close" className="p-1 rounded hover:bg-gray-100"><X className="w-5 h-5" /></button>
-        </div>
+    <Sheet
+      open
+      onClose={onClose}
+      size="2xl"
+      title={<span className="flex items-center gap-2"><BellRing className="w-5 h-5 text-amber-600" /> Chase consult responses</span>}
+    >
         <div className="p-4 space-y-3">
           <p className="text-xs text-gray-600">
             One message per person, listing every open consult they were on call for. One press opens WhatsApp with the whole list,
@@ -101,8 +102,7 @@ const ConsultChaseModal: React.FC<{ focusConsultId?: number; onClose: () => void
             </div>
           ))}
         </div>
-      </div>
-    </div>
+    </Sheet>
   );
 };
 

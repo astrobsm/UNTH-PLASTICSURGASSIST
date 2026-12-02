@@ -3,6 +3,7 @@ import { ROUTE_ROLES } from './config/routeAccess';
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { useLocation } from 'react-router-dom';
 import Layout from './components/Layout';
+import { PageTransition, PageSkeleton } from './components/motion';
 import ErrorBoundary from './components/ErrorBoundary';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { patientService } from './services/patientService';
@@ -429,6 +430,10 @@ function App() {
         <Route path="/*" element={
           <Layout>
             <SWUpdateBanner />
+            {/* Only the routed page animates; its own Suspense keeps the
+                Layout mounted while a lazily loaded page arrives. */}
+            <PageTransition>
+            <Suspense fallback={<PageSkeleton />}>
             <Routes>
               <Route path="/" element={<Dashboard />} />
               <Route path="/patients" element={<Patients />} />
@@ -515,6 +520,8 @@ function App() {
               {/* Open to all staff (protocols are read as guidance); edits and approvals are enforced by the server. */}
               <Route path="/clinical-governance" element={<ClinicalGovernancePage />} />
             </Routes>
+            </Suspense>
+            </PageTransition>
             
             {deferredPrompt && (
               <PWAInstallPrompt 

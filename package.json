@@ -47,6 +47,7 @@
     "dompurify": "^3.4.0",
     "dotenv": "^17.3.1",
     "express": "^5.2.1",
+    "framer-motion": "^12.43.0",
     "html2canvas": "^1.4.1",
     "javascript-lp-solver": "0.4.24",
     "jsonwebtoken": "^9.0.2",

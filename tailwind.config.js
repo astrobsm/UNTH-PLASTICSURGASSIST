@@ -6,6 +6,13 @@ export default {
   ],
   theme: {
     extend: {
+      // The standalone `scale` property is the motion system's press feedback;
+      // listing it here lets buttons with these utilities ease back too.
+      transitionProperty: {
+        DEFAULT: 'color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, scale',
+        colors: 'color, background-color, border-color, text-decoration-color, fill, stroke, scale',
+        transform: 'transform, scale',
+      },
       colors: {
         primary: {
           50: '#f0fdf4',
