@@ -52,6 +52,8 @@ export interface WoundImageMeta {
   wound_id: number | null;
   patient_id: number | null;
   remote_path: string;
+  caption?: string | null;
+  taken_by_name?: string | null;
 }
 
 /**
@@ -144,9 +146,14 @@ export async function syncPendingWoundImages(limit = 25): Promise<{ uploaded: nu
             assessment_id: row.assessment_id ?? null,
             wound_id: row.wound_id ?? null,
             patient_id: row.patient_id ?? null,
+            caption: row.caption ?? null,
+            taken_by_name: row.taken_by ?? null,
             data_base64: await blobToBase64(body),
           }
         );
+        // "Queued" (a patchy network) is not "uploaded": leave the row pending, so it
+        // is not shown as shared before the server has it. Upload is idempotent on ref.
+        if ((saved as any)?._queued) { failed++; continue; }
         await markUploaded(row.ref, saved.remote_path || `/wound-images?ref=${row.ref}`);
         uploaded++;
       } catch (err: any) {
@@ -169,14 +176,18 @@ export async function listRemoteImages(params: {
   assessmentId?: number | null;
   woundId?: number | null;
   patientId?: number | null;
+  kind?: WoundImageKind;
+  /** Ask the server, not a copy cached in the last minute (e.g. to see a removal made on another device). */
+  fresh?: boolean;
 }): Promise<WoundImageMeta[]> {
   const qs = new URLSearchParams();
   if (params.assessmentId != null) qs.set('assessment_id', String(params.assessmentId));
   if (params.woundId != null) qs.set('wound_id', String(params.woundId));
   if (params.patientId != null) qs.set('patient_id', String(params.patientId));
   if (![...qs.keys()].length) return [];
+  if (params.kind) qs.set('kind', params.kind);
 
-  const data = await apiClient.get<{ images: WoundImageMeta[] }>(`/wound-images?${qs.toString()}`);
+  const data = await apiClient.get<{ images: WoundImageMeta[] }>(`/wound-images?${qs.toString()}`, params.fresh ? { freshRead: true } as any : undefined);
   return data?.images || [];
 }
 
@@ -210,6 +221,8 @@ export async function resolveWoundImageUrl(
       patientId: row.patient_id ?? hint?.patient_id ?? null,
       capturedAt: row.captured_at ?? hint?.captured_at ?? null,
       remotePath: row.remote_path || `/wound-images?ref=${ref}`,
+      caption: row.caption ?? hint?.caption ?? null,
+      takenBy: row.taken_by_name ?? hint?.taken_by_name ?? null,
     });
     return URL.createObjectURL(blob);
   } catch (err) {

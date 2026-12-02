@@ -23,7 +23,8 @@
 
 import { db } from '../db/database';
 
-export type WoundImageKind = 'original' | 'overlay';
+/** 'clinical' = a clinical photograph of the patient, not tied to a wound assessment. */
+export type WoundImageKind = 'original' | 'overlay' | 'clinical';
 
 export interface WoundImageRecord {
   id?: number;
@@ -53,6 +54,9 @@ export interface WoundImageRecord {
   /** Number of failed upload attempts, so a poison row can be spotted. */
   attempts?: number;
   last_error?: string | null;
+  /** Clinical photographs: the caption and who took it. */
+  caption?: string | null;
+  taken_by?: string | null;
 }
 
 function mintRef(): string {
@@ -70,14 +74,20 @@ function mintRef(): string {
  * whether the ward has signal.
  */
 export async function putLocalImage(params: {
+  /** Keep an existing id (migrating an older photograph); minted otherwise. */
+  ref?: string;
   blob: Blob;
   kind: WoundImageKind;
   width: number;
   height: number;
   woundId?: number | null;
   patientId?: number | null;
+  caption?: string | null;
+  takenBy?: string | null;
+  /** When the photograph was taken, if not now (e.g. a migrated older photo). */
+  capturedAt?: string | null;
 }): Promise<string> {
-  const ref = mintRef();
+  const ref = params.ref || mintRef();
   const record: WoundImageRecord = {
     ref,
     kind: params.kind,
@@ -88,7 +98,9 @@ export async function putLocalImage(params: {
     wound_id: params.woundId ?? null,
     patient_id: params.patientId ?? null,
     assessment_id: null,
-    captured_at: new Date().toISOString(),
+    captured_at: params.capturedAt || new Date().toISOString(),
+    caption: params.caption ?? null,
+    taken_by: params.takenBy ?? null,
     remote_path: null,
     uploaded_at: null,
     attempts: 0,
@@ -154,6 +166,8 @@ export async function cacheRemoteImage(params: {
   patientId?: number | null;
   capturedAt?: string | null;
   remotePath: string;
+  caption?: string | null;
+  takenBy?: string | null;
 }): Promise<void> {
   const table = db.table('wound_images');
   const existing = await table.where('ref').equals(params.ref).first();
@@ -165,6 +179,8 @@ export async function cacheRemoteImage(params: {
     remote_path: params.remotePath,
     uploaded_at: new Date().toISOString(),
     last_error: null,
+    ...(params.caption !== undefined ? { caption: params.caption } : {}),
+    ...(params.takenBy !== undefined ? { taken_by: params.takenBy } : {}),
   };
   if (existing) {
     await table.update(existing.id!, fields);

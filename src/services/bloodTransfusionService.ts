@@ -2,18 +2,41 @@ import { db } from '../db/database';
 import { apiClient } from './apiClient';
 
 // Helper to sync blood transfusion to server via sync/push
-async function pushTransfusionToServer(transfusion: any): Promise<void> {
+/**
+ * Send one transfusion to the server, or queue it (offline, or the server
+ * failing) for the background replay. Marked synced only once the server has
+ * it, so a record that has not arrived stays visible and is sent again — the
+ * server de-duplicates on patient and transfusion date.
+ *
+ * It used to be sent only if the device was online at the moment of saving,
+ * and a failure was swallowed: such a transfusion stayed on one device for good.
+ */
+async function pushTransfusionToServer(transfusion: any, localId?: number): Promise<void> {
   try {
-    await apiClient.post('/sync/push', {
+    const { synced: _s, ...payload } = transfusion;
+    const res: any = await apiClient.saveOrQueue('/sync/push', {
       changes: [{
         entityType: 'blood_transfusions',
         entityId: transfusion.id || `bt_${Date.now()}`,
         action: 'upsert',
-        payload: transfusion
-      }]
+        payload,
+      }],
     });
+    if (!res?._queued && localId != null) {
+      try { await db.blood_transfusions.update(localId, { synced: true } as any); } catch { /* ignore */ }
+    }
   } catch (e) {
-    console.warn('Failed to push blood transfusion to server:', e);
+    console.warn('The server refused a blood transfusion record:', e);
+  }
+}
+
+/** This device's transfusions for a patient that the server does not have yet. */
+async function unsyncedFor(patientId: string): Promise<any[]> {
+  try {
+    return (await db.blood_transfusions.where('patient_id').equals(patientId).toArray())
+      .filter((t: any) => t.synced === false);
+  } catch {
+    return [];
   }
 }
 
@@ -158,11 +181,9 @@ class BloodTransfusionService {
     try {
       transfusion.created_at = new Date();
       transfusion.updated_at = new Date();
-      const id = await db.blood_transfusions.add(transfusion as any);
-      // Push to server in background
-      if (navigator.onLine) {
-        pushTransfusionToServer({ ...transfusion, id: String(id) }).catch(() => {});
-      }
+      const id = await db.blood_transfusions.add({ ...transfusion, synced: false } as any);
+      // To the server now, or queued until it can be: never this device alone.
+      pushTransfusionToServer({ ...transfusion, id: String(id) }, Number(id)).catch(() => {});
       return String(id);
     } catch (error) {
       console.error('Error creating transfusion:', error);
@@ -176,12 +197,9 @@ class BloodTransfusionService {
   async updateTransfusion(id: string, updates: Partial<BloodTransfusion>): Promise<void> {
     try {
       updates.updated_at = new Date();
-      await db.blood_transfusions.update(parseInt(id), updates as any);
-      // Push update to server
-      if (navigator.onLine) {
-        const full = await db.blood_transfusions.get(parseInt(id));
-        if (full) pushTransfusionToServer({ ...full, id: String(id) }).catch(() => {});
-      }
+      await db.blood_transfusions.update(parseInt(id), { ...updates, synced: false } as any);
+      const full = await db.blood_transfusions.get(parseInt(id));
+      if (full) pushTransfusionToServer({ ...full, id: String(id) }, parseInt(id)).catch(() => {});
     } catch (error) {
       console.error('Error updating transfusion:', error);
       throw new Error('Failed to update transfusion record');
@@ -211,13 +229,21 @@ class BloodTransfusionService {
         try {
           const serverData = await pullTransfusionsFromServer();
           if (serverData.length > 0) {
+            const pending = await unsyncedFor(patientId);
             for (const t of serverData) {
               try { await db.blood_transfusions.put({ ...t, synced: true }); } catch { /* ignore */ }
             }
-            return serverData
-              .filter((t: any) => String(t.patient_id) === String(patientId))
+            const mine = serverData.filter((t: any) => String(t.patient_id) === String(patientId));
+            // Records made here that the server does not have yet stay on the
+            // list (they used to vanish), and are sent again.
+            const when = (x: any) => { const d = new Date(x?.transfusion_date); return Number.isNaN(d.getTime()) ? '' : d.toISOString(); };
+            const onServer = new Set(mine.map(when));
+            const missing = pending.filter((l: any) => !onServer.has(when(l)));
+            for (const l of missing) pushTransfusionToServer({ ...l, id: String(l.id) }, l.id).catch(() => {});
+            return [...mine, ...missing]
               .sort((a: any, b: any) => new Date(b.transfusion_date).getTime() - new Date(a.transfusion_date).getTime());
           }
+          for (const l of await unsyncedFor(patientId)) pushTransfusionToServer({ ...l, id: String(l.id) }, l.id).catch(() => {});
         } catch { /* fallback to local */ }
       }
       return await db.blood_transfusions

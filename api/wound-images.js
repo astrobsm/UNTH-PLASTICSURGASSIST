@@ -22,7 +22,7 @@
  */
 
 import { cors, authenticateRequest } from './_lib/auth.js';
-import { putImage, getImage, listImages } from './_lib/imageStorage.js';
+import { putImage, getImage, listImages, updateClinicalPhoto } from './_lib/imageStorage.js';
 
 // Base64 inflates by 4/3; this bounds the decoded image, not the payload.
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
@@ -59,6 +59,8 @@ export default async function handler(req, res) {
           height: b.height ?? null,
           captured_at: b.captured_at ?? null,
           uploaded_by: auth.user?.id ?? null,
+          caption: typeof b.caption === 'string' ? b.caption.slice(0, 500) : null,
+          taken_by_name: typeof b.taken_by_name === 'string' ? b.taken_by_name.slice(0, 120) : null,
         },
         buffer
       );
@@ -87,10 +89,21 @@ export default async function handler(req, res) {
         assessment_id: url.searchParams.get('assessment_id'),
         wound_id: url.searchParams.get('wound_id'),
         patient_id: url.searchParams.get('patient_id'),
+        kind: url.searchParams.get('kind'),
       });
       return res.status(200).json({
         images: rows.map(r => ({ ...r, remote_path: `/wound-images?ref=${r.ref}` })),
       });
+    }
+
+    // Clinical photographs only: edit the caption, or take it off the list.
+    if (req.method === 'PATCH' || req.method === 'DELETE') {
+      const url = new URL(req.url, `http://${req.headers.host}`);
+      const ref = url.searchParams.get('ref');
+      if (!ref) return res.status(400).json({ error: 'ref is required' });
+      const row = await updateClinicalPhoto(ref, req.method === 'DELETE' ? { remove: true } : { caption: (req.body || {}).caption });
+      if (!row) return res.status(404).json({ error: 'No such clinical photograph' });
+      return res.status(200).json({ ok: true, ...row });
     }
 
     return res.status(405).json({ error: 'Method not allowed' });

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { db } from '../db/database';
 import { Patient } from '../db/database';
@@ -17,6 +17,7 @@ import { speechToTextService } from '../services/speechToTextService';
 import { ocrService } from '../services/ocrService';
 import { DocumentScannerModal } from '../components/DocumentScannerModal';
 import FluidBalanceChart from '../components/FluidBalanceChart';
+import { ClinicalPhotosTab } from '../components/ClinicalPhotosTab';
 const ClinicalScribePanel = lazy(() => import('../components/scribe/ClinicalScribePanel'));
 const PatientWoundMonitor = lazy(() => import('../pages/WoundProgressMonitorPage').then(m => ({ default: m.PatientWoundMonitor })));
 import BloodTransfusionTab from '../components/BloodTransfusionTab';
@@ -1425,22 +1426,27 @@ const VitalSignsTab: React.FC<{ patientId: string; hospitalNumber: string; patie
         const stored = localStorage.getItem(`vitals_${patientId}`);
         data = stored ? JSON.parse(stored) : [];
       }
-      // Also merge any localStorage-only entries (saved during offline periods)
+      // Readings held only on this device (saved when the server could not take
+      // them) go to the server now — saved, or queued for retry — and only then
+      // leave this device. Before, this ran only when the server already had
+      // readings for the patient, so a patient's first readings never left the
+      // phone, and the copy was deleted before anyone knew the save worked.
       const stored = localStorage.getItem(`vitals_${patientId}`);
-      if (stored && data.length > 0) {
+      if (stored && navigator.onLine) {
         const localEntries: VitalReading[] = JSON.parse(stored);
-        // Merge local entries that aren't already in server data (by date+recorded_by)
         const serverDates = new Set(data.map(v => `${v.date}_${v.recorded_by}`));
         const missing = localEntries.filter(v => !serverDates.has(`${v.date}_${v.recorded_by}`));
-        if (missing.length > 0) {
-          data = [...data, ...missing];
-          // Try to push missing entries to server
-          for (const entry of missing) {
-            apiClient.post('/vital-signs', { ...entry, patient_id: patientId, hospital_number: hospitalNumber }).catch(() => {});
+        const kept: VitalReading[] = [];
+        for (const entry of missing) {
+          try {
+            await apiClient.saveOrQueue('/vital-signs', { ...entry, patient_id: patientId, hospital_number: hospitalNumber });
+          } catch {
+            kept.push(entry);
           }
         }
-        // Clear localStorage since data is now on server
-        localStorage.removeItem(`vitals_${patientId}`);
+        data = [...data, ...missing];
+        if (kept.length) localStorage.setItem(`vitals_${patientId}`, JSON.stringify(kept));
+        else localStorage.removeItem(`vitals_${patientId}`);
       }
       setVitals(data.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()));
     } catch {
@@ -1481,7 +1487,7 @@ const VitalSignsTab: React.FC<{ patientId: string; hospitalNumber: string; patie
           recorded_by: userName,
         };
         try {
-          const result = await apiClient.post('/vital-signs', { ...reading, patient_id: patientId, hospital_number: hospitalNumber });
+          const result = await apiClient.saveOrQueue('/vital-signs', { ...reading, patient_id: patientId, hospital_number: hospitalNumber });
           savedReadings.push(result.vital || reading);
         } catch {
           const stored = localStorage.getItem(`vitals_${patientId}`);
@@ -1866,7 +1872,7 @@ const VitalSignsTab: React.FC<{ patientId: string; hospitalNumber: string; patie
       const savedReadings: VitalReading[] = [];
       for (const reading of ocrVitalsEntries) {
         try {
-          const result = await apiClient.post('/vital-signs', { ...reading, patient_id: patientId, hospital_number: hospitalNumber });
+          const result = await apiClient.saveOrQueue('/vital-signs', { ...reading, patient_id: patientId, hospital_number: hospitalNumber });
           savedReadings.push(result.vital || reading);
         } catch {
           const stored = localStorage.getItem(`vitals_${patientId}`);
@@ -2267,9 +2273,10 @@ const InvestigationsTab: React.FC<{ patientId: string; hospitalNumber: string; p
 
       // Try server save (without file_data in listing response)
       try {
-        const resp = await apiClient.post<{ upload: any }>('/investigation-uploads', record);
+        // Saved, or queued for retry if the server fails: never left on this device alone.
+        const resp = await apiClient.saveOrQueue<{ upload: any }>('/investigation-uploads', record);
         if (resp.upload) record.id = resp.upload.id;
-      } catch { /* offline — saved locally */ }
+      } catch { toast.error('The server refused this upload — it is shown here but not saved to the record.'); }
 
       // Also keep localStorage as backup
       const stored = localStorage.getItem(`investigation_uploads_${patientId}`);
@@ -2344,7 +2351,9 @@ const InvestigationsTab: React.FC<{ patientId: string; hospitalNumber: string; p
     } catch { /* IndexedDB unavailable */ }
 
     // Try server save
-    apiClient.post('/investigation-uploads', record).catch(() => { /* offline */ });
+    apiClient.saveOrQueue('/investigation-uploads', record).catch(() => {
+      toast.error('The server refused this result — it is shown here but not saved to the record.');
+    });
 
     // Keep localStorage backup
     const stored = localStorage.getItem(`investigations_${patientId}`);
@@ -3156,15 +3165,10 @@ const TreatmentPlansTab: React.FC<{ patientId: string; patientName: string; navi
         status: 'draft',
       };
 
-      try {
-        await apiClient.post('/treatment-plans', planData);
-      } catch {
-        // Save locally as fallback
-        const stored = localStorage.getItem(`treatment_plans_${patientId}`);
-        const arr = stored ? JSON.parse(stored) : [];
-        arr.unshift({ ...planData, id: `tp_ocr_${Date.now()}`, created_at: new Date().toISOString(), created_by: 'OCR Scan' });
-        localStorage.setItem(`treatment_plans_${patientId}`, JSON.stringify(arr));
-      }
+      // Saved, or queued for retry if the server fails. (A local copy used to be
+      // written here that nothing ever read back — the plan simply vanished.)
+      const saved = await apiClient.saveOrQueue('/treatment-plans', planData);
+      if (saved?._queued) toast.success('Plan saved on this device — it will reach the record when the server is back.');
       await loadPlans();
     } catch {
       alert('Failed to save OCR treatment plan.');
@@ -3337,146 +3341,6 @@ const TreatmentPlansTab: React.FC<{ patientId: string; patientName: string; navi
 };
 
 // ─── CLINICAL PHOTOGRAPHS TAB ────────────────────────────────────────────────
-const ClinicalPhotosTab: React.FC<{ patientId: string; hospitalNumber: string; patientName: string; userName: string }> = ({ patientId, hospitalNumber, patientName, userName }) => {
-  const [photos, setPhotos] = useState<Array<{ id: string; dataUrl: string; caption: string; date: string; taken_by: string }>>([]);
-  const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const cameraInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => { loadPhotos(); }, [patientId]);
-
-  const loadPhotos = () => {
-    const stored = localStorage.getItem(`clinical_photos_${patientId}`);
-    setPhotos(stored ? JSON.parse(stored) : []);
-  };
-
-  const savePhotos = (newPhotos: typeof photos) => {
-    localStorage.setItem(`clinical_photos_${patientId}`, JSON.stringify(newPhotos));
-    setPhotos(newPhotos);
-  };
-
-  const compressImage = (file: File): Promise<string> => {
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const img = new window.Image();
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          const MAX_SIZE = 800;
-          let w = img.width, h = img.height;
-          if (w > h) { if (w > MAX_SIZE) { h *= MAX_SIZE / w; w = MAX_SIZE; } }
-          else { if (h > MAX_SIZE) { w *= MAX_SIZE / h; h = MAX_SIZE; } }
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx?.drawImage(img, 0, 0, w, h);
-          resolve(canvas.toDataURL('image/jpeg', 0.6));
-        };
-        img.src = e.target?.result as string;
-      };
-      reader.readAsDataURL(file);
-    });
-  };
-
-  const handleFiles = async (files: FileList | null) => {
-    if (!files) return;
-    const newPhotos = [...photos];
-    for (const file of Array.from(files)) {
-      const dataUrl = await compressImage(file);
-      const caption = prompt('Enter a caption/description for this photo:') || '';
-      newPhotos.push({
-        id: `photo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        dataUrl,
-        caption,
-        date: new Date().toISOString(),
-        taken_by: userName,
-      });
-    }
-    savePhotos(newPhotos);
-  };
-
-  const deletePhoto = (photoId: string) => {
-    if (!confirm('Delete this photo?')) return;
-    savePhotos(photos.filter(p => p.id !== photoId));
-  };
-
-  return (
-    <div className="space-y-4">
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200">
-        <div className="px-4 py-3 border-b border-gray-200 flex items-center justify-between">
-          <h3 className="text-lg font-semibold text-gray-900">Clinical Photographs</h3>
-          <div className="flex gap-2">
-            <button onClick={() => cameraInputRef.current?.click()} className="flex items-center gap-1 px-3 py-1.5 bg-green-600 text-white text-sm rounded-lg hover:bg-green-700">
-              <Camera className="w-4 h-4" /> Take Photo
-            </button>
-            <button onClick={() => fileInputRef.current?.click()} className="flex items-center gap-1 px-3 py-1.5 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700">
-              <Upload className="w-4 h-4" /> Upload
-            </button>
-          </div>
-          <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={e => handleFiles(e.target.files)} aria-label="Upload photos" />
-          <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={e => handleFiles(e.target.files)} aria-label="Capture photo" />
-        </div>
-
-        <div className="p-4">
-          {photos.length === 0 ? (
-            <div className="text-center py-8"><Image className="w-10 h-10 text-gray-300 mx-auto mb-2" /><p className="text-gray-500">No clinical photographs yet</p></div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-              {photos.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map(photo => (
-                <div key={photo.id} className="relative group border border-gray-200 rounded-lg overflow-hidden">
-                  <img src={photo.dataUrl} alt={photo.caption} className="w-full h-32 object-cover cursor-pointer" onClick={() => setSelectedPhoto(photo.id)} />
-                  <div className="p-2">
-                    <p className="text-xs text-gray-800 font-medium truncate">{photo.caption || 'No caption'}</p>
-                    <p className="text-xs text-gray-400">{new Date(photo.date).toLocaleDateString()}</p>
-                    <p className="text-xs text-gray-400">By: <DocumenterLink
-                      authorName={photo.taken_by}
-                      patientName={patientName}
-                      patientHospitalNumber={hospitalNumber}
-                      context={`Clinical photo from ${new Date(photo.date).toLocaleDateString()}`}
-                    /></p>
-                  </div>
-                  <button onClick={() => deletePhoto(photo.id)} className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity" aria-label="Delete photo">
-                    <Trash2 className="w-3 h-3" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Lightbox */}
-      {selectedPhoto && (
-        <div className="fixed inset-0 bg-black bg-opacity-80 z-50 flex items-center justify-center p-4" onClick={() => setSelectedPhoto(null)}>
-          <div className="relative max-w-3xl w-full" onClick={e => e.stopPropagation()}>
-            <button onClick={() => setSelectedPhoto(null)} className="absolute -top-10 right-0 text-white" aria-label="Close lightbox"><X className="w-6 h-6" /></button>
-            {(() => {
-              const photo = photos.find(p => p.id === selectedPhoto);
-              return photo ? (
-                <div>
-                  <img src={photo.dataUrl} alt={photo.caption} className="w-full rounded-lg" />
-                  <div className="mt-2 text-white text-sm">
-                    <p className="font-medium">{photo.caption}</p>
-                    <p className="text-gray-300">{new Date(photo.date).toLocaleString()} • By: <DocumenterLink
-                      authorName={photo.taken_by}
-                      patientName={patientName}
-                      patientHospitalNumber={hospitalNumber}
-                      context={`Clinical photo from ${new Date(photo.date).toLocaleDateString()}`}
-                    /></p>
-                  </div>
-                  <div className="mt-2">
-                    <ConsultantCommentSection entityType="clinical_image" entityId={photo.id} patientName={patientName} />
-                  </div>
-                </div>
-              ) : null;
-            })()}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
-
 // ─── MDT CARE TAB ────────────────────────────────────────────────────────────
 const MDTCareTab: React.FC<{
   patientId: string; patientName: string; hospitalNumber: string; userName: string;

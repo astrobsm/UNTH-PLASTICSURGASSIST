@@ -81,8 +81,51 @@ describe('access', () => {
   });
 
   it('refuses a method it does not serve', async () => {
-    const res = await call('DELETE', '/api/wound-images?ref=wi_a');
+    const res = await call('PUT', '/api/wound-images?ref=wi_a');
     expect(res.statusCode).toBe(405);
+  });
+});
+
+describe('clinical photographs', () => {
+  const UPDATE = /UPDATE wound_images/i;
+
+  it('stores the caption and who took it with the upload', async () => {
+    respond([INSERT, [{ ref: 'cp_1', kind: 'clinical' }]]);
+    await call('POST', '/api/wound-images', { ref: 'cp_1', kind: 'clinical', patient_id: 12, caption: 'Left leg, day 3', taken_by_name: 'Dr Douglas', data_base64: ONE_PIXEL });
+    const [sql, args] = query.mock.calls.find(([q]) => INSERT.test(String(q)))!;
+    expect(sql).toMatch(/caption, taken_by_name/);
+    expect(args).toContain('Left leg, day 3');
+    expect(args).toContain('Dr Douglas');
+  });
+
+  it('lists only the kind asked for, and never a removed one', async () => {
+    respond([SELECT_LIST, [{ ref: 'cp_1', kind: 'clinical', caption: 'x' }]]);
+    const res = await call('GET', '/api/wound-images?patient_id=12&kind=clinical');
+    expect(res.body.images[0].caption).toBe('x');
+    const [sql, args] = query.mock.calls.find(([q]) => SELECT_LIST.test(String(q)))!;
+    expect(sql).toMatch(/deleted_at IS NULL/);
+    expect(sql).toMatch(/kind = \$2/);
+    expect(args).toEqual([12, 'clinical']);
+  });
+
+  it('removes a clinical photograph on every device (soft, for the audit trail)', async () => {
+    respond([UPDATE, [{ ref: 'cp_1' }]]);
+    const res = await call('DELETE', '/api/wound-images?ref=cp_1');
+    expect(res.statusCode).toBe(200);
+    const [sql] = query.mock.calls.find(([q]) => UPDATE.test(String(q)))!;
+    expect(sql).toMatch(/SET deleted_at = NOW\(\) WHERE ref = \$1 AND kind = 'clinical'/);
+  });
+
+  it('cannot remove a wound photograph through this route', async () => {
+    respond(); // the kind = 'clinical' guard matches no wound row
+    const res = await call('DELETE', '/api/wound-images?ref=wi_a');
+    expect(res.statusCode).toBe(404);
+  });
+
+  it('edits a caption', async () => {
+    respond([UPDATE, [{ ref: 'cp_1', caption: 'New' }]]);
+    const res = await call('PATCH', '/api/wound-images?ref=cp_1', { caption: 'New' });
+    expect(res.body).toMatchObject({ ok: true, caption: 'New' });
   });
 });
 

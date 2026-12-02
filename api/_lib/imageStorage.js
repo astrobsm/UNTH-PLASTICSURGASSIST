@@ -68,6 +68,13 @@ export async function ensureImageTable() {
     CREATE INDEX IF NOT EXISTS idx_wound_images_wound ON wound_images(wound_id);
     CREATE INDEX IF NOT EXISTS idx_wound_images_patient ON wound_images(patient_id);
   `);
+  // Clinical photographs (kind 'clinical') share this store: a caption, who
+  // took it, and a soft delete. Additive and nullable; wound rows are untouched.
+  await query(`
+    ALTER TABLE wound_images ADD COLUMN IF NOT EXISTS caption TEXT;
+    ALTER TABLE wound_images ADD COLUMN IF NOT EXISTS taken_by_name VARCHAR(120);
+    ALTER TABLE wound_images ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+  `);
   tablesReady = true;
 }
 
@@ -109,14 +116,17 @@ export async function putImage(meta, buffer) {
   const r = await query(
     `INSERT INTO wound_images
        (ref, assessment_id, wound_id, patient_id, kind, mime_type, bytes,
-        width, height, captured_at, uploaded_by, storage_driver, storage_path, data)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+        width, height, captured_at, uploaded_by, storage_driver, storage_path, data,
+        caption, taken_by_name)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
      ON CONFLICT (ref) DO UPDATE SET
        assessment_id = COALESCE(EXCLUDED.assessment_id, wound_images.assessment_id),
        wound_id      = COALESCE(EXCLUDED.wound_id,      wound_images.wound_id),
-       patient_id    = COALESCE(EXCLUDED.patient_id,    wound_images.patient_id)
+       patient_id    = COALESCE(EXCLUDED.patient_id,    wound_images.patient_id),
+       caption       = COALESCE(EXCLUDED.caption,       wound_images.caption),
+       taken_by_name = COALESCE(EXCLUDED.taken_by_name, wound_images.taken_by_name)
      RETURNING id, ref, kind, mime_type, bytes, width, height, captured_at,
-               assessment_id, wound_id, patient_id, storage_driver`,
+               assessment_id, wound_id, patient_id, storage_driver, caption, taken_by_name`,
     [
       meta.ref,
       meta.assessment_id ?? null,
@@ -132,15 +142,17 @@ export async function putImage(meta, buffer) {
       driver,
       storagePath,
       data,
+      meta.caption ?? null,
+      meta.taken_by_name ?? null,
     ]
   );
   return r.rows[0];
 }
 
 /** Metadata for an assessment's photographs, without the bytes. */
-export async function listImages({ assessment_id, wound_id, patient_id }) {
+export async function listImages({ assessment_id, wound_id, patient_id, kind }) {
   await ensureImageTable();
-  const where = [];
+  const where = ['deleted_at IS NULL'];
   const args = [];
   for (const [col, val] of [
     ['assessment_id', assessment_id],
@@ -152,10 +164,14 @@ export async function listImages({ assessment_id, wound_id, patient_id }) {
       where.push(`${col} = $${args.length}`);
     }
   }
-  if (!where.length) return [];
+  if (where.length === 1) return [];
+  if (kind) {
+    args.push(String(kind));
+    where.push(`kind = $${args.length}`);
+  }
   const r = await query(
     `SELECT ref, kind, mime_type, bytes, width, height, captured_at,
-            assessment_id, wound_id, patient_id, storage_driver
+            assessment_id, wound_id, patient_id, storage_driver, caption, taken_by_name
        FROM wound_images
       WHERE ${where.join(' AND ')}
       ORDER BY captured_at DESC NULLS LAST, id DESC`,
@@ -187,4 +203,20 @@ export async function getImage(ref) {
     row.data = Buffer.from(await res.arrayBuffer());
   }
   return row;
+}
+
+/**
+ * Change a clinical photograph's caption, or take it off the list (soft: the
+ * row stays for the audit trail). Only kind 'clinical'; wound photographs are
+ * evidence for a measurement and cannot be removed here.
+ */
+export async function updateClinicalPhoto(ref, { caption, remove }) {
+  await ensureImageTable();
+  const r = await query(
+    remove
+      ? `UPDATE wound_images SET deleted_at = NOW() WHERE ref = $1 AND kind = 'clinical' RETURNING ref`
+      : `UPDATE wound_images SET caption = $2 WHERE ref = $1 AND kind = 'clinical' RETURNING ref, caption`,
+    remove ? [ref] : [ref, String(caption ?? '').slice(0, 500)],
+  );
+  return r.rows[0] || null;
 }

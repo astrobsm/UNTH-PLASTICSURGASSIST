@@ -479,6 +479,26 @@ class ApiClient {
     }
   }
 
+  /**
+   * Save, and if the SERVER fails (5xx) queue the write for background replay
+   * exactly as an offline write is queued — so it reaches the server, and every
+   * other device, once the server recovers. A 4xx is the request's own fault
+   * (validation, permission) and is thrown, never queued to fail again.
+   *
+   * Use this instead of catching a failed save and keeping it in localStorage:
+   * a copy kept there is visible only on the device that made it.
+   */
+  async saveOrQueue<T = any>(endpoint: string, body: any, method: 'POST' | 'PUT' | 'PATCH' = 'POST'): Promise<T & { _queued?: boolean }> {
+    try {
+      return await this.request<T>(endpoint, { method, body: JSON.stringify(body) }) as T & { _queued?: boolean };
+    } catch (err: any) {
+      const status = Number(err?.status) || 0;
+      if (status >= 400 && status < 500) throw err;
+      const entityInfo = this.parseEndpoint(endpoint);
+      return this.queueOfflineMutation<T & { _queued?: boolean }>(endpoint, method, { method, body: JSON.stringify(body) }, this.getToken(), entityInfo);
+    }
+  }
+
   // Queue a mutation for offline sync and return optimistic data
   private async queueOfflineMutation<T>(
     endpoint: string,
