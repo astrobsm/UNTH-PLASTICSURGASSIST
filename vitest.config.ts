@@ -11,7 +11,7 @@ export default defineConfig({
     setupFiles: './src/test/setup.ts',
     // e2e/ holds Playwright specs — they match Vitest's default *.spec.ts glob
     // but import @playwright/test, so Vitest would collect and fail them.
-    exclude: ['**/node_modules/**', '**/dist/**', 'e2e/**'],
+    exclude: ['**/node_modules/**', '**/dist/**', 'e2e/**', 'e2e-harness/**'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],

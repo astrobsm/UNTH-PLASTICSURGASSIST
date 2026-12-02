@@ -140,7 +140,10 @@ describe('the evidence is kept, not just shown', () => {
   });
 
   it('attaches both the original and the overlay to the assessment', () => {
-    expect(monitor).toContain('const refs = [imageRef, overlayRefRef.current].filter(Boolean)');
+    // Auto measure attaches the original and the detected-margin overlay;
+    // Trace the margin attaches the original and the annotated photograph.
+    expect(monitor).toContain('[imageRef, overlayRefRef.current]).filter(Boolean)');
+    expect(monitor).toContain('[traceRefs.current.original, traceRefs.current.overlay]');
   });
 
   it('shows the trace before the clinician saves', () => {

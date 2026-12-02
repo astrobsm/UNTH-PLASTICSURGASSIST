@@ -19,6 +19,7 @@ import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useStat
 import {
   Activity, AlertTriangle, ArrowLeft, Camera, ChevronRight, LineChart, Plus,
   RefreshCw, Ruler, Search, TrendingDown, TrendingUp, Minus, Loader2, X, Upload, Pencil,
+  FileText, Printer, ClipboardList, Download,
 } from 'lucide-react';
 import { apiClient } from '../services/apiClient';
 import { aiWoundMeasurement, type WoundProgressEntry } from '../services/aiWoundMeasurement';
@@ -32,6 +33,10 @@ import CalibrationEvidenceBadge from '../components/wound/CalibrationEvidenceBad
 import type { CalibrationEvidence } from '../services/aiWoundMeasurement';
 import { syncPendingWoundImages } from '../services/woundImageSync';
 import { TaxonomySelect } from '../components/wound/TaxonomySelect';
+import { BedsideAssessmentFields } from '../components/wound/BedsideAssessmentFields';
+import type { TraceApplied } from '../components/wound/TraceCapture';
+import { tissueTotalExceeds100, type SavedTrace } from '../services/woundPatchTrace';
+import type { WoundPhotoMeta } from '../services/woundMonitorService';
 import {
   ANATOMICAL_SITES, WOUND_ETIOLOGIES, WOUND_TYPES, BODY_SIDES,
 } from '../data/woundTaxonomy';
@@ -53,6 +58,11 @@ import {
 const WoundHealingMap = lazy(() => import('../components/WoundHealingMap'));
 const WoundCalibrationPicker = lazy(() => import('../components/WoundCalibrationPicker'));
 const WoundTracer = lazy(() => import('../components/wound/WoundTracer'));
+const TraceCapture = lazy(() => import('../components/wound/TraceCapture'));
+const AssessmentTraceView = lazy(() => import('../components/wound/AssessmentTraceView'));
+import { StoredWoundImage } from '../components/wound/StoredWoundImage';
+import { useAuthStore } from '../store/authStore';
+import { previewLegacyImport, runLegacyImport, type LegacyImportSummary } from '../services/woundMonitorService';
 const WoundProgressChart = lazy(() => import('../components/WoundProgressChart'));
 const WoundPhotoHistory = lazy(() => import('../components/wound/WoundPhotoHistory'));
 
@@ -145,6 +155,8 @@ const DashboardView: React.FC<{
   const [error, setError] = useState('');
   const [data, setData] = useState<Awaited<ReturnType<typeof getMonitorDashboard>> | null>(null);
   const [showPicker, setShowPicker] = useState(false);
+  const [showImport, setShowImport] = useState(false);
+  const isAdmin = ['admin', 'super_admin'].includes(useAuthStore(st => st.user?.role) || '');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -175,6 +187,11 @@ const DashboardView: React.FC<{
           <button onClick={load} className="p-2 rounded-lg hover:bg-gray-100 text-gray-500" title="Refresh">
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
+          {isAdmin && (
+            <button onClick={() => setShowImport(true)} className="flex items-center gap-2 px-3 py-2 border rounded-lg text-sm text-gray-700 hover:bg-gray-50" title="Bring old Wound Care records into the monitor">
+              <Download className="w-4 h-4" /> Import old wound records
+            </button>
+          )}
           <button
             onClick={() => setShowPicker(true)}
             className="flex items-center gap-2 px-3 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-sm font-medium transition-colors"
@@ -233,6 +250,7 @@ const DashboardView: React.FC<{
         </ul>
       )}
 
+      {showImport && <LegacyImportModal onClose={() => setShowImport(false)} onDone={() => { setShowImport(false); load(); }} />}
       {showPicker && (
         <PatientQuickPicker
           onClose={() => setShowPicker(false)}
@@ -240,6 +258,46 @@ const DashboardView: React.FC<{
         />
       )}
     </div>
+  );
+};
+
+const LegacyImportModal: React.FC<{ onClose: () => void; onDone: () => void }> = ({ onClose, onDone }) => {
+  const [preview, setPreview] = useState<LegacyImportSummary | null>(null);
+  const [result, setResult] = useState<LegacyImportSummary | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => { previewLegacyImport().then(setPreview).catch((e: any) => setError(e?.message || 'Could not check the old records')); }, []);
+  const run = async () => {
+    setBusy(true); setError('');
+    try { setResult(await runLegacyImport()); } catch (e: any) { setError(e?.message || 'The import failed'); } finally { setBusy(false); }
+  };
+  return (
+    <Modal title="Import old wound records" onClose={result ? onDone : onClose}>
+      <div className="space-y-3 text-sm">
+        <p className="text-gray-600">Old Wound Care records with the same patient, site and wound type become one monitored wound with a timeline. The original records are not changed, and running the import again adds only records not yet imported.</p>
+        <p className="text-xs text-gray-500">Old records stored their size as free text, so imported assessments keep length × width only where it was written that way, and no area is estimated — they appear on the timeline but do not count towards healing analytics.</p>
+        {!preview && !error && <Loader2 className="w-5 h-5 animate-spin text-teal-600" />}
+        {preview && !result && (
+          <ul className="bg-gray-50 rounded-lg p-3 space-y-0.5">
+            <li>Old records found: <b>{preview.records}</b></li>
+            <li>Already imported: <b>{preview.already_imported}</b></li>
+            <li>Wounds to create: <b>{preview.wounds_to_create}</b></li>
+            <li>Assessments to create: <b>{preview.assessments_to_create}</b></li>
+            {preview.note && <li className="text-gray-500">{preview.note}</li>}
+          </ul>
+        )}
+        {result && <div className="bg-green-50 border border-green-200 rounded-lg p-3 text-green-900">Imported {result.wounds_created ?? 0} wounds and {result.assessments_created ?? 0} assessments.</div>}
+        {error && <p className="text-red-600">{error}</p>}
+        <div className="flex gap-2">
+          {result ? <button onClick={onDone} className="flex-1 py-2 bg-teal-600 text-white rounded-lg">Done</button> : (<>
+            <button onClick={onClose} className="flex-1 py-2 bg-gray-100 rounded-lg">Cancel</button>
+            <button onClick={run} disabled={busy || !preview || !preview.assessments_to_create} className="flex-1 py-2 bg-teal-600 text-white rounded-lg disabled:opacity-50 flex items-center justify-center gap-2">
+              {busy && <Loader2 className="w-4 h-4 animate-spin" />} Import
+            </button>
+          </>)}
+        </div>
+      </div>
+    </Modal>
   );
 };
 
@@ -251,6 +309,19 @@ const StatusBadge: React.FC<{ status?: HealingStatus }> = ({ status }) => {
     </span>
   );
 };
+
+/** "−42% from baseline", for the dashboard row. */
+function changeFromBaseline(w: any): string {
+  const b = Number(w.baseline_area_cm2), l = Number(w.latest_area_cm2);
+  if (!(b > 0) || !Number.isFinite(l) || (w.assessment_count || 0) < 2) return `${w.assessment_count || 0} assessment${(w.assessment_count || 0) === 1 ? '' : 's'}`;
+  const pct = ((l - b) / b) * 100;
+  return `${pct > 0 ? '+' : pct < 0 ? '−' : '±'}${Math.abs(pct).toFixed(0)}% from baseline`;
+}
+function changeTone(w: any): string {
+  const b = Number(w.baseline_area_cm2), l = Number(w.latest_area_cm2);
+  if (!(b > 0) || !Number.isFinite(l) || (w.assessment_count || 0) < 2) return 'text-gray-400';
+  return l < b ? 'text-green-600' : l > b ? 'text-red-600' : 'text-gray-500';
+}
 
 const WoundRow: React.FC<{ wound: Wound & any; onClick: () => void }> = ({ wound, onClick }) => {
   const name = [wound.first_name, wound.last_name].filter(Boolean).join(' ') || 'Patient';
@@ -272,10 +343,9 @@ const WoundRow: React.FC<{ wound: Wound & any; onClick: () => void }> = ({ wound
         </div>
         <div className="text-right shrink-0">
           <div className="text-sm font-semibold text-gray-900 tabular-nums">{fmtArea(wound.latest_area_cm2)}</div>
-          <div className="text-xs text-gray-400 tabular-nums">
-            {wound.healing_velocity_cm2_per_week != null
-              ? `${Number(wound.healing_velocity_cm2_per_week) < 0 ? '' : '+'}${Number(wound.healing_velocity_cm2_per_week).toFixed(2)}/wk`
-              : `${wound.assessment_count || 0} assessment${(wound.assessment_count || 0) === 1 ? '' : 's'}`}
+          <div className={`text-xs tabular-nums ${changeTone(wound)}`}>{changeFromBaseline(wound)}</div>
+          <div className="text-[11px] text-gray-400 tabular-nums">
+            {wound.latest_assessment_at ? `Last ${new Date(wound.latest_assessment_at).toLocaleDateString()}` : 'Not yet assessed'}
           </div>
         </div>
         <ChevronRight className="w-4 h-4 text-gray-300 shrink-0" />
@@ -356,6 +426,18 @@ const WoundDetailView: React.FC<{ patient: any; wound: Wound; onBack: () => void
   const [assessments, setAssessments] = useState<WoundAssessment[]>([]);
   const [loading, setLoading] = useState(true);
   const [capturing, setCapturing] = useState(false);
+  const [viewing, setViewing] = useState<WoundAssessment | null>(null);
+  const [pdfBusy, setPdfBusy] = useState<string | null>(null);
+  const pdf = async (kind: 'assessment' | 'protocol' | 'markers') => {
+    setPdfBusy(kind);
+    try {
+      if (kind === 'markers') { const { downloadMarkerSheet } = await import('../services/woundMarkerPdfService'); downloadMarkerSheet(); return; }
+      const svc = await import('../services/woundMonitorPdfService');
+      if (kind === 'assessment') await svc.downloadWoundAssessmentPdf(patient, wound, assessments);
+      else svc.downloadDressingProtocolPdf(patient, wound, assessments);
+    } catch (e) { console.error('[wound] PDF failed:', e); alert('The PDF could not be created.'); }
+    finally { setPdfBusy(null); }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -390,25 +472,23 @@ const WoundDetailView: React.FC<{ patient: any; wound: Wound; onBack: () => void
             {[wound.wound_type, wound.anatomical_location, wound.body_side].filter(Boolean).join(' • ')}
           </p>
         </div>
-        <button
-          onClick={() => setCapturing(true)}
-          className="flex items-center gap-2 px-3 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-sm font-medium"
-        >
-          <Camera className="w-4 h-4" /> New assessment
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => pdf('protocol')} disabled={!!pdfBusy || !assessments.length}
+            className="flex items-center gap-1.5 px-3 py-2 border rounded-lg text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+            {pdfBusy === 'protocol' ? <Loader2 className="w-4 h-4 animate-spin" /> : <ClipboardList className="w-4 h-4" />} Dressing protocol PDF
+          </button>
+          <button onClick={() => pdf('assessment')} disabled={!!pdfBusy}
+            className="flex items-center gap-1.5 px-3 py-2 border rounded-lg text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+            {pdfBusy === 'assessment' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />} Wound assessment PDF
+          </button>
+          <button onClick={() => pdf('markers')} disabled={!!pdfBusy}
+            className="flex items-center gap-1.5 px-3 py-2 border rounded-lg text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+            <Printer className="w-4 h-4" /> Print calibration markers
+          </button>
+        </div>
       </div>
 
-      {alerts.length > 0 && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1">
-          {alerts.map((a, i) => (
-            <div key={i} className="flex items-start gap-2 text-sm text-amber-800">
-              <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" /> <span>{a}</span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Three panels */}
+      {/* Three panels (stacked on phones) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Left: serial healing map */}
         <div className="bg-white rounded-xl border p-4">
@@ -428,21 +508,64 @@ const WoundDetailView: React.FC<{ patient: any; wound: Wound; onBack: () => void
           )}
         </div>
 
-        {/* Center: analytics */}
+        {/* Centre: timeline */}
+        <div className="bg-white rounded-xl border p-4 flex flex-col">
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <h3 className="text-sm font-semibold text-gray-700">Assessments</h3>
+            <button onClick={() => setCapturing(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-sm font-medium">
+              <Camera className="w-4 h-4" /> New assessment
+            </button>
+          </div>
+          {loading ? (
+            <div className="h-20 bg-gray-50 rounded animate-pulse" />
+          ) : !assessments.length ? (
+            <p className="text-sm text-gray-400">No assessments yet.</p>
+          ) : (
+            <ul className="divide-y -mx-1 max-h-[32rem] overflow-y-auto">
+              {assessments.map(a => (
+                <li key={String(a.id)}>
+                  <button onClick={() => setViewing(a)} className="w-full flex items-center gap-3 px-1 py-2 text-left hover:bg-gray-50 rounded">
+                    <div className="w-14 h-14 shrink-0 rounded overflow-hidden bg-gray-100">
+                      {(a.overlay_url || a.image_url)
+                        ? <StoredWoundImage src={a.overlay_url || a.image_url} alt="Wound photograph" className="w-14 h-14 object-cover" />
+                        : <div className="w-full h-full flex items-center justify-center text-gray-300"><Camera className="w-5 h-5" /></div>}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-medium text-gray-800 tabular-nums">
+                        {fmtArea(a.area_cm2)}
+                        {a.length_cm != null && a.width_cm != null && <span className="text-xs text-gray-500 font-normal"> · {Number(a.length_cm).toFixed(1)} × {Number(a.width_cm).toFixed(1)} cm</span>}
+                      </div>
+                      <div className="text-[11px] text-gray-500 truncate">{tissueLine(a)}</div>
+                      <div className="text-[11px] text-gray-400 truncate">
+                        {a.assessed_at ? new Date(a.assessed_at).toLocaleString() : '—'}
+                        {(a as any).assessed_by_name ? ` · ${(a as any).assessed_by_name}` : ''}
+                        {a.scale_reliable === false && ' · uncalibrated'}
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-gray-300 shrink-0" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {/* Right: analytics, trend, alerts */}
         <div className="bg-white rounded-xl border p-4 space-y-3">
           <h3 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
-            <LineChart className="w-4 h-4 text-teal-600" /> Healing analytics
+            <LineChart className="w-4 h-4 text-teal-600" /> Healing analytics <StatusBadge status={analytics.status} />
           </h3>
           <div className="grid grid-cols-2 gap-3">
             <Metric label="Current area" value={fmtArea(latest?.area_cm2)} />
             <Metric label="Baseline" value={fmtArea(entries[0]?.area)} />
             <Metric
               label="Area reduction"
-              value={`${analytics.percentAreaReduction >= 0 ? '' : '+'}${analytics.percentAreaReduction.toFixed(0)}%`}
+              value={`${analytics.percentAreaReduction >= 0 ? '' : '+'}${Math.abs(analytics.percentAreaReduction).toFixed(0)}%`}
               tone={analytics.percentAreaReduction > 0 ? 'text-green-600' : analytics.percentAreaReduction < 0 ? 'text-red-600' : undefined}
             />
             <Metric
-              label="Velocity"
+              label="Healing velocity"
               value={`${analytics.velocityCm2PerWeek < 0 ? '' : '+'}${analytics.velocityCm2PerWeek.toFixed(2)} cm²/wk`}
               tone={analytics.velocityCm2PerWeek < 0 ? 'text-green-600' : analytics.velocityCm2PerWeek > 0 ? 'text-red-600' : undefined}
             />
@@ -455,56 +578,27 @@ const WoundDetailView: React.FC<{ patient: any; wound: Wound; onBack: () => void
           {latest && (latest.granulation_pct != null || latest.slough_pct != null) && (
             <TissueBar latest={latest} />
           )}
-        </div>
-
-        {/* Right: latest description */}
-        <div className="bg-white rounded-xl border p-4">
-          <h3 className="text-sm font-semibold text-gray-700 mb-3">Latest clinical description</h3>
-          {latest?.clinical_description ? (
-            <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">{latest.clinical_description}</p>
-          ) : (
-            <p className="text-sm text-gray-400">No description recorded on the latest assessment.</p>
+          {report && (
+            <Suspense fallback={<div className="h-48 bg-gray-50 rounded animate-pulse" />}>
+              <WoundProgressChart measurements={entries} report={report} />
+            </Suspense>
           )}
-          {latest?.assessed_at && (
-            <p className="text-xs text-gray-400 mt-3">Assessed {new Date(latest.assessed_at).toLocaleString()}</p>
-          )}
-        </div>
-      </div>
-
-      {/* Trend chart */}
-      {report && (
-        <Suspense fallback={<div className="h-72 bg-white rounded-xl border animate-pulse" />}>
-          <WoundProgressChart measurements={entries} report={report} />
-        </Suspense>
-      )}
-
-      {/* Timeline */}
-      <div className="bg-white rounded-xl border p-4">
-        <h3 className="text-sm font-semibold text-gray-700 mb-3">Assessment history</h3>
-        {loading ? (
-          <div className="h-20 bg-gray-50 rounded animate-pulse" />
-        ) : !assessments.length ? (
-          <p className="text-sm text-gray-400">No assessments yet.</p>
-        ) : (
-          <ul className="divide-y">
-            {assessments.map(a => (
-              <li key={String(a.id)} className="py-2.5 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-sm font-medium text-gray-800 tabular-nums">{fmtArea(a.area_cm2)}</div>
-                  <div className="text-xs text-gray-400">
-                    {a.assessed_at ? new Date(a.assessed_at).toLocaleString() : '—'}
-                    {a.scale_reliable === false && ' • uncalibrated'}
-                  </div>
+          {alerts.length > 0 ? (
+            <div className="bg-amber-50 border border-amber-200 rounded-lg p-2 space-y-1">
+              {alerts.map((al, i) => (
+                <div key={i} className="flex items-start gap-2 text-xs text-amber-800">
+                  <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" /> <span>{al}</span>
                 </div>
-                {a.length_cm != null && a.width_cm != null && (
-                  <div className="text-xs text-gray-500 tabular-nums shrink-0">
-                    {Number(a.length_cm).toFixed(1)} × {Number(a.width_cm).toFixed(1)} cm
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
+              ))}
+            </div>
+          ) : analytics.assessmentCount >= 2 && <p className="text-xs text-gray-400">No alerts.</p>}
+          {latest?.clinical_description && (
+            <div className="border-t pt-2">
+              <div className="text-xs text-gray-500 mb-0.5">Latest clinical description</div>
+              <p className="text-sm text-gray-700 whitespace-pre-wrap">{latest.clinical_description}</p>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Photographs, kept and reviewable.
@@ -529,6 +623,11 @@ const WoundDetailView: React.FC<{ patient: any; wound: Wound; onBack: () => void
         </Suspense>
       </div>
 
+      {viewing && (
+        <Suspense fallback={null}>
+          <AssessmentTraceView assessment={viewing} onClose={() => setViewing(null)} />
+        </Suspense>
+      )}
       {capturing && (
         <CaptureAssessmentModal
           wound={wound}
@@ -539,6 +638,13 @@ const WoundDetailView: React.FC<{ patient: any; wound: Wound; onBack: () => void
     </div>
   );
 };
+
+function tissueLine(a: WoundAssessment): string {
+  const parts = [
+    ['Gran', a.granulation_pct], ['Slough', a.slough_pct], ['Nec', a.necrotic_pct], ['Epi', a.epithelial_pct],
+  ].filter(([, v]) => v != null && Number(v) > 0).map(([k, v]) => `${k} ${Math.round(Number(v))}%`);
+  return parts.join(' · ') || 'Tissue not recorded';
+}
 
 const Metric: React.FC<{ label: string; value: string; tone?: string }> = ({ label, value, tone }) => (
   <div>
@@ -668,10 +774,22 @@ const NewWoundModal: React.FC<{ patient: any; onClose: () => void; onCreated: (w
   );
 };
 
-// ── Capture assessment (reuses aiWoundMeasurement) ──────────────────────────
+// ── Capture assessment ─────────────────────────────────────────────────────
+type CaptureMode = 'trace' | 'auto' | 'guided' | 'manual';
+const CAPTURE_MODES: { key: CaptureMode; label: string }[] = [
+  { key: 'trace', label: 'Trace the margin' },
+  { key: 'auto', label: 'Auto measure' },
+  { key: 'guided', label: 'Guided capture' },
+  { key: 'manual', label: 'Manual entry' },
+];
 
 const CaptureAssessmentModal: React.FC<{ wound: Wound; onClose: () => void; onSaved: () => void }> = ({ wound, onClose, onSaved }) => {
-  const [mode, setMode] = useState<'photo' | 'manual'>('photo');
+  // Trace the margin is the default and the most accurate.
+  const [mode, setMode] = useState<CaptureMode>('trace');
+  /** From "Trace the margin" / "Guided capture": the trace, its photographs and their scale. */
+  const [marginTrace, setMarginTrace] = useState<SavedTrace | null>(null);
+  const [tracePhotos, setTracePhotos] = useState<WoundPhotoMeta[]>([]);
+  const traceRefs = useRef<{ original: string | null; overlay: string | null }>({ original: null, overlay: null });
   const [analyzing, setAnalyzing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -919,13 +1037,14 @@ const CaptureAssessmentModal: React.FC<{ wound: Wound; onClose: () => void; onSa
         // any device can follow — "local:<ref>" could only ever be resolved by
         // the phone that took the photograph, which is why clinicians could not
         // see their own wound images from a second device.
-        image_url: imageRef ? `/wound-images?ref=${imageRef}` : undefined,
+        image_url: (marginTrace ? traceRefs.current.original : imageRef)
+          ? `/wound-images?ref=${marginTrace ? traceRefs.current.original : imageRef}` : undefined,
         // The traced-margin overlay was rendered and stored but nothing ever
         // pointed at it, so the evidence for a measurement could not be
         // reopened from the record. Migration 019 repaired the rows already
         // written; this stops new ones losing it.
-        overlay_url: overlayRefRef.current
-          ? `/wound-images?ref=${overlayRefRef.current}` : undefined,
+        overlay_url: (marginTrace ? traceRefs.current.overlay : overlayRefRef.current)
+          ? `/wound-images?ref=${marginTrace ? traceRefs.current.overlay : overlayRefRef.current}` : undefined,
         length_cm: numOrNull(m.length_cm),
         width_cm: numOrNull(m.width_cm),
         area_cm2: area,
@@ -936,6 +1055,19 @@ const CaptureAssessmentModal: React.FC<{ wound: Wound; onClose: () => void; onSa
         epithelial_pct: numOrNull(m.epithelial_pct),
         tissue_source: enteredTissue ? 'clinician' : 'none',
         clinical_description: m.clinical_description,
+        exudate_amount: m.exudate_amount,
+        exudate_type: m.exudate_type,
+        periwound_skin: m.periwound_skin,
+        signs_of_infection: m.signs_of_infection,
+        pain_score: m.pain_score,
+        healing_stage: m.healing_stage,
+        tissue_types: m.tissue_types,
+        malodour: m.malodour,
+        dressing_type: m.dressing_type,
+        dressing_frequency: m.dressing_frequency,
+        trace_px: marginTrace,
+        pixels_per_cm: marginTrace ? marginTrace.pixelsPerCm : (pxPerCm > 0 ? pxPerCm : null),
+        photos: tracePhotos.length ? tracePhotos : null,
         ai_confidence: Number(m.ai_confidence) || 0,
         calibration_type: calibType,
         scale_reliable: scaleReliable,
@@ -952,7 +1084,7 @@ const CaptureAssessmentModal: React.FC<{ wound: Wound; onClose: () => void; onSa
         correction_reason: correction?.reason,
         image_quality_score: quality?.score,
         image_quality_flags: quality?.flags,
-        model_name: 'on-device-cv',
+        model_name: marginTrace ? 'clinician-trace' : 'on-device-cv',
         model_version: PIPELINE_VERSION,
         preprocessing_version: PIPELINE_VERSION,
         assessed_at: new Date().toISOString(),
@@ -965,7 +1097,7 @@ const CaptureAssessmentModal: React.FC<{ wound: Wound; onClose: () => void; onSa
         // Both the original and the traced overlay: the first so the
         // measurement can be re-run or reviewed, the second as the evidence
         // that the margin was found where the number says it was.
-        const refs = [imageRef, overlayRefRef.current].filter(Boolean) as string[];
+        const refs = (marginTrace ? [traceRefs.current.original, traceRefs.current.overlay] : [imageRef, overlayRefRef.current]).filter(Boolean) as string[];
         if (refs.length) {
           await attachToAssessment(refs, Number((saved as any).id), wound.id != null ? Number(wound.id) : undefined)
             .catch(e => console.warn('[wound] could not link photographs to assessment:', e));
@@ -1019,19 +1151,67 @@ const CaptureAssessmentModal: React.FC<{ wound: Wound; onClose: () => void; onSa
     }
   };
 
+  const applyMarginTrace = (a: TraceApplied) => {
+    const { result, trace } = a.out;
+    traceRefs.current = { original: a.originalRef, overlay: a.overlayRef };
+    setMarginTrace(trace);
+    setTracePhotos(a.photos);
+    setPxPerCm(trace.pixelsPerCm);
+    setScaleReliable(true);
+    setCalibrated(true);
+    setCalibType(a.calibrationType);
+    if (a.overlayUrl) setOverlayUrl(a.overlayUrl);
+    const traced = trace.patches.length > 0 || (trace.remainder && trace.remainder !== 'unassigned');
+    setM(prev => ({
+      ...prev,
+      length_cm: result.margin.lengthCm,
+      width_cm: result.margin.widthCm,
+      area_cm2: result.margin.areaCm2,
+      perimeter_cm: result.margin.perimeterCm,
+      contour_cm: result.contourCm,
+      ...(traced ? {
+        granulation_pct: result.tissues.granulation.finalPct,
+        slough_pct: result.tissues.slough.finalPct,
+        necrotic_pct: result.tissues.necrotic.finalPct,
+        epithelial_pct: result.tissues.epithelial.finalPct,
+      } : {}),
+    }));
+    setError('');
+  };
+  const tissueOver100 = tissueTotalExceeds100([m.granulation_pct, m.slough_pct, m.necrotic_pct, m.epithelial_pct]);
+
   const setField = (k: keyof WoundAssessment, v: string) => setM(prev => ({ ...prev, [k]: v === '' ? undefined : Number(v) }));
 
   return (
     <Modal title="New assessment" onClose={onClose} wide>
-      <div className="flex gap-2 mb-4">
-        {(['photo', 'manual'] as const).map(t => (
-          <button key={t} onClick={() => setMode(t)} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${mode === t ? 'bg-teal-600 text-white' : 'bg-gray-100 text-gray-600'}`}>
-            {t === 'photo' ? 'AI photo measurement' : 'Manual entry'}
+      <div className="flex flex-wrap gap-2 mb-4" role="tablist">
+        {CAPTURE_MODES.map(t => (
+          <button key={t.key} role="tab" aria-selected={mode === t.key} onClick={() => setMode(t.key)}
+            className={`px-3 py-1.5 rounded-lg text-sm font-medium ${mode === t.key ? 'bg-teal-600 text-white' : 'bg-gray-100 text-gray-600'}`}>
+            {t.label}
           </button>
         ))}
       </div>
 
-      {mode === 'photo' && (
+      {(mode === 'trace' || mode === 'guided') && (
+        <Suspense fallback={<Loader2 className="w-5 h-5 animate-spin text-teal-600 mb-3" />}>
+          <TraceCapture key={mode} guided={mode === 'guided'} saved={marginTrace}
+            woundId={wound.id != null ? Number(wound.id) : null}
+            patientId={wound.patient_id != null ? Number(wound.patient_id) : null}
+            onApplied={applyMarginTrace} />
+          {overlayUrl && marginTrace && (
+            <figure className="mb-4">
+              <img src={overlayUrl} alt="The photograph with the scale line, wound margin and tissue patches drawn on it" className="w-full rounded-lg border border-gray-200" />
+              <figcaption className="text-[11px] text-gray-500 mt-1">
+                Scale {marginTrace.pixelsPerCm.toFixed(1)} px/cm ({marginTrace.calibration.method === 'two_point' ? `two-point line, ${marginTrace.calibration.cm} cm` : 'detected marker'}).
+                This annotated photograph is kept with the assessment.
+              </figcaption>
+            </figure>
+          )}
+        </Suspense>
+      )}
+
+      {mode === 'auto' && (
         <div className="mb-4">
           {/* Two separate inputs. A single input with capture="environment"
               forces the camera on mobile, so there was no way to pick an
@@ -1214,13 +1394,13 @@ const CaptureAssessmentModal: React.FC<{ wound: Wound; onClose: () => void; onSa
         <NumField label="Necrotic %" value={m.necrotic_pct} onChange={v => setField('necrotic_pct', v)} />
         <NumField label="Epithelial %" value={m.epithelial_pct} onChange={v => setField('epithelial_pct', v)} />
       </div>
+      {tissueOver100 && (
+        <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded p-2 -mt-2 mb-3" role="alert">
+          The tissue percentages add up to more than 100%. Please check them.
+        </p>
+      )}
 
-      <Field label="Clinical description (optional)">
-        <textarea
-          value={m.clinical_description || ''} onChange={e => setM(prev => ({ ...prev, clinical_description: e.target.value }))}
-          rows={2} className="w-full border rounded-lg px-3 py-2 text-sm" placeholder="Wound bed, edges, exudate, periwound skin…"
-        />
-      </Field>
+      <BedsideAssessmentFields value={m} onChange={patch => setM(prev => ({ ...prev, ...patch }))} />
 
       {error && <p className="text-sm text-red-600 mt-2">{error}</p>}
       <div className="flex gap-2 pt-3">

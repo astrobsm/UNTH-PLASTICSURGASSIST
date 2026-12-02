@@ -117,6 +117,17 @@ export interface WoundAssessment {
   residual_raw_pct?: number | null;
   /** True when the pipeline found nothing measurable. Dimensions are meaningless. */
   no_wound_detected?: boolean;
+  // ── Wound Monitor upgrade (all optional; old assessments lack them) ──
+  /** Qualitative tissue chips seen at the bedside. */
+  tissue_types?: ('epithelial' | 'granulation' | 'slough' | 'necrotic' | 'eschar')[] | null;
+  malodour?: boolean | null;
+  dressing_type?: string | null;
+  dressing_frequency?: string | null;
+  /** The trace in image pixels: scale line, wound margin, labelled patches. */
+  trace_px?: import('./woundPatchTrace').SavedTrace | null;
+  pixels_per_cm?: number | null;
+  photos?: WoundPhotoMeta[] | null;
+  source_record_id?: string | null;
   created_at?: string;
   updated_at?: string;
   synced?: boolean;
@@ -389,6 +400,34 @@ export async function addAssessment(assessment: WoundAssessment): Promise<WoundA
     { method: 'POST', body: JSON.stringify(assessment) },
   );
   return ((res as { assessment?: WoundAssessment })?.assessment ?? res) as WoundAssessment;
+}
+
+/** One stored photograph of an assessment and how it was calibrated. */
+export interface WoundPhotoMeta {
+  ref?: string | null;
+  url?: string | null;
+  takenAt: string;
+  widthPx: number;
+  heightPx: number;
+  /** px/cm of the STORED (downscaled) image. */
+  pixelsPerCm: number | null;
+  calibrationMethod: 'two_point' | 'green_marker' | 'grid' | 'ruler' | 'manual' | 'none';
+  scaleReliable: boolean;
+  hasContourOverlay: boolean;
+  contourPointCount: number;
+}
+
+/** Admin: what importing the old Wound Care records would do / did. */
+export interface LegacyImportSummary {
+  dryRun: boolean; records: number; already_imported: number;
+  wounds_to_create: number; assessments_to_create: number;
+  wounds_created?: number; assessments_created?: number; note?: string;
+}
+export function previewLegacyImport(): Promise<LegacyImportSummary> {
+  return apiClient.request<LegacyImportSummary>('/wounds?action=import-legacy', { freshRead: true } as any);
+}
+export function runLegacyImport(): Promise<LegacyImportSummary> {
+  return apiClient.request<LegacyImportSummary>('/wounds?action=import-legacy', { method: 'POST', body: '{}', timeout: 60000 } as any);
 }
 
 /** Label for a healing status, for badges. */

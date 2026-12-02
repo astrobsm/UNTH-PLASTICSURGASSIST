@@ -13,6 +13,8 @@
 //   POST /api/wounds                          → create a wound
 //   POST /api/wounds?action=assess            → add an assessment
 //   PATCH/DELETE /api/wounds?id=              → update / archive a wound
+//   GET  /api/wounds?action=import-legacy      → preview importing old Wound Care records (admins)
+//   POST /api/wounds?action=import-legacy      → import them (idempotent; originals untouched)
 //
 // Student tokens are rejected centrally in api/_lib/auth.js.
 import { query, getPool } from './_lib/db.js';
@@ -23,6 +25,8 @@ const CLINICAL_WRITE_ROLES = [
   'registrar', 'junior_registrar', 'house_officer',
   'intern', 'junior_resident', 'senior_resident',
 ];
+
+const IMPORT_ROLES = ['admin', 'super_admin'];
 
 // Below this fraction of area change between visits, a wound is "not moving".
 const STAGNATION_THRESHOLD = 0.03;
@@ -114,6 +118,24 @@ async function ensureWoundTables() {
       ADD COLUMN IF NOT EXISTS residual_raw_pct      DECIMAL(5,2),
       ADD COLUMN IF NOT EXISTS no_wound_detected     BOOLEAN DEFAULT FALSE;
   `);
+  // Wound Monitor upgrade (approved 2026-12-02): additive, nullable columns
+  // only — old assessments read exactly as before.
+  await query(`
+    ALTER TABLE wound_assessments
+      ADD COLUMN IF NOT EXISTS tissue_types        JSONB,
+      ADD COLUMN IF NOT EXISTS malodour            BOOLEAN,
+      ADD COLUMN IF NOT EXISTS dressing_type       TEXT,
+      ADD COLUMN IF NOT EXISTS dressing_frequency  VARCHAR(80),
+      ADD COLUMN IF NOT EXISTS trace_px            JSONB,
+      ADD COLUMN IF NOT EXISTS pixels_per_cm       DECIMAL(10,4),
+      ADD COLUMN IF NOT EXISTS photos              JSONB,
+      ADD COLUMN IF NOT EXISTS source_record_id    VARCHAR(120);
+  `);
+  await query(`ALTER TABLE wounds ADD COLUMN IF NOT EXISTS source_wound_id VARCHAR(120)`);
+  for (const sql of [
+    `CREATE UNIQUE INDEX IF NOT EXISTS uq_wounds_source ON wounds(source_wound_id) WHERE source_wound_id IS NOT NULL`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS uq_wound_assessments_source ON wound_assessments(source_record_id) WHERE source_record_id IS NOT NULL`,
+  ]) { try { await query(sql); } catch (e) { console.warn('wound index skipped:', e.message); } }
   schemaReady = true;
 }
 
@@ -140,6 +162,10 @@ export default async function handler(req, res) {
     switch (req.method) {
       case 'GET':
         if (action === 'monitor') return await getMonitor(res);
+        if (action === 'import-legacy') {
+          if (!IMPORT_ROLES.includes(auth.user.role)) return res.status(403).json({ error: 'Only administrators can import old wound records' });
+          return res.status(200).json(await importLegacy({ dryRun: true, user: auth.user }));
+        }
         if (action === 'timeline') return await getTimeline(url.searchParams, res);
         return await listWounds(url.searchParams, res);
 
@@ -148,6 +174,10 @@ export default async function handler(req, res) {
           return res.status(403).json({ error: 'Insufficient permissions' });
         }
         if (action === 'assess') return await addAssessment(req.body, auth.user, res);
+        if (action === 'import-legacy') {
+          if (!IMPORT_ROLES.includes(auth.user.role)) return res.status(403).json({ error: 'Only administrators can import old wound records' });
+          return res.status(200).json(await importLegacy({ dryRun: false, user: auth.user }));
+        }
         return await createWound(req.body, auth.user, res);
 
       case 'PUT':
@@ -205,7 +235,9 @@ async function getTimeline(searchParams, res) {
   if (Number.isNaN(wid)) return res.status(400).json({ error: 'Invalid woundId' });
 
   const result = await query(
-    `SELECT * FROM wound_assessments WHERE wound_id = $1 ORDER BY assessed_at DESC LIMIT 500`,
+    `SELECT a.*, u.full_name AS assessed_by_name
+       FROM wound_assessments a LEFT JOIN users u ON u.id::text = a.assessed_by::text
+      WHERE a.wound_id = $1 ORDER BY a.assessed_at DESC LIMIT 500`,
     [wid]
   );
   return res.status(200).json({ assessments: result.rows });
@@ -218,21 +250,23 @@ async function getMonitor(res) {
     `SELECT w.*, p.first_name, p.last_name, p.hospital_number AS patient_hospital_number
      FROM wounds w
      LEFT JOIN patients p ON p.id = w.patient_id
-     WHERE w.status = 'active'
+     WHERE (w.status = 'active' OR (w.status = 'healed' AND w.updated_at > NOW() - INTERVAL '90 days'))
        -- Keloids and scars belong in the scar monitor, not here: healing
        -- status is not a question a keloid answers.
        AND NOT EXISTS (SELECT 1 FROM scar_cases s WHERE s.wound_id = w.id)
      ORDER BY
-       CASE w.healing_status
-         WHEN 'worsening' THEN 0
-         WHEN 'stagnant' THEN 1
-         WHEN 'improving' THEN 2
+       CASE
+         WHEN w.status = 'healed' OR w.healing_status = 'healed' THEN 4
+         WHEN w.healing_status = 'worsening' THEN 0
+         WHEN w.healing_status = 'stagnant' THEN 1
+         WHEN w.healing_status = 'improving' THEN 2
          ELSE 3
        END,
        w.updated_at DESC
      LIMIT 500`
   );
-  const wounds = result.rows;
+  const all = result.rows;
+  const wounds = all.filter(w => w.status === 'active');
 
   const oneWeekAgo = new Date(Date.now() - MS_PER_WEEK).toISOString();
   const healedThisWeek = (await query(
@@ -253,7 +287,8 @@ async function getMonitor(res) {
     avgVelocityCm2PerWeek: velocities.length
       ? velocities.reduce((s, v) => s + v, 0) / velocities.length
       : null,
-    wounds,
+    // Active wounds first by concern, then those healed in the last 90 days.
+    wounds: all,
   });
 }
 
@@ -353,15 +388,163 @@ async function addAssessment(body, user, res) {
       ]
     );
 
+    // Wound Monitor fields (bedside chips, dressing, the saved trace and photo
+    // calibration). Kept as a second statement so the long INSERT above —
+    // shared with the scar and graft modules — is untouched.
+    const extra = monitorExtras(body);
+    let row = inserted.rows[0];
+    if (extra) {
+      row = (await client.query(
+        `UPDATE wound_assessments SET tissue_types = $2, malodour = $3, dressing_type = $4,
+                dressing_frequency = $5, trace_px = $6, pixels_per_cm = $7, photos = $8
+          WHERE id = $1 RETURNING *`,
+        [row.id, ...extra]
+      )).rows[0];
+    }
+
     await recomputeWound(client, woundId);
     await client.query('COMMIT');
-    return res.status(201).json({ assessment: inserted.rows[0] });
+    return res.status(201).json({ assessment: row });
   } catch (txErr) {
     await client.query('ROLLBACK').catch(() => {});
     throw txErr;
   } finally {
     client.release();
   }
+}
+
+/** The upgrade's extra assessment fields, or null when none were sent. */
+export function monitorExtras(body) {
+  const b = body || {};
+  const has = ['tissue_types', 'malodour', 'dressing_type', 'dressing_frequency', 'trace_px', 'pixels_per_cm', 'photos']
+    .some(k => b[k] !== undefined && b[k] !== null);
+  if (!has) return null;
+  const arr = (v) => (Array.isArray(v) ? v : null);
+  return [
+    arr(b.tissue_types) ? JSON.stringify(b.tissue_types.map(String).slice(0, 10)) : null,
+    typeof b.malodour === 'boolean' ? b.malodour : null,
+    b.dressing_type ? String(b.dressing_type).slice(0, 500) : null,
+    b.dressing_frequency ? String(b.dressing_frequency).slice(0, 80) : null,
+    b.trace_px && typeof b.trace_px === 'object' ? JSON.stringify(b.trace_px) : null,
+    num(b.pixels_per_cm),
+    arr(b.photos) ? JSON.stringify(b.photos.slice(0, 10)) : null,
+  ];
+}
+
+// ── Import old Wound Care records (admin) ───────────────────────────────
+// The older Wound Care page saved standalone snapshots in wound_care_records.
+// Records with the same patient, site and wound type become one monitored
+// wound with a timeline. source_wound_id / source_record_id make a second run
+// a no-op, and the originals are never modified. Sizes were free text, so
+// length and width are taken only when written as "L x W"; no area is
+// invented — those assessments sit on the timeline without counting towards
+// the healing analytics.
+export function legacyGroupKey(r) {
+  const norm = (v) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  return `wcr:${r.patient_id}:${norm(r.wound_location) || 'unspecified'}:${norm(r.wound_type) || 'unspecified'}`.slice(0, 120);
+}
+export function parseLegacySize(text) {
+  const s = String(text || '').toLowerCase().replace(',', '.');
+  const m = s.match(/(\d+(?:\.\d+)?)\s*(mm|cm)?\s*[x×*by]+\s*(\d+(?:\.\d+)?)\s*(mm|cm)?/);
+  if (!m) return { length_cm: null, width_cm: null };
+  const unit = m[2] || m[4] || 'cm';
+  const k = unit === 'mm' ? 0.1 : 1;
+  const a = parseFloat(m[1]) * k, b = parseFloat(m[3]) * k;
+  return { length_cm: Math.round(Math.max(a, b) * 100) / 100, width_cm: Math.round(Math.min(a, b) * 100) / 100 };
+}
+
+async function importLegacy({ dryRun, user }) {
+  let rows;
+  try {
+    rows = (await query(
+      `SELECT r.* FROM wound_care_records r
+        WHERE r.patient_id IS NOT NULL
+          AND EXISTS (SELECT 1 FROM patients p WHERE p.id = r.patient_id)
+        ORDER BY r.patient_id, COALESCE(r.recorded_at, r.created_at)`
+    )).rows;
+  } catch (e) {
+    return { records: 0, wounds_to_create: 0, assessments_to_create: 0, already_imported: 0, note: 'No old Wound Care records table found.' };
+  }
+  const done = new Set((await query(
+    `SELECT source_record_id FROM wound_assessments WHERE source_record_id LIKE 'wcr:%'`
+  )).rows.map(r => r.source_record_id));
+  const groups = new Map();
+  for (const r of rows) {
+    const key = legacyGroupKey(r);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(r);
+  }
+  const existingWounds = new Map((await query(
+    `SELECT id, source_wound_id FROM wounds WHERE source_wound_id LIKE 'wcr:%'`
+  )).rows.map(w => [w.source_wound_id, w.id]));
+
+  const pending = [...groups.entries()]
+    .map(([key, list]) => [key, list.filter(r => !done.has(`wcr:${r.id}`))])
+    .filter(([, list]) => list.length);
+  const summary = {
+    records: rows.length,
+    already_imported: rows.length - pending.reduce((n, [, l]) => n + l.length, 0),
+    wounds_to_create: pending.filter(([key]) => !existingWounds.has(key)).length,
+    assessments_to_create: pending.reduce((n, [, l]) => n + l.length, 0),
+  };
+  if (dryRun) return { dryRun: true, ...summary };
+
+  let woundsCreated = 0, assessmentsCreated = 0;
+  for (const [key, list] of pending) {
+    const client = await getPool().connect();
+    try {
+      await client.query('BEGIN');
+      let woundId = existingWounds.get(key);
+      if (!woundId) {
+        const first = list[0];
+        const w = await client.query(
+          `INSERT INTO wounds (patient_id, label, wound_type, anatomical_location, stage, date_first_seen,
+                               status, created_by, source_wound_id)
+           SELECT $1, $2, $3, $4, $5, $6::date, 'active', $7, $8
+           WHERE NOT EXISTS (SELECT 1 FROM wounds WHERE source_wound_id = $8)
+           RETURNING id`,
+          [first.patient_id,
+            [first.wound_location, first.wound_type].filter(Boolean).join(' — ').slice(0, 160) || 'Imported wound',
+            first.wound_type || null, first.wound_location || null, first.wound_stage || null,
+            first.recorded_at || first.created_at || null, user.id || null, key]
+        );
+        woundId = w.rows[0]?.id ?? (await client.query(`SELECT id FROM wounds WHERE source_wound_id = $1`, [key])).rows[0]?.id;
+        if (w.rows[0]) woundsCreated++;
+        existingWounds.set(key, woundId);
+      }
+      for (const r of list) {
+        const size = parseLegacySize(r.wound_size);
+        const images = Array.isArray(r.images) ? r.images : [];
+        const ref = images.map(i => (typeof i === 'string' ? i : i?.ref)).find(Boolean);
+        const notes = [
+          r.wound_size && `Size recorded as: ${r.wound_size}`,
+          r.treatment_provided && `Treatment: ${r.treatment_provided}`,
+          r.observations && `Observations: ${r.observations}`,
+          r.next_dressing_date && `Next dressing: ${String(r.next_dressing_date).slice(0, 10)}`,
+          'Imported from the old Wound Care record.',
+        ].filter(Boolean).join('\n');
+        const ins = await client.query(
+          `INSERT INTO wound_assessments (wound_id, patient_id, assessed_by, assessed_at, length_cm, width_cm,
+                                          healing_stage, dressing_type, image_url, notes, calibration_type,
+                                          tissue_source, source_record_id)
+           VALUES ($1,$2,$3,COALESCE($4, NOW()),$5,$6,$7,$8,$9,$10,'none','none',$11)
+           ON CONFLICT DO NOTHING RETURNING id`,
+          [woundId, r.patient_id, r.recorded_by || null, r.recorded_at || r.created_at || null,
+            size.length_cm, size.width_cm, r.wound_stage || null, r.dressing_used || null,
+            ref ? `/wound-images?ref=${encodeURIComponent(ref)}` : null, notes, `wcr:${r.id}`]
+        );
+        if (ins.rows[0]) assessmentsCreated++;
+      }
+      await recomputeWound(client, woundId);
+      await client.query('COMMIT');
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => {});
+      console.error('legacy wound import failed for', key, e.message);
+    } finally {
+      client.release();
+    }
+  }
+  return { dryRun: false, ...summary, wounds_created: woundsCreated, assessments_created: assessmentsCreated };
 }
 
 async function updateWound(searchParams, body, res) {
@@ -436,9 +619,17 @@ async function recomputeWound(client, woundId) {
     velocity = den === 0 ? 0 : numr / den;
 
     const pctReduction = baseline > 0 ? ((baseline - latest) / baseline) * 100 : 0;
+    // Same rule as the screen (woundMonitorService.computeHealingAnalytics):
+    // stalled when the last two or more visits each moved < 3 %.
+    let streak = 0;
+    for (let i = series.length - 1; i > 0; i--) {
+      const prev = series[i - 1].area;
+      const change = prev > 0 ? Math.abs(series[i].area - prev) / prev : (series[i].area === prev ? 0 : 1);
+      if (change < STAGNATION_THRESHOLD) streak++; else break;
+    }
     if (latest === 0) status = 'healed';
     else if (velocity > baseline * 0.01) status = 'worsening';
-    else if (Math.abs(pctReduction) < STAGNATION_THRESHOLD * 100) status = 'stagnant';
+    else if (streak >= 2 || Math.abs(pctReduction) < STAGNATION_THRESHOLD * 100) status = 'stagnant';
     else if (velocity < 0) status = 'improving';
     else status = 'stagnant';
   } else if (count === 1 && latest === 0) {
