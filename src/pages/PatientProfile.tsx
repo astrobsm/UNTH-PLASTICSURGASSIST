@@ -18,6 +18,7 @@ import { ocrService } from '../services/ocrService';
 import { DocumentScannerModal } from '../components/DocumentScannerModal';
 import FluidBalanceChart from '../components/FluidBalanceChart';
 import { ClinicalPhotosTab } from '../components/ClinicalPhotosTab';
+import { completeDischarge } from '../services/dischargeCompletionService';
 const ClinicalScribePanel = lazy(() => import('../components/scribe/ClinicalScribePanel'));
 const PatientWoundMonitor = lazy(() => import('../pages/WoundProgressMonitorPage').then(m => ({ default: m.PatientWoundMonitor })));
 import BloodTransfusionTab from '../components/BloodTransfusionTab';
@@ -467,8 +468,21 @@ export const PatientProfile: React.FC = () => {
         return (
           <DischargePlanning
             patientId={id!}
-            onDischargeComplete={(_dischargeId) => {
-              alert('Discharge plan completed successfully!');
+            onComplete={async (plan) => {
+              try {
+                const out = await completeDischarge({ patientId: id!, patient, plan, preparedBy: user?.name || 'Unknown' });
+                if (!out.admissionClosed) {
+                  toast.success('Discharge recorded. No active admission was found to close.');
+                } else if (out.queued) {
+                  toast.success('Discharge saved on this device — it will reach the record when the connection returns.');
+                } else {
+                  toast.success('Patient discharged: admission closed and discharge summary sent for consultant approval.');
+                }
+                await loadAdmissionStatus();
+              } catch (e: any) {
+                toast.error(`The discharge was not saved: ${e?.message || 'server error'}`);
+                throw e;
+              }
             }}
           />
         );

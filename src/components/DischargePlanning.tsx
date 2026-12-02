@@ -5,12 +5,16 @@ import { userManagementService, ApprovedUser } from '../services/userManagementS
 interface DischargePlanningProps {
   patientId: string;
   onDischargeComplete?: (dischargeId: string) => void;
+  /** Record the discharge and close the admission (see dischargeCompletionService). */
+  onComplete?: (plan: Partial<DischargeDetails>) => Promise<void>;
 }
 
 export const DischargePlanning: React.FC<DischargePlanningProps> = ({
   patientId,
-  onDischargeComplete
+  onDischargeComplete,
+  onComplete,
 }) => {
+  const [completing, setCompleting] = useState(false);
   const [dischargeData, setDischargeData] = useState<Partial<DischargeDetails>>({
     patient_id: patientId,
     discharge_type: 'home',
@@ -361,13 +365,21 @@ export const DischargePlanning: React.FC<DischargePlanningProps> = ({
                 </button>
               ) : (
                 <button
-                  onClick={() => {
-                    // Handle discharge completion
-                    onDischargeComplete?.(dischargeData.id || 'new-discharge');
+                  disabled={completing}
+                  onClick={async () => {
+                    if (!onComplete) { onDischargeComplete?.(dischargeData.id || 'new-discharge'); return; }
+                    if (!window.confirm('Discharge this patient now? This records the discharge and closes the current admission on every device.')) return;
+                    setCompleting(true);
+                    try {
+                      await onComplete(dischargeData);
+                      onDischargeComplete?.(dischargeData.id || 'discharged');
+                    } finally {
+                      setCompleting(false);
+                    }
                   }}
-                  className="px-6 py-2 bg-green-600 text-white rounded-md hover:bg-green-700"
+                  className="px-6 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 disabled:opacity-60"
                 >
-                  Complete Discharge
+                  {completing ? 'Discharging…' : 'Complete Discharge'}
                 </button>
               )}
             </div>
