@@ -225,23 +225,267 @@ export const WOUND_ETIOLOGIES: TaxonomyGroup[] = [
 
 // ---------------------------------------------------------------------------
 
-/** Wound types, kept beside the taxonomy so all three lists live together. */
+// ---------------------------------------------------------------------------
+// Wound classification: acute or chronic first, then the type
+// ---------------------------------------------------------------------------
+
 /**
- * Wound types for the wound monitor.
+ * Every wound is first classed as acute or chronic, and the list of types
+ * offered follows from that choice — an acute wound is a laceration, a crush
+ * injury, a burn, a fresh surgical wound; a chronic wound is a diabetic foot,
+ * a venous ulcer, a pressure sore, a sickle cell or neoplastic ulcer.
+ *
+ * Each type sits in exactly one of the two lists, so whether a stored wound is
+ * acute or chronic can always be read back from its type (chronicityOf) and
+ * no extra database column is needed. A wound that began acute and has failed
+ * to heal is re-classed with one of the chronic "non-healing" types rather
+ * than keeping an acute label.
  *
  * Keloid and hypertrophic scar are deliberately absent. They are followed in
  * the scar & keloid monitor, which measures growth, activity, treatment
  * response and recurrence — not area reduction, healing velocity and a
- * projected closure date, none of which a keloid has. Offering "Keloid" here
- * invites a clinician to register one as a wound and then be shown a healing
- * map it will never complete.
+ * projected closure date, none of which a keloid has.
  */
-export const WOUND_TYPES = [
-  'Burn', 'Pressure injury', 'Venous ulcer', 'Arterial ulcer',
-  'Diabetic foot ulcer', 'Sickle cell ulcer', 'Surgical wound',
-  'Traumatic wound', 'Skin graft donor site', 'Skin graft recipient site',
-  'Flap', 'Necrotising fasciitis', "Fournier's gangrene", 'Malignant wound',
+export type WoundChronicity = 'acute' | 'chronic';
+
+export const CHRONICITY_LABEL: Record<WoundChronicity, string> = {
+  acute: 'Acute',
+  chronic: 'Chronic',
+};
+
+export const CHRONICITY_HINT: Record<WoundChronicity, string> = {
+  acute: 'Recent wound expected to heal in an orderly, timely way (trauma, burns, bites, surgery, acute infection).',
+  chronic: 'Failed to progress through healing in the expected time (usually 4–12 weeks), or has an underlying cause that keeps it open.',
+};
+
+export const ACUTE_WOUND_TYPES: TaxonomyGroup[] = [
+  {
+    group: 'Trauma — mechanical',
+    options: [
+      'Traumatic wound', 'Laceration', 'Incised (cut) wound', 'Machete / cutlass wound',
+      'Abrasion (graze)', 'Friction / road-rash injury', 'Skin tear', 'Puncture wound',
+      'Stab wound', 'Gunshot wound', 'Blast injury', 'Crush injury', 'Avulsion injury',
+      'Degloving injury', 'Open fracture wound', 'Traumatic amputation', 'Mangled extremity',
+      'Fingertip / nail bed injury', 'Scalp avulsion', 'Facial soft tissue injury',
+      'Contusion with skin necrosis', 'Infected haematoma',
+    ],
+  },
+  {
+    group: 'Bites & stings',
+    options: [
+      'Dog bite', 'Human bite', 'Snake bite with local necrosis', 'Other animal bite',
+      'Insect / scorpion sting with necrosis',
+    ],
+  },
+  {
+    group: 'Burns & cold injury',
+    options: [
+      'Burn', 'Flame burn', 'Scald', 'Contact burn', 'Chemical burn', 'Electrical burn',
+      'Friction burn', 'Radiation burn (acute)', 'Frostbite / cold injury',
+    ],
+  },
+  {
+    group: 'Surgical & iatrogenic',
+    options: [
+      'Surgical wound', 'Surgical wound — closed (primary intention)',
+      'Surgical wound — open (secondary intention)', 'Delayed primary closure wound',
+      'Surgical site infection', 'Wound dehiscence', 'Skin graft donor site',
+      'Skin graft recipient site', 'Flap', 'Flap donor site', 'Fasciotomy wound',
+      'Debridement wound', 'Post-excision defect', 'Amputation stump (recent)',
+      'Laparostomy (open abdomen)', 'Stoma / tracheostomy site wound',
+      'Drain / line site wound', 'Extravasation injury', 'Tourniquet / cuff injury',
+      'Negative-pressure-dressed wound',
+    ],
+  },
+  {
+    group: 'Acute infection & gangrene',
+    options: [
+      'Necrotising fasciitis', "Fournier's gangrene", 'Gas gangrene', 'Drained abscess',
+      'Drained pyomyositis', 'Injection abscess', 'Cellulitis with skin necrosis',
+      'Infected wound / wound sepsis', 'Purpura fulminans skin necrosis', 'Noma (acute stage)',
+    ],
+  },
+  {
+    group: 'Acute skin failure & other',
+    options: [
+      'Stevens–Johnson syndrome / TEN', 'Staphylococcal scalded skin', 'Compartment syndrome wound',
+      'Acute vascular injury wound', 'Acute self-inflicted wound',
+    ],
+  },
 ];
+
+export const CHRONIC_WOUND_TYPES: TaxonomyGroup[] = [
+  {
+    group: 'Diabetic & neuropathic',
+    options: [
+      'Diabetic foot ulcer', 'Diabetic foot ulcer — neuropathic', 'Diabetic foot ulcer — neuro-ischaemic',
+      'Diabetic foot ulcer — ischaemic', 'Diabetic foot infection / wet gangrene', 'Charcot foot ulcer',
+      'Neuropathic ulcer (non-diabetic)', "Leprosy (Hansen's) neuropathic ulcer",
+      'Spinal cord injury related ulcer', 'Spina bifida related ulcer',
+    ],
+  },
+  {
+    group: 'Pressure',
+    options: [
+      'Pressure sore', 'Device-related pressure injury', 'Plaster / cast pressure sore',
+      'Mucosal pressure injury',
+    ],
+  },
+  {
+    group: 'Venous & lymphatic',
+    options: [
+      'Venous leg ulcer', 'Post-traumatic venous ulcer', 'Post-thrombotic (post-DVT) ulcer',
+      'Mixed arteriovenous ulcer', 'Lymphoedema-related ulcer', 'Filarial lymphoedema ulcer',
+    ],
+  },
+  {
+    group: 'Arterial & ischaemic',
+    options: [
+      'Arterial / ischaemic ulcer', 'Peripheral arterial disease gangrene',
+      "Buerger's disease ulcer", 'Hypertensive (Martorell) ulcer', 'Digital ischaemic ulcer (Raynaud)',
+      'Atheroembolic ulcer', 'Calciphylaxis',
+    ],
+  },
+  {
+    group: 'Haematological',
+    options: [
+      'Sickle cell ulcer', 'Thalassaemia leg ulcer', 'Hereditary spherocytosis ulcer',
+      'Myeloproliferative disorder ulcer', 'Cryoglobulinaemic ulcer',
+    ],
+  },
+  {
+    group: 'Neoplastic',
+    options: [
+      'Neoplastic (malignant) wound', "Marjolin's ulcer", 'Fungating tumour',
+      'Ulcerated squamous cell carcinoma', 'Basal cell carcinoma (rodent ulcer)',
+      'Ulcerated melanoma', 'Kaposi sarcoma ulcer', 'Ulcerated soft tissue sarcoma',
+      'Cutaneous metastasis', 'Cutaneous lymphoma ulcer',
+    ],
+  },
+  {
+    group: 'Chronic infection',
+    options: [
+      'Buruli ulcer', 'Tropical phagedenic ulcer', 'Tuberculous ulcer (scrofuloderma)',
+      'Chronic osteomyelitis with sinus', 'Mycetoma (Madura foot)', 'Chromoblastomycosis',
+      'Cutaneous leishmaniasis', 'Yaws ulcer', 'Non-tuberculous mycobacterial ulcer',
+      'Chronic fungal ulcer', 'Chronic discharging sinus', 'Pilonidal sinus',
+      'Noma sequela (chronic defect)',
+    ],
+  },
+  {
+    group: 'Inflammatory & autoimmune',
+    options: [
+      'Pyoderma gangrenosum', 'Vasculitic ulcer', 'Rheumatoid ulcer', 'Lupus (SLE) ulcer',
+      'Scleroderma digital ulcer', 'Necrobiosis lipoidica ulcer', 'Hidradenitis suppurativa',
+      'Chronic autoimmune blistering disease',
+    ],
+  },
+  {
+    group: 'Non-healing after trauma, burn or surgery',
+    options: [
+      'Chronic non-healing traumatic wound', 'Chronic unhealed burn wound',
+      'Unstable burn scar ulcer', 'Chronic non-healing surgical wound', 'Chronic dehisced wound',
+      'Exposed implant / hardware wound', 'Chronic amputation stump ulcer',
+      'Enterocutaneous fistula wound', 'Chronic snake-bite ulcer',
+    ],
+  },
+  {
+    group: 'Radiation, drug & other',
+    options: [
+      'Radiation ulcer / radionecrosis', 'Drug-induced ulcer (e.g. hydroxyurea, injection)',
+      'Traditional-medicine application ulcer', 'Factitious (self-inflicted) ulcer',
+      'Mixed / multifactorial ulcer', 'Neglected chronic wound',
+    ],
+  },
+];
+
+export const WOUND_TYPES_BY_CHRONICITY: Record<WoundChronicity, TaxonomyGroup[]> = {
+  acute: ACUTE_WOUND_TYPES,
+  chronic: CHRONIC_WOUND_TYPES,
+};
+
+/** Every wound type, acute then chronic. */
+export const WOUND_TYPES: string[] = [
+  ...ACUTE_WOUND_TYPES.flatMap((g) => g.options),
+  ...CHRONIC_WOUND_TYPES.flatMap((g) => g.options),
+];
+
+/**
+ * A type typed under "Other" carries its class in front, e.g.
+ * "Chronic wound — post-irradiation sinus", so it can still be counted as
+ * acute or chronic without a separate column.
+ */
+const OTHER_PREFIX: Record<WoundChronicity, string> = {
+  acute: 'Acute wound — ',
+  chronic: 'Chronic wound — ',
+};
+
+export function encodeOtherWoundType(chronicity: WoundChronicity, text: string): string {
+  const t = text.replace(/^\s+/, '');
+  return t ? OTHER_PREFIX[chronicity] + t : '';
+}
+
+/** The free text of an "Other" type, without its class prefix. */
+export function otherWoundTypeText(value: string): string {
+  for (const p of Object.values(OTHER_PREFIX)) if (value.startsWith(p)) return value.slice(p.length);
+  return value;
+}
+
+/**
+ * Names used before this classification existed — the wound care page's own
+ * list, the procedure assessment's codes, and the presets the burn, pressure
+ * sore, sickle cell and lymphoedema modules start a wound with.
+ */
+export const LEGACY_WOUND_TYPES: Record<string, string> = {
+  'pressure ulcer': 'Pressure sore',
+  'pressure injury': 'Pressure sore',
+  pressure: 'Pressure sore',
+  'venous ulcer': 'Venous leg ulcer',
+  venous: 'Venous leg ulcer',
+  'arterial ulcer': 'Arterial / ischaemic ulcer',
+  arterial: 'Arterial / ischaemic ulcer',
+  'diabetic ulcer': 'Diabetic foot ulcer',
+  diabetic: 'Diabetic foot ulcer',
+  surgical: 'Surgical wound',
+  traumatic: 'Traumatic wound',
+  'burn wound': 'Burn',
+  'dehisced wound': 'Wound dehiscence',
+  'necrotizing fasciitis': 'Necrotising fasciitis',
+  'malignant wound': 'Neoplastic (malignant) wound',
+  lymphoedema: 'Lymphoedema-related ulcer',
+};
+
+const LOOKUP: Map<string, { type: string; chronicity: WoundChronicity }> = (() => {
+  const m = new Map<string, { type: string; chronicity: WoundChronicity }>();
+  for (const c of ['acute', 'chronic'] as const) {
+    for (const t of WOUND_TYPES_BY_CHRONICITY[c].flatMap((g) => g.options)) {
+      m.set(t.toLowerCase(), { type: t, chronicity: c });
+    }
+  }
+  for (const [legacy, t] of Object.entries(LEGACY_WOUND_TYPES)) {
+    const hit = m.get(t.toLowerCase());
+    if (hit) m.set(legacy, hit);
+  }
+  return m;
+})();
+
+/**
+ * The listed type a stored value stands for — exact, case-insensitive, or a
+ * legacy name — or the value unchanged when it is free text.
+ */
+export function canonicalWoundType(value: string | null | undefined): string {
+  if (!value) return '';
+  return LOOKUP.get(value.trim().toLowerCase())?.type ?? value;
+}
+
+/** Acute or chronic, read back from a stored type; null when it cannot be told. */
+export function chronicityOf(value: string | null | undefined): WoundChronicity | null {
+  if (!value) return null;
+  const v = value.trim();
+  if (v.startsWith(OTHER_PREFIX.acute)) return 'acute';
+  if (v.startsWith(OTHER_PREFIX.chronic)) return 'chronic';
+  return LOOKUP.get(v.toLowerCase())?.chronicity ?? null;
+}
 
 /** Flat list of every option in a taxonomy, for validation and search. */
 export function flatten(groups: TaxonomyGroup[]): string[] {

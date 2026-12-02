@@ -38,9 +38,12 @@ export function TaxonomySelect({
   const [isOther, setIsOther] = useState(() => !!value && !isListed(groups, value));
   const otherRef = useRef<HTMLInputElement | null>(null);
 
-  // Keep in step when the form is reset or a different record is loaded.
+  // Keep in step when a different record is loaded. An empty value says
+  // nothing: choosing "Other" itself clears the value, and reading that as
+  // "not Other" would hide the box the clinician is about to type in.
   useEffect(() => {
-    setIsOther(!!value && !isListed(groups, value));
+    if (!value) return;
+    setIsOther(!isListed(groups, value));
   }, [value, groups]);
 
   const handleSelect = (v: string) => {

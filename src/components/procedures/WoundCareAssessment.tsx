@@ -3,6 +3,7 @@ import React, { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import MedicalAutocompleteTextarea from '../MedicalAutocompleteTextarea';
 const WoundHealingMap = lazy(() => import('../WoundHealingMap'));
 import { procedureService, WoundCareAssessment } from '../../services/procedureService';
+import { WoundClassificationSelect } from '../wound/WoundClassificationSelect';
 import { aiWoundMeasurement, WoundMeasurementResult, CalibrationReference } from '../../services/aiWoundMeasurement';
 import {
   createPDF,
@@ -28,7 +29,7 @@ export const WoundCareAssessmentForm: React.FC<WoundCareAssessmentFormProps> = (
     patient_id: patientId,
     procedure_id: procedureId,
     wound_location: '',
-    wound_type: 'surgical',
+    wound_type: 'Surgical wound',
     wound_nature: 'acute', // New field
     wound_classification: 'clean', // Only shown for acute wounds
     dimensions: {
@@ -608,60 +609,23 @@ export const WoundCareAssessmentForm: React.FC<WoundCareAssessmentFormProps> = (
     <div className="space-y-6">
       <h3 className="text-lg font-semibold text-gray-900">Basic Wound Information</h3>
       
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Wound Type */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Wound Type
-          </label>
-          <select
-            value={assessment.wound_type || 'surgical'}
-            onChange={(e) => handleInputChange('wound_type', e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-purple-500"
-            title="Select wound type"
-          >
-            <option value="surgical">Surgical Wound</option>
-            <option value="traumatic">Traumatic Wound</option>
-            <option value="pressure">Pressure Ulcer</option>
-            <option value="venous">Venous Ulcer</option>
-            <option value="arterial">Arterial Ulcer</option>
-            <option value="diabetic">Diabetic Ulcer</option>
-            <option value="other">Other</option>
-          </select>
-        </div>
-
-        {/* Wound Nature - NEW FIELD */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            <span className="inline-flex items-center">
-              Wound Nature
-              <span className="ml-2 text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">Dynamic</span>
-            </span>
-          </label>
-          <select
-            value={assessment.wound_nature || 'acute'}
-            onChange={(e) => {
-              const nature = e.target.value as 'acute' | 'chronic';
+      {/* Acute or chronic, then the type — the shared classification used by
+          every wound module. Wound nature follows from the type chosen. */}
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-2">Wound classification</label>
+        <WoundClassificationSelect
+          value={assessment.wound_type || ''}
+          defaultChronicity={assessment.wound_nature}
+          onChange={(type, nature) => {
+            handleInputChange('wound_type', type);
+            if (nature && nature !== assessment.wound_nature) {
               handleInputChange('wound_nature', nature);
-              // Reset dependent fields
-              if (nature === 'acute') {
-                handleInputChange('healing_stage', undefined);
-              } else {
-                handleInputChange('wound_classification', undefined);
-              }
-            }}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-purple-500"
-            title="Select wound nature"
-          >
-            <option value="acute">Acute Wound</option>
-            <option value="chronic">Chronic Wound</option>
-          </select>
-          <p className="text-xs text-gray-500 mt-1">
-            {assessment.wound_nature === 'acute' 
-              ? '⚡ Acute wounds heal in expected timeframe' 
-              : '�-� Chronic wounds persist beyond normal healing time'}
-          </p>
-        </div>
+              // Reset the fields that belong to the other class
+              if (nature === 'acute') handleInputChange('healing_stage', undefined);
+              else handleInputChange('wound_classification', undefined);
+            }
+          }}
+        />
       </div>
 
       {/* Dynamic Field: Wound Classification (only for Acute wounds) */}

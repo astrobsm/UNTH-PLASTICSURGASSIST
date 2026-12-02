@@ -32,6 +32,7 @@ import type { WoundMeasurementResult, WoundProgressEntry, CalibrationReference }
 import { putLocalImage } from '../services/woundImageStore';
 import { syncPendingWoundImages } from '../services/woundImageSync';
 import { WoundTrackingPanel } from '../components/wound/WoundTrackingPanel';
+import { WoundClassificationSelect } from '../components/wound/WoundClassificationSelect';
 const WoundImageGallery = lazy(() => import('../components/WoundImageGallery'));
 // Lazy-load chart.js (~200 KB) only when the wound-progress panel actually renders
 const WoundProgressChart = lazy(() => import('../components/WoundProgressChart'));
@@ -147,20 +148,8 @@ const WOUND_PHASES = {
   }
 };
 
-const WOUND_TYPES = [
-  'Pressure Ulcer',
-  'Venous Ulcer',
-  'Arterial Ulcer',
-  'Diabetic Foot Ulcer',
-  'Surgical Wound',
-  'Traumatic Wound',
-  'Burn Wound',
-  'Skin Graft Donor Site',
-  'Skin Graft Recipient Site',
-  'Dehisced Wound',
-  'Necrotizing Fasciitis',
-  'Other'
-];
+// Wound types come from the shared acute/chronic classification
+// (src/data/woundTaxonomy.ts) through WoundClassificationSelect.
 
 const TISSUE_TYPES = ['Epithelial', 'Granulation', 'Slough', 'Necrotic', 'Eschar'];
 
@@ -1492,18 +1481,12 @@ const WoundCarePage: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Wound Type *</label>
-            <select
+            <label className="block text-sm font-medium text-gray-700 mb-1">Wound classification *</label>
+            <WoundClassificationSelect
               value={formData.wound_type}
-              onChange={(e) => setFormData(prev => ({ ...prev, wound_type: e.target.value }))}
-              className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary-500"
-              title="Wound type"
-            >
-              <option value="">Select type</option>
-              {WOUND_TYPES.map(type => (
-                <option key={type} value={type}>{type}</option>
-              ))}
-            </select>
+              onChange={(v) => setFormData(prev => ({ ...prev, wound_type: v }))}
+              required
+            />
           </div>
         </div>
 
@@ -2387,7 +2370,7 @@ const WoundCarePage: React.FC = () => {
         </div>
 
         {/* Skin Graft Protocols */}
-        {(assessment.wound_type === 'Skin Graft Recipient Site' || assessment.wound_type === 'Skin Graft Donor Site') && (
+        {/^skin graft (recipient|donor) site$/i.test(assessment.wound_type || '') && (
           <div className="bg-blue-50 rounded-xl border border-blue-200 p-4">
             <h4 className="font-semibold mb-3 text-blue-800">Skin Graft Dressing Protocols</h4>
             <p className="text-sm text-blue-600 mb-3">Specialized protocols for skin graft recipient and donor sites</p>

@@ -33,12 +33,13 @@ import CalibrationEvidenceBadge from '../components/wound/CalibrationEvidenceBad
 import type { CalibrationEvidence } from '../services/aiWoundMeasurement';
 import { syncPendingWoundImages } from '../services/woundImageSync';
 import { TaxonomySelect } from '../components/wound/TaxonomySelect';
+import { WoundClassificationSelect } from '../components/wound/WoundClassificationSelect';
 import { BedsideAssessmentFields } from '../components/wound/BedsideAssessmentFields';
 import type { TraceApplied } from '../components/wound/TraceCapture';
 import { tissueTotalExceeds100, type SavedTrace } from '../services/woundPatchTrace';
 import type { WoundPhotoMeta } from '../services/woundMonitorService';
 import {
-  ANATOMICAL_SITES, WOUND_ETIOLOGIES, WOUND_TYPES, BODY_SIDES,
+  ANATOMICAL_SITES, WOUND_ETIOLOGIES, BODY_SIDES,
 } from '../data/woundTaxonomy';
 
 /**
@@ -683,7 +684,7 @@ const TissueBar: React.FC<{ latest: WoundAssessment }> = ({ latest }) => {
 
 const NewWoundModal: React.FC<{ patient: any; onClose: () => void; onCreated: (w: Wound) => void }> = ({ patient, onClose, onCreated }) => {
   const [form, setForm] = useState<Partial<Wound>>({
-    wound_type: WOUND_TYPES[0], body_side: 'Left', date_first_seen: new Date().toISOString().slice(0, 10),
+    wound_type: '', body_side: 'Left', date_first_seen: new Date().toISOString().slice(0, 10),
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -691,6 +692,7 @@ const NewWoundModal: React.FC<{ patient: any; onClose: () => void; onCreated: (w
 
   const submit = async () => {
     if (saving) return;
+    if (!form.wound_type?.trim()) { setError('Classify the wound: acute or chronic, then its type.'); return; }
     if (!form.anatomical_location?.trim()) { setError('Anatomical location is required.'); return; }
     setSaving(true);
     setError('');
@@ -719,10 +721,8 @@ const NewWoundModal: React.FC<{ patient: any; onClose: () => void; onCreated: (w
   return (
     <Modal title="Register wound" onClose={onClose}>
       <div className="space-y-3">
-        <Field label="Wound type">
-          <select value={form.wound_type} onChange={e => set({ wound_type: e.target.value })} className="w-full border rounded-lg px-3 py-2 text-sm">
-            {WOUND_TYPES.map(t => <option key={t}>{t}</option>)}
-          </select>
+        <Field label="Wound classification *">
+          <WoundClassificationSelect value={form.wound_type || ''} onChange={v => set({ wound_type: v })} required />
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Anatomical location *">

@@ -153,7 +153,8 @@ export interface WoundCareAssessment {
   
   // Wound Details
   wound_location: string;
-  wound_type: 'surgical' | 'traumatic' | 'pressure' | 'diabetic' | 'venous' | 'arterial' | 'other';
+  /** A type from the shared acute/chronic classification (woundTaxonomy.ts); older records hold short codes such as 'surgical'. */
+  wound_type: string;
   wound_nature?: 'acute' | 'chronic'; // New field for wound nature
   wound_classification?: 'clean' | 'clean_contaminated' | 'contaminated' | 'dirty'; // Only for acute wounds
   
