@@ -20,6 +20,7 @@ import { findInteractions } from '../data/drugInteractions';
 import { searchInvestigations, getInvestigationByName, Investigation, PREOP_PANELS } from '../data/investigationDatabase';
 
 import { cockcroftGault } from '../services/clinicianAssistant/engine/modules/renal';
+import { PrescribingSafetyPanel, withOverride, type SafetyGateState } from './prescribing/PrescribingSafetyPanel';
 interface ComprehensiveTreatmentPlanFormProps {
   onClose: () => void;
   onSubmit: (data: any) => Promise<void>;
@@ -228,6 +229,8 @@ export const ComprehensiveTreatmentPlanForm: React.FC<ComprehensiveTreatmentPlan
 
   // Medications
   const [medications, setMedications] = useState<Omit<PlannedMedication, 'id'>[]>([]);
+  // Planned medicines are checked against the patient's prescribing safety screen.
+  const [safetyGate, setSafetyGate] = useState<SafetyGateState>({ ready: false, summary: '', findings: [], overridesByMedication: {} });
   const [newMed, setNewMed] = useState({
     medication_name: '',
     dosage: '',
@@ -665,6 +668,12 @@ export const ComprehensiveTreatmentPlanForm: React.FC<ComprehensiveTreatmentPlan
       setCurrentStep(1);
       return;
     }
+
+    if (medications.length > 0 && !safetyGate.ready) {
+      alert('Complete the prescribing safety screen (Medications step), and give a reason for any medicine marked AVOID.');
+      setCurrentStep(2);
+      return;
+    }
     
     const patient = patients.find(p => p.id === parseInt(basicInfo.patient_id));
     if (!patient) return;
@@ -767,6 +776,8 @@ export const ComprehensiveTreatmentPlanForm: React.FC<ComprehensiveTreatmentPlan
         start_date: m.start_date || new Date(),
         end_date: m.end_date,
         status: m.status || 'active',
+        // An "avoid" planned anyway carries its reason.
+        notes: withOverride(m.notes || '', m.medication_name, safetyGate) || undefined,
         created_at: new Date(),
         updated_at: new Date(),
       })),
@@ -1026,6 +1037,11 @@ export const ComprehensiveTreatmentPlanForm: React.FC<ComprehensiveTreatmentPlan
           {currentStep === 2 && (
             <div className="space-y-6">
               <h3 className="text-lg font-semibold text-gray-900">Medications</h3>
+              <PrescribingSafetyPanel
+                patientId={basicInfo.patient_id || null}
+                medications={medications.map((m) => m.medication_name).filter(Boolean)}
+                onChange={setSafetyGate}
+              />
               
               {/* GFR Calculator for Dosing Guidance */}
               <div className="bg-blue-50 border border-blue-200 p-4 rounded-lg">

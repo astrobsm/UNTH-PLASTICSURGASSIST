@@ -5,6 +5,7 @@ import { X, Plus, Pill, AlertTriangle, Search, Trash2, Ban, RotateCcw } from 'lu
 import { format } from 'date-fns';
 import { db } from '../db/database';
 import { findInteractions } from '../data/drugInteractions';
+import { PrescribingSafetyPanel, withOverride, type SafetyGateState } from './prescribing/PrescribingSafetyPanel';
 interface Medication {
   id: string;
   medication_name: string;
@@ -375,6 +376,7 @@ export const MedicationOrderingModal: React.FC<MedicationOrderingModalProps> = (
   onClose
 }) => {
   const [medications, setMedications] = useState<Medication[]>(existingMedications);
+  const [gate, setGate] = useState<SafetyGateState>({ ready: false, summary: '', findings: [], overridesByMedication: {} });
   const [loadingHistory, setLoadingHistory] = useState(false);
 
   // On mount, pull the patient's prior prescriptions and merge into the working list.
@@ -561,6 +563,12 @@ export const MedicationOrderingModal: React.FC<MedicationOrderingModalProps> = (
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-3 sm:py-4 scroll-touch">
+          <PrescribingSafetyPanel
+            className="mb-4"
+            patientId={patientId}
+            medications={medications.filter((m) => m.status !== 'discontinued').map((m) => m.medication_name).filter(Boolean)}
+            onChange={setGate}
+          />
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
             {/* Left: Order Form */}
             <div className="space-y-4">
@@ -844,10 +852,13 @@ export const MedicationOrderingModal: React.FC<MedicationOrderingModalProps> = (
           </button>
           <button
             onClick={() => {
-              onSave(medications);
+              // An "avoid" ordered anyway carries its reason on its own record.
+              onSave(medications.map((m) => ({ ...m, special_instructions: withOverride(m.special_instructions || '', m.medication_name, gate) || undefined })));
               onClose();
             }}
-            className="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium"
+            disabled={!gate.ready}
+            title={gate.ready ? undefined : 'Complete the prescribing safety screen first'}
+            className="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium disabled:opacity-50"
           >
             Save Medications ({medications.length})
           </button>

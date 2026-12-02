@@ -30,7 +30,8 @@ import { useOnSelectedPatient } from '../hooks/useSelectedPatient';
 import jsPDF from 'jspdf';
 
 import { sanitizePdfDocument } from '../utils/pdfSafeText';
-import { cockcroftGault } from '../services/clinicianAssistant/engine/modules/renal';
+import { cockcroftGault } from '../services/clinicianAssistant/engine/modules/renal';
+import { PrescribingSafetyPanel, withOverride, type SafetyGateState } from '../components/prescribing/PrescribingSafetyPanel';
 // ─── TYPES ──────────────────────────────────────────────────────────────────
 
 interface PatientContext {
@@ -75,6 +76,7 @@ export default function PrescriptionsPage() {
   const { user } = useAuthStore();
 
   // Patient context
+  const [safetyGate, setSafetyGate] = useState<SafetyGateState>({ ready: false, summary: '', findings: [], overridesByMedication: {} });
   const [patientContext, setPatientContext] = useState<PatientContext>({
     name: '',
     hospitalNumber: '',
@@ -397,6 +399,10 @@ export default function PrescriptionsPage() {
   // Save all prescriptions
   async function handleSavePrescriptions() {
     if (prescriptions.length === 0) return;
+    if (!safetyGate.ready) {
+      alert('Complete the prescribing safety screen first, and give a reason for any medicine marked AVOID.');
+      return;
+    }
     try {
       const record = {
         id: `presc-${Date.now()}`,
@@ -410,7 +416,8 @@ export default function PrescriptionsPage() {
           route: p.route,
           frequency: p.frequency,
           duration: p.duration,
-          instructions: p.instructions,
+          // An "avoid" prescribed anyway carries its reason.
+          instructions: withOverride(p.instructions, p.drug.genericName, safetyGate),
           prescribedBy: p.prescribedBy,
           prescribedAt: p.prescribedAt,
           warnings: p.warnings.map(w => ({ level: w.level, message: w.message })),
@@ -1327,6 +1334,16 @@ export default function PrescriptionsPage() {
             )}
           </div>
 
+          {/* Prescribing safety screen: required before anything is saved or printed */}
+          {prescriptions.length > 0 && (
+            <PrescribingSafetyPanel
+              patientId={patientContext.patient_id || null}
+              allergyText={patientContext.allergies.join(', ')}
+              medications={prescriptions.map((p) => p.drug.genericName)}
+              onChange={setSafetyGate}
+            />
+          )}
+
           {/* Current Prescription Chart */}
           {prescriptions.length > 0 && (
             <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-3">
@@ -1338,21 +1355,27 @@ export default function PrescriptionsPage() {
                 <div className="flex gap-2">
                   <button
                     onClick={handlePrintPrescription}
-                    className="px-3 py-1.5 bg-gray-100 text-gray-700 rounded-lg text-sm hover:bg-gray-200 flex items-center gap-1"
+                    disabled={!safetyGate.ready}
+                    title={safetyGate.ready ? undefined : 'Complete the prescribing safety screen first'}
+                    className="px-3 py-1.5 bg-gray-100 text-gray-700 rounded-lg text-sm hover:bg-gray-200 flex items-center gap-1 disabled:opacity-50"
                   >
                     <Printer className="h-4 w-4" />
                     A4 PDF
                   </button>
                   <button
                     onClick={handleThermalPrint}
-                    className="px-3 py-1.5 bg-yellow-100 text-yellow-800 rounded-lg text-sm hover:bg-yellow-200 flex items-center gap-1"
+                    disabled={!safetyGate.ready}
+                    title={safetyGate.ready ? undefined : 'Complete the prescribing safety screen first'}
+                    className="px-3 py-1.5 bg-yellow-100 text-yellow-800 rounded-lg text-sm hover:bg-yellow-200 flex items-center gap-1 disabled:opacity-50"
                   >
                     <Download className="h-4 w-4" />
                     80mm Print
                   </button>
                   <button
                     onClick={handleSavePrescriptions}
-                    className="px-3 py-1.5 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700 flex items-center gap-1"
+                    disabled={!safetyGate.ready}
+                    title={safetyGate.ready ? undefined : 'Complete the prescribing safety screen first'}
+                    className="px-3 py-1.5 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700 flex items-center gap-1 disabled:opacity-50"
                   >
                     <Check className="h-4 w-4" />
                     Save

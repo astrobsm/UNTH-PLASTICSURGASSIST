@@ -8,6 +8,7 @@ import { apiClient } from '../services/apiClient';
 import { syncService } from '../db/syncService';
 import { db } from '../db/database';
 import { logPrescriptionAction } from '../services/auditLoggingService';
+import { PrescribingSafetyPanel, withOverride, type SafetyGateState } from './prescribing/PrescribingSafetyPanel';
 
 interface PrescriptionModalProps {
   isOpen: boolean;
@@ -47,6 +48,7 @@ export const PrescriptionModal: React.FC<PrescriptionModalProps> = ({
     indication: ''
   }]);
   const [saving, setSaving] = useState(false);
+  const [gate, setGate] = useState<SafetyGateState>({ ready: false, summary: '', findings: [], overridesByMedication: {} });
 
   const routes = ['oral', 'IV', 'IM', 'SC', 'topical', 'rectal', 'sublingual', 'inhalation'];
   const frequencies = ['OD', 'BD', 'TDS', 'QID', 'PRN', 'STAT', 'Q4H', 'Q6H', 'Q8H', 'Q12H', 'Weekly'];
@@ -93,6 +95,10 @@ export const PrescriptionModal: React.FC<PrescriptionModalProps> = ({
       alert('Please fill in medication, dosage, and indication for all prescriptions');
       return;
     }
+    if (!gate.ready) {
+      alert('Complete the prescribing safety screen first, and give a reason for any medicine marked AVOID.');
+      return;
+    }
 
     try {
       setSaving(true);
@@ -102,7 +108,8 @@ export const PrescriptionModal: React.FC<PrescriptionModalProps> = ({
         patient_name: patientName,
         prescriber: user?.name || 'Unknown',
         prescriber_role: user?.role || 'Unknown',
-        prescriptions: prescriptions,
+        // An "avoid" prescribed anyway carries its reason on its own record.
+        prescriptions: prescriptions.map((p) => ({ ...p, instructions: withOverride(p.instructions, p.medication, gate) })),
         date: new Date().toISOString(),
         created_at: new Date(),
         updated_at: new Date()
@@ -218,6 +225,12 @@ export const PrescriptionModal: React.FC<PrescriptionModalProps> = ({
             </button>
           </div>
 
+          <PrescribingSafetyPanel
+            className="mb-4"
+            patientId={patientId}
+            medications={prescriptions.map((p) => p.medication).filter(Boolean)}
+            onChange={setGate}
+          />
           <div className="space-y-4 max-h-[65vh] overflow-y-auto pr-2">
             {prescriptions.map((prescription, index) => (
               <div key={index} className="bg-gray-50 p-4 rounded-lg border border-gray-200">
@@ -380,7 +393,8 @@ export const PrescriptionModal: React.FC<PrescriptionModalProps> = ({
               </button>
               <button
                 onClick={handleSave}
-                disabled={saving}
+                disabled={saving || !gate.ready}
+                title={gate.ready ? undefined : 'Complete the prescribing safety screen first'}
                 className="px-6 py-2 bg-orange-600 text-white rounded-md hover:bg-orange-700 disabled:opacity-50"
               >
                 {saving ? 'Saving...' : `Save ${prescriptions.length} Prescription(s)`}

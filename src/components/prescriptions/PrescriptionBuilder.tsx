@@ -29,6 +29,7 @@ import {
   printThermalSlip, generatePrescriptionPdf, doseLine,
   type PrescriptionItem, type PrescriptionDocument,
 } from '../../services/prescriptionPrintService';
+import { PrescribingSafetyPanel, withOverride, type SafetyGateState } from "../prescribing/PrescribingSafetyPanel";
 
 interface Props {
   patient: {
@@ -56,6 +57,12 @@ export function PrescriptionBuilder({ patient, prescriber, onSave }: Props) {
   const [items, setItems] = useState<PrescriptionItem[]>([]);
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+  // Nothing is saved or printed until the patient's safety screen is done and
+  // every "avoid" has a reason.
+  const [gate, setGate] = useState<SafetyGateState>({ ready: false, summary: '', findings: [], overridesByMedication: {} });
+  const medNames = useMemo(() => items.map((i) => i.name), [items]);
+  /** Items as recorded: an "avoid" prescribed anyway carries its reason. */
+  const signedItems = useMemo(() => items.map((i) => ({ ...i, notes: withOverride(i.notes || '', i.name, gate) || undefined })), [items, gate]);
 
   const groups = useMemo(() => populatedGroups(), []);
 
@@ -89,8 +96,8 @@ export function PrescriptionBuilder({ patient, prescriber, onSave }: Props) {
       allergies: patient.allergies,
     },
     prescriber,
-    items,
-    notes: notes.trim() || undefined,
+    items: signedItems,
+    notes: [notes.trim(), gate.summary].filter(Boolean).join(' ') || undefined,
   };
 
   /**
@@ -117,11 +124,17 @@ export function PrescriptionBuilder({ patient, prescriber, onSave }: Props) {
   const save = async () => {
     if (!onSave || !items.length) return;
     setSaving(true);
-    try { await onSave(items, notes.trim()); } finally { setSaving(false); }
+    try { await onSave(signedItems, [notes.trim(), gate.summary].filter(Boolean).join(' ')); } finally { setSaving(false); }
   };
 
   return (
     <div className="space-y-4">
+      <PrescribingSafetyPanel
+        patientId={patient.id}
+        allergyText={patient.allergies || ''}
+        medications={medNames}
+        onChange={setGate}
+      />
       {/* What has been written so far */}
       <section className="bg-white border rounded-xl overflow-hidden">
         <header className="flex items-center justify-between gap-3 px-4 py-3 border-b bg-gray-50">
@@ -137,21 +150,21 @@ export function PrescriptionBuilder({ patient, prescriber, onSave }: Props) {
           {items.length > 0 && (
             <div className="flex items-center gap-2">
               <button
-                onClick={() => printThermalSlip(document_)}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg bg-gray-800 text-white hover:bg-gray-900"
-                title="Print on the 80 mm thermal printer"
+                onClick={() => printThermalSlip(document_)} disabled={!gate.ready}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg bg-gray-800 text-white hover:bg-gray-900 disabled:opacity-50"
+                title={gate.ready ? 'Print on the 80 mm thermal printer' : 'Complete the safety screen first'}
               >
                 <Printer className="w-4 h-4" /> Print 80 mm
               </button>
               <button
-                onClick={() => generatePrescriptionPdf(document_)}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg border border-gray-300 hover:bg-gray-50"
+                onClick={() => generatePrescriptionPdf(document_)} disabled={!gate.ready} title={gate.ready ? undefined : 'Complete the safety screen first'}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg border border-gray-300 hover:bg-gray-50 disabled:opacity-50"
               >
                 <FileDown className="w-4 h-4" /> PDF
               </button>
               {onSave && (
                 <button
-                  onClick={save} disabled={saving}
+                  onClick={save} disabled={saving || !gate.ready} title={gate.ready ? undefined : 'Complete the safety screen first'}
                   className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg bg-green-600 text-white hover:bg-green-700 disabled:opacity-60"
                 >
                   <Check className="w-4 h-4" /> {saving ? 'Saving…' : 'Save'}
