@@ -304,7 +304,7 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
 
   return (
     <div className="fixed inset-0 z-50 bg-black/40 flex items-stretch sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-label="Clinical review">
-      <div className="bg-gray-50 w-full sm:max-w-5xl sm:rounded-2xl shadow-xl flex flex-col max-h-screen sm:max-h-[95vh]">
+      <div className="bg-gray-50 w-full sm:max-w-5xl sm:rounded-2xl shadow-xl flex flex-col h-[100dvh] max-h-[100dvh] sm:h-auto sm:max-h-[95vh] min-h-0">
         <div className="bg-white border-b px-4 py-3 sm:rounded-t-2xl flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-lg font-bold text-gray-900 truncate">{template ? `${ICON[template.kind]} ${template.title}` : 'New clinical review'}</h2>
@@ -319,7 +319,7 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
         </div>
 
         {!template || !data ? (
-          <div className="flex-1 overflow-y-auto p-4"><TemplatePicker preops={preops} initialKind={initialKind} onPick={choose} /></div>
+          <div className="flex-1 min-h-0 overflow-y-auto p-4"><TemplatePicker preops={preops} initialKind={initialKind} onPick={choose} /></div>
         ) : (
           <>
             {/* Live summary */}
@@ -346,7 +346,7 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
               )}
             </div>
 
-            <fieldset disabled={readOnly} className="flex-1 overflow-y-auto px-3 sm:px-5 py-4 space-y-3 min-w-0">
+            {/* The scroller is a div: a <fieldset> does not scroll as a flex item in Chrome, which left the lower fields unreachable. The fieldset still disables every field when read-only. */}<div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 sm:px-5 py-4 min-w-0" data-testid="review-fields"><fieldset disabled={readOnly} className="space-y-3 min-w-0 border-0 p-0 m-0">
               {pick?.linkedId && (
                 <p className="text-xs text-blue-800 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">Linked to the pre-operative review — diagnosis, procedure, surgery date, nutrition and healing factors carried forward. Check and update them.</p>
               )}
@@ -386,7 +386,7 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
               <Section title="Note (generated)" defaultOpen={false}>
                 <pre className="whitespace-pre-wrap text-xs text-gray-800 bg-white border rounded-lg p-3 max-h-80 overflow-auto font-sans">{templateNarrative(template, data, { patientLabel, author: userName })}</pre>
               </Section>
-            </fieldset>
+            </fieldset></div>
 
             {!readOnly && (
               <div className="bg-white border-t px-4 py-3 flex flex-wrap items-center justify-between gap-2 sm:rounded-b-2xl">

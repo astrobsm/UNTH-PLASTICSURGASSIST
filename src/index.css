@@ -380,3 +380,22 @@
     min-height: 44px;
   }
 }
+
+/* A flex item that is meant to scroll must be allowed to shrink below its
+   content (min-height defaults to "auto" in a flex column, so without this the
+   area grows to its full height and nothing below the fold can be reached —
+   e.g. a clinical review whose fields could not be scrolled). Fieldsets are
+   included: they are sized to their content even more stubbornly. */
+.flex-1.overflow-y-auto,
+.flex-1.overflow-auto,
+fieldset.overflow-y-auto,
+fieldset.overflow-auto {
+  min-height: 0;
+}
+
+/* 100vh on a phone is taller than the visible area (it ignores the browser's
+   own toolbar), so a dialog of that height hides its footer — the Save and
+   Sign buttons. Use the visible height where the browser knows it. */
+@supports (height: 100dvh) {
+  .max-h-screen { max-height: 100dvh; }
+}

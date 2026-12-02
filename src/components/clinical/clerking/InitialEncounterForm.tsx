@@ -175,7 +175,7 @@ export const InitialEncounterForm: React.FC<Props> = ({ patientId, patientLabel,
 
   return (
     <div className="fixed inset-0 z-50 bg-black/40 flex items-stretch sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-label="Initial patient encounter">
-      <div className="bg-gray-50 w-full sm:max-w-5xl sm:rounded-2xl shadow-xl flex flex-col max-h-screen sm:max-h-[95vh]">
+      <div className="bg-gray-50 w-full sm:max-w-5xl sm:rounded-2xl shadow-xl flex flex-col h-[100dvh] max-h-[100dvh] sm:h-auto sm:max-h-[95vh] min-h-0">
         <div className="bg-white border-b px-4 py-3 sm:rounded-t-2xl">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -201,7 +201,7 @@ export const InitialEncounterForm: React.FC<Props> = ({ patientId, patientLabel,
           </nav>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-3 sm:px-5 py-4 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 sm:px-5 py-4 space-y-4">
           <div ref={topRef} />
           {readOnly && <p className="text-sm bg-gray-100 rounded-lg p-2">This encounter is {encounter?.status.replace(/_/g, ' ')} and can no longer be edited. Record changes in a follow-up encounter.</p>}
           <fieldset disabled={readOnly} className="space-y-4 min-w-0">
