@@ -41,6 +41,10 @@ import { useAuthStore } from '../store/authStore';
 import { openPrintWindow } from '../utils/printText';
 import { getAbsentUserIdsOn, ABSENCE_TYPE_LABELS, type StaffAbsence } from '../services/staffAbsenceService';
 import { format, parseISO, startOfWeek, endOfWeek, addWeeks } from 'date-fns';
+import { callDutyService } from '../services/callDutyService';
+import {
+  UNIT_WEEK, ACTIVITY_LABEL, clinicUnitOn, clinicDayAt, unitTeamOn, unitNames, ymd,
+} from '../utils/unitWeek';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -310,7 +314,7 @@ export default function ClinicDutiesPage() {
       {/* Tabs */}
       <div className="flex gap-1 bg-gray-100 p-1 rounded-xl overflow-x-auto">
         {([
-          { id: 'tuesday_preview', label: 'Tuesday Clinic', icon: Calendar },
+          { id: 'tuesday_preview', label: 'Clinic Day', icon: Calendar },
           { id: 'duty_board', label: 'Duty Board', icon: ClipboardList },
           { id: 'my_duties', label: 'My Duties', icon: User },
           { id: 'weekly_report', label: 'Weekly Report', icon: BarChart3 },
@@ -365,7 +369,7 @@ export default function ClinicDutiesPage() {
 
       {/* ─── TUESDAY CLINIC PREVIEW TAB ─────────────────────────────────── */}
       {activeTab === 'tuesday_preview' && (
-        <TuesdayClinicPreview />
+        <UnitClinicPreview />
       )}
 
       {/* ─── DUTY BOARD TAB ─────────────────────────────────────────────── */}
@@ -509,7 +513,10 @@ export default function ClinicDutiesPage() {
   );
 }
 
-// ─── Tuesday Clinic Preview ─────────────────────────────────────────────────
+// ─── Clinic Day (by unit) ───────────────────────────────────────────────────
+// Clinic is a unit activity: Tuesday is Unit 1's clinic, Wednesday Unit 2's
+// (src/utils/unitWeek.ts). The duties go to that unit's own senior
+// registrar(s), registrar(s) and house officers on that date.
 
 interface AutoAssignedDuty {
   duty: DutyDefinition;
@@ -521,26 +528,16 @@ interface StaffAssignment {
   duties: AutoAssignedDuty[];
 }
 
-function getNextTuesday(offset: number): Date {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const day = today.getDay();
-  let daysToTuesday: number;
-  if (day === 2) {
-    daysToTuesday = 0;
-  } else if (day < 2) {
-    daysToTuesday = 2 - day;
-  } else {
-    daysToTuesday = 2 - day + 7;
-  }
-  const tuesday = new Date(today);
-  tuesday.setDate(today.getDate() + daysToTuesday + offset * 7);
-  return tuesday;
-}
+type StaffLite = { id: string; full_name: string; role: string };
 
-function TuesdayClinicPreview() {
+/** Registrars are stored under two role names; both are registrars here. */
+const isRegistrarRole = (role: string) => role === 'registrar' || role === 'junior_registrar';
+
+function UnitClinicPreview() {
   const [loading, setLoading] = useState(true);
   const [tuesdayOffset, setTuesdayOffset] = useState(0);
+  const [unitConfig, setUnitConfig] = useState<any>(null);
+  const [clinicTeam, setClinicTeam] = useState<{ name: string; consultants: string[] } | null>(null);
   const [absentOnDay, setAbsentOnDay] = useState<StaffAbsence[]>([]);
   const [staffByRole, setStaffByRole] = useState<{
     house_officers: { id: string; full_name: string; role: string }[];
@@ -557,7 +554,10 @@ function TuesdayClinicPreview() {
   // rather than "nobody is on", so we must not claim duties were redistributed.
   const [staffLoaded, setStaffLoaded] = useState(false);
 
-  const clinicDate = useMemo(() => getNextTuesday(tuesdayOffset), [tuesdayOffset]);
+  const clinicDate = useMemo(() => clinicDayAt(tuesdayOffset), [tuesdayOffset]);
+  const clinicUnit = clinicUnitOn(clinicDate) ?? 0;
+  const names = unitNames(unitConfig);
+  const clinicUnitName = clinicTeam?.name || names[clinicUnit];
 
   const isToday = useMemo(() => {
     const today = new Date();
@@ -585,22 +585,33 @@ function TuesdayClinicPreview() {
     setSuccess('');
     setStaffLoaded(false);
     try {
-      const clinicDateStr = `${clinicDate.getFullYear()}-${String(clinicDate.getMonth() + 1).padStart(2, '0')}-${String(clinicDate.getDate()).padStart(2, '0')}`;
+      const clinicDateStr = ymd(clinicDate);
 
-      const [srAll, regAll, hoAll, away] = await Promise.all([
+      const [srAll, regAll, hoAll, consAll, cfg, away] = await Promise.all([
         clinicDutyService.getStaffByRole('senior_registrar'),
-        clinicDutyService.getStaffByRole('junior_registrar'),
+        clinicDutyService.getStaffByRole('junior_registrar'), // registrar and junior_registrar
         clinicDutyService.getStaffByRole('house_officer'),
+        clinicDutyService.getStaffByRole('consultant').catch(() => [] as StaffLite[]),
+        callDutyService.serverGetUnitConfig().catch(() => null),
         // Absence is checked against the CLINIC DATE, not today: this list is
         // built in advance, so someone whose leave starts tomorrow must already
         // be off next week's roster.
         getAbsentUserIdsOn(clinicDateStr),
       ]);
 
+      // Only the clinic unit's own team, as it stands on the clinic date.
+      setUnitConfig(cfg);
+      const team = unitTeamOn(cfg, clinicUnitOn(clinicDate) ?? 0, clinicDate);
+      const inUnit = (ids: string[] | undefined) => (s: StaffLite) => !team || (ids || []).includes(String(s.id));
+      setClinicTeam(team ? {
+        name: team.name,
+        consultants: consAll.filter(inUnit(team.consultant_ids)).map(c => c.full_name),
+      } : null);
+
       const isAway = (id: string) => away.ids.includes(String(id));
-      const srStaff = srAll.filter(s => !isAway(s.id));
-      const regStaff = regAll.filter(s => !isAway(s.id));
-      const hoStaff = hoAll.filter(s => !isAway(s.id));
+      const srStaff = srAll.filter(inUnit(team?.senior_registrar_ids)).filter(s => !isAway(s.id));
+      const regStaff = regAll.filter(inUnit(team?.registrar_ids)).filter(s => !isAway(s.id));
+      const hoStaff = hoAll.filter(inUnit(team?.house_officer_ids)).filter(s => !isAway(s.id));
       setAbsentOnDay(away.absences);
 
       setStaffByRole({
@@ -610,7 +621,7 @@ function TuesdayClinicPreview() {
       });
       setStaffLoaded(true);
 
-      // Check if duties already logged for this Tuesday
+      // Check if duties already logged for this clinic day
       const dateStr = clinicDate.toISOString().split('T')[0];
       const existing = await clinicDutyService.getLogs({
         from_date: dateStr + 'T00:00:00.000Z',
@@ -664,7 +675,7 @@ function TuesdayClinicPreview() {
       }
 
       // Sort: SRs first, then Registrars, then HOs
-      const roleOrder: Record<string, number> = { senior_registrar: 0, junior_registrar: 1, house_officer: 2 };
+      const roleOrder: Record<string, number> = { senior_registrar: 0, junior_registrar: 1, registrar: 1, house_officer: 2 };
       const sorted = Array.from(assignmentMap.values())
         .filter(a => a.duties.length > 0)
         .sort((a, b) => (roleOrder[a.staff.role] ?? 3) - (roleOrder[b.staff.role] ?? 3));
@@ -684,7 +695,7 @@ function TuesdayClinicPreview() {
       const dateStr = clinicDate.toISOString();
       for (const { staff, duties } of assignments) {
         for (const { duty } of duties) {
-          const cat: DutyCategory = staff.role === 'junior_registrar' ? 'registrar' : staff.role as DutyCategory;
+          const cat: DutyCategory = isRegistrarRole(staff.role) ? 'registrar' : staff.role as DutyCategory;
           await clinicDutyService.logDuty({
             user_id: staff.id,
             user_name: staff.full_name,
@@ -709,7 +720,7 @@ function TuesdayClinicPreview() {
 
   const getRoleBadge = (role: string) => {
     if (role === 'senior_registrar') return { label: 'Senior Registrar', color: 'bg-purple-100 text-purple-800 border-purple-300' };
-    if (role === 'junior_registrar') return { label: 'Registrar', color: 'bg-blue-100 text-blue-800 border-blue-300' };
+    if (isRegistrarRole(role)) return { label: 'Registrar', color: 'bg-blue-100 text-blue-800 border-blue-300' };
     return { label: 'House Officer', color: 'bg-green-100 text-green-800 border-green-300' };
   };
 
@@ -725,14 +736,14 @@ function TuesdayClinicPreview() {
             <button
               onClick={() => setTuesdayOffset(o => o - 1)}
               className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-              title="Previous Tuesday"
+              title="Previous clinic day"
             >
               <ChevronDown className="w-5 h-5 rotate-90" />
             </button>
             <div className="text-center">
               <div className="text-lg font-bold text-gray-900 flex items-center gap-2 justify-center">
                 <Calendar className="w-5 h-5 text-green-600" />
-                Tuesday Clinic - {format(clinicDate, 'dd MMMM yyyy')}
+                <span data-testid="clinic-day-title">{clinicUnitName} Clinic — {format(clinicDate, 'EEEE, dd MMMM yyyy')}</span>
               </div>
               <div className="text-sm text-gray-500">
                 {isToday ? (
@@ -749,7 +760,7 @@ function TuesdayClinicPreview() {
             <button
               onClick={() => setTuesdayOffset(o => o + 1)}
               className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-              title="Next Tuesday"
+              title="Next clinic day"
             >
               <ChevronDown className="w-5 h-5 -rotate-90" />
             </button>
@@ -773,6 +784,37 @@ function TuesdayClinicPreview() {
           </div>
         </div>
       </div>
+
+      {/* The units' week: every activity is a unit's, done by its own team. */}
+      <div className="bg-white rounded-xl shadow-sm border p-3" data-testid="unit-week">
+        <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">The units' week</div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {[1, 2, 3, 4].map(dow => (
+            <div key={dow} className={`rounded-lg border p-2 text-xs ${clinicDate.getDay() === dow ? 'border-green-500 bg-green-50' : 'border-gray-200'}`}>
+              <div className="font-semibold text-gray-800">{['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][dow]}</div>
+              {UNIT_WEEK[dow].map((x, i) => (
+                <div key={i} className="text-gray-700">
+                  <span className={x.unit === 0 ? 'font-medium text-indigo-700' : 'font-medium text-teal-700'}>{names[x.unit]}</span> {ACTIVITY_LABEL[x.activity].toLowerCase()}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {!loading && (
+        unitConfig && clinicTeam ? (
+          <div className="bg-indigo-50 border border-indigo-200 rounded-xl px-4 py-3 text-sm text-indigo-900" data-testid="clinic-unit-team">
+            Clinic duties go to <span className="font-semibold">{clinicTeam.name}</span>'s own team on this date.
+            {clinicTeam.consultants.length > 0 && <> Consultant{clinicTeam.consultants.length > 1 ? 's' : ''}: <span className="font-semibold">{clinicTeam.consultants.join(', ')}</span>.</>}
+          </div>
+        ) : (
+          <div className="bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 text-sm text-amber-900">
+            The units are not set up yet, so every senior registrar, registrar and house officer is listed. Set up the units under
+            {' '}<span className="font-semibold">Call Duty Roster → Unit call pattern</span> and each clinic will list only its unit's team.
+          </div>
+        )
+      )}
 
       {/* Messages */}
       {error && (
@@ -861,10 +903,10 @@ function TuesdayClinicPreview() {
             <div className="bg-orange-50 border border-orange-200 rounded-xl p-4 flex items-start gap-3">
               <AlertTriangle className="w-5 h-5 text-orange-500 flex-shrink-0 mt-0.5" />
               <div>
-                <div className="font-semibold text-orange-800">No Registrar Available</div>
+                <div className="font-semibold text-orange-800">No registrar in {clinicUnitName} on this date</div>
                 <div className="text-sm text-orange-700 mt-1">
                   Registrar duties (<em>Clerking &amp; Presentation of New Patients</em>) have been evenly
-                  redistributed among the available House Officers and Senior Registrar(s).
+                  shared among the unit's house officers and senior registrar(s).
                   Redistributed duties are marked with a <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-orange-100 text-orange-700 text-xs font-medium">Redistributed</span> badge.
                 </div>
               </div>
@@ -921,15 +963,17 @@ function TuesdayClinicPreview() {
             <div className="bg-white rounded-xl shadow-sm border p-12 text-center">
               <Users className="w-16 h-16 text-gray-300 mx-auto mb-4" />
               <h3 className="text-lg font-semibold text-gray-700">No staff available</h3>
-              <p className="text-gray-500 mt-2">Register staff members (House Officers, Registrars, Senior Registrars) to see auto-assigned clinic duties.</p>
+              <p className="text-gray-500 mt-2">{unitConfig
+                ? `${clinicUnitName} has no senior registrar, registrar or house officer free on this date. Check the unit lists under Call Duty Roster → Unit call pattern.`
+                : 'Register staff members (House Officers, Registrars, Senior Registrars) to see auto-assigned clinic duties.'}</p>
             </div>
           ) : (
             <div className="space-y-3">
               {assignments.map(({ staff, duties }) => {
                 const badge = getRoleBadge(staff.role);
-                const Icon = staff.role === 'senior_registrar' ? Stethoscope : staff.role === 'junior_registrar' ? Activity : User;
-                const roleBg = staff.role === 'senior_registrar' ? 'bg-purple-600' : staff.role === 'junior_registrar' ? 'bg-blue-600' : 'bg-green-600';
-                const roleIconBg = staff.role === 'senior_registrar' ? 'bg-purple-50 text-purple-600' : staff.role === 'junior_registrar' ? 'bg-blue-50 text-blue-600' : 'bg-green-50 text-green-600';
+                const Icon = staff.role === 'senior_registrar' ? Stethoscope : isRegistrarRole(staff.role) ? Activity : User;
+                const roleBg = staff.role === 'senior_registrar' ? 'bg-purple-600' : isRegistrarRole(staff.role) ? 'bg-blue-600' : 'bg-green-600';
+                const roleIconBg = staff.role === 'senior_registrar' ? 'bg-purple-50 text-purple-600' : isRegistrarRole(staff.role) ? 'bg-blue-50 text-blue-600' : 'bg-green-50 text-green-600';
 
                 return (
                   <div key={staff.id} className="bg-white rounded-xl shadow-sm border overflow-hidden">
