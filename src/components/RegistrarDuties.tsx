@@ -39,8 +39,11 @@ export function RegistrarDutiesGate({ onAcknowledge }: { onAcknowledge: () => vo
   return <HOResponsibilitiesGuide mode="acknowledgment" content={REGISTRAR_GUIDE} onAcknowledge={onAcknowledge} />;
 }
 
-/** First on a registrar's dashboard: the duties at a glance, and the full guide. */
-export function RegistrarDutiesCard() {
+/**
+ * First on a registrar's dashboard: the duties at a glance, and the full guide.
+ * `supervisor`: the same card on a consultant's or administrator's dashboard.
+ */
+export function RegistrarDutiesCard({ supervisor = false }: { supervisor?: boolean } = {}) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -49,7 +52,7 @@ export function RegistrarDutiesCard() {
           <div className="flex min-w-0 items-start gap-3">
             <div className="shrink-0 rounded-lg bg-indigo-100 p-2"><ClipboardList className="h-5 w-5 text-indigo-600" aria-hidden /></div>
             <div className="min-w-0">
-              <h2 className="text-sm font-semibold text-gray-900 sm:text-base">Your duties as a Registrar</h2>
+              <h2 className="text-sm font-semibold text-gray-900 sm:text-base">{supervisor ? 'Registrar Duties & App Guide' : 'Your duties as a Registrar'}</h2>
               <ul className="mt-1 grid gap-x-4 gap-y-0.5 text-xs text-gray-700 sm:grid-cols-2">
                 {REGISTRAR_SECTIONS.map((s) => (
                   <li key={s.title} className="flex items-start gap-1.5">

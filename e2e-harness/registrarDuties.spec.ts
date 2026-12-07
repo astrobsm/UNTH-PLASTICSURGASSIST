@@ -41,3 +41,16 @@ test('a registrar reads and acknowledges the duties, then sees them first on the
   await page.reload();
   await expect(page.getByTestId('registrar-duties-card')).toBeVisible();
 });
+
+test('consultants and administrators see the registrar duties card and can open the guide', async ({ page }) => {
+  await page.route(/\/api\/users\/ho-acknowledgment/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"acknowledged":true}' }));
+  await page.goto('/e2e-harness/registrar-duties.html?supervisor=1');
+  const card = page.getByTestId('registrar-duties-card');
+  await expect(card).toContainText('Registrar Duties & App Guide');
+  await card.getByRole('button', { name: 'Read duties' }).click();
+  await expect(page.getByRole('heading', { name: 'Registrar Duties & App Guide' })).toHaveCount(2); // the card and the open guide
+  await page.getByRole('button', { name: 'Expand All' }).click();
+  await expect(page.getByText('Process all new admissions and ensure bed allocation.')).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).last().click();
+  await expect(page.getByRole('heading', { name: 'Registrar Duties & App Guide' })).toHaveCount(1);
+});

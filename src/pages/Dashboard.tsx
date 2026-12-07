@@ -1357,6 +1357,8 @@ export default function Dashboard() {
 
       {/* HO Responsibilities Quick Reference Card — visible to all */}
       {!REGISTRAR_ROLES.includes(String(user?.role || '')) && <HOResponsibilitiesCard onOpen={() => setShowHOGuide(true)} />}
+      {/* Consultants and administrators see what the registrars are asked to do, as they see the house officers' guide. */}
+      {['consultant', 'admin', 'super_admin'].includes(String(user?.role || '')) && <RegistrarDutiesCard supervisor />}
 
       {/* Stats Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-6">

@@ -16,7 +16,7 @@ vi.mock('../../api/_lib/auth.js', () => ({
 }));
 
 import handler from '../../api/users/ho-acknowledgment.js';
-import { RESPONSIBILITIES_SECTIONS } from '../components/HOResponsibilitiesGuide';
+import { RESPONSIBILITIES_SECTIONS, SIGNOUT_CRITERIA } from '../components/HOResponsibilitiesGuide';
 import { REGISTRAR_SECTIONS, REGISTRAR_ROLES, REGISTRAR_DUTIES_VERSION } from '../data/registrarDuties';
 
 const res = () => ({ statusCode: 200, body: null as any, status(c: number) { this.statusCode = c; return this; }, json(b: any) { this.body = b; return this; } }) as any;
@@ -45,6 +45,10 @@ describe('house officer list', () => {
       '4. Prescriptions & Medication Management', '5. Theatre & Surgical Duties', '6. Admissions & Discharges',
       '7. Continuous Medical Education (CME)',
     ]);
+  });
+  it('the sign-out criteria no longer require the removed duties', () => {
+    expect(SIGNOUT_CRITERIA).toHaveLength(10);
+    expect(SIGNOUT_CRITERIA.join(' ')).not.toMatch(/Wound assessments must be completed|On-call handover notes/);
   });
   it('the duties taken off the house officers are the registrars\' now', () => {
     for (const r of removed) expect(regText(), r).toContain(r.replace(/\.$/, ''));
