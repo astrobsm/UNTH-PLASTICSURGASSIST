@@ -84,6 +84,8 @@ export interface PatientRegistration {
   // UNTH Specific
   ward_id?: string;
   bed_number?: string;
+  /** The unit an in-patient is admitted under: 'PS-UNIT-1' / 'PS-UNIT-2'. */
+  assigned_unit?: string;
   // patient_type: outpatient or inpatient. For outpatients admission details may be omitted.
   patient_type?: 'outpatient' | 'inpatient';
   admission_type?: 'emergency' | 'clinic' | 'referral' | 'elective';

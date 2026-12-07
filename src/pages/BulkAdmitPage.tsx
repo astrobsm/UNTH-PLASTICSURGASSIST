@@ -1,10 +1,12 @@
 // Bulk patient registration + admission page, plus an admin-only patient-data
 // reset "danger zone". Reachable at /bulk-admit.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { UserPlus, Trash2, Plus, Loader2, CheckCircle, XCircle, AlertTriangle, ShieldAlert, Send, Download, Upload } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiClient } from '../services/apiClient';
 import { useAuthStore } from '../store/authStore';
+import { callDutyService } from '../services/callDutyService';
+import { unitChoices, unitIdFrom } from '../utils/psUnitChoice';
 
 interface Row {
   first_name: string;
@@ -18,11 +20,13 @@ interface Row {
   admitting_diagnosis: string;
   consultant: string;
   admit: boolean;
+  /** 'PS-UNIT-1' / 'PS-UNIT-2'; blank = the consultant's unit. */
+  unit: string;
 }
 
 const emptyRow = (): Row => ({
   first_name: '', last_name: '', hospital_number: '', date_of_birth: '', gender: '',
-  phone: '', ward: '', bed_number: '', admitting_diagnosis: '', consultant: '', admit: true,
+  phone: '', ward: '', bed_number: '', admitting_diagnosis: '', consultant: '', admit: true, unit: '',
 });
 
 // CSV column order for template download + import mapping.
@@ -38,6 +42,8 @@ const CSV_COLUMNS: { key: keyof Row; label: string }[] = [
   { key: 'admitting_diagnosis', label: 'admitting_diagnosis' },
   { key: 'consultant', label: 'consultant' },
   { key: 'admit', label: 'admit' },
+  // Last, so older CSVs without it still import by position.
+  { key: 'unit', label: 'unit' },
 ];
 
 // Minimal CSV parser handling quoted fields, escaped quotes ("") and commas/newlines within quotes.
@@ -76,6 +82,9 @@ export default function BulkAdmitPage() {
   const isSuperAdmin = user ? SUPER_ADMIN_ROLES.includes(user.role) : false;
 
   const [rows, setRows] = useState<Row[]>([emptyRow(), emptyRow(), emptyRow()]);
+  const [unitCfg, setUnitCfg] = useState<any>(null);
+  useEffect(() => { callDutyService.serverGetUnitConfig().then(setUnitCfg).catch(() => {}); }, []);
+  const units = unitChoices(unitCfg);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<any>(null);
 
@@ -91,7 +100,7 @@ export default function BulkAdmitPage() {
 
   const downloadTemplate = () => {
     const header = CSV_COLUMNS.map(c => c.label).join(',');
-    const example = 'John,Doe,,1990-05-12,Male,08030000000,Male Ward,12,Post-burn contracture,Dr. Okwesili,true';
+    const example = 'John,Doe,,1990-05-12,Male,08030000000,Male Ward,12,Post-burn contracture,Dr. Okwesili,true,Unit 1';
     const csv = `${header}\n${example}\n`;
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -128,6 +137,7 @@ export default function BulkAdmitPage() {
         admitting_diagnosis: 'admitting_diagnosis', diagnosis: 'admitting_diagnosis', 'admitting diagnosis': 'admitting_diagnosis',
         consultant: 'consultant',
         admit: 'admit',
+        unit: 'unit', 'admitting unit': 'unit', admitting_unit: 'unit',
       };
       // If no header, fall back to positional CSV_COLUMNS order
       const colKeys: (keyof Row | null)[] = looksLikeHeader
@@ -140,6 +150,7 @@ export default function BulkAdmitPage() {
           if (!key) return;
           const val = (cells[idx] ?? '').trim();
           if (key === 'admit') r.admit = !/^(false|no|0|n)$/i.test(val);
+          else if (key === 'unit') r.unit = unitIdFrom(val, unitCfg) || '';
           else (r as any)[key] = val;
         });
         return r;
@@ -291,6 +302,7 @@ export default function BulkAdmitPage() {
                 <th className="px-2 py-2 text-left font-medium">Bed</th>
                 <th className="px-2 py-2 text-left font-medium">Admitting diagnosis</th>
                 <th className="px-2 py-2 text-left font-medium">Consultant</th>
+                <th className="px-2 py-2 text-left font-medium">Unit</th>
                 <th className="px-2 py-2 text-center font-medium">Admit</th>
                 <th className="px-2 py-2"></th>
               </tr>
@@ -314,6 +326,12 @@ export default function BulkAdmitPage() {
                   <td className="px-1 py-1"><input value={r.bed_number} onChange={e => updateRow(i, { bed_number: e.target.value })} className="w-16 px-2 py-1.5 border border-gray-200 rounded" /></td>
                   <td className="px-1 py-1"><input value={r.admitting_diagnosis} onChange={e => updateRow(i, { admitting_diagnosis: e.target.value })} className="w-44 px-2 py-1.5 border border-gray-200 rounded" /></td>
                   <td className="px-1 py-1"><input value={r.consultant} onChange={e => updateRow(i, { consultant: e.target.value })} className="w-28 px-2 py-1.5 border border-gray-200 rounded" /></td>
+                  <td className="px-1 py-1">
+                    <select aria-label={`Unit, row ${i + 1}`} value={r.unit} onChange={e => updateRow(i, { unit: e.target.value })} className="w-32 px-1 py-1.5 border border-gray-200 rounded">
+                      <option value="">Consultant's unit</option>
+                      {units.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
+                    </select>
+                  </td>
                   <td className="px-1 py-1 text-center"><input type="checkbox" checked={r.admit} onChange={e => updateRow(i, { admit: e.target.checked })} className="h-4 w-4" /></td>
                   <td className="px-1 py-1 text-center">
                     <button onClick={() => removeRow(i)} className="text-red-500 hover:text-red-700 p-1" title="Remove row"><Trash2 className="h-4 w-4" /></button>

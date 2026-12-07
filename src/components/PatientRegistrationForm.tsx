@@ -24,6 +24,8 @@ import { mustOf as engineMust } from '../clinical/nutrition/screening';
 import { NUTRITION_CONFIG } from '../clinical/nutrition/config';
 import { recordRegistrationScreen } from '../services/nutritionRegistration';
 import { DobOrAgeInput } from './DobOrAgeInput';
+import { callDutyService } from '../services/callDutyService';
+import { unitChoices, onCallUnitId, type UnitChoice } from '../utils/psUnitChoice';
 interface PatientRegistrationFormProps {
   onSuccess?: (patientId: string) => void;
   onCancel?: () => void;
@@ -210,6 +212,10 @@ export const PatientRegistrationForm: React.FC<PatientRegistrationFormProps> = (
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [availableWards, setAvailableWards] = useState<Ward[]>([]);
   const [consultingUnits, setConsultingUnits] = useState<string[]>([]);
+  // The two units an in-patient can be admitted under; the one on call now is
+  // offered first (pre-selected), and the clerk can change it.
+  const [psUnits, setPsUnits] = useState<UnitChoice[]>(unitChoices(null));
+  const [onCallUnit, setOnCallUnit] = useState('');
   const { user } = useAuthStore();
   
   // Treatment Plan Creation State
@@ -229,6 +235,20 @@ export const PatientRegistrationForm: React.FC<PatientRegistrationFormProps> = (
   React.useEffect(() => {
     setAvailableWards(unthPatientService.getAvailableWards());
     setConsultingUnits(unthPatientService.getConsultingUnits());
+    let alive = true;
+    (async () => {
+      try {
+        const cfg = await callDutyService.serverGetUnitConfig();
+        if (!alive) return;
+        setPsUnits(unitChoices(cfg));
+        const now = new Date(Date.now() + 3600000).toISOString().slice(0, 10); // WAT date
+        const unit = onCallUnitId(await callDutyService.serverGetOnCall(now), cfg);
+        if (!alive || !unit) return;
+        setOnCallUnit(unit);
+        setFormData(prev => (prev.assigned_unit ? prev : { ...prev, assigned_unit: unit }));
+      } catch { /* units unknown: the clerk picks one */ }
+    })();
+    return () => { alive = false; };
   }, []);
 
   // Utility Functions
@@ -2279,6 +2299,7 @@ export const PatientRegistrationForm: React.FC<PatientRegistrationFormProps> = (
             admissionDate: new Date().toISOString(),
             ward: wardLabel,
             bedNumber: formData.bed_number || null,
+            assignedUnit: formData.assigned_unit || null,
             routeOfAdmission: formData.admission_type || 'clinic',
             patientName: `${formData.first_name || ''} ${formData.last_name || ''}`.trim(),
             hospitalNumber: formData.hospital_number || null,
@@ -2647,6 +2668,24 @@ export const PatientRegistrationForm: React.FC<PatientRegistrationFormProps> = (
                 className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-green-500 focus:border-green-500"
                 placeholder="e.g., 12 or A-3"
               />
+            </div>
+            <div className="md:col-span-2">
+              <label htmlFor="reg-unit" className="block text-sm font-medium text-gray-700 mb-1">
+                Unit *
+              </label>
+              <select
+                id="reg-unit"
+                required={formData.patient_type === 'inpatient'}
+                value={formData.assigned_unit || ''}
+                onChange={(e) => handleInputChange('assigned_unit', e.target.value)}
+                className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-green-500 focus:border-green-500"
+              >
+                <option value="">Select unit...</option>
+                {psUnits.map(u => (
+                  <option key={u.id} value={u.id}>{u.name}{u.id === onCallUnit ? ' — on call now' : ''}</option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-gray-500">The patient is admitted under this unit and cared for by its team.</p>
             </div>
           </>
         )}
