@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Share2, MessageCircle, Check, Loader2 } from 'lucide-react';
-import jsPDF from 'jspdf';
+import type jsPDF from 'jspdf';
 import { sharePDFViaWhatsApp, shareToWhatsAppWithPhone } from '../utils/pdfUtils';
 
 interface WhatsAppShareButtonProps {

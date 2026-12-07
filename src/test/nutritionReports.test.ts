@@ -3,10 +3,13 @@
  * assessment and solved plan; the checklist lists every coefficient with its
  * source; the discharge rendering marks unapproved plans as drafts.
  */
-import { describe, it, expect } from 'vitest';
+import { beforeAll, describe, it, expect } from 'vitest';
+import { loadPdfLibrary } from '../utils/pdfUtils';
 import { assessNutrition, coefficientChecklist, generateMealPlan, plannerOptionsFrom, toDischargeMealPlan, NUTRITION_CONFIG } from '../clinical/nutrition';
 import { buildClinicianSummaryPdf, buildDietitianReportPdf, buildPatientPlanPdf, shoppingList } from '../clinical/nutrition/pdf';
 import { seedCatalog } from './nutritionCatalog';
+
+beforeAll(async () => { await loadPdfLibrary(); }); // the app warms it after start-up
 
 const a = assessNutrition({ ageYears: 50, sex: 'female', heightCm: 165, weightKg: 98, diabetes: true, mobility: 'ambulatory', goal: 'lose', targetRateKgWk: 0.5, dietary: { allergies: ['groundnut'] } });
 const plan = generateMealPlan(seedCatalog(), plannerOptionsFrom(a, 'r1')!);

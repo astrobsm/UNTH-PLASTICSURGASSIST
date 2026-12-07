@@ -31,7 +31,7 @@ import {
   addFooter,
   addLabeledField,
   sanitizeTextForPDF,
-  formatDateForPDF,
+  formatDateForPDF, loadPdfLibrary,
 } from '../utils/pdfUtils';
 import { getCurrentUserName } from '../utils/getCurrentUser';
 import { captureLocation } from '../services/geolocationService';
@@ -309,6 +309,7 @@ function ActivePatientsTab({ admissions, searchTerm, setSearchTerm, onDischarge,
   const generatePreopEducationPDF = async (admission: Admission, assessment: PreoperativeAssessment | null) => {
     setGeneratingPdf('preop-education');
     try {
+      await loadPdfLibrary();
       const doc = createPDF();
       let y = addPDFHeader(doc, 'Pre-Operative Patient Education & Information');
       
@@ -378,6 +379,7 @@ function ActivePatientsTab({ admissions, searchTerm, setSearchTerm, onDischarge,
   const generatePostopEducationPDF = async (admission: Admission) => {
     setGeneratingPdf('postop-education');
     try {
+      await loadPdfLibrary();
       const doc = createPDF();
       let y = addPDFHeader(doc, 'Post-Operative Patient Education & Information');
       
@@ -434,6 +436,7 @@ function ActivePatientsTab({ admissions, searchTerm, setSearchTerm, onDischarge,
   const generateCounsellingPDF = async (admission: Admission, assessment: PreoperativeAssessment | null) => {
     setGeneratingPdf('counselling');
     try {
+      await loadPdfLibrary();
       const doc = createPDF();
       let y = addPDFHeader(doc, 'Patient Counselling Record');
       
@@ -490,6 +493,7 @@ function ActivePatientsTab({ admissions, searchTerm, setSearchTerm, onDischarge,
   const generateConsentFormPDF = async (admission: Admission) => {
     setGeneratingPdf('consent');
     try {
+      await loadPdfLibrary();
       const doc = createPDF();
       let y = addPDFHeader(doc, 'Informed Consent for Surgery');
       

@@ -8,7 +8,7 @@ import {
   PDF_FONT_SIZES,
   PDF_COLORS,
   addFooter,
-  sharePDFViaWhatsApp
+  sharePDFViaWhatsApp, loadPdfLibrary
 } from '../utils/pdfUtils';
 import { patientService } from '../services/patientService';
 import { db } from '../db/database';
@@ -545,6 +545,7 @@ export default function ShoppingList() {
     // Helper to sanitize text
     const clean = (text: string | undefined | null): string => sanitizeTextForPDF(text || '');
     
+    await loadPdfLibrary();
     const doc = createPDF();
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();

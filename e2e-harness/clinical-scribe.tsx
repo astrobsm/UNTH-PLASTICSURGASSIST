@@ -9,6 +9,10 @@ import '../src/components/motion/motion.css';
 import { MotionProvider } from '../src/components/motion';
 import { ClinicalScribePanel } from '../src/components/scribe/ClinicalScribePanel';
 import { useAuthStore } from '../src/store/authStore';
+import { loadPdfLibrary } from '../src/utils/pdfUtils';
+
+// The app fetches the PDF library in the background after start-up (main.tsx).
+void loadPdfLibrary();
 
 useAuthStore.setState({ user: { id: '1', name: 'Dr Douglas', email: 'x', role: 'consultant', privileges: [] } as any, token: 't' } as any);
 

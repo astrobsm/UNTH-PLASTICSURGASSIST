@@ -309,7 +309,19 @@ function appStylesReady(): Promise<void> {
   });
 }
 
-appStylesReady().then(mountApp);
+appStylesReady().then(mountApp).then(warmPdfLibrary);
+
+// The PDF library is not part of the first load (see utils/pdfUtils.ts).
+// Fetch it quietly once the app is on screen, so PDF buttons work at once —
+// unless the phone has asked to save data, in which case it loads on first use.
+function warmPdfLibrary() {
+  if ((navigator as any).connection?.saveData) return;
+  const go = () => import('./utils/pdfUtils').then((m) => m.loadPdfLibrary()).catch(() => {});
+  setTimeout(() => {
+    const idle = (window as any).requestIdleCallback as ((cb: () => void, o?: { timeout: number }) => void) | undefined;
+    if (idle) idle(go, { timeout: 5000 }); else go();
+  }, 3000);
+}
 
 function mountApp() {
 (window as any).__appStarted = true;

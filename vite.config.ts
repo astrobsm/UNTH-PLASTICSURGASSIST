@@ -180,6 +180,9 @@ export default defineConfig(({ mode }) => ({
           // Date utilities
           if (id.includes('date-fns')) return 'vendor-datefns';
           // PDF/Canvas (only needed for document generation)
+          // jspdf-autotable imports nothing; kept apart so the screens that
+          // import it statically do not drag jsPDF itself onto their first load.
+          if (id.includes('jspdf-autotable')) return 'vendor-pdf-table';
           if (id.includes('html2canvas')) return 'vendor-pdf';
           if (id.includes('jspdf')) return 'vendor-pdf';
           // Heavy ML/OCR libs — isolated so they never block first load

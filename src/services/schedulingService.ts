@@ -9,7 +9,7 @@ import {
   PDF_MARGINS,
   PDF_FONT_SIZES,
   PDF_COLORS,
-  addFooter
+  addFooter, loadPdfLibrary
 } from '../utils/pdfUtils';
 
 // Scheduling Interfaces
@@ -500,6 +500,7 @@ class SchedulingService {
 
   async generateOperationListPDF(operationList: OperationList): Promise<void> {
     // Create landscape PDF for comprehensive information display
+    await loadPdfLibrary();
     const pdf = createPDF('landscape');
     
     const pageWidth = pdf.internal.pageSize.getWidth();

@@ -3,11 +3,11 @@
  * integrated treatment plan by domain, counselling and consent with signature
  * blocks — printable for the case notes or to hand to the patient.
  */
-import jsPDF from 'jspdf';
+import type jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { isVisible } from '../clerking/engine';
 import { sanitizePdfDocument } from '../../utils/pdfSafeText';
-import { PDF_INSTITUTION } from '../../utils/pdfUtils';
+import { PDF_INSTITUTION, newJsPDF } from '../../utils/pdfUtils';
 import { completeness, computeScores, templateFlags } from './engine';
 import { PLAN_DOMAINS, type ClinicalTemplate, type TemplateData } from './types';
 
@@ -29,7 +29,7 @@ const answered = (v: any) => v !== undefined && v !== null && v !== '' && !(Arra
 const fmt = (v: any, unit?: string) => (Array.isArray(v) ? v.join(', ') : `${v}${unit ? ` ${unit}` : ''}`);
 
 export function buildTemplatePdf(t: ClinicalTemplate, data: TemplateData, meta: PdfMeta): jsPDF {
-  const doc = sanitizePdfDocument(new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }));
+  const doc = sanitizePdfDocument(newJsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }));
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
   const M = 14;

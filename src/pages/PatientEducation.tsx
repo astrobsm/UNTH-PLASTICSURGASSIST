@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Download, BookOpen, AlertCircle, Info, FileText, Heart, Activity, User, Search, MessageCircle, Printer } from 'lucide-react';
-import jsPDF from 'jspdf';
+import type jsPDF from 'jspdf';
 import { sanitizePdfDocument } from '../utils/pdfSafeText';
 import {
   createPDF,
@@ -9,7 +9,7 @@ import {
   PDF_FONT_SIZES,
   PDF_COLORS,
   addFooter,
-  sharePDFViaWhatsApp
+  sharePDFViaWhatsApp, loadPdfLibrary
 } from '../utils/pdfUtils';
 import { patientService } from '../services/patientService';
 import { calculateAge } from '../utils/dateUtils';
@@ -2294,6 +2294,7 @@ export default function PatientEducation() {
   };
 
   const generatePDF = async (topic: EducationTopic, patient: Patient) => {
+    await loadPdfLibrary();
     const doc = createPDF();
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();

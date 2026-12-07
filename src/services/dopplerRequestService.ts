@@ -5,7 +5,7 @@
  * specifically designed for vascular assessment in limb salvage decisions.
  */
 
-import { jsPDF } from 'jspdf';
+import type { jsPDF } from 'jspdf';
 import { format } from 'date-fns';
 import { 
   createPDF, 

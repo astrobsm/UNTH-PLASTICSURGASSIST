@@ -7,7 +7,7 @@ import {
   PDF_MARGINS,
   PDF_FONT_SIZES,
   addFooter,
-  sharePDFViaWhatsApp
+  sharePDFViaWhatsApp, loadPdfLibrary
 } from '../utils/pdfUtils';
 
 export interface DischargeMedication {
@@ -358,6 +358,7 @@ class DischargeService {
 
   // Generate PDF discharge summary
   async generateDischargePDF(discharge: Discharge, patientDetails?: any, shareViaWhatsApp: boolean = false): Promise<void> {
+    await loadPdfLibrary();
     const pdf = createPDF();
     const pageWidth = pdf.internal.pageSize.getWidth();
     const pageHeight = pdf.internal.pageSize.getHeight();

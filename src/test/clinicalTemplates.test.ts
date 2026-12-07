@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { loadPdfLibrary } from '../utils/pdfUtils';
 import { buildPlan, buildTemplate, completeness, computeScores, emptyTemplateData, planSuggestions, templateFlags, templateNarrative, templateSummary } from '../clinical/templates/engine';
 import { PROCEDURES } from '../clinical/templates/procedures';
 import { REVIEW_KINDS, PLAN_DOMAINS } from '../clinical/templates/types';
@@ -6,6 +7,8 @@ import { buildTemplatePdf } from '../clinical/templates/pdf';
 import { mustOf } from '../clinical/templates/holistic';
 import { capriniOf, news2Of } from '../clinical/templates/common';
 import { ENCOUNTER_TYPES } from '../../api/_lib/clinicalEncounters.js';
+
+beforeAll(async () => { await loadPdfLibrary(); }); // the app warms it after start-up
 
 const kinds = REVIEW_KINDS.map(k => k.kind).filter(k => k !== 'wound_review');
 

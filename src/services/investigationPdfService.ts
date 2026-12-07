@@ -2,7 +2,7 @@ import { sanitizePdfDocument } from '../utils/pdfSafeText';
 // Investigation Request Form PDF Service
 // Generates thermal print PDF for requested investigations
 
-import { createPDF, sanitizeTextForPDF, PDF_COLORS, PDF_FONT_SIZES, PDF_MARGINS } from '../utils/pdfUtils';
+import { createPDF, sanitizeTextForPDF, PDF_COLORS, PDF_FONT_SIZES, PDF_MARGINS, loadPdfLibrary } from '../utils/pdfUtils';
 import { PlannedInvestigation } from './treatmentPlanningService';
 import { format } from 'date-fns';
 
@@ -228,6 +228,7 @@ class InvestigationPdfService {
    * Generate standard A4 investigation request form
    */
   async generateInvestigationRequestPDF(data: InvestigationRequestData): Promise<void> {
+    await loadPdfLibrary();
     const doc = createPDF();
     const pageWidth = doc.internal.pageSize.getWidth();
     const margin = PDF_MARGINS.left + 5;

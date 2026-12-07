@@ -5,7 +5,7 @@ import {
   PDF_MARGINS,
   PDF_FONT_SIZES,
   PDF_COLORS,
-  addFooter
+  addFooter, loadPdfLibrary
 } from '../utils/pdfUtils';
 
 // WACS Curriculum Topics Database
@@ -1452,6 +1452,7 @@ Apply these algorithms systematically in your clinical practice.`
     const material = await db.study_materials.get(studyMaterialId);
     if (!material) throw new Error('Study material not found');
 
+    await loadPdfLibrary();
     const doc = createPDF();
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();

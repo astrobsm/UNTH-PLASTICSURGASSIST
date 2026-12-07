@@ -7,7 +7,7 @@
  */
 import {
   addBodyText, addBulletList, addFooter, addPDFHeader, addSectionHeader, addSimpleTable, addWarningBox,
-  createPDF, formatDateForPDF, formatDateTimeForPDF, PDF_COLORS, PDF_MARGINS, needsNewPage, addNewPage,
+  createPDF, formatDateForPDF, formatDateTimeForPDF, PDF_COLORS, PDF_MARGINS, needsNewPage, addNewPage, loadPdfLibrary,
 } from '../utils/pdfUtils';
 import { computeHealingAnalytics, healingAlerts, HEALING_STATUS_META, type Wound, type WoundAssessment } from './woundMonitorService';
 import { dressingProtocol } from './woundDressingProtocol';
@@ -71,6 +71,7 @@ function trendChart(pdf: ReturnType<typeof createPDF>, list: WoundAssessment[], 
 }
 
 export async function downloadWoundAssessmentPdf(patient: PatientInfo, wound: Wound, assessments: WoundAssessment[]) {
+  await loadPdfLibrary();
   const pdf = createPDF();
   const sorted = byDate(assessments);
   const latest = sorted[sorted.length - 1];

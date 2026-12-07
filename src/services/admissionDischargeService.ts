@@ -19,7 +19,7 @@ import {
   
   PDF_MARGINS,
   PDF_COLORS,
-  PDF_FONT_SIZES
+  PDF_FONT_SIZES, loadPdfLibrary
 } from '../utils/pdfUtils';
 
 // ============= INTERFACES =============
@@ -1010,6 +1010,7 @@ class AdmissionDischargeService {
   // ============= PDF GENERATION =============
 
   async generateDischargePDF(discharge: Discharge, admission: Admission, _whoScore?: WHODischargeScore): Promise<Blob> {
+    await loadPdfLibrary();
     const pdf = createPDF();
     const pageWidth = pdf.internal.pageSize.getWidth();
     const pageHeight = pdf.internal.pageSize.getHeight();

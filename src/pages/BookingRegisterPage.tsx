@@ -23,9 +23,9 @@ const PreoperativeAssessmentForm = lazy(() => import('../components/Preoperative
 import {
   createPDF, addPDFHeader, addSectionHeader, addBulletList,
   addSeparator, addFooter, addLabeledField, sanitizeTextForPDF, formatDateForPDF,
-  addTwoColumnText, needsNewPage, addSimpleTable, PDF_MARGINS, PDF_FONT_SIZES, PDF_LINE_HEIGHT, PDF_PAGE,
+  addTwoColumnText, needsNewPage, addSimpleTable, PDF_MARGINS, PDF_FONT_SIZES, PDF_LINE_HEIGHT, PDF_PAGE, newJsPDF,
 } from '../utils/pdfUtils';
-import jsPDF from 'jspdf';
+import type jsPDF from 'jspdf';
 import { sanitizePdfDocument } from '../utils/pdfSafeText';
 import { useAuthStore } from '../store/authStore';
 import { ocrService } from '../services/ocrService';
@@ -1154,7 +1154,7 @@ export default function BookingRegisterPage({ embedded = false }: { embedded?: b
     if (dayCases.length === 0) { toast.error('No cases booked for this date'); return; }
 
     // Use landscape A4 for more horizontal space
-    const doc = sanitizePdfDocument(new jsPDF('l', 'mm', 'a4')); // 297 x 210 mm
+    const doc = sanitizePdfDocument(newJsPDF('l', 'mm', 'a4')); // 297 x 210 mm
     const pageW = 297;
     const marginL = 10;
     const marginR = 10;
@@ -1323,7 +1323,7 @@ export default function BookingRegisterPage({ embedded = false }: { embedded?: b
 
   const generateInvestigationRequestThermal = useCallback(() => {
     if (!planData || !selectedPatient) return;
-    const doc = sanitizePdfDocument(new jsPDF({ unit: 'mm', format: [80, 200] }));
+    const doc = sanitizePdfDocument(newJsPDF({ unit: 'mm', format: [80, 200] }));
     doc.setFont('times', 'normal');
     let y = 4;
     doc.setFontSize(9);

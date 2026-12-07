@@ -99,7 +99,8 @@ describe('sanitizePdfDocument', () => {
 
 describe('createPDF wires the guard for its callers', () => {
   it('returns a document that is already wrapped', async () => {
-    const { createPDF } = await import('../utils/pdfUtils');
+    const { createPDF, loadPdfLibrary } = await import('../utils/pdfUtils');
+    await loadPdfLibrary();
     const doc = createPDF();
 
     // The marker is what sanitizePdfDocument sets; its presence is direct

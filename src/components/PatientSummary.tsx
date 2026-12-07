@@ -10,6 +10,7 @@ import { buildScribePlan, buildFindings, type ScribePlan } from '../services/scr
 import { ScribeTreatmentPlanPanel } from './scribe/ScribeTreatmentPlanPanel';
 import { scribePlanService, type StoredScribePlan } from '../services/scribe/scribePlanService';
 import { flattenPlan, itemState, type LoggedAction } from '../services/scribe/planItems';
+import { loadPdfLibrary } from '../utils/pdfUtils';
 
 // ─── Specialty analysis types ───────────────────────────────────────────────
 
@@ -727,6 +728,7 @@ export const PatientSummaryView: React.FC<PatientSummaryViewProps> = ({
     if (!selectedSummary) return;
     try {
       const { createPDF, addPDFHeader, addSectionHeader, PDF_MARGINS, PDF_LINE_HEIGHT, PDF_FONT_SIZES, PDF_COLORS, PDF_PAGE, addFooter, needsNewPage } = await import('../utils/pdfUtils');
+      await loadPdfLibrary();
       const doc = createPDF();
       let y = addPDFHeader(doc, 'Medical Scribe Summary', format(selectedSummary.generated_at, 'dd MMM yyyy'));
 

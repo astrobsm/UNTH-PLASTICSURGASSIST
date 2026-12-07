@@ -1,7 +1,7 @@
 import { sanitizePdfDocument } from '../utils/pdfSafeText';
 import React, { useState, useRef } from 'react';
 import { format } from 'date-fns';
-import { createPDF, sanitizeTextForPDF, PDF_MARGINS, PDF_FONT_SIZES, PDF_COLORS, addFooter } from '../utils/pdfUtils';
+import { createPDF, sanitizeTextForPDF, PDF_MARGINS, PDF_FONT_SIZES, PDF_COLORS, addFooter, loadPdfLibrary } from '../utils/pdfUtils';
 import { Discharge } from '../services/admissionDischargeService';
 
 interface DischargeDocumentsPreviewProps {
@@ -402,6 +402,7 @@ export default function DischargeDocumentsPreview({
   const generatePDF = async (docType: DocumentType) => {
     setIsGenerating(true);
     try {
+      await loadPdfLibrary();
       const doc = createPDF();
       const pageWidth = doc.internal.pageSize.getWidth();
       const margin = PDF_MARGINS.left;

@@ -4,10 +4,10 @@
  * English with household measures and optional Igbo names. Every report
  * carries the decision-support notice, coefficient version and approval.
  */
-import jsPDF from 'jspdf';
+import type jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { sanitizePdfDocument } from '../../utils/pdfSafeText';
-import { PDF_INSTITUTION } from '../../utils/pdfUtils';
+import { PDF_INSTITUTION, newJsPDF } from '../../utils/pdfUtils';
 import { DECISION_SUPPORT_NOTICE, type NutritionAssessment } from './assess';
 import type { Alert } from './monitoring';
 import type { MealPlan, PlanItem } from './planner';
@@ -30,7 +30,7 @@ const GREEN: [number, number, number] = [14, 120, 90];
 const SLOT: Record<string, string> = { breakfast: 'Breakfast', mid_morning: 'Mid-morning snack', lunch: 'Lunch', afternoon: 'Afternoon snack', dinner: 'Dinner', evening: 'Evening snack' };
 const LEVEL: Record<string, string> = { low: 'Low risk', medium: 'Medium risk', high: 'High risk', refeeding: 'Refeeding risk' };
 
-function doc0() { return sanitizePdfDocument(new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })); }
+function doc0() { return sanitizePdfDocument(newJsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })); }
 
 function frame(doc: jsPDF, title: string, meta: ReportMeta) {
   const W = doc.internal.pageSize.getWidth();

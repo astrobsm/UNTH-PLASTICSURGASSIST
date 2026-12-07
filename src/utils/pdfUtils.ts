@@ -31,7 +31,68 @@
  */
 
 import { sanitizePdfDocument } from './pdfSafeText';
-import jsPDF from 'jspdf';
+import type jsPDF from 'jspdf';
+import toast from 'react-hot-toast';
+
+// ============================================================================
+// THE PDF LIBRARY LOADS ON DEMAND
+// ============================================================================
+// jsPDF is ~190 KB compressed. Importing it statically here put it on the
+// first load of almost every screen (this module is used everywhere), which
+// on a poor connection meant a long blank page. Nothing imports jsPDF
+// statically any more: it downloads in the background once the app is on
+// screen (main.tsx), and async PDF code awaits loadPdfLibrary() first.
+
+type JsPDFCtor = typeof import('jspdf').jsPDF;
+let JsPDF: JsPDFCtor | null = null;
+let loading: Promise<JsPDFCtor> | null = null;
+
+/** Download the PDF library (once). Safe to call any number of times. */
+export function loadPdfLibrary(): Promise<JsPDFCtor> {
+  if (JsPDF) return Promise.resolve(JsPDF);
+  if (!loading) {
+    loading = import('jspdf').then((m) => (JsPDF = m.jsPDF)).catch((err) => {
+      loading = null; // let the next attempt retry the download
+      throw err;
+    });
+  }
+  return loading;
+}
+
+/** True once the PDF library is available for synchronous use. */
+export function pdfLibraryReady(): boolean {
+  return JsPDF !== null;
+}
+
+/**
+ * The jsPDF constructor, for code that builds a document synchronously. If
+ * the library has not finished downloading (a very slow connection, a tap
+ * in the first seconds), start it, tell the user, and stop this attempt —
+ * tapping again once it is ready works.
+ */
+function pdfCtor(): JsPDFCtor {
+  if (JsPDF) return JsPDF;
+  const id = 'pdf-library';
+  toast.loading('Preparing the PDF tool — tap again in a moment.', { id });
+  loadPdfLibrary().then(
+    () => toast.success('PDF tool ready — tap again to create the document.', { id }),
+    () => toast.error('Could not download the PDF tool. Check the connection and try again.', { id }),
+  );
+  throw new Error('The PDF tool is still downloading. Please try again in a moment.');
+}
+
+/** `new jsPDF(...)` for code that sets up its own document. */
+export function newJsPDF(options?: import('jspdf').jsPDFOptions): jsPDF;
+export function newJsPDF(
+  orientation?: 'p' | 'portrait' | 'l' | 'landscape',
+  unit?: 'pt' | 'px' | 'in' | 'mm' | 'cm' | 'ex' | 'em' | 'pc',
+  format?: string | number[],
+  compressPdf?: boolean,
+): jsPDF;
+export function newJsPDF(...args: any[]): jsPDF {
+  const Ctor = pdfCtor() as any;
+  return new Ctor(...args);
+}
 
 // ============================================================================
 // MANDATORY CONFIGURATION - DO NOT MODIFY WITHOUT APPROVAL
@@ -133,7 +194,7 @@ export const PDF_INSTITUTION = {
  * @returns Configured jsPDF instance
  */
 export function createPDF(orientation: 'portrait' | 'landscape' = 'portrait'): jsPDF {
-  const pdf = new jsPDF({
+  const pdf = newJsPDF({
     orientation,
     unit: 'mm',
     format: 'a4',
@@ -165,7 +226,7 @@ export function createPDF(orientation: 'portrait' | 'landscape' = 'portrait'): j
  */
 export function createThermalPDF(): jsPDF {
   const contentHeight = 200; // initial height, will auto-extend
-  const pdf = new jsPDF({
+  const pdf = newJsPDF({
     orientation: 'portrait',
     unit: 'mm',
     format: [PDF_THERMAL.width, contentHeight],
