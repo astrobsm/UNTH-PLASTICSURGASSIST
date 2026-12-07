@@ -52,6 +52,8 @@ import { careDuration, careDurationTone, CARE_TONE_CLASSES } from '../utils/care
 import { sortByWard, wardLabel } from '../utils/wardSort';
 import UnitAISummary from '../components/UnitAISummary';
 import AcademicMeetingReminder from '../components/AcademicMeetingReminder';
+import { RegistrarDutiesCard } from '../components/RegistrarDuties';
+import { REGISTRAR_ROLES } from '../data/registrarDuties';
 
 interface DashboardPatient {
   id: number | string;
@@ -1330,6 +1332,9 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
+      {/* A registrar's duties come first on their dashboard. */}
+      {REGISTRAR_ROLES.includes(String(user?.role || '')) && <RegistrarDutiesCard />}
+
       {/* Header */}
       <div className="page-header">
         <h1 className="page-title">
@@ -1351,7 +1356,7 @@ export default function Dashboard() {
       {isScoredRole && <MyStatusBanner />}
 
       {/* HO Responsibilities Quick Reference Card — visible to all */}
-      <HOResponsibilitiesCard onOpen={() => setShowHOGuide(true)} />
+      {!REGISTRAR_ROLES.includes(String(user?.role || '')) && <HOResponsibilitiesCard onOpen={() => setShowHOGuide(true)} />}
 
       {/* Stats Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-6">

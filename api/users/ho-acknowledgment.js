@@ -1,4 +1,4 @@
-// HO Responsibilities Acknowledgment API
+// HO Responsibilities Acknowledgment API (and, with ?kind=registrar, the registrar duties)
 import { query } from '../_lib/db.js';
 import { authenticateRequest, cors } from '../_lib/auth.js';
 
@@ -11,6 +11,37 @@ export default async function handler(req, res) {
   }
 
   try {
+    // Registrar duties (?kind=registrar&version=…): one row per user and
+    // version, so a revised text is read and acknowledged again.
+    if ((req.query?.kind || req.body?.kind) === 'registrar') {
+      const version = String(req.query?.version || req.body?.version || '').slice(0, 40);
+      if (!version) return res.status(400).json({ error: 'version is required' });
+      await query(`CREATE TABLE IF NOT EXISTS duty_acknowledgments (
+        user_id TEXT NOT NULL,
+        kind VARCHAR(30) NOT NULL,
+        version VARCHAR(40) NOT NULL,
+        acknowledged_at TIMESTAMPTZ DEFAULT NOW(),
+        PRIMARY KEY (user_id, kind, version)
+      )`);
+      const me = String(auth.user.id);
+      if (req.method === 'GET') {
+        const r = await query(
+          `SELECT acknowledged_at FROM duty_acknowledgments WHERE user_id = $1 AND kind = 'registrar' AND version = $2`,
+          [me, version],
+        );
+        return res.status(200).json({ acknowledged: r.rows.length > 0, acknowledgedAt: r.rows[0]?.acknowledged_at || null });
+      }
+      if (req.method === 'POST') {
+        await query(
+          `INSERT INTO duty_acknowledgments (user_id, kind, version) VALUES ($1, 'registrar', $2)
+           ON CONFLICT (user_id, kind, version) DO NOTHING`,
+          [me, version],
+        );
+        return res.status(200).json({ success: true });
+      }
+      return res.status(405).json({ error: 'Method not allowed' });
+    }
+
     // Ensure the column exists (idempotent migration)
     await query(`
       DO $$ 

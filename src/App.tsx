@@ -9,6 +9,8 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { patientService } from './services/patientService';
 import ForcePasswordChange from './components/ForcePasswordChange';
 import HOResponsibilitiesGuide from './components/HOResponsibilitiesGuide';
+import { RegistrarDutiesGate, registrarDutiesAcknowledged, acknowledgeRegistrarDuties } from './components/RegistrarDuties';
+import { REGISTRAR_ROLES } from './data/registrarDuties';
 import PostingOnboarding from './components/onboarding/PostingOnboarding';
 import { postingOnboardingService, onboardingCache, type OnboardingStatus } from './services/postingOnboardingService';
 import { useAuthStore } from './store/authStore';
@@ -159,6 +161,8 @@ function App() {
   const { user, loading, initializeAuth, clearMustChangePassword, logout } = useAuthStore();
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [hoAcknowledged, setHoAcknowledged] = useState<boolean | null>(null); // null = loading
+  // Registrars read and acknowledge their duties at their next sign-in.
+  const [regAcknowledged, setRegAcknowledged] = useState<boolean | null>(null);
   // Posting onboarding (house officers and residents): 'checking' briefly
   // after sign-in, then the status — or null when not needed / unknown.
   const [onboarding, setOnboarding] = useState<OnboardingStatus | 'checking' | null>(null);
@@ -275,6 +279,14 @@ function App() {
     };
     checkAck();
   }, [user]);
+
+  // ─── Registrar duties acknowledgment ───
+  useEffect(() => {
+    if (!user || !REGISTRAR_ROLES.includes(user.role)) { setRegAcknowledged(null); return; }
+    let live = true;
+    registrarDutiesAcknowledged(user.id).then((ok) => { if (live) setRegAcknowledged(ok); });
+    return () => { live = false; };
+  }, [user?.id, user?.role]);
 
   // ─── Posting onboarding: dates, unit, expectations and sign-out rules ───
   // Asked of house officers and residents once per posting. Never blocks
@@ -409,6 +421,15 @@ function App() {
       <HOResponsibilitiesGuide
         mode="acknowledgment"
         onAcknowledge={handleHOAcknowledge}
+      />
+    );
+  }
+
+  // Gate: registrars read and acknowledge their duties (again whenever the text is revised).
+  if (REGISTRAR_ROLES.includes(user.role) && regAcknowledged === false) {
+    return (
+      <RegistrarDutiesGate
+        onAcknowledge={() => { acknowledgeRegistrarDuties(user.id); setRegAcknowledged(true); }}
       />
     );
   }
