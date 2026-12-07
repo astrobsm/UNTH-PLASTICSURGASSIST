@@ -1,6 +1,6 @@
 import Dexie, { Table } from 'dexie';
 import { CMETopic, TestSession, CMEProgress, CMECertificate } from '../services/aiService';
-import { WardRound, ClinicSession, SurgeryBooking } from '../services/schedulingService';
+import type { WardRound, ClinicSession, SurgeryBooking } from '../services/schedulingService';
 import { LabInvestigation, LabResult, GFRCalculation } from '../services/labService';
 import { DVTRiskAssessment, PressureSoreRiskAssessment, NutritionalRiskAssessment } from '../services/riskAssessmentService';
 import { ClinicalTopic, GeneratedMCQ, MCQTestSchedule, MCQTestSession, StudyMaterial, NotificationSchedule } from '../services/mcqGenerationService';

@@ -2,10 +2,31 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
+/**
+ * Load the app's stylesheet without blocking the first paint. Vite emits it
+ * as a render-blocking <link>; on a poor connection the page then stayed
+ * blank — not even the inline loading screen — until it arrived. It becomes
+ * a preload that switches itself on; main.tsx waits for it before mounting.
+ */
+const nonBlockingAppCss = () => ({
+  name: 'non-blocking-app-css',
+  apply: 'build' as const,
+  transformIndexHtml: {
+    order: 'post' as const,
+    handler: (html: string) => html.replace(
+      /<link rel="stylesheet"( crossorigin)? href="(\/assets\/[^"]+\.css)">/g,
+      (_m: string, co = '', href: string) =>
+        `<link rel="preload" as="style"${co} href="${href}" data-app-css onload="this.onload=null;this.rel='stylesheet'">`
+        + `<noscript><link rel="stylesheet" href="${href}"></noscript>`,
+    ),
+  },
+})
+
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
+    nonBlockingAppCss(),
     // Only include PWA plugin in production — it causes crashes and
     // service-worker caching issues during local development.
     mode === 'production' && VitePWA({
@@ -117,7 +138,10 @@ export default defineConfig(({ mode }) => ({
   ].filter(Boolean),
   server: {
     proxy: {
-      '/api': {
+      // API calls go to the local API server. Not /api/_lib/: the client
+      // imports a few shared pure modules from there (unit call pattern,
+      // nutrition kinds), which Vite must serve as source.
+      '^/api/(?!_lib/)': {
         target: 'http://localhost:3005',
         changeOrigin: true,
         secure: false,
@@ -133,6 +157,16 @@ export default defineConfig(({ mode }) => ({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          // Rollup's CommonJS interop helpers are needed by almost every chunk.
+          // Left to itself Rollup put them inside vendor-ml (TensorFlow,
+          // 1.8 MB), so EVERY page — Login included — downloaded TensorFlow
+          // before the first screen showed: a white screen for 20 s+ on a
+          // poor connection. A tiny chunk of their own keeps that off start-up.
+          // Same for Vite's lazy-loading helper (__vitePreload), which every
+          // page uses to open the next screen; it had landed in vendor-pdf.
+          if (id.includes('commonjsHelpers') || id.includes('commonjs-dynamic-modules') || id.includes('vite/preload-helper')
+            // Empty stand-ins for Node built-ins that several libraries share.
+            || id.includes('__vite-browser-external')) return 'vendor-helpers';
           // Core React
           if (id.includes('react-dom')) return 'vendor-react';
           if (id.includes('react-router')) return 'vendor-react';

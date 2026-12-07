@@ -20,7 +20,6 @@
  * "Björn" prints correctly. Only characters outside that encoding are dropped.
  */
 
-import { jsPDF } from 'jspdf';
 import { toPrintableText } from './printText';
 
 /** Characters jsPDF's standard fonts can actually render (WinAnsi ≈ Latin-1). */
@@ -95,15 +94,6 @@ export function sanitizePdfDocument<T>(doc: T): T {
   return doc;
 }
 
-/**
- * Retained so main.tsx keeps a single obvious call site, and to fail loudly if
- * a future jsPDF version moves these methods back onto the prototype — in which
- * case wrapping instances would still work, but the assumption should be
- * re-checked rather than silently relied upon.
- */
-export function installPdfTextSanitizer(): void {
-  const proto = (jsPDF as unknown as { prototype?: Record<string, any> })?.prototype;
-  if (proto && typeof proto.text === 'function') {
-    console.info('[pdf] jsPDF now exposes text() on the prototype; instance wrapping still applies.');
-  }
-}
+// The check that jsPDF keeps text() off its prototype lives in
+// src/test/pdfSanitizerInstall.test.ts; it used to run at start-up from here,
+// which made every page download the PDF library before it could show.

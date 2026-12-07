@@ -7,12 +7,10 @@ import App from './App.tsx';
 import './index.css';
 import './components/motion/motion.css';
 import { offlineManager } from './services/offlineManager';
-import { installPdfTextSanitizer } from './utils/pdfSafeText';
 
-// Guard every PDF in the app against characters jsPDF's built-in fonts cannot
-// render. Installed here rather than in a PDF module because twenty modules
-// construct jsPDF directly, so coverage must not depend on import order.
-installPdfTextSanitizer();
+// PDF text is made safe per document (sanitizePdfDocument, enforced by
+// src/test/pdfSanitizerInstall.test.ts). Nothing PDF-related is imported here:
+// doing so put the 650 KB PDF library on the first load of every page.
 
 // ─── App Version ─────────────────────────────────────────────
 const APP_VERSION = '7.0.0';
@@ -295,6 +293,26 @@ window.addEventListener('unhandledrejection', (event) => {
 });
 
 // ─── Render React App ────────────────────────────────────────
+// The stylesheet loads alongside the code rather than blocking the loading
+// screen (see nonBlockingAppCss in vite.config.ts), so wait for it before
+// drawing the app — never longer than 20 s, after which the app draws anyway.
+function appStylesReady(): Promise<void> {
+  const link = document.querySelector('link[data-app-css]') as HTMLLinkElement | null;
+  if (!link) return Promise.resolve(); // development: styles are injected by Vite
+  const applied = () => link.rel === 'stylesheet' && !!link.sheet;
+  if (applied()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => { clearInterval(poll); clearTimeout(cap); resolve(); };
+    const poll = setInterval(() => { if (applied()) done(); }, 50);
+    const cap = setTimeout(done, 20000);
+    link.addEventListener('error', done, { once: true });
+  });
+}
+
+appStylesReady().then(mountApp);
+
+function mountApp() {
+(window as any).__appStarted = true;
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
@@ -307,6 +325,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     </QueryClientProvider>
   </React.StrictMode>,
 );
+}
 
 // ─── Start background services AFTER React mounts (dynamically imported) ─────
 setTimeout(async () => {
