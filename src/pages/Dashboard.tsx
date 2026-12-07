@@ -51,6 +51,7 @@ import { CatchUpBanner } from '../components/onboarding/CatchUpBanner';
 import { careDuration, careDurationTone, CARE_TONE_CLASSES } from '../utils/careDuration';
 import { sortByWard, wardLabel } from '../utils/wardSort';
 import UnitAISummary from '../components/UnitAISummary';
+import AcademicMeetingReminder from '../components/AcademicMeetingReminder';
 
 interface DashboardPatient {
   id: number | string;
@@ -1343,6 +1344,9 @@ export default function Dashboard() {
 
       {/* Where this trainee stands, on arrival rather than three clicks away.
           Renders nothing for a consultant or admin, who are not scored. */}
+      {/* Thursday's academic meeting, for everyone, from Monday morning. */}
+      <AcademicMeetingReminder />
+
       {isScoredRole && <CatchUpBanner />}
       {isScoredRole && <MyStatusBanner />}
 

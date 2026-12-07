@@ -1,0 +1,219 @@
+// Plastic Surgery Academic Meeting — every Thursday 20:00–21:00 WAT on Google Meet.
+//
+//   GET  ?action=schedule&from=yyyy-mm-dd&weeks=n   -> { config, sessions }
+//   GET  ?action=week[&date=yyyy-mm-dd]              -> { config, date, sessions } the next (or that) meeting
+//   GET  ?action=topics                              -> { topics, used }
+//   POST ?action=generate {from?, weeks?}            plan the Thursdays that have no sessions yet
+//   POST ?action=update   {id, presenter_id?, topic_id?, topic_title?, status?, notes?}
+//   POST ?action=config   {meet_link?, first_date?}
+//
+// Topics come from the WACS curricula (api/_lib/academicTopics.js). Anyone
+// signed in reads; consultants, administrators and senior registrars plan and
+// edit.
+import { cors, authenticateRequest } from './_lib/auth.js';
+import { query } from './_lib/db.js';
+import { ACADEMIC_TOPICS } from './_lib/academicTopics.js';
+import { planSchedule, thursdays, gradeOfRole, firstThursdayOnOrAfter } from './_lib/academicSchedule.js';
+
+const EDITORS = ['admin', 'super_admin', 'consultant', 'senior_registrar'];
+export const DEFAULT_CONFIG = {
+  title: 'Plastic Surgery Academic Meeting',
+  meet_link: 'https://meet.google.com/emk-veyg-jbx',
+  start_time: '20:00',
+  end_time: '21:00',
+  timezone: 'Africa/Lagos',
+  first_date: '2026-12-10',
+};
+
+let ready = false;
+async function ensureTables() {
+  if (ready) return;
+  await query(`CREATE TABLE IF NOT EXISTS academic_meetings (
+    id SERIAL PRIMARY KEY,
+    meeting_date DATE NOT NULL,
+    slot VARCHAR(10) NOT NULL,
+    grade VARCHAR(30),
+    topic_id VARCHAR(60),
+    topic_title TEXT,
+    topic_source TEXT,
+    topic_section TEXT,
+    topic_focus TEXT,
+    presenter_id TEXT,
+    presenter_name VARCHAR(160),
+    presenter_role VARCHAR(40),
+    status VARCHAR(20) DEFAULT 'scheduled',
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    UNIQUE (meeting_date, slot)
+  )`);
+  await query(`CREATE TABLE IF NOT EXISTS academic_meeting_config (
+    id INTEGER PRIMARY KEY, config JSONB NOT NULL, updated_at TIMESTAMPTZ DEFAULT NOW()
+  )`);
+  ready = true;
+}
+
+async function getConfig() {
+  const r = await query(`SELECT config FROM academic_meeting_config WHERE id = 1`);
+  return { ...DEFAULT_CONFIG, ...(r.rows[0]?.config || {}) };
+}
+
+async function staffByGrade() {
+  const r = await query(
+    `SELECT u.id, u.role, COALESCE(NULLIF(to_jsonb(u)->>'full_name', ''), NULLIF(to_jsonb(u)->>'name', ''), u.email) AS name,
+            to_jsonb(u)->>'phone' AS phone
+       FROM users u
+      WHERE u.role = ANY($1::text[]) AND u.is_active = TRUE AND u.is_approved = TRUE`,
+    [['senior_registrar', 'registrar', 'junior_registrar', 'house_officer']],
+  );
+  const out = { senior_registrar: [], registrar: [], house_officer: [] };
+  for (const u of r.rows) { const g = gradeOfRole(u.role); if (g) out[g].push({ id: String(u.id), name: u.name, role: u.role, phone: u.phone }); }
+  return out;
+}
+
+/** Today in West Africa Time (UTC+1, no daylight saving). */
+export function todayWAT(now = new Date()) {
+  return new Date(now.getTime() + 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+const topicById = new Map(ACADEMIC_TOPICS.map((t) => [t.id, t]));
+
+// meeting_date as text: the driver turns a DATE into a JavaScript Date, which
+// can shift a day once it meets a time zone.
+const COLS = `id, meeting_date::text AS meeting_date, slot, grade, topic_id, topic_title, topic_source, topic_section,
+  topic_focus, presenter_id, presenter_name, presenter_role, status, notes`;
+
+export default async function handler(req, res) {
+  if (cors(req, res)) return;
+  const auth = authenticateRequest(req);
+  if (!auth.authenticated) return res.status(401).json({ error: auth.error });
+  const user = auth.user;
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  const action = url.searchParams.get('action') || 'schedule';
+  let body = req.body;
+  if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
+  body = body || {};
+
+  try {
+    await ensureTables();
+    if (req.method === 'GET') {
+      const config = await getConfig();
+      if (action === 'topics') {
+        const used = (await query(`SELECT topic_id, MAX(meeting_date)::text AS last FROM academic_meetings WHERE topic_id IS NOT NULL GROUP BY topic_id`)).rows;
+        return res.status(200).json({ topics: ACADEMIC_TOPICS, used });
+      }
+      if (action === 'week') {
+        // ?date= asks for one Thursday (the dashboard works out which one,
+        // since after 21:00 on Thursday it has moved on to next week).
+        const want = url.searchParams.get('date');
+        const r = /^\d{4}-\d{2}-\d{2}$/.test(want || '')
+          ? await query(`SELECT ${COLS} FROM academic_meetings WHERE meeting_date = $1::date ORDER BY slot`, [want])
+          : await query(
+            `SELECT ${COLS} FROM academic_meetings WHERE meeting_date = (SELECT MIN(meeting_date) FROM academic_meetings WHERE meeting_date >= $1::date) ORDER BY slot`,
+            [todayWAT()],
+          );
+        const today = want || todayWAT();
+        const date = r.rows[0]?.meeting_date || firstThursdayOnOrAfter(today < config.first_date ? config.first_date : today);
+        return res.status(200).json({ config, date: String(date).slice(0, 10), sessions: r.rows });
+      }
+      const from = url.searchParams.get('from') || todayWAT();
+      const weeks = Math.min(52, Math.max(1, Number(url.searchParams.get('weeks')) || 12));
+      const r = await query(
+        `SELECT ${COLS} FROM academic_meetings WHERE meeting_date >= $1::date AND meeting_date < ($1::date + ($2 || ' weeks')::interval) ORDER BY meeting_date, slot`,
+        [from, String(weeks)],
+      );
+      const staff = EDITORS.includes(user?.role) ? await staffByGrade() : null;
+      return res.status(200).json({ config, sessions: r.rows, staff, canEdit: EDITORS.includes(user?.role) });
+    }
+
+    if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+    if (!EDITORS.includes(user?.role)) return res.status(403).json({ error: 'Only consultants, senior registrars and administrators can plan the academic meeting' });
+
+    if (action === 'generate') {
+      const config = await getConfig();
+      const today = todayWAT();
+      const from = body.from || (today < config.first_date ? config.first_date : today);
+      const weeks = Math.min(52, Math.max(1, Number(body.weeks) || 12));
+      const dates = thursdays(from, weeks);
+      const taken = new Set((await query(`SELECT DISTINCT meeting_date::text AS d FROM academic_meetings WHERE meeting_date = ANY($1::date[])`, [dates])).rows.map((r) => r.d.slice(0, 10)));
+      const open = dates.filter((d) => !taken.has(d));
+      if (!open.length) return res.status(200).json({ created: 0, message: 'Every Thursday in that period is already planned.' });
+      const hist = (await query(`SELECT topic_id, presenter_id, slot, grade, meeting_date FROM academic_meetings ORDER BY meeting_date`)).rows;
+      const presentCounts = {};
+      for (const h of hist) if (h.presenter_id) presentCounts[h.presenter_id] = (presentCounts[h.presenter_id] || 0) + 1;
+      const lastMain = [...hist].reverse().find((h) => h.slot === 'main');
+      const plan = planSchedule({
+        dates: open,
+        staff: await staffByGrade(),
+        topics: ACADEMIC_TOPICS,
+        history: {
+          usedTopicIds: hist.map((h) => h.topic_id).filter(Boolean),
+          presentCounts,
+          firstMainGrade: lastMain?.grade === 'senior_registrar' ? 'registrar' : 'senior_registrar',
+        },
+      });
+      for (const s of plan) {
+        await query(
+          `INSERT INTO academic_meetings (meeting_date, slot, grade, topic_id, topic_title, topic_source, topic_section, topic_focus, presenter_id, presenter_name, presenter_role)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (meeting_date, slot) DO NOTHING`,
+          [s.meeting_date, s.slot, s.grade, s.topic?.id || null, s.topic?.title || null, s.topic?.source || null,
+            s.topic ? `${s.topic.section} — ${s.topic.item}` : null, s.topic?.focus || null,
+            s.presenter?.id || null, s.presenter?.name || null, s.presenter?.role || null],
+        );
+      }
+      return res.status(200).json({ created: plan.length, dates: open });
+    }
+
+    if (action === 'update') {
+      const id = Number(body.id);
+      if (!Number.isFinite(id)) return res.status(400).json({ error: 'id is required' });
+      const sets = []; const vals = [];
+      const add = (col, v) => { vals.push(v); sets.push(`${col} = $${vals.length}`); };
+      if (body.presenter_id !== undefined) {
+        if (body.presenter_id) {
+          const u = (await query(`SELECT id, role, COALESCE(NULLIF(to_jsonb(u)->>'full_name', ''), NULLIF(to_jsonb(u)->>'name', ''), u.email) AS name FROM users u WHERE u.id::text = $1`, [String(body.presenter_id)])).rows[0];
+          if (!u) return res.status(400).json({ error: 'No such staff member' });
+          add('presenter_id', String(u.id)); add('presenter_name', u.name); add('presenter_role', u.role);
+        } else { add('presenter_id', null); add('presenter_name', null); add('presenter_role', null); }
+      }
+      if (body.topic_id !== undefined) {
+        const t = topicById.get(body.topic_id);
+        if (body.topic_id && !t) return res.status(400).json({ error: 'No such topic' });
+        add('topic_id', t?.id || null); add('topic_title', t?.title || null); add('topic_source', t?.source || null);
+        add('topic_section', t ? `${t.section} — ${t.item}` : null); add('topic_focus', t?.focus || null);
+      }
+      if (body.topic_title !== undefined && body.topic_id === undefined) { add('topic_id', null); add('topic_title', String(body.topic_title).slice(0, 300)); }
+      if (body.status !== undefined) {
+        if (!['scheduled', 'presented', 'postponed', 'cancelled'].includes(body.status)) return res.status(400).json({ error: 'Unknown status' });
+        add('status', body.status);
+      }
+      if (body.notes !== undefined) add('notes', String(body.notes).slice(0, 2000));
+      if (!sets.length) return res.status(400).json({ error: 'Nothing to change' });
+      vals.push(id);
+      const r = await query(`UPDATE academic_meetings SET ${sets.join(', ')}, updated_at = NOW() WHERE id = $${vals.length} RETURNING ${COLS}`, vals);
+      if (!r.rows[0]) return res.status(404).json({ error: 'No such session' });
+      return res.status(200).json({ session: r.rows[0] });
+    }
+
+    if (action === 'config') {
+      const cur = await getConfig();
+      const next = { ...cur };
+      if (body.meet_link !== undefined) {
+        if (!/^https:\/\/meet\.google\.com\/[a-z0-9-]+$/i.test(String(body.meet_link).trim())) return res.status(400).json({ error: 'Give a Google Meet link (https://meet.google.com/…)' });
+        next.meet_link = String(body.meet_link).trim();
+      }
+      if (body.first_date !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(body.first_date)) next.first_date = body.first_date;
+      await query(
+        `INSERT INTO academic_meeting_config (id, config, updated_at) VALUES (1, $1, NOW())
+         ON CONFLICT (id) DO UPDATE SET config = EXCLUDED.config, updated_at = NOW()`,
+        [JSON.stringify(next)],
+      );
+      return res.status(200).json({ config: next });
+    }
+
+    return res.status(400).json({ error: 'Unknown action' });
+  } catch (e) {
+    console.error('academic-meetings:', e);
+    return res.status(500).json({ error: e.message || 'Academic meeting error' });
+  }
+}

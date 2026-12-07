@@ -125,6 +125,7 @@ const AdminTrainingPage = lazyWithRetry(() => import('./pages/AdminTrainingPage'
 const BulkAdmitPage = lazyWithRetry(() => import('./pages/BulkAdmitPage'));
 const WardCensusPage = lazyWithRetry(() => import('./pages/WardCensusPage'));
 const WardListReconcilePage = lazyWithRetry(() => import('./pages/WardListReconcilePage'));
+const AcademicMeetingsPage = lazyWithRetry(() => import('./pages/AcademicMeetingsPage'));
 const NutritionFoodsPage = lazyWithRetry(() => import('./pages/NutritionFoodsPage'));
 const NutritionWorklistPage = lazyWithRetry(() => import('./pages/NutritionWorklistPage'));
 const CriticalCarePage = lazyWithRetry(() => import('./pages/CriticalCarePage'));
@@ -514,6 +515,8 @@ function App() {
               {/* Ward census: supervisors create and review; the shared link opens for any signed-in clinician. */}
               <Route path="/ward-census" element={<ProtectedRoute allowedRoles={ROUTE_ROLES['/ward-census']}><WardCensusPage /></ProtectedRoute>} />
               <Route path="/ward-list" element={<ProtectedRoute allowedRoles={ROUTE_ROLES['/ward-list']}><WardListReconcilePage /></ProtectedRoute>} />
+              {/* Every signed-in user reads the academic meeting schedule. */}
+              <Route path="/academic-meetings" element={<AcademicMeetingsPage />} />
               <Route path="/ward-census/:roundId" element={<WardCensusFormPage />} />
               <Route path="/ho-tracking" element={<ProtectedRoute allowedRoles={ROUTE_ROLES['/ho-tracking']}><HOTrackingPage /></ProtectedRoute>} />
               <Route path="/admin" element={<ProtectedRoute allowedRoles={ROUTE_ROLES['/admin']}><Admin /></ProtectedRoute>} />

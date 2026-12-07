@@ -82,6 +82,7 @@ const navigation = [
   { name: 'Ward Census', href: '/ward-census', icon: ClipboardCheck },
   { name: 'Ward Round List', href: '/ward-list', icon: ClipboardCheck },
   { name: 'Dept. Meetings', href: '/departmental-meetings', icon: Presentation },
+  { name: 'Academic Meeting', href: '/academic-meetings', icon: GraduationCap },
   { name: 'Training', href: '/training', icon: BookOpen },
   { name: 'Call Duty Roster', href: '/call-duty', icon: PhoneCall },
   { name: 'Clinic Duties', href: '/clinic-duties', icon: Shield },

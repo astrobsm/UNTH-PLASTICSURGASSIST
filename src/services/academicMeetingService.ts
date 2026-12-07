@@ -1,0 +1,36 @@
+/**
+ * The Plastic Surgery Academic Meeting — schedule, topics and settings, from
+ * the server (api/academic-meetings.js), so every device sees the same rota.
+ */
+import { apiClient } from './apiClient';
+import type { AcademicConfig, AcademicSession } from '../utils/academicMeeting';
+
+export interface StaffMember { id: string; name: string; role: string; phone?: string | null }
+export interface AcademicTopic {
+  id: string; source: string; section: string; item: string;
+  grade: 'senior_registrar' | 'registrar' | 'house_officer'; title: string; focus: string;
+}
+
+export const academicMeetingService = {
+  week(date?: string): Promise<{ config: AcademicConfig; date: string; sessions: AcademicSession[] }> {
+    return apiClient.get(`/academic-meetings?action=week${date ? `&date=${date}` : ''}`);
+  },
+  schedule(from: string, weeks = 12): Promise<{
+    config: AcademicConfig; sessions: AcademicSession[]; canEdit: boolean;
+    staff: Record<'senior_registrar' | 'registrar' | 'house_officer', StaffMember[]> | null;
+  }> {
+    return apiClient.get(`/academic-meetings?action=schedule&from=${from}&weeks=${weeks}`, { freshRead: true });
+  },
+  topics(): Promise<{ topics: AcademicTopic[]; used: Array<{ topic_id: string; last: string }> }> {
+    return apiClient.get('/academic-meetings?action=topics');
+  },
+  generate(weeks: number, from?: string): Promise<{ created: number; message?: string }> {
+    return apiClient.request('/academic-meetings?action=generate', { method: 'POST', body: JSON.stringify({ weeks, from }), timeout: 30000 } as any);
+  },
+  update(patch: Partial<AcademicSession> & { id: number }): Promise<{ session: AcademicSession }> {
+    return apiClient.request('/academic-meetings?action=update', { method: 'POST', body: JSON.stringify(patch) } as any);
+  },
+  saveConfig(patch: Partial<AcademicConfig>): Promise<{ config: AcademicConfig }> {
+    return apiClient.request('/academic-meetings?action=config', { method: 'POST', body: JSON.stringify(patch) } as any);
+  },
+};
