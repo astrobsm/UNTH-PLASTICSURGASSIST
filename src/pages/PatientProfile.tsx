@@ -19,6 +19,7 @@ import { DocumentScannerModal } from '../components/DocumentScannerModal';
 import FluidBalanceChart from '../components/FluidBalanceChart';
 import { ClinicalPhotosTab } from '../components/ClinicalPhotosTab';
 import { completeDischarge } from '../services/dischargeCompletionService';
+import { DobOrAgeInput } from '../components/DobOrAgeInput';
 const ClinicalScribePanel = lazy(() => import('../components/scribe/ClinicalScribePanel'));
 const PatientWoundMonitor = lazy(() => import('../pages/WoundProgressMonitorPage').then(m => ({ default: m.PatientWoundMonitor })));
 import BloodTransfusionTab from '../components/BloodTransfusionTab';
@@ -587,7 +588,7 @@ export const PatientProfile: React.FC = () => {
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm text-gray-500">
                     <span>#{patient.hospital_number}</span>
                     <span>•</span>
-                    <span>{calculateAge(patient.dob || patient.date_of_birth) ?? 'N/A'}y, {patient.sex || patient.gender}</span>
+                    <span title={patient.dob_estimated ? 'Date of birth estimated from the age given' : undefined}>{patient.dob_estimated ? '~' : ''}{calculateAge(patient.dob || patient.date_of_birth) ?? 'N/A'}y{patient.dob_estimated ? ' (est.)' : ''}, {patient.sex || patient.gender}</span>
                     {patient.phone && <><span>•</span><span>{patient.phone}</span></>}
                   </div>
                 </div>
@@ -888,17 +889,15 @@ export const PatientProfile: React.FC = () => {
                 )}
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Date of Birth</label>
-                <input
-                  type="date"
-                  value={editFormData.dob || ''}
-                  onChange={(e) => setEditFormData({ ...editFormData, dob: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-green-500 focus:border-green-500"
-                  aria-label="Date of Birth"
+                <label className="block text-sm font-medium text-gray-700 mb-1">Date of Birth or Age</label>
+                {/* Both keys are set: the save prefers date_of_birth, so setting only
+                    dob left an edited date of birth unchanged. */}
+                <DobOrAgeInput
+                  dob={String(editFormData.date_of_birth || editFormData.dob || '').slice(0, 10)}
+                  estimated={!!editFormData.dob_estimated}
+                  onChange={(dob, estimated) => setEditFormData({ ...editFormData, dob, date_of_birth: dob, dob_estimated: estimated })}
+                  inputClassName="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-green-500 focus:border-green-500"
                 />
-                {(editFormData.dob || editFormData.date_of_birth) && (
-                  <p className="text-sm text-gray-500 mt-1">Age: {calculateAge(editFormData.dob || editFormData.date_of_birth) ?? 'N/A'} years</p>
-                )}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>

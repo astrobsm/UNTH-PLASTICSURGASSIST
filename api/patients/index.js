@@ -1,4 +1,5 @@
 // Patients API endpoint for Vercel serverless
+import { ensureDobEstimatedColumn, dobEstimatedFrom } from '../_lib/patientDob.js';
 import { query } from '../_lib/db.js';
 import { cors, authenticateRequest } from '../_lib/auth.js';
 import { idempotent, rememberResponse } from '../_lib/idempotency.js';
@@ -367,6 +368,15 @@ async function createPatient(data, user, req, res) {
   for (const strategy of insertStrategies) {
     try {
       const result = await query(strategy.sql, strategy.params);
+      // An estimated date of birth (registered from the patient's age) is marked as such.
+      const estimated = dobEstimatedFrom(data);
+      if (estimated !== undefined && result.rows[0]?.id != null) {
+        try {
+          await ensureDobEstimatedColumn();
+          await query(`UPDATE patients SET dob_estimated = $1 WHERE id = $2`, [estimated, result.rows[0].id]);
+          result.rows[0].dob_estimated = estimated;
+        } catch (e) { console.warn('dob_estimated not stored:', e.message); }
+      }
       const responseBody = { patient: result.rows[0] };
       await rememberResponse(req, user, 201, responseBody);
       return res.status(201).json(responseBody);

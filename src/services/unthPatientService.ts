@@ -41,11 +41,13 @@ export interface PatientRegistration {
   last_name: string;
   middle_name?: string;
   date_of_birth: string;
+  /** True when the date of birth was estimated from an age the patient gave. */
+  dob_estimated?: boolean;
   sex: 'male' | 'female';
   marital_status: 'single' | 'married' | 'divorced' | 'widowed';
   
-  // Contact Information
-  phone: string;
+  // Contact Information — the phone can be added later from the patient's record.
+  phone?: string;
   email?: string;
   address: string;
   state_of_origin: string;
@@ -820,6 +822,8 @@ Please review patient file for complete clinical details or retry AI summary gen
         other_names: registrationData.middle_name || '',
         date_of_birth: registrationData.date_of_birth,
         dob: registrationData.date_of_birth, // Keep both field names for frontend compatibility
+        // Estimated from the age the patient gave — never shown as an exact date.
+        dob_estimated: !!registrationData.dob_estimated,
         gender: registrationData.sex === 'male' ? 'Male' : 'Female',
         sex: registrationData.sex === 'male' ? 'Male' : 'Female', // Keep both field names
         phone: registrationData.phone || '',

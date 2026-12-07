@@ -1,4 +1,5 @@
 // Individual patient endpoint for Vercel serverless
+import { ensureDobEstimatedColumn, dobEstimatedFrom } from '../_lib/patientDob.js';
 import { query } from '../_lib/db.js';
 import { cors, authenticateRequest } from '../_lib/auth.js';
 import { propagatePatientDenormalized } from '../_lib/patientPropagation.js';
@@ -92,7 +93,14 @@ async function updatePatient(id, data, res) {
     ['bed_number', ['bed_number', 'bedNumber']],
     ['emergency_contact_name', ['emergency_contact_name', 'emergencyContactName']],
     ['emergency_contact_phone', ['emergency_contact_phone', 'emergencyContactPhone']],
+    ['dob_estimated', ['dob_estimated', 'dobEstimated']],
   ];
+  if (data.dob_estimated !== undefined || data.dobEstimated !== undefined) {
+    await ensureDobEstimatedColumn();
+    const v = dobEstimatedFrom(data);
+    data.dob_estimated = v ?? false;
+    delete data.dobEstimated;
+  }
 
   // Changing a patient's number to one another patient already has is refused.
   for (const k of ['hospital_number', 'hospitalNumber']) {

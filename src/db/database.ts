@@ -54,6 +54,8 @@ export interface Patient {
   last_name: string;
   dob: string;
   date_of_birth?: string; // Alias for dob (server uses this name)
+  /** The date of birth was estimated from the patient's stated age. */
+  dob_estimated?: boolean;
   sex: string;
   gender?: string; // Alias for sex (server uses this name)
   phone?: string;

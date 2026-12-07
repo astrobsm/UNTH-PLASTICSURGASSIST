@@ -23,6 +23,7 @@ import { loadCatalog } from './nutrition/QuickMealPlan';
 import { mustOf as engineMust } from '../clinical/nutrition/screening';
 import { NUTRITION_CONFIG } from '../clinical/nutrition/config';
 import { recordRegistrationScreen } from '../services/nutritionRegistration';
+import { DobOrAgeInput } from './DobOrAgeInput';
 interface PatientRegistrationFormProps {
   onSuccess?: (patientId: string) => void;
   onCancel?: () => void;
@@ -2517,21 +2518,16 @@ export const PatientRegistrationForm: React.FC<PatientRegistrationFormProps> = (
 
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            Date of Birth *
+            Date of Birth or Age *
           </label>
-          <input
-            type="date"
+          {/* A patient who does not know their date of birth gives their age;
+              the estimated date of birth is recorded and marked as estimated. */}
+          <DobOrAgeInput
             required
-            value={formData.date_of_birth || ''}
-            onChange={(e) => handleInputChange('date_of_birth', e.target.value)}
-            className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-green-500 focus:border-green-500"
-            title="Patient date of birth"
+            dob={formData.date_of_birth || ''}
+            estimated={!!formData.dob_estimated}
+            onChange={(dob, estimated) => setFormData(prev => ({ ...prev, date_of_birth: dob, dob_estimated: estimated }))}
           />
-          {formData.date_of_birth && (
-            <p className="mt-1 text-sm text-green-600 font-medium">
-              Age: {Math.floor((new Date().getTime() - new Date(formData.date_of_birth).getTime()) / (365.25 * 24 * 60 * 60 * 1000))} years
-            </p>
-          )}
         </div>
 
         <div>
@@ -2569,16 +2565,17 @@ export const PatientRegistrationForm: React.FC<PatientRegistrationFormProps> = (
 
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            Phone Number *
+            Phone Number <span className="font-normal text-gray-500">(optional)</span>
           </label>
           <input
             type="tel"
-            required
             value={formData.phone || ''}
             onChange={(e) => handleInputChange('phone', e.target.value)}
             className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-green-500 focus:border-green-500"
             placeholder="+234 80X XXX XXXX"
+            aria-label="Phone number (optional)"
           />
+          <p className="mt-1 text-xs text-gray-500">Not available now? Leave it blank and add it later from the patient’s record (Edit).</p>
         </div>
 
         {/* Patient Type — drives auto-admission */}
