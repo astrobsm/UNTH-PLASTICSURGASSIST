@@ -104,6 +104,7 @@ const navigation = [
   { name: 'Clinical Nutrition', subtitle: 'Worklist & food database', href: '/nutrition', icon: Apple },
   { name: 'Critical Care Review', subtitle: 'ICU decision support', href: '/critical-care', icon: HeartPulse },
   { name: 'Clinical Governance', href: '/clinical-governance', icon: Shield },
+  { name: 'Research & Analytics', href: '/research', icon: FlaskConical },
   { name: 'Notice Board', href: '/notice-board', icon: Megaphone },
   { name: 'Shopping List', href: '/shopping-list', icon: ShoppingCart },
   { name: 'Lymphedema', href: '/lymphedema', icon: Waves },
@@ -125,7 +126,6 @@ export const patientActions = [
   { name: 'Paperwork', href: '/paperwork', icon: FolderOpen },
   { name: 'MDT', href: '/mdt', icon: UserCog },
   { name: 'Referral Reports', href: '/reports/referrals', icon: BarChart3 },
-  { name: 'Research & Analytics', href: '/research', icon: FlaskConical },
   // Kept at /booking-register: the address keys this patient's surgery records
   // and redirects to Clinic Appointments → Surgery Booking.
   { name: 'Surgery Booking', href: '/booking-register', icon: ClipboardCheck },
