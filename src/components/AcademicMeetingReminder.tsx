@@ -13,7 +13,7 @@ import { academicMeetingService } from '../services/academicMeetingService';
 import {
   DEFAULT_ACADEMIC_CONFIG, GRADE_LABEL, type AcademicConfig, type AcademicSession,
   upcomingMeetingDate, isReminderWindow, meetingPhase, longDate, clock,
-  whatsAppMessage, whatsAppShareUrl, downloadICS,
+  whatsAppMessage, whatsAppShareUrl, downloadICS, moderatorOf,
 } from '../utils/academicMeeting';
 
 export default function AcademicMeetingReminder({ now: nowProp }: { now?: Date } = {}) {
@@ -70,6 +70,11 @@ export default function AcademicMeetingReminder({ now: nowProp }: { now?: Date }
           <h2 className="text-base font-bold text-gray-900 sm:text-lg">{config.title}</h2>
           <p className="text-sm text-gray-700">
             {longDate(date)} · {clock(config.start_time)} – {clock(config.end_time)} (WAT) · Google Meet
+          </p>
+
+          <p className="mt-1 text-sm text-gray-800" data-testid="academic-moderator">
+            <span className="font-medium">Moderator:</span> {moderatorOf(sessions) ? `${moderatorOf(sessions)} (Consultant)` : <em className="text-gray-500">to be confirmed</em>}
+            <span className="text-gray-600"> — presenters prepare with the moderator</span>
           </p>
 
           {live.length > 0 && (

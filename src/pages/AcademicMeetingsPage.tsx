@@ -9,15 +9,15 @@
  * administrators plan it and change presenters, topics and status.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { GraduationCap, Video, MessageCircle, CalendarPlus, RefreshCw, BookOpen, Settings } from 'lucide-react';
+import { GraduationCap, Video, MessageCircle, CalendarPlus, RefreshCw, BookOpen, Settings, Mic } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { academicMeetingService, type AcademicTopic, type StaffMember } from '../services/academicMeetingService';
 import {
   DEFAULT_ACADEMIC_CONFIG, GRADE_LABEL, type AcademicConfig, type AcademicSession,
-  todayWAT, longDate, clock, whatsAppMessage, whatsAppShareUrl, downloadICS,
+  todayWAT, longDate, clock, whatsAppMessage, whatsAppShareUrl, downloadICS, moderatorOf,
 } from '../utils/academicMeeting';
 
-type Staff = Record<'senior_registrar' | 'registrar' | 'house_officer', StaffMember[]>;
+type Staff = Record<'senior_registrar' | 'registrar' | 'house_officer', StaffMember[]> & { consultant?: StaffMember[] };
 const STATUS_LABEL: Record<AcademicSession['status'], string> = {
   scheduled: 'Scheduled', presented: 'Presented', postponed: 'Postponed', cancelled: 'Cancelled',
 };
@@ -71,6 +71,7 @@ export default function AcademicMeetingsPage() {
     try {
       const r = await academicMeetingService.generate(weeks);
       toast.success(r.created ? `Planned ${r.created / 2} Thursday${r.created === 2 ? '' : 's'}` : (r.message || 'Nothing to plan'));
+      if (staff && !(staff.consultant || []).length) toast.error('No active consultant accounts — moderators could not be assigned.');
       await load();
     } catch (e: any) { toast.error(e?.message || 'Could not plan the schedule'); } finally { setBusy(false); }
   };
@@ -81,6 +82,15 @@ export default function AcademicMeetingsPage() {
       setSessions((xs) => xs.map((x) => (x.id === id ? session : x)));
       toast.success('Saved');
     } catch (e: any) { toast.error(e?.message || 'Could not save'); }
+  };
+
+  const setModerator = async (date: string, moderatorId: string) => {
+    try {
+      const { sessions: updated } = await academicMeetingService.setModerator(date, moderatorId || null);
+      const byId = new Map(updated.map((u) => [u.id, u]));
+      setSessions((xs) => xs.map((x) => byId.get(x.id) || x));
+      toast.success('Moderator saved');
+    } catch (e: any) { toast.error(e?.message || 'Could not save the moderator'); }
   };
 
   const saveLink = async () => {
@@ -153,7 +163,7 @@ export default function AcademicMeetingsPage() {
                 <RefreshCw className={`h-4 w-4 ${busy ? 'animate-spin' : ''}`} aria-hidden /> Plan schedule
               </button>
               <span className="text-xs text-gray-600">
-                Only unplanned Thursdays are filled. Topics not yet presented come first; presenters rotate fairly within each grade.
+                Only unplanned Thursdays are filled. Topics not yet presented come first; presenters rotate fairly within each grade; a consultant moderator is given to each Thursday in turn.
               </span>
             </div>
           )}
@@ -179,6 +189,22 @@ export default function AcademicMeetingsPage() {
                       <CalendarPlus className="h-3.5 w-3.5" aria-hidden /> Calendar
                     </button>
                   </div>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm" data-testid={`moderator-${date}`}>
+                  <Mic className="h-4 w-4 shrink-0 text-amber-700" aria-hidden />
+                  <span className="font-medium text-gray-800">Moderator:{' '}</span>
+                  {canEdit ? (
+                    <select className="input w-auto py-1 text-sm" aria-label={`Moderator for ${longDate(date)}`}
+                      value={list.find((s) => s.moderator_id)?.moderator_id || ''} onChange={(e) => setModerator(date, e.target.value)}>
+                      <option value="">— to be confirmed —</option>
+                      {(staff?.consultant || []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      {(() => { const cur = list.find((s) => s.moderator_id); return cur && !(staff?.consultant || []).some((c) => c.id === cur.moderator_id)
+                        ? <option value={cur.moderator_id!}>{cur.moderator_name}</option> : null; })()}
+                    </select>
+                  ) : (
+                    <span className="text-gray-800">{moderatorOf(list) ? `${moderatorOf(list)} (Consultant)` : <em className="text-gray-500">to be confirmed</em>}</span>
+                  )}
+                  <span className="text-xs text-gray-600">Presenters prepare their presentations with the moderator.</span>
                 </div>
                 <ul className="mt-3 divide-y">
                   {list.map((s) => (

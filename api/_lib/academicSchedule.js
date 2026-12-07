@@ -71,6 +71,23 @@ export function planSchedule({ dates, staff, topics, history = {} }) {
   return sessions;
 }
 
+/**
+ * One consultant moderates each Thursday; the presenters prepare with them.
+ * Consultants take turns in name order, carrying on after whoever moderated
+ * last, so the rota stays orderly across planning runs.
+ *
+ * @param dates            meeting dates without a moderator (yyyy-mm-dd), in order
+ * @param consultants      [{id, name}]
+ * @param lastModeratorId  who moderated the most recent earlier meeting, if anyone
+ * @returns                [{ meeting_date, moderator }]
+ */
+export function assignModerators({ dates, consultants, lastModeratorId = null }) {
+  const order = (consultants || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name)) || String(a.id).localeCompare(String(b.id)));
+  if (!order.length) return dates.map((d) => ({ meeting_date: d, moderator: null }));
+  let i = lastModeratorId == null ? 0 : order.findIndex((c) => String(c.id) === String(lastModeratorId)) + 1;
+  return dates.map((d) => ({ meeting_date: d, moderator: order[i++ % order.length] }));
+}
+
 /** Staff role → presenting grade (registrars are stored under two role names). */
 export function gradeOfRole(role) {
   if (role === 'senior_registrar') return 'senior_registrar';

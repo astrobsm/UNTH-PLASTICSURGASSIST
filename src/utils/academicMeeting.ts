@@ -31,6 +31,9 @@ export interface AcademicSession {
   presenter_role: string | null;
   status: 'scheduled' | 'presented' | 'postponed' | 'cancelled';
   notes: string | null;
+  /** The consultant moderating the Thursday; the presenters prepare with them. */
+  moderator_id?: string | null;
+  moderator_name?: string | null;
 }
 
 export const DEFAULT_ACADEMIC_CONFIG: AcademicConfig = {
@@ -121,6 +124,11 @@ export function clock(hhmm: string): string {
 const presenterLine = (s: AcademicSession) =>
   `${s.presenter_name || 'Presenter to be confirmed'} (${GRADE_LABEL[s.grade || ''] || 'Presenter'})`;
 
+/** The consultant moderating that Thursday (stored on each of its sessions). */
+export function moderatorOf(sessions: AcademicSession[]): string | null {
+  return sessions.find((s) => s.moderator_name)?.moderator_name || null;
+}
+
 /** The reminder text for the team's WhatsApp. */
 export function whatsAppMessage(cfg: AcademicConfig, date: string, sessions: AcademicSession[]): string {
   const live = sessions.filter((s) => s.status !== 'cancelled').sort((a, b) => (a.slot === 'main' ? 0 : 1) - (b.slot === 'main' ? 0 : 1));
@@ -128,8 +136,9 @@ export function whatsAppMessage(cfg: AcademicConfig, date: string, sessions: Aca
     `*${cfg.title.toUpperCase()}*`,
     `📅 ${longDate(date)}`,
     `🕗 ${clock(cfg.start_time)} – ${clock(cfg.end_time)} (West Africa Time)`,
-    '',
   ];
+  const moderator = moderatorOf(sessions);
+  lines.push(`🎙️ Moderator: ${moderator ? `${moderator} (Consultant)` : 'to be confirmed'}`, '');
   if (live.length) {
     live.forEach((s, i) => {
       lines.push(`*${i + 1}. ${s.topic_title || 'Topic to be confirmed'}*`);
@@ -137,7 +146,7 @@ export function whatsAppMessage(cfg: AcademicConfig, date: string, sessions: Aca
     });
     lines.push('');
   }
-  lines.push('Join on Google Meet:', cfg.meet_link, '', 'All members of the Plastic Surgery team are expected to attend. Presenters, please share your slides before the meeting.');
+  lines.push('Join on Google Meet:', cfg.meet_link, '', 'All members of the Plastic Surgery team are expected to attend. Presenters, please prepare your presentation with the moderator and share your slides with them before the meeting.');
   return lines.join('\n');
 }
 
@@ -153,6 +162,7 @@ const icsEscape = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').r
 export function meetingICS(cfg: AcademicConfig, date: string, sessions: AcademicSession[], now: Date = new Date()): string {
   const desc = [
     ...sessions.filter((s) => s.status !== 'cancelled').map((s) => `${s.topic_title || 'Topic to be confirmed'} — ${presenterLine(s)}`),
+    `Moderator: ${moderatorOf(sessions) || 'to be confirmed'}`,
     '',
     `Google Meet: ${cfg.meet_link}`,
   ].join('\n');

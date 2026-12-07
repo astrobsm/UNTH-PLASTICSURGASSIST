@@ -5,7 +5,12 @@
 //   GET  ?action=topics                              -> { topics, used }
 //   POST ?action=generate {from?, weeks?}            plan the Thursdays that have no sessions yet
 //   POST ?action=update   {id, presenter_id?, topic_id?, topic_title?, status?, notes?}
+//   POST ?action=moderator {date, moderator_id}      the consultant moderating that Thursday
 //   POST ?action=config   {meet_link?, first_date?}
+//
+// Each Thursday has one consultant moderator, in turn; the presenters prepare
+// with them. "Plan schedule" also gives a moderator to planned Thursdays
+// that have none.
 //
 // Topics come from the WACS curricula (api/_lib/academicTopics.js). Anyone
 // signed in reads; consultants, administrators and senior registrars plan and
@@ -13,7 +18,7 @@
 import { cors, authenticateRequest } from './_lib/auth.js';
 import { query } from './_lib/db.js';
 import { ACADEMIC_TOPICS } from './_lib/academicTopics.js';
-import { planSchedule, thursdays, gradeOfRole, firstThursdayOnOrAfter } from './_lib/academicSchedule.js';
+import { planSchedule, thursdays, gradeOfRole, firstThursdayOnOrAfter, assignModerators } from './_lib/academicSchedule.js';
 
 const EDITORS = ['admin', 'super_admin', 'consultant', 'senior_registrar'];
 export const DEFAULT_CONFIG = {
@@ -47,6 +52,9 @@ async function ensureTables() {
     updated_at TIMESTAMPTZ DEFAULT NOW(),
     UNIQUE (meeting_date, slot)
   )`);
+  // Added Dec 2026: the consultant moderating the Thursday (same on both slots).
+  await query(`ALTER TABLE academic_meetings ADD COLUMN IF NOT EXISTS moderator_id TEXT`);
+  await query(`ALTER TABLE academic_meetings ADD COLUMN IF NOT EXISTS moderator_name VARCHAR(160)`);
   await query(`CREATE TABLE IF NOT EXISTS academic_meeting_config (
     id INTEGER PRIMARY KEY, config JSONB NOT NULL, updated_at TIMESTAMPTZ DEFAULT NOW()
   )`);
@@ -71,6 +79,46 @@ async function staffByGrade() {
   return out;
 }
 
+async function consultants() {
+  const r = await query(
+    `SELECT u.id, u.role, COALESCE(NULLIF(to_jsonb(u)->>'full_name', ''), NULLIF(to_jsonb(u)->>'name', ''), u.email) AS name,
+            to_jsonb(u)->>'phone' AS phone
+       FROM users u
+      WHERE u.role = 'consultant' AND u.is_active = TRUE AND u.is_approved = TRUE`,
+  );
+  return r.rows.map((u) => ({ id: String(u.id), name: u.name, role: u.role, phone: u.phone }));
+}
+
+/**
+ * Give a moderator to every planned Thursday in `dates` that has none, in
+ * turn after whoever moderated the meeting before the first of them.
+ */
+async function fillModerators(dates) {
+  if (!dates.length) return [];
+  const need = (await query(
+    `SELECT DISTINCT meeting_date::text AS d FROM academic_meetings
+      WHERE meeting_date = ANY($1::date[]) AND moderator_id IS NULL ORDER BY 1`,
+    [dates],
+  )).rows.map((r) => String(r.d).slice(0, 10));
+  if (!need.length) return [];
+  const last = (await query(
+    `SELECT moderator_id FROM academic_meetings WHERE moderator_id IS NOT NULL AND meeting_date < $1::date
+      ORDER BY meeting_date DESC LIMIT 1`,
+    [need[0]],
+  )).rows[0];
+  const plan = assignModerators({ dates: need, consultants: await consultants(), lastModeratorId: last?.moderator_id ?? null });
+  const done = [];
+  for (const m of plan) {
+    if (!m.moderator) continue;
+    await query(
+      `UPDATE academic_meetings SET moderator_id = $1, moderator_name = $2, updated_at = NOW() WHERE meeting_date = $3::date AND moderator_id IS NULL`,
+      [m.moderator.id, m.moderator.name, m.meeting_date],
+    );
+    done.push(m.meeting_date);
+  }
+  return done;
+}
+
 /** Today in West Africa Time (UTC+1, no daylight saving). */
 export function todayWAT(now = new Date()) {
   return new Date(now.getTime() + 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -81,7 +129,7 @@ const topicById = new Map(ACADEMIC_TOPICS.map((t) => [t.id, t]));
 // meeting_date as text: the driver turns a DATE into a JavaScript Date, which
 // can shift a day once it meets a time zone.
 const COLS = `id, meeting_date::text AS meeting_date, slot, grade, topic_id, topic_title, topic_source, topic_section,
-  topic_focus, presenter_id, presenter_name, presenter_role, status, notes`;
+  topic_focus, presenter_id, presenter_name, presenter_role, status, notes, moderator_id, moderator_name`;
 
 export default async function handler(req, res) {
   if (cors(req, res)) return;
@@ -122,8 +170,9 @@ export default async function handler(req, res) {
         `SELECT ${COLS} FROM academic_meetings WHERE meeting_date >= $1::date AND meeting_date < ($1::date + ($2 || ' weeks')::interval) ORDER BY meeting_date, slot`,
         [from, String(weeks)],
       );
-      const staff = EDITORS.includes(user?.role) ? await staffByGrade() : null;
-      return res.status(200).json({ config, sessions: r.rows, staff, canEdit: EDITORS.includes(user?.role) });
+      const canEdit = EDITORS.includes(user?.role);
+      const staff = canEdit ? { ...(await staffByGrade()), consultant: await consultants() } : null;
+      return res.status(200).json({ config, sessions: r.rows, staff, canEdit });
     }
 
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -137,7 +186,13 @@ export default async function handler(req, res) {
       const dates = thursdays(from, weeks);
       const taken = new Set((await query(`SELECT DISTINCT meeting_date::text AS d FROM academic_meetings WHERE meeting_date = ANY($1::date[])`, [dates])).rows.map((r) => r.d.slice(0, 10)));
       const open = dates.filter((d) => !taken.has(d));
-      if (!open.length) return res.status(200).json({ created: 0, message: 'Every Thursday in that period is already planned.' });
+      if (!open.length) {
+        const moderated = await fillModerators(dates);
+        return res.status(200).json({
+          created: 0, moderated: moderated.length, dates: [],
+          message: moderated.length ? `Moderators given to ${moderated.length} Thursday${moderated.length === 1 ? '' : 's'}.` : 'Every Thursday in that period is already planned.',
+        });
+      }
       const hist = (await query(`SELECT topic_id, presenter_id, slot, grade, meeting_date FROM academic_meetings ORDER BY meeting_date`)).rows;
       const presentCounts = {};
       for (const h of hist) if (h.presenter_id) presentCounts[h.presenter_id] = (presentCounts[h.presenter_id] || 0) + 1;
@@ -161,7 +216,8 @@ export default async function handler(req, res) {
             s.presenter?.id || null, s.presenter?.name || null, s.presenter?.role || null],
         );
       }
-      return res.status(200).json({ created: plan.length, dates: open });
+      const moderated = await fillModerators(dates);
+      return res.status(200).json({ created: plan.length, dates: open, moderated: moderated.length });
     }
 
     if (action === 'update') {
@@ -193,6 +249,23 @@ export default async function handler(req, res) {
       const r = await query(`UPDATE academic_meetings SET ${sets.join(', ')}, updated_at = NOW() WHERE id = $${vals.length} RETURNING ${COLS}`, vals);
       if (!r.rows[0]) return res.status(404).json({ error: 'No such session' });
       return res.status(200).json({ session: r.rows[0] });
+    }
+
+    if (action === 'moderator') {
+      const date = String(body.date || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: 'date is required' });
+      let id = null; let name = null;
+      if (body.moderator_id) {
+        const c = (await consultants()).find((x) => x.id === String(body.moderator_id));
+        if (!c) return res.status(400).json({ error: 'The moderator must be a consultant' });
+        id = c.id; name = c.name;
+      }
+      const r = await query(
+        `UPDATE academic_meetings SET moderator_id = $1, moderator_name = $2, updated_at = NOW() WHERE meeting_date = $3::date RETURNING ${COLS}`,
+        [id, name, date],
+      );
+      if (!r.rows.length) return res.status(404).json({ error: 'That Thursday is not planned yet' });
+      return res.status(200).json({ sessions: r.rows });
     }
 
     if (action === 'config') {

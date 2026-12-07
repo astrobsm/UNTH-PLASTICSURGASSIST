@@ -6,8 +6,8 @@
 import { test, expect, type Page } from '@playwright/test';
 
 const SESSIONS = [
-  { id: 1, meeting_date: '2026-12-10', slot: 'main', grade: 'senior_registrar', topic_id: 'p2-cleft', topic_title: 'Cleft lip and palate care in West Africa', topic_source: 'WACS Part II Fellowship — Plastic & Reconstructive Surgery', topic_section: 'Congenital — Cleft lip and palate', topic_focus: 'Late presentation, outreach', presenter_id: 's1', presenter_name: 'Dr Ada Senior', presenter_role: 'senior_registrar', status: 'scheduled', notes: null },
-  { id: 2, meeting_date: '2026-12-10', slot: 'ho', grade: 'house_officer', topic_id: 'p1-burns', topic_title: 'Burns resuscitation in the first 24 hours', topic_source: 'WACS Part I / Membership in Surgery', topic_section: 'Burns', topic_focus: 'Parkland in practice', presenter_id: 'h1', presenter_name: 'Dr Obi House', presenter_role: 'house_officer', status: 'scheduled', notes: null },
+  { id: 1, meeting_date: '2026-12-10', slot: 'main', grade: 'senior_registrar', topic_id: 'p2-cleft', topic_title: 'Cleft lip and palate care in West Africa', topic_source: 'WACS Part II Fellowship — Plastic & Reconstructive Surgery', topic_section: 'Congenital — Cleft lip and palate', topic_focus: 'Late presentation, outreach', presenter_id: 's1', presenter_name: 'Dr Ada Senior', presenter_role: 'senior_registrar', status: 'scheduled', notes: null, moderator_id: 'c1', moderator_name: 'Prof Ada Consultant' },
+  { id: 2, meeting_date: '2026-12-10', slot: 'ho', grade: 'house_officer', topic_id: 'p1-burns', topic_title: 'Burns resuscitation in the first 24 hours', topic_source: 'WACS Part I / Membership in Surgery', topic_section: 'Burns', topic_focus: 'Parkland in practice', presenter_id: 'h1', presenter_name: 'Dr Obi House', presenter_role: 'house_officer', status: 'scheduled', notes: null, moderator_id: 'c1', moderator_name: 'Prof Ada Consultant' },
 ];
 const CONFIG = { title: 'Plastic Surgery Academic Meeting', meet_link: 'https://meet.google.com/emk-veyg-jbx', start_time: '20:00', end_time: '21:00', timezone: 'Africa/Lagos', first_date: '2026-12-10' };
 
@@ -21,7 +21,7 @@ async function serve(page: Page, opts: { canEdit?: boolean; onPost?: (action: st
     if (action === 'topics') return json({ topics: [{ id: 'p2-cleft', source: SESSIONS[0].topic_source, section: 'Congenital', item: 'Cleft lip and palate', grade: 'senior_registrar', title: SESSIONS[0].topic_title, focus: 'x' }, { id: 'p2-hand', source: SESSIONS[0].topic_source, section: 'Hand', item: 'Flexor tendon injuries', grade: 'senior_registrar', title: 'Flexor tendon repair', focus: 'y' }], used: [{ topic_id: 'p2-cleft', last: '2026-12-10' }] });
     return json({
       config: CONFIG, sessions: SESSIONS, canEdit: !!opts.canEdit,
-      staff: opts.canEdit ? { senior_registrar: [{ id: 's1', name: 'Dr Ada Senior', role: 'senior_registrar' }, { id: 's2', name: 'Dr Bayo Senior', role: 'senior_registrar' }], registrar: [], house_officer: [{ id: 'h1', name: 'Dr Obi House', role: 'house_officer' }] } : null,
+      staff: opts.canEdit ? { consultant: [{ id: 'c1', name: 'Prof Ada Consultant', role: 'consultant' }, { id: 'c2', name: 'Dr Bayo Consultant', role: 'consultant' }], senior_registrar: [{ id: 's1', name: 'Dr Ada Senior', role: 'senior_registrar' }, { id: 's2', name: 'Dr Bayo Senior', role: 'senior_registrar' }], registrar: [], house_officer: [{ id: 'h1', name: 'Dr Obi House', role: 'house_officer' }] } : null,
     });
   });
 }
@@ -38,6 +38,8 @@ test('the reminder is hidden on Saturday and shows on Monday morning', async ({ 
   await expect(card).toContainText('Thursday, 10 December 2026 · 8:00pm – 9:00pm (WAT)');
   await expect(card).toContainText('Cleft lip and palate care in West Africa');
   await expect(card).toContainText('Dr Obi House (House Officer)');
+  await expect(card.getByTestId('academic-moderator')).toContainText('Moderator: Prof Ada Consultant (Consultant)');
+  await expect(card.getByTestId('academic-moderator')).toContainText('presenters prepare with the moderator');
   await expect(card.getByRole('link', { name: /Join Google Meet/ })).toHaveAttribute('href', 'https://meet.google.com/emk-veyg-jbx');
 
   const share = await card.getByRole('link', { name: /Share reminder on WhatsApp/ }).getAttribute('href');
@@ -46,6 +48,7 @@ test('the reminder is hidden on Saturday and shows on Monday morning', async ({ 
   expect(text).toContain('PLASTIC SURGERY ACADEMIC MEETING');
   expect(text).toContain('https://meet.google.com/emk-veyg-jbx');
   expect(text).toContain('Dr Ada Senior (Senior Registrar)');
+  expect(text).toContain('Moderator: Prof Ada Consultant (Consultant)');
 
   const download = page.waitForEvent('download');
   await card.getByRole('button', { name: /Add to calendar/ }).click();
@@ -65,6 +68,8 @@ test('a reader sees the schedule but no planning controls', async ({ page }) => 
   const day = page.getByTestId('meeting-2026-12-10');
   await expect(day).toContainText('Thursday, 10 December 2026');
   await expect(day).toContainText('Main presentation · Senior Registrar');
+  await expect(day.getByTestId('moderator-2026-12-10')).toContainText('Moderator: Prof Ada Consultant (Consultant)');
+  await expect(day.getByTestId('moderator-2026-12-10').getByRole('combobox')).toHaveCount(0);
   await expect(day.getByRole('link', { name: /WhatsApp reminder/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Plan schedule/ })).toHaveCount(0);
   await expect(day.getByRole('button', { name: 'Edit' })).toHaveCount(0);
@@ -77,6 +82,7 @@ test('a planner plans the rota and changes a presenter', async ({ page }) => {
     onPost: (action, body) => {
       posts.push({ action, body });
       if (action === 'generate') return { created: 8 };
+      if (action === 'moderator') return { sessions: SESSIONS.map((s) => ({ ...s, moderator_id: 'c2', moderator_name: 'Dr Bayo Consultant' })) };
       if (action === 'update') return { session: { ...SESSIONS[0], presenter_id: 's2', presenter_name: 'Dr Bayo Senior' } };
       return {};
     },
@@ -92,6 +98,11 @@ test('a planner plans the rota and changes a presenter', async ({ page }) => {
   await day.getByLabel('Presenter').selectOption('s2');
   await expect(day).toContainText('Presenter: Dr Bayo Senior');
   expect(posts[1]).toEqual({ action: 'update', body: { id: 1, presenter_id: 's2' } });
+
+  await day.getByLabel('Moderator for Thursday, 10 December 2026').selectOption('c2');
+  await expect(page.getByText('Moderator saved')).toBeVisible();
+  expect(posts[2]).toEqual({ action: 'moderator', body: { date: '2026-12-10', moderator_id: 'c2' } });
+  await expect(day.getByLabel('Moderator for Thursday, 10 December 2026')).toHaveValue('c2');
 
   await page.getByRole('button', { name: /Topic bank/ }).click();
   await expect(page.getByText('Flexor tendon repair')).toBeVisible();

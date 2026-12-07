@@ -17,18 +17,21 @@ export const academicMeetingService = {
   },
   schedule(from: string, weeks = 12): Promise<{
     config: AcademicConfig; sessions: AcademicSession[]; canEdit: boolean;
-    staff: Record<'senior_registrar' | 'registrar' | 'house_officer', StaffMember[]> | null;
+    staff: Record<'senior_registrar' | 'registrar' | 'house_officer' | 'consultant', StaffMember[]> | null;
   }> {
     return apiClient.get(`/academic-meetings?action=schedule&from=${from}&weeks=${weeks}`, { freshRead: true });
   },
   topics(): Promise<{ topics: AcademicTopic[]; used: Array<{ topic_id: string; last: string }> }> {
     return apiClient.get('/academic-meetings?action=topics');
   },
-  generate(weeks: number, from?: string): Promise<{ created: number; message?: string }> {
+  generate(weeks: number, from?: string): Promise<{ created: number; moderated?: number; message?: string }> {
     return apiClient.request('/academic-meetings?action=generate', { method: 'POST', body: JSON.stringify({ weeks, from }), timeout: 30000 } as any);
   },
   update(patch: Partial<AcademicSession> & { id: number }): Promise<{ session: AcademicSession }> {
     return apiClient.request('/academic-meetings?action=update', { method: 'POST', body: JSON.stringify(patch) } as any);
+  },
+  setModerator(date: string, moderatorId: string | null): Promise<{ sessions: AcademicSession[] }> {
+    return apiClient.request('/academic-meetings?action=moderator', { method: 'POST', body: JSON.stringify({ date, moderator_id: moderatorId }) } as any);
   },
   saveConfig(patch: Partial<AcademicConfig>): Promise<{ config: AcademicConfig }> {
     return apiClient.request('/academic-meetings?action=config', { method: 'POST', body: JSON.stringify(patch) } as any);

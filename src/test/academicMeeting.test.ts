@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from 'vitest';
 // @ts-ignore plain JS server modules
-import { planSchedule, thursdays, firstThursdayOnOrAfter, gradeOfRole } from '../../api/_lib/academicSchedule.js';
+import { planSchedule, thursdays, firstThursdayOnOrAfter, gradeOfRole, assignModerators } from '../../api/_lib/academicSchedule.js';
 // @ts-ignore
 import { ACADEMIC_TOPICS } from '../../api/_lib/academicTopics.js';
 import {
@@ -85,6 +85,22 @@ describe('planning the rota', () => {
   });
 });
 
+describe('moderators', () => {
+  const consultants = [{ id: 'c3', name: 'Prof Chi' }, { id: 'c1', name: 'Dr Ada' }, { id: 'c2', name: 'Dr Bayo' }];
+  const ds = thursdays('2026-12-10', 5);
+  const ids = (xs: any[]) => xs.map((x) => x.moderator?.id);
+  it('consultants take turns in name order', () => {
+    expect(ids(assignModerators({ dates: ds, consultants }))).toEqual(['c1', 'c2', 'c3', 'c1', 'c2']);
+  });
+  it('carry on after whoever moderated last', () => {
+    expect(ids(assignModerators({ dates: ds.slice(0, 2), consultants, lastModeratorId: 'c2' }))).toEqual(['c3', 'c1']);
+    expect(ids(assignModerators({ dates: ds.slice(0, 1), consultants, lastModeratorId: 'gone' }))).toEqual(['c1']);
+  });
+  it('none when there are no consultants', () => {
+    expect(ids(assignModerators({ dates: ds.slice(0, 2), consultants: [] }))).toEqual([undefined, undefined]);
+  });
+});
+
 describe('the dashboard reminder', () => {
   it('opens Monday 06:00 WAT and closes Thursday 21:00 WAT', () => {
     const d = '2026-12-10';
@@ -134,6 +150,13 @@ describe('the WhatsApp reminder', () => {
     expect(msg.indexOf('Cleft lip repair')).toBeLessThan(msg.indexOf('Burns resuscitation')); // main first
     expect(msg).toContain('Dr SR One (Senior Registrar)');
     expect(msg).not.toContain('Dropped item');
+  });
+  it('names the moderator and asks presenters to prepare with them', () => {
+    expect(msg).toContain('Moderator: to be confirmed');
+    const m = whatsAppMessage(CFG, '2026-12-10', sessions.map((s) => ({ ...s, moderator_id: 'c1', moderator_name: 'Prof Ada Consultant' })));
+    expect(m).toContain('Moderator: Prof Ada Consultant (Consultant)');
+    expect(m).toContain('prepare your presentation with the moderator');
+    expect(meetingICS(CFG, '2026-12-10', [{ ...sessions[1], moderator_name: 'Prof Ada Consultant' }])).toContain('Moderator: Prof Ada Consultant');
   });
   it('opens WhatsApp with the message ready to send', () => {
     const url = whatsAppShareUrl(msg);
