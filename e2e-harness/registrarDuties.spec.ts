@@ -15,7 +15,7 @@ test('a registrar reads and acknowledges the duties, then sees them first on the
 
   await expect(page.getByRole('heading', { name: 'Registrar Duties' })).toBeVisible();
   await page.getByRole('button', { name: 'Expand All' }).click();
-  await expect(page.getByText('Process all new admissions and ensure bed allocation.')).toBeVisible();
+  await expect(page.getByText('Write operative notes immediately after procedures.')).toBeVisible();
   await expect(page.getByText('Write operative notes immediately after procedures.')).toBeVisible();
   const confirm = page.getByRole('button', { name: /I Acknowledge/ });
   await expect(confirm).toBeDisabled();
@@ -50,7 +50,7 @@ test('consultants and administrators see the registrar duties card and can open 
   await card.getByRole('button', { name: 'Read duties' }).click();
   await expect(page.getByRole('heading', { name: 'Registrar Duties & App Guide' })).toHaveCount(2); // the card and the open guide
   await page.getByRole('button', { name: 'Expand All' }).click();
-  await expect(page.getByText('Process all new admissions and ensure bed allocation.')).toBeVisible();
+  await expect(page.getByText('Write operative notes immediately after procedures.')).toBeVisible();
   await page.getByRole('button', { name: 'Close' }).last().click();
   await expect(page.getByRole('heading', { name: 'Registrar Duties & App Guide' })).toHaveCount(1);
 });

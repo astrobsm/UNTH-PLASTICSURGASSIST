@@ -3,14 +3,15 @@
  * junior_registrar). Shown full-screen at a registrar's next sign-in, to read
  * and acknowledge, and first on their dashboard afterwards.
  *
- * Wound care, on-call and emergencies, consumables, operative notes and
- * processing admissions moved here from the house officers' list (Dec 2026).
+ * Wound care, on-call and emergencies and operative notes moved here from the
+ * house officers' list (Dec 2026). Admissions & bed management and consumables
+ * & inventory were then taken off the registrars' list too, at the unit's request.
  *
  * Change REGISTRAR_DUTIES_VERSION whenever the text changes in substance:
  * every registrar is then asked to read and acknowledge it again.
  */
 import {
-  Users, HeartPulse, Calendar, Stethoscope, ShoppingCart, Brain, ClipboardList, MessageSquare,
+  HeartPulse, Calendar, Stethoscope, Brain, ClipboardList, MessageSquare,
 } from 'lucide-react';
 import type { GuideContent, DutySection } from '../components/HOResponsibilitiesGuide';
 
@@ -35,23 +36,7 @@ export const REGISTRAR_SECTIONS: DutySection[] = [
     ],
   },
   {
-    title: '2. Admissions & Bed Management',
-    icon: Users,
-    color: 'text-teal-600 bg-teal-50',
-    responsibilities: [
-      'Process all new admissions and ensure bed allocation.',
-      'Review every new admission personally and confirm the working diagnosis and initial plan.',
-      'Keep the unit\'s ward list accurate — ward, bed and unit for every patient.',
-      'Check discharge summaries, medications and follow-up before a patient goes home.',
-    ],
-    appUsage: [
-      'Use **Admission & Discharge** to admit, move and discharge patients.',
-      'Use **Ward Census** to confirm who is on the ward.',
-      'Generate discharge documents in **Patient Summaries**; book follow-up in **Clinic Appointments**.',
-    ],
-  },
-  {
-    title: '3. Wound Care & Dressings',
+    title: '2. Wound Care & Dressings',
     icon: HeartPulse,
     color: 'text-red-600 bg-red-50',
     responsibilities: [
@@ -68,7 +53,7 @@ export const REGISTRAR_SECTIONS: DutySection[] = [
     ],
   },
   {
-    title: '4. Theatre & Operative Duties',
+    title: '3. Theatre & Operative Duties',
     icon: Calendar,
     color: 'text-indigo-600 bg-indigo-50',
     responsibilities: [
@@ -85,7 +70,7 @@ export const REGISTRAR_SECTIONS: DutySection[] = [
     ],
   },
   {
-    title: '5. On-Call & Emergency Duties',
+    title: '4. On-Call & Emergency Duties',
     icon: Stethoscope,
     color: 'text-amber-600 bg-amber-50',
     responsibilities: [
@@ -101,7 +86,7 @@ export const REGISTRAR_SECTIONS: DutySection[] = [
     ],
   },
   {
-    title: '6. Consults from Other Departments',
+    title: '5. Consults from Other Departments',
     icon: MessageSquare,
     color: 'text-purple-600 bg-purple-50',
     responsibilities: [
@@ -115,22 +100,7 @@ export const REGISTRAR_SECTIONS: DutySection[] = [
     ],
   },
   {
-    title: '7. Consumables & Inventory',
-    icon: ShoppingCart,
-    color: 'text-cyan-600 bg-cyan-50',
-    responsibilities: [
-      'Ensure adequate supplies for dressings, medications, and procedures.',
-      'Report shortages to the appropriate channels.',
-      'Use consumables judiciously and avoid wastage.',
-      'Document all items used per patient for auditing.',
-    ],
-    appUsage: [
-      'Use **Shopping List** to request and track consumables.',
-      'Record materials used during wound dressings in patient notes.',
-    ],
-  },
-  {
-    title: '8. Teaching, Academics & Training',
+    title: '6. Teaching, Academics & Training',
     icon: Brain,
     color: 'text-pink-600 bg-pink-50',
     responsibilities: [

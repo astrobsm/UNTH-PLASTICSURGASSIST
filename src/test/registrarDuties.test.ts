@@ -50,8 +50,14 @@ describe('house officer list', () => {
     expect(SIGNOUT_CRITERIA).toHaveLength(10);
     expect(SIGNOUT_CRITERIA.join(' ')).not.toMatch(/Wound assessments must be completed|On-call handover notes/);
   });
-  it('the duties taken off the house officers are the registrars\' now', () => {
-    for (const r of removed) expect(regText(), r).toContain(r.replace(/\.$/, ''));
+  it('the duties taken off the house officers are the registrars\' now — except admissions and consumables', () => {
+    const dropped = /Process all new admissions|Ensure adequate supplies|Document all items used/;
+    for (const r of removed.filter((x) => !dropped.test(x))) expect(regText(), r).toContain(r.replace(/\.$/, ''));
+    for (const r of removed.filter((x) => dropped.test(x))) expect(regText(), r).not.toContain(r.replace(/\.$/, ''));
+    expect(REGISTRAR_SECTIONS.map((x) => x.title)).toEqual([
+      '1. Ward Care & Supervision of House Officers', '2. Wound Care & Dressings', '3. Theatre & Operative Duties',
+      '4. On-Call & Emergency Duties', '5. Consults from Other Departments', '6. Teaching, Academics & Training',
+    ]);
   });
 });
 
