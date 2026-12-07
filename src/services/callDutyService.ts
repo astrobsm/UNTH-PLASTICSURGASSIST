@@ -15,6 +15,15 @@ export type HOAssignment = 'ward' | 'emergency' | 'ward_and_emergency' | 'off';
  */
 export const SR_SHIFTS_PER_BLOCK = 4;
 
+/**
+ * A grade the on-call unit does not have — stored as '—' with no id by the
+ * unit call roster — is not on that day's call team, so screens leave it out.
+ */
+export const NOT_IN_UNIT_TEAM = '—';
+export function notInUnitTeam(id?: string | null, name?: string | null): boolean {
+  return !id && (name || '').trim() === NOT_IN_UNIT_TEAM;
+}
+
 export interface CallDutyShift {
   id?: number;
   /** ISO date string for shift start (e.g. "2026-03-01T08:00:00") */

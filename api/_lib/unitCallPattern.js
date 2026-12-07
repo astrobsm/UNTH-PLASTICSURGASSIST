@@ -144,6 +144,59 @@ export function houseOfficerDuties(hos, idx) {
   return { ward: null, emergency: null, off: null };
 }
 
+// ── The unit's call team ────────────────────────────────────────────────────
+// Call is a UNIT call: the team on a day is the on-call unit's own people —
+//
+//   unit with a senior registrar only   consultant + senior registrar + house officer
+//   unit with a registrar only          consultant + registrar + house officer
+//   unit with both                      consultant + senior registrar + registrar + house officer
+//
+// A grade the unit does not have is NOT borrowed from the other unit (it used
+// to be, which put the other unit's registrar on this unit's call). Cover from
+// the other unit happens only when the unit has someone of that grade but all
+// of them are on leave that day, so the team keeps its shape. Consultants and
+// house officers are always on call; when a unit has none free, the other
+// unit's (then anyone of the grade) cover, as before.
+
+/** Placeholder stored in a shift for a grade the on-call unit does not have. */
+export const NOT_IN_UNIT_TEAM = '—';
+
+/**
+ * @param unit, other   { consultant: [], senior_registrar: [], registrar: [], house_officer: [] }
+ *                      active people of each grade in the on-call unit and the other unit
+ * @param all           the same, for the whole department
+ * @param slot          callSlotForDay(...) for the day
+ * @param dayNum        the call day (rotation index for whole-department cover)
+ * @param isAvailable   false for anyone on leave that day
+ * @returns { consultant, senior_registrar, registrar, inTeam: {senior_registrar, registrar},
+ *            ho: {ward, emergency, off}, hoCount }
+ */
+export function unitCallTeam({ unit, other, all, slot, dayNum, isAvailable = () => true }) {
+  const list = (src, grade) => (src && src[grade]) || [];
+  const cover = (grade, idx) =>
+    pickFrom(list(unit, grade), idx, isAvailable)
+    || pickFrom(list(other, grade), idx, isAvailable)
+    || pickFrom(list(all, grade), dayNum, isAvailable);
+  const inTeam = {
+    senior_registrar: list(unit, 'senior_registrar').length > 0,
+    registrar: list(unit, 'registrar').length > 0,
+  };
+  const juniorDoctor = (grade) => (inTeam[grade] ? cover(grade, rotationIndex(slot, grade)) : null);
+
+  let hos = list(unit, 'house_officer').filter(isAvailable);
+  if (!hos.length) hos = list(other, 'house_officer').filter(isAvailable);
+  if (!hos.length) hos = list(all, 'house_officer').filter(isAvailable);
+
+  return {
+    consultant: cover('consultant', rotationIndex(slot, 'consultant')),
+    senior_registrar: juniorDoctor('senior_registrar'),
+    registrar: juniorDoctor('registrar'),
+    inTeam,
+    ho: houseOfficerDuties(hos, rotationIndex(slot, 'house_officer')),
+    hoCount: hos.length,
+  };
+}
+
 // ── Rotation ────────────────────────────────────────────────────────────────
 // Consultants are fixed to their unit. The other grades can rotate: every
 // `weeks[grade]` weeks the two units exchange that grade's doctors, counted

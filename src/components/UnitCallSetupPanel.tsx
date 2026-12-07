@@ -192,6 +192,10 @@ export default function UnitCallSetupPanel({ staff, canEdit, onApplied }: {
             Units alternate call — <b>Mon–Tue</b>, <b>Wed–Thu</b>, <b>Fri–Sun</b> — and the next week starts with the other unit, so each
             unit holds 7 call days a fortnight. Each call day runs 08:00 → 08:00. A consult goes to the team on call when it arrives.
           </p>
+          <p className="text-sm text-gray-500 mt-1 max-w-3xl" data-testid="unit-team-rule">
+            The team on call is the unit's own: one of its consultants, its senior registrar and/or registrar — whichever the unit has — and a house officer.
+            A grade the unit does not have is not borrowed from the other unit; the other unit covers only when everyone of that grade in the unit is on leave.
+          </p>
           <p className="text-xs mt-1">
             Status: {saved
               ? <span className="text-green-700 font-medium">active{saved.updated_at ? ` (saved ${new Date(saved.updated_at).toLocaleString()})` : ''}</span>
@@ -232,7 +236,9 @@ export default function UnitCallSetupPanel({ staff, canEdit, onApplied }: {
                     ))}
                     {ids.length === 0 && (
                       <li className="text-xs text-gray-400 italic">
-                        {g.key === 'consultant_ids' ? 'At least one consultant is required.' : 'None — covered from the other unit, then from all staff of this grade.'}
+                        {g.key === 'consultant_ids' ? 'At least one consultant is required.'
+                          : g.key === 'house_officer_ids' ? 'None — a house officer from the other unit covers.'
+                          : 'None — this unit takes call without one.'}
                       </li>
                     )}
                   </ol>

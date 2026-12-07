@@ -18,7 +18,7 @@ import { rolesForGrade } from './roles.js';
 import {
   watDayNumber, ymdFromDayNumber, dayNumberFromYmd, callDayWindow, callDayNumberAt,
   callSlotForDay, rotationIndex, pickFrom, houseOfficerDuties, normaliseUnitConfig,
-  effectiveUnits, nextRotationDay, ROTATING_GRADES,
+  effectiveUnits, nextRotationDay, ROTATING_GRADES, unitCallTeam, NOT_IN_UNIT_TEAM,
 } from './unitCallPattern.js';
 
 // Fallback only — the live role→grade mapping comes from the staff_roles
@@ -162,7 +162,7 @@ const SHIFT_SLOTS = [
 ];
 
 // Placeholders that mean "nobody assigned" rather than a stale real person.
-const PLACEHOLDER_NAMES = new Set(['', 'tbd', 'off', 'none', 'n/a', '-']);
+const PLACEHOLDER_NAMES = new Set(['', 'tbd', 'off', 'none', 'n/a', '-', NOT_IN_UNIT_TEAM]);
 
 export async function hydrateShifts(rows) {
   if (!rows || rows.length === 0) return rows || [];
@@ -296,12 +296,15 @@ async function generateLegacyShifts(startDate, endDate) {
   return shifts;
 }
 
-function shiftRow({ shiftStart, shiftEnd, c, sr, r, hoW, hoE, hoO, hoCount, n, unit = null, block = null }) {
+function shiftRow({ shiftStart, shiftEnd, c, sr, r, hoW, hoE, hoO, hoCount, n, unit = null, block = null, inTeam = null }) {
+  // A grade the on-call unit does not have is marked, not left 'TBD': it is
+  // not a gap to fill, and the screens leave that row out.
+  const vacant = (grade) => (inTeam && inTeam[grade] === false ? NOT_IN_UNIT_TEAM : 'TBD');
   return {
     start_date: shiftStart.toISOString(), end_date: shiftEnd.toISOString(),
     consultant_id: c?.id || '', consultant_name: c?.full_name || 'TBD', consultant_phone: c?.phone || '',
-    senior_registrar_id: sr?.id || '', senior_registrar_name: sr?.full_name || 'TBD', senior_registrar_phone: sr?.phone || '',
-    registrar_id: r?.id || '', registrar_name: r?.full_name || 'TBD', registrar_phone: r?.phone || '',
+    senior_registrar_id: sr?.id || '', senior_registrar_name: sr?.full_name || vacant('senior_registrar'), senior_registrar_phone: sr?.phone || '',
+    registrar_id: r?.id || '', registrar_name: r?.full_name || vacant('registrar'), registrar_phone: r?.phone || '',
     house_officer_id: hoW?.id || '', house_officer_name: hoW?.full_name || 'TBD',
     ho_ward_id: hoW?.id || '', ho_ward_name: hoW?.full_name || 'TBD', ho_ward_phone: hoW?.phone || '',
     ho_emergency_id: hoE?.id || '', ho_emergency_name: hoE?.full_name || 'TBD', ho_emergency_phone: hoE?.phone || '',
@@ -312,11 +315,10 @@ function shiftRow({ shiftStart, shiftEnd, c, sr, r, hoW, hoE, hoO, hoCount, n, u
 }
 
 /**
- * Daily shifts following the unit call pattern. Each grade is drawn from the
- * on-call unit's own list first; if nobody in that unit is available (leave,
- * deactivated, or the grade simply not configured for the unit) the other
- * unit's list covers, then the whole grade — a call day is never left empty
- * while someone of that grade is free.
+ * Daily shifts following the unit call pattern. The team is the on-call unit's
+ * own (see unitCallTeam): its consultant, its senior registrar and/or
+ * registrar — whichever the unit has — and a house officer. A grade the unit
+ * does not have is left off that day's team rather than borrowed.
  */
 async function generateUnitShifts(startDate, endDate, config) {
   const [consultants, srs, regs, hos, absences] = await Promise.all([
@@ -348,24 +350,19 @@ async function generateUnitShifts(startDate, endDate, config) {
     const unit = units[slot.unitIndex];
     const other = units[1 - slot.unitIndex];
     const free = (p) => !absences.some(a => a.user_id === String(p.id) && a.start <= end && a.end >= start);
+    const byGrade = (u) => Object.fromEntries(Object.keys(pools).map(g => [g, members(u, g)]));
 
-    const choose = (grade) => {
-      const idx = rotationIndex(slot, grade);
-      return pickFrom(members(unit, grade), idx, free)
-        || pickFrom(members(other, grade), idx, free)
-        || pickFrom(pools[grade].all, day, free);
-    };
-
-    let hoList = members(unit, 'house_officer').filter(free);
-    if (hoList.length === 0) hoList = members(other, 'house_officer').filter(free);
-    if (hoList.length === 0) hoList = hos.filter(free);
-    const duty = houseOfficerDuties(hoList, rotationIndex(slot, 'house_officer'));
+    const team = unitCallTeam({
+      unit: byGrade(unit), other: byGrade(other),
+      all: Object.fromEntries(Object.entries(pools).map(([g, p]) => [g, p.all])),
+      slot, dayNum: day, isAvailable: free,
+    });
 
     shifts.push(shiftRow({
       shiftStart: start, shiftEnd: end,
-      c: choose('consultant'), sr: choose('senior_registrar'), r: choose('registrar'),
-      hoW: duty.ward, hoE: duty.emergency, hoO: duty.off, hoCount: hoList.length, n,
-      unit, block: slot.block,
+      c: team.consultant, sr: team.senior_registrar, r: team.registrar,
+      hoW: team.ho.ward, hoE: team.ho.emergency, hoO: team.ho.off, hoCount: team.hoCount, n,
+      unit, block: slot.block, inTeam: team.inTeam,
     }));
   }
   return shifts;

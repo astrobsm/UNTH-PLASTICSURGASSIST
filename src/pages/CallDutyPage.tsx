@@ -46,6 +46,7 @@ import {
   parseRosterKey,
   formatRosterLabel,
   CALL_BLOCK_LABELS,
+  notInUnitTeam,
 } from '../services/callDutyService';
 import { useAuthStore } from '../store/authStore';
 import { format, parseISO, isSameDay } from 'date-fns';
@@ -821,8 +822,11 @@ export default function CallDutyPage() {
         const contacts: { role: string; name?: string; phone?: string; color: string; inactive?: boolean }[] = dayShift ? [
           ...(dayShift.consultant_id || dayShift.consultant_inactive
             ? [{ role: 'Consultant', color: 'text-rose-700', ...resolveC(consultants, dayShift.consultant_id, dayShift.consultant_name, dayShift.consultant_phone, dayShift.consultant_inactive) }] : []),
-          { role: 'Senior Registrar', color: 'text-purple-700', ...resolveC(seniorRegs, dayShift.senior_registrar_id, dayShift.senior_registrar_name, dayShift.senior_registrar_phone, dayShift.senior_registrar_inactive) },
-          { role: 'Registrar', color: 'text-blue-700', ...resolveC(registrars, dayShift.registrar_id, dayShift.registrar_name, dayShift.registrar_phone, dayShift.registrar_inactive) },
+          // A grade the on-call unit does not have (stored as '—') is not on its call team.
+          ...(notInUnitTeam(dayShift.senior_registrar_id, dayShift.senior_registrar_name) ? []
+            : [{ role: 'Senior Registrar', color: 'text-purple-700', ...resolveC(seniorRegs, dayShift.senior_registrar_id, dayShift.senior_registrar_name, dayShift.senior_registrar_phone, dayShift.senior_registrar_inactive) }]),
+          ...(notInUnitTeam(dayShift.registrar_id, dayShift.registrar_name) ? []
+            : [{ role: 'Registrar', color: 'text-blue-700', ...resolveC(registrars, dayShift.registrar_id, dayShift.registrar_name, dayShift.registrar_phone, dayShift.registrar_inactive) }]),
           { role: 'House Officer (Ward)', color: 'text-green-700', ...resolveC(houseOfficers, dayShift.ho_ward_id, dayShift.ho_ward_name, dayShift.ho_ward_phone, dayShift.ho_ward_inactive) },
           ...(dayShift.ho_emergency_inactive || (dayShift.ho_emergency_id && dayShift.ho_emergency_id !== dayShift.ho_ward_id)
             ? [{ role: 'House Officer (Emergency)', color: 'text-orange-700', ...resolveC(houseOfficers, dayShift.ho_emergency_id, dayShift.ho_emergency_name, dayShift.ho_emergency_phone, dayShift.ho_emergency_inactive) }] : []),

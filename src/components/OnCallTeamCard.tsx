@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Users } from 'lucide-react';
 import PhoneActions from './PhoneActions';
-import { callDutyService, CallDutyShift, StaffMember } from '../services/callDutyService';
+import { callDutyService, CallDutyShift, StaffMember, notInUnitTeam } from '../services/callDutyService';
 
 /**
  * On-call team for a chosen day — consultant, senior registrar, registrar and
@@ -90,8 +90,11 @@ const OnCallTeamCard: React.FC = () => {
   const contacts = shift ? [
     ...(shift.consultant_id || shift.consultant_inactive
       ? [{ role: 'Consultant', color: 'text-rose-700', ...resolve(consultants, shift.consultant_id, shift.consultant_name, shift.consultant_phone, shift.consultant_inactive) }] : []),
-    { role: 'Senior Registrar', color: 'text-purple-700', ...resolve(seniorRegs, shift.senior_registrar_id, shift.senior_registrar_name, shift.senior_registrar_phone, shift.senior_registrar_inactive) },
-    { role: 'Registrar', color: 'text-blue-700', ...resolve(registrars, shift.registrar_id, shift.registrar_name, shift.registrar_phone, shift.registrar_inactive) },
+    // A grade the on-call unit does not have (stored as '—') is not on its call team.
+    ...(notInUnitTeam(shift.senior_registrar_id, shift.senior_registrar_name) ? []
+      : [{ role: 'Senior Registrar', color: 'text-purple-700', ...resolve(seniorRegs, shift.senior_registrar_id, shift.senior_registrar_name, shift.senior_registrar_phone, shift.senior_registrar_inactive) }]),
+    ...(notInUnitTeam(shift.registrar_id, shift.registrar_name) ? []
+      : [{ role: 'Registrar', color: 'text-blue-700', ...resolve(registrars, shift.registrar_id, shift.registrar_name, shift.registrar_phone, shift.registrar_inactive) }]),
     { role: 'House Officer (Ward)', color: 'text-green-700', ...resolve(houseOfficers, shift.ho_ward_id, shift.ho_ward_name, shift.ho_ward_phone, shift.ho_ward_inactive) },
     ...(shift.ho_emergency_inactive || (shift.ho_emergency_id && shift.ho_emergency_id !== shift.ho_ward_id)
       ? [{ role: 'House Officer (Emergency)', color: 'text-orange-700', ...resolve(houseOfficers, shift.ho_emergency_id, shift.ho_emergency_name, shift.ho_emergency_phone, shift.ho_emergency_inactive) }] : []),
