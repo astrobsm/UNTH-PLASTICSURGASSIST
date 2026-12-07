@@ -59,6 +59,8 @@ export const ROUTE_ROLES: Record<string, readonly string[]> = {
   '/ward-census': SUPERVISOR_ROLES,
   // Registers, admits and discharges in bulk: consultants and administrators only.
   '/ward-list': [ROLES.admin, ROLES.superAdmin, ROLES.consultant],
+  // De-identified research data (api/research.js RESEARCH_ROLES).
+  '/research': [ROLES.admin, ROLES.superAdmin, ROLES.consultant, ROLES.seniorRegistrar, ROLES.registrar, ROLES.juniorRegistrar],
 };
 
 /**

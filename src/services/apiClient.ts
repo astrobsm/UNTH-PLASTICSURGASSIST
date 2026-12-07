@@ -105,6 +105,8 @@ const NON_QUEUEABLE_PREFIXES = [
   // clearance or a tumour-board plan replayed hours later is wrong, and the
   // offline stand-in response (no id) crashed the screens that used it.
   '/chat', '/conference-attendance', '/pre-surgical-brief', '/tumor-board',
+  // Writing a paper section or planning the academic rota happens now, or not at all.
+  '/research', '/academic-meetings',
 ];
 
 class ApiClient {
