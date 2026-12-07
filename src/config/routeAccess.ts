@@ -57,6 +57,8 @@ export const ROUTE_ROLES: Record<string, readonly string[]> = {
   // senior_registrar is in both lists; dedupe so the array reads honestly.
   '/bulk-admit': [...new Set([...SUPERVISOR_ROLES, ...TRAINEE_ROLES])],
   '/ward-census': SUPERVISOR_ROLES,
+  // Registers, admits and discharges in bulk: consultants and administrators only.
+  '/ward-list': [ROLES.admin, ROLES.superAdmin, ROLES.consultant],
 };
 
 /**
