@@ -329,7 +329,7 @@ export async function listReceived(opts: {
   mine?: boolean;
   /** Exclude closed and cancelled consults. */
   open?: boolean;
-} = {}) {
+} = {}, init: { freshRead?: boolean } = {}) {
   const p = new URLSearchParams();
   if (opts.mine) p.set('mine', '1');
   if (opts.open) p.set('open', '1');
@@ -345,7 +345,7 @@ export async function listReceived(opts: {
   if (opts.priority) p.set('priority', opts.priority);
   if (opts.date_from) p.set('date_from', opts.date_from);
   if (opts.date_to) p.set('date_to', opts.date_to);
-  return apiClient.request<ListResponse<ReceivedConsult>>(`${BASE}/received?${p.toString()}`);
+  return apiClient.request<ListResponse<ReceivedConsult>>(`${BASE}/received?${p.toString()}`, init);
 }
 export function getReceivedDetail(id: number) {
   return apiClient.request<ReceivedConsultDetail>(`${BASE}/received/${id}`);

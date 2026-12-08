@@ -80,6 +80,14 @@ export default {
       },
       animation: {
         'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+        // The dashboard Consults button when new consults have arrived.
+        'consult-blink': 'consult-blink 1.2s ease-in-out infinite',
+      },
+      keyframes: {
+        'consult-blink': {
+          '0%, 100%': { backgroundColor: '#fbbf24', boxShadow: '0 0 0 0 rgba(245, 158, 11, 0.7)' },
+          '50%': { backgroundColor: '#fde68a', boxShadow: '0 0 0 8px rgba(245, 158, 11, 0)' },
+        },
       }
     },
   },

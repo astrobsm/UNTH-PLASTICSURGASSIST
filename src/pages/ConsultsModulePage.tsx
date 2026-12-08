@@ -24,6 +24,7 @@ import {
 import { ocrService } from '../services/ocrService';
 import ConsultDetailDrawer from '../components/ConsultDetailDrawer';
 import ConsultChaseModal from '../components/ConsultChaseModal';
+import { markConsultsSeen } from '../services/newConsultsWatch';
 import { useAuthStore } from '../store/authStore';
 import { CONSULT_CHASE_ROLES, CONSULT_OPEN_STATUSES } from '../services/consultsModuleService';
 
@@ -33,6 +34,8 @@ export default function ConsultsModulePage() {
   const [tab, setTab] = useState<Tab>('received');
   const [openConsultId, setOpenConsultId] = useState<number | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  // Opening this page is seeing the new consults: the dashboard button stops blinking.
+  useEffect(() => { markConsultsSeen(); }, []);
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-6">

@@ -31,6 +31,7 @@ import type { PrescriptionItem } from '../services/prescriptionPrintService';
 import { PatientGraftEpisodes } from '../components/graft/PatientGraftEpisodes';
 import { ScarMonitoringPanel } from '../components/scar/ScarMonitoringPanel';
 import { PatientNutritionPanel } from '../components/nutrition/PatientNutritionPanel';
+import { LimbSalvageSection, LymphedemaSection, TumorBoardSection, ShoppingListSection, type ModulePatientRef } from '../components/patient/ModuleRecordSections';
 import {
   Activity, Camera, Calendar, FileText, Plus, 
   Scissors, ClipboardCheck, Pill, Heart, Image,
@@ -50,11 +51,15 @@ const ENCOUNTER_SECTIONS = [
   { id: 'investigations', name: 'Investigations', icon: '🔬' },
   { id: 'treatment-plans', name: 'Treatment Planning', icon: '📅' },
   { id: 'prescriptions', name: 'Patient Prescriptions', icon: '💊' },
+  { id: 'shopping-list', name: 'Shopping List', icon: '🛒' },
   { id: 'mdt-care', name: 'MDT Care', icon: '🤝' },
   { id: 'clinical-photos', name: 'Clinical Photos', icon: '📷' },
   { id: 'wound-monitor', name: 'WoundProgress Monitor', icon: '🩹' },
   { id: 'skin-grafts', name: 'Skin Graft Monitoring', icon: '🧬' },
   { id: 'scar-monitoring', name: 'Scar & Keloid Monitoring', icon: '🔬' },
+  { id: 'limb-salvage', name: 'Limb Salvage', icon: '🦶' },
+  { id: 'lymphedema', name: 'Lymphoedema', icon: '🦵' },
+  { id: 'tumor-board', name: 'Tumour Board', icon: '🎗️' },
   { id: 'fluid-io', name: 'Fluid I/O', icon: '💧' },
   { id: 'blood-transfusion', name: 'Blood Transfusion', icon: '🩸' },
   { id: 'blood-glucose', name: 'Blood Glucose', icon: '🩺' },
@@ -397,7 +402,20 @@ export const PatientProfile: React.FC = () => {
    * data the clinician has not asked to see.
    */
   const renderSection = (sectionId: string) => {
+    const moduleRef: ModulePatientRef = {
+      id: id!,
+      altIds: [patient?.id, (patient as any)?.serverId, (patient as any)?.server_id],
+      hospitalNumber: patient?.hospital_number,
+    };
     switch (sectionId) {
+      case 'limb-salvage':
+        return <LimbSalvageSection patient={moduleRef} />;
+      case 'lymphedema':
+        return <LymphedemaSection patient={moduleRef} />;
+      case 'tumor-board':
+        return <TumorBoardSection patient={moduleRef} />;
+      case 'shopping-list':
+        return <ShoppingListSection patient={moduleRef} />;
       case 'vital-signs':
         return <VitalSignsTab patientId={id!} hospitalNumber={hospitalNumber} patientName={patientName} userName={user?.name || 'Unknown'} />;
       case 'investigations':

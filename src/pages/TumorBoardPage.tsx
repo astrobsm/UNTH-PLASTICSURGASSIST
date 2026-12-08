@@ -39,6 +39,7 @@ import { GUIDELINE_BASIS, isAwaitingClinicalReview, provenanceLine } from '../se
 import { checkTumourMeasurements, marginStatus, marginsSummary, melanomaExcisionMargin } from '../services/oncology/tumourMeasurements';
 import { TumourPatientPicker, MeasureLesionFromPhoto } from '../components/oncology/TumourFormParts';
 import { useSelectedPatient } from '../hooks/useSelectedPatient';
+import { useSearchParams } from 'react-router-dom';
 
 const TUMOR_FAMILIES: { value: TumorFamily; label: string; hint: string }[] = [
   { value: 'cutaneous_melanoma', label: 'Cutaneous melanoma', hint: 'Staged on Breslow thickness and ulceration' },
@@ -91,6 +92,11 @@ export default function TumorBoardPage() {
 
   useEffect(() => { loadBoard(); }, [loadBoard]);
 
+  // Arriving from a patient's encounter record: ?case= opens that case;
+  // ?patientId= starts a new case for that patient (the form picks them up).
+  const [searchParams] = useSearchParams();
+  const arrived = React.useRef(false);
+
   const openCase = useCallback(async (caseId: number | string) => {
     setBusy(true);
     try {
@@ -102,6 +108,14 @@ export default function TumorBoardPage() {
       setBusy(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (arrived.current) return;
+    arrived.current = true;
+    const caseId = searchParams.get('case');
+    if (caseId) openCase(caseId);
+    else if (searchParams.get('patientId') || searchParams.get('patient')) setView('assess');
+  }, [searchParams, openCase]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();

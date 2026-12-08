@@ -15,6 +15,7 @@ import { db } from '../db/database';
 import { apiClient } from '../services/apiClient';
 import { syncService } from '../db/syncService';
 import { useAuthStore } from '../store/authStore';
+import { useSelectedPatient } from '../hooks/useSelectedPatient';
 import toast from 'react-hot-toast';
 
 interface Patient {
@@ -60,6 +61,13 @@ export default function ShoppingList() {
     loadPatients();
     loadSavedLists();
   }, []);
+
+  // Opened from a patient's encounter record (?patientId=): the patient
+  // selector starts filtered to that patient's hospital number.
+  const { patient: contextPatient, patientId: queryPatientId } = useSelectedPatient();
+  useEffect(() => {
+    if (queryPatientId && contextPatient?.hospital_number) setPatientSearchTerm(contextPatient.hospital_number);
+  }, [queryPatientId, contextPatient]);
 
   const loadSavedLists = async () => {
     try {
