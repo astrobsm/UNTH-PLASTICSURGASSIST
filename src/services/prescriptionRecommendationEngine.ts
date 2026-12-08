@@ -81,6 +81,10 @@ export interface RecommendedDraft {
   priority: number;
 }
 
+// Every drug id named below must exist in BNF_DRUG_DATABASE: a missing id is
+// skipped silently (addCandidate), so src/test/prescriptionEngineIds.test.ts
+// checks them all.
+
 // ─── Rule lookups ──────────────────────────────────────────────────────────
 
 type Norm = (s: string) => string;
@@ -107,30 +111,30 @@ const DIAGNOSIS_RULES: Array<{
     priority: 5, rationale: 'Multimodal analgesia for moderate-to-severe pain' },
   // Infection
   { match: ['cellulitis', 'soft tissue infection', 'wound infection', 'abscess'],
-    indication: 'infection', drugIds: ['amoxicillin-clavulanate', 'cloxacillin', 'clindamycin'],
+    indication: 'infection', drugIds: ['amoxicillin_clavulanate', 'cloxacillin', 'clindamycin'],
     priority: 5, rationale: 'Empirical Gram-positive cover for skin/soft tissue infection' },
   { match: ['necrotising fasciitis', 'necrotizing fasciitis', 'sepsis', 'severe infection'],
-    indication: 'infection', drugIds: ['piperacillin-tazobactam', 'meropenem', 'clindamycin', 'vancomycin'],
+    indication: 'infection', drugIds: ['piperacillin_tazobactam', 'meropenem', 'clindamycin', 'vancomycin'],
     priority: 1, rationale: 'Broad-spectrum cover for severe / necrotising infection' },
   { match: ['osteomyelitis'],
     indication: 'infection', drugIds: ['cloxacillin', 'clindamycin', 'ceftriaxone'],
     priority: 3, rationale: 'Bone infection cover (escalate per culture/MRI)' },
   { match: ['diabetic foot', 'diabetic foot ulcer'],
-    indication: 'infection', drugIds: ['amoxicillin-clavulanate', 'metronidazole', 'ciprofloxacin'],
+    indication: 'infection', drugIds: ['amoxicillin_clavulanate', 'metronidazole', 'ciprofloxacin'],
     priority: 3, rationale: 'Mixed aerobic + anaerobic cover for diabetic foot infection' },
   { match: ['uti', 'urinary tract infection'],
     indication: 'infection', drugIds: ['ciprofloxacin', 'cefuroxime'],
     priority: 6, rationale: 'Empirical UTI cover' },
   { match: ['pneumonia', 'chest infection', 'lrti'],
-    indication: 'infection', drugIds: ['amoxicillin-clavulanate', 'ceftriaxone', 'levofloxacin'],
+    indication: 'infection', drugIds: ['amoxicillin_clavulanate', 'ceftriaxone', 'levofloxacin'],
     priority: 5, rationale: 'Community-acquired pneumonia cover' },
   // Wound healing
   { match: ['chronic wound', 'pressure ulcer', 'pressure sore', 'venous ulcer', 'diabetic foot', 'burn'],
-    indication: 'wound_healing', drugIds: ['vitamin-c', 'zinc-sulphate', 'multivitamin'],
+    indication: 'wound_healing', drugIds: ['ascorbic_acid', 'zinc_sulfate', 'multivitamin'],
     priority: 12, rationale: 'Nutritional support for wound healing (Vit C, zinc, multivitamins)' },
   // Anaemia
   { match: ['anaemia', 'anemia', 'iron deficiency'],
-    indication: 'anaemia', drugIds: ['ferrous-sulphate', 'folic-acid', 'vitamin-b12'],
+    indication: 'anaemia', drugIds: ['ferrous_sulfate', 'folic_acid'],
     priority: 8, rationale: 'Haematinic replacement for anaemia' },
   // Neuropathic pain
   { match: ['neuropathy', 'peripheral neuropathy', 'neuropathic pain', 'post-herpetic'],
@@ -138,7 +142,7 @@ const DIAGNOSIS_RULES: Array<{
     priority: 8, rationale: 'First-line neuropathic pain agents' },
   // PVD
   { match: ['peripheral vascular disease', 'pvd', 'intermittent claudication'],
-    indication: 'pvd_support', drugIds: ['pentoxifylline', 'cilostazol', 'aspirin', 'clopidogrel'],
+    indication: 'pvd_support', drugIds: ['pentoxifylline', 'aspirin_antiplatelet', 'clopidogrel'],
     priority: 9, rationale: 'Vasoactive + antiplatelet support for PVD' },
   // DVT prophylaxis
   { match: ['immobilised', 'immobilized', 'post-op', 'major surgery', 'dvt risk'],
@@ -155,40 +159,37 @@ const COMORBIDITY_RULES: Array<{
   rationale: string;
 }> = [
   { match: ['peptic ulcer', 'pud', 'gastritis', 'gerd', 'reflux'],
-    indication: 'gastroprotection', drugIds: ['pantoprazole', 'omeprazole', 'esomeprazole'],
+    indication: 'gastroprotection', drugIds: ['omeprazole'],
     priority: 4, rationale: 'Gastroprotection (esp. when NSAID or steroid co-prescribed)' },
   { match: ['anaemia', 'anemia'],
-    indication: 'anaemia', drugIds: ['ferrous-sulphate', 'folic-acid'],
+    indication: 'anaemia', drugIds: ['ferrous_sulfate', 'folic_acid'],
     priority: 8, rationale: 'Haematinic replacement' },
   { match: ['malnutrition', 'cachexia', 'low albumin'],
-    indication: 'wound_healing', drugIds: ['multivitamin', 'vitamin-c', 'zinc-sulphate'],
+    indication: 'wound_healing', drugIds: ['multivitamin', 'ascorbic_acid', 'zinc_sulfate'],
     priority: 12, rationale: 'Nutritional support' },
-  { match: ['malnutrition', 'cachexia', 'poor appetite', 'anorexia'],
-    indication: 'appetite', drugIds: ['cyproheptadine', 'megestrol-acetate'],
-    priority: 14, rationale: 'Appetite stimulation' },
   { match: ['peripheral vascular disease', 'pvd'],
-    indication: 'pvd_support', drugIds: ['pentoxifylline', 'aspirin', 'clopidogrel'],
+    indication: 'pvd_support', drugIds: ['pentoxifylline', 'aspirin_antiplatelet', 'clopidogrel'],
     priority: 9, rationale: 'Vascular support' },
   { match: ['peripheral neuropathy', 'neuropathy'],
     indication: 'neuropathic_pain', drugIds: ['gabapentin', 'pregabalin', 'amitriptyline'],
     priority: 8, rationale: 'Neuropathic pain control' },
   { match: ['chronic wound', 'pressure ulcer', 'burn injury', 'diabetic foot ulcer'],
-    indication: 'wound_healing', drugIds: ['vitamin-c', 'zinc-sulphate', 'multivitamin'],
+    indication: 'wound_healing', drugIds: ['ascorbic_acid', 'zinc_sulfate', 'multivitamin'],
     priority: 12, rationale: 'Wound healing micronutrients' },
   { match: ['pregnancy', 'pregnant'],
-    indication: 'pregnancy_supplement', drugIds: ['folic-acid', 'ferrous-sulphate', 'multivitamin'],
+    indication: 'pregnancy_supplement', drugIds: ['folic_acid', 'ferrous_sulfate', 'multivitamin'],
     priority: 11, rationale: 'Antenatal supplementation' },
 ];
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
 
 function isNSAID(drug: BNFDrug): boolean {
-  const nsaids = ['ibuprofen', 'diclofenac', 'naproxen', 'ketorolac', 'celecoxib', 'aspirin'];
+  const nsaids = ['ibuprofen', 'diclofenac', 'naproxen', 'ketorolac', 'celecoxib', 'aspirin_antiplatelet'];
   return nsaids.includes(drug.id.toLowerCase());
 }
 
 function isPPI(drug: BNFDrug): boolean {
-  return ['pantoprazole', 'omeprazole', 'esomeprazole', 'lansoprazole'].includes(drug.id.toLowerCase());
+  return ['omeprazole', 'lansoprazole'].includes(drug.id.toLowerCase());
 }
 
 function isLaxative(drug: BNFDrug): boolean {
@@ -324,7 +325,7 @@ export function generateRecommendations(patient: PatientInput): RecommendedDraft
   const hasNsaid = Array.from(drafts.values()).some((d) => isNSAID(d.drug));
   const giRisk = hasAny(patient.comorbidities, ['peptic ulcer', 'gastritis', 'gerd', 'reflux']) || (patient.age ?? 0) >= 65;
   if (hasNsaid && giRisk) {
-    addCandidate('pantoprazole', 'gastroprotection',
+    addCandidate('omeprazole', 'gastroprotection',
       'Auto-paired with NSAID due to GI risk (PUD/gastritis/GERD/elderly)', 4);
   }
 
@@ -339,15 +340,15 @@ export function generateRecommendations(patient: PatientInput): RecommendedDraft
 
   // 5. Lab-driven additions
   if (patient.labs?.haemoglobin !== undefined && patient.labs.haemoglobin < 11) {
-    addCandidate('ferrous-sulphate', 'anaemia', `Hb ${patient.labs.haemoglobin} g/dL → haematinic replacement`, 8);
-    addCandidate('folic-acid', 'anaemia', `Anaemia work-up — folate supplementation`, 8);
+    addCandidate('ferrous_sulfate', 'anaemia', `Hb ${patient.labs.haemoglobin} g/dL → haematinic replacement`, 8);
+    addCandidate('folic_acid', 'anaemia', `Anaemia work-up — folate supplementation`, 8);
   }
 
   // 6. Suppress duplicates from same family (keep highest priority only)
   const FAMILY: Record<string, string> = {
     'ibuprofen': 'nsaid', 'diclofenac': 'nsaid', 'ketorolac': 'nsaid', 'celecoxib': 'nsaid', 'naproxen': 'nsaid',
-    'pantoprazole': 'ppi', 'omeprazole': 'ppi', 'esomeprazole': 'ppi',
-    'ferrous-sulphate': 'oral-iron', 'ferrous-fumarate': 'oral-iron',
+    'omeprazole': 'ppi',
+    'ferrous_sulfate': 'oral-iron', 'ferrous-fumarate': 'oral-iron',
     'gabapentin': 'gabapentinoid', 'pregabalin': 'gabapentinoid',
   };
   const byFamily = new Map<string, RecommendedDraft>();

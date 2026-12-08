@@ -42,10 +42,17 @@ describe('renal dosing — one resolver, reference first', () => {
     expect(g.summary).toMatch(/sources differ — confirm/);
   });
   it('a drug only in a secondary table is labelled for pharmacist verification', () => {
-    const g = renalDoseGuidance('Gabapentin', 20);
+    // Fentanyl has renal guidance only in a secondary table (gabapentin, the
+    // old example, now has a reference entry).
+    const g = renalDoseGuidance('Fentanyl', 20);
     expect(g.verified).toBe(false);
     expect(g.primary?.source).toMatch(/secondary/);
     expect(g.summary).toMatch(/pharmacist to verify/);
+  });
+  it('a drug in the reference and a secondary table: the reference wins and the difference is flagged', () => {
+    const g = renalDoseGuidance('Gabapentin', 20);
+    expect(g.verified).toBe(true);
+    expect(g.summary).toMatch(/sources differ — confirm/);
   });
   it('unknown drug and unknown CrCl are handled', () => {
     expect(renalDoseGuidance('Notadrug', 30).primary).toBeNull();
@@ -55,8 +62,8 @@ describe('renal dosing — one resolver, reference first', () => {
     const rec = medicationDosingService.getDosingRecommendation('Amoxicillin', 40, '500mg', 'TDS');
     expect(rec.adjustedDose).toBe('500mg'); // standard dose kept; BNF note shown
     expect(rec.notes).toMatch(/BNF database \(reference\)/);
-    const gaba = medicationDosingService.getDosingRecommendation('Gabapentin', 20);
-    expect(gaba.notes).toMatch(/pharmacist to verify/);
+    const secondaryOnly = medicationDosingService.getDosingRecommendation('Fentanyl', 20);
+    expect(secondaryOnly.notes).toMatch(/pharmacist to verify/);
   });
   it('metformin is flagged contraindicated at very low clearance', () => {
     expect(renalDoseGuidance('Metformin', 10).contraindicated).toBe(true);
