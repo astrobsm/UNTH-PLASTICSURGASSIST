@@ -24,11 +24,12 @@ export const woundSections = (): TemplateSection[] => [
   },
   {
     id: MSR, title: 'Measurements',
-    subtitle: 'Length (head–toe) × width at right angles × depth; photograph with a scale. Use the Wound Monitor for planimetry.',
+    subtitle: 'Measure from a photograph (the Wound Monitor tracer), or length (head–toe) × width at right angles; depth by probe.',
     questions: [
       num('length', 'Length', 'cm', { required: true }),
       num('width', 'Width', 'cm', { required: true }),
       num('depth', 'Depth', 'cm'),
+      num('area', 'Area (traced)', 'cm²', { hint: 'Filled when measured from a photograph; otherwise the area is estimated from length × width' }),
       num('prev_area', 'Area at previous review', 'cm²', { hint: 'For the healing trajectory' }),
       num('baseline_area', 'Area at first review', 'cm²'),
       text('undermining', 'Undermining (clock position and depth)'),
@@ -92,6 +93,9 @@ export const woundSections = (): TemplateSection[] => [
 ];
 
 export const woundArea = (a: Answers): number | null => {
+  // A traced area (planimetry from a calibrated photograph) beats the estimate.
+  const traced = n(a, MSR, 'area');
+  if (traced && traced > 0) return Math.round(traced * 10) / 10;
   const l = n(a, MSR, 'length'), w = n(a, MSR, 'width');
   return l && w ? Math.round(l * w * 0.785 * 10) / 10 : null; // ellipse approximation
 };
@@ -117,7 +121,7 @@ export const pushScore: ScoreDef = {
 };
 
 export const areaScore: ScoreDef = {
-  id: 'area', label: 'Area', reference: 'Ellipse method (L × W × 0.785); ≥ 40–50% reduction at 4 weeks predicts healing (Sheehan 2003)',
+  id: 'area', label: 'Area', reference: 'Traced area when measured from a photograph, else the ellipse method (L × W × 0.785); ≥ 40–50% reduction at 4 weeks predicts healing (Sheehan 2003)',
   compute: (a) => {
     const area = woundArea(a);
     if (area === null) return null;

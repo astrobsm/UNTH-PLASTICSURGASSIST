@@ -19,6 +19,7 @@ import { PROCEDURE_BY_ID, PROCEDURE_GROUPS, searchProcedures } from '../../../cl
 import { PLAN_DOMAINS, REVIEW_KINDS, type PlanDomain, type PlanLine, type ReviewKind, type TemplateData } from '../../../clinical/templates/types';
 import { clinicalEncounterService, localDraft, type ClinicalEncounter } from '../../../services/clinicalEncounterService';
 import { QuestionGrid, Section } from '../clerking/fields';
+import { WoundPhotoMeasure } from './WoundPhotoMeasure';
 
 export const TEMPLATE_KINDS: ReviewKind[] = REVIEW_KINDS.map(k => k.kind);
 export const isTemplateKind = (t: string): t is ReviewKind => (TEMPLATE_KINDS as string[]).includes(t);
@@ -358,6 +359,17 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
                 return (
                   <Section key={s.id} title={s.title} subtitle={s.subtitle} defaultOpen={i < 3 || miss > 0}
                     badge={miss ? <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">{miss} to do</span> : <span className="text-[11px] px-2 py-0.5 rounded-full bg-green-100 text-green-800">✓</span>}>
+                    {s.id === 'measure' && s.questions.some(q => q.id === 'length') && (
+                      <WoundPhotoMeasure patientId={patientId} measure={data.answers.measure || {}} readOnly={readOnly}
+                        onApply={({ measure, bed }) => {
+                          setData(d => (d ? { ...d, answers: {
+                            ...d.answers,
+                            measure: { ...(d.answers.measure || {}), ...measure },
+                            ...(bed ? { bed: { ...(d.answers.bed || {}), ...bed } } : {}),
+                          } } : d));
+                          toast.success(bed ? 'Length, width, area and tissue percentages filled from the trace — check them' : 'Length, width and area filled from the trace — check them');
+                        }} />
+                    )}
                     <QuestionGrid questions={s.questions} answers={data.answers[s.id] || {}} onChange={(id, v) => setAns(s.id, id, v)} />
                   </Section>
                 );
