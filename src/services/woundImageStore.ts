@@ -23,8 +23,11 @@
 
 import { db } from '../db/database';
 
-/** 'clinical' = a clinical photograph of the patient, not tied to a wound assessment. */
-export type WoundImageKind = 'original' | 'overlay' | 'clinical';
+/**
+ * 'clinical' = a clinical photograph of the patient, not tied to a wound assessment.
+ * 'scan' = a page of a scanned document (services/scanQueue.ts); kept out of photo listings.
+ */
+export type WoundImageKind = 'original' | 'overlay' | 'clinical' | 'scan';
 
 export interface WoundImageRecord {
   id?: number;

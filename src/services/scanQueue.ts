@@ -1,0 +1,314 @@
+/**
+ * Scanned documents: saved on the device first, read when the network allows,
+ * confirmed by the clinician before anything is stored in the record.
+ *
+ * 1. The page is written to IndexedDB (a wound_images row of kind 'scan') and a
+ *    scan job is created — before any network call, so a scan taken on a ward
+ *    with no signal is never lost.
+ * 2. The page is read by the cloud reader. If the network is down or too slow
+ *    the job waits ('queued') and is read automatically when the network
+ *    returns (app start, the 'online' event, every two minutes).
+ * 3. A read job is 'ready'. The clinician is told, reviews the extracted
+ *    fields in the form it came from, and applies them ('applied'). Nothing
+ *    reaches the record until then.
+ *
+ * Every job is mirrored to the server (/api/scan-documents) and its pages are
+ * uploaded with the wound images, so another device can open the scan and
+ * check what was read against the page.
+ */
+import { db } from '../db/database';
+import { apiClient } from './apiClient';
+import { ocrService, ScanDeferredError, type AIEnhancedOCRResult, type DocumentType, type OCRProgress } from './ocrService';
+import { putLocalImage } from './woundImageStore';
+import { syncPendingWoundImages } from './woundImageSync';
+
+export type ScanStatus = 'queued' | 'reading' | 'ready' | 'applied' | 'discarded' | 'failed';
+
+export interface ScanResult {
+  text: string;
+  structuredData: any;
+  confidence: number;
+  aiConfidence?: number;
+  aiProcessed?: boolean;
+  documentType: DocumentType;
+}
+
+export interface ScanJob {
+  id: string;
+  status: ScanStatus;
+  created_at: string;
+  updated_at: string;
+  /** Which form the scan fills: the modal's targetForm, or e.g. 'vitals_chart'. */
+  target: string;
+  /** Plain-language name of what was scanned, for lists and notices. */
+  label: string;
+  document_type: DocumentType;
+  handwriting: boolean;
+  /** Hospital number, else name — lower-cased; matches a scan to the patient on screen. */
+  patient_key: string;
+  patient_name?: string | null;
+  hospital_number?: string | null;
+  patient_context?: { name?: string; hospitalNumber?: string; ward?: string; diagnosis?: string };
+  /** Where the scan was taken, so "open" can go back to the form. */
+  return_path: string;
+  page_refs: string[];
+  mime: string;
+  created_by?: string | null;
+  attempts: number;
+  last_error?: string | null;
+  result?: ScanResult | null;
+  applied_by?: string | null;
+  applied_at?: string | null;
+}
+
+const MAX_ATTEMPTS = 6;
+const table = () => db.table<ScanJob, string>('scan_jobs');
+
+// ── Change notification (lists re-read on any change) ───────────────────────
+type Listener = () => void;
+const listeners = new Set<Listener>();
+export function onScanJobsChanged(l: Listener): () => void { listeners.add(l); return () => listeners.delete(l); }
+const changed = () => listeners.forEach((l) => { try { l(); } catch { /* listener */ } });
+
+type ReadyListener = (job: ScanJob) => void;
+const readyListeners = new Set<ReadyListener>();
+/** Told when a job finishes reading in the background (not when the clinician is watching it). */
+export function onScanReady(l: ReadyListener): () => void { readyListeners.add(l); return () => readyListeners.delete(l); }
+
+/** Tell the app a scan is ready to confirm (e.g. it finished after its dialog was closed). */
+export function announceScanReady(job: ScanJob): void {
+  readyListeners.forEach((l) => { try { l(job); } catch { /* listener */ } });
+}
+
+export function patientKeyOf(ctx?: { hospitalNumber?: string | null; name?: string | null } | null): string {
+  return String(ctx?.hospitalNumber || ctx?.name || '').trim().toLowerCase();
+}
+
+function mintId(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `scan_${Date.now().toString(36)}_${Math.floor(Math.random() * 1e9).toString(36)}`;
+}
+
+async function toBlob(source: Blob | string): Promise<Blob> {
+  if (typeof source !== 'string') return source;
+  const res = await fetch(source); // data: URL
+  return res.blob();
+}
+
+async function sizeOf(blob: Blob): Promise<{ width: number; height: number }> {
+  if (typeof createImageBitmap !== 'function' || !blob.type.startsWith('image/')) return { width: 0, height: 0 };
+  try {
+    const b = await createImageBitmap(blob);
+    const out = { width: b.width, height: b.height };
+    b.close?.();
+    return out;
+  } catch {
+    return { width: 0, height: 0 };
+  }
+}
+
+async function save(job: ScanJob): Promise<ScanJob> {
+  job.updated_at = new Date().toISOString();
+  await table().put(job);
+  changed();
+  return job;
+}
+
+export async function getScanJob(id: string): Promise<ScanJob | undefined> {
+  return table().get(id);
+}
+
+export async function listScanJobs(filter: { statuses?: ScanStatus[]; target?: string; patientKey?: string; returnPath?: string } = {}): Promise<ScanJob[]> {
+  const all = await table().toArray().catch(() => [] as ScanJob[]);
+  return all
+    .filter((j) => !filter.statuses || filter.statuses.includes(j.status))
+    .filter((j) => !filter.target || j.target === filter.target)
+    .filter((j) => !filter.patientKey || j.patient_key === filter.patientKey)
+    .filter((j) => !filter.returnPath || j.return_path === filter.returnPath)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+/** The page images of a job, from this device. */
+export async function scanPageBlob(ref: string): Promise<Blob | null> {
+  const row: any = await db.table('wound_images').where('ref').equals(ref).first().catch(() => null);
+  return row?.blob ?? null;
+}
+
+// ── Server mirror ──────────────────────────────────────────────────────────
+function serverRecord(job: ScanJob) {
+  return {
+    id: job.id,
+    status: job.status,
+    target: job.target,
+    label: job.label,
+    document_type: job.document_type,
+    patient_name: job.patient_name ?? null,
+    hospital_number: job.hospital_number ?? null,
+    page_refs: job.page_refs,
+    fields: job.result?.structuredData ?? null,
+    raw_text: job.result?.text ? job.result.text.slice(0, 20000) : null,
+    confidence: job.result?.confidence ?? null,
+    last_error: job.last_error ?? null,
+    applied_by: job.applied_by ?? null,
+    applied_at: job.applied_at ?? null,
+    created_at: job.created_at,
+  };
+}
+
+/** Mirror the job to the server; queued by the API client when offline. Never throws. */
+async function mirror(job: ScanJob): Promise<void> {
+  try { await apiClient.saveOrQueue('/scan-documents', serverRecord(job)); } catch { /* refused: kept locally */ }
+}
+
+// ── Capture ────────────────────────────────────────────────────────────────
+export interface EnqueueInput {
+  source: Blob | string;
+  target: string;
+  label: string;
+  documentType: DocumentType;
+  handwriting?: boolean;
+  patientContext?: ScanJob['patient_context'];
+  returnPath?: string;
+  createdBy?: string | null;
+}
+
+/** Save the page on this device and create its job. No network is used. */
+export async function enqueueScan(input: EnqueueInput): Promise<ScanJob> {
+  const blob = await toBlob(input.source);
+  const { width, height } = await sizeOf(blob);
+  const now = new Date().toISOString();
+  const ref = await putLocalImage({ blob, kind: 'scan', width, height, caption: input.label, takenBy: input.createdBy ?? undefined } as any);
+  const job: ScanJob = {
+    id: mintId(),
+    status: 'queued',
+    created_at: now,
+    updated_at: now,
+    target: input.target,
+    label: input.label,
+    document_type: input.documentType,
+    handwriting: input.handwriting ?? true,
+    patient_key: patientKeyOf(input.patientContext),
+    patient_name: input.patientContext?.name ?? null,
+    hospital_number: input.patientContext?.hospitalNumber ?? null,
+    patient_context: input.patientContext,
+    return_path: input.returnPath ?? (typeof location !== 'undefined' ? location.pathname + location.search : '/'),
+    page_refs: [ref],
+    mime: blob.type || 'image/jpeg',
+    created_by: input.createdBy ?? null,
+    attempts: 0,
+    last_error: null,
+    result: null,
+  };
+  await save(job);
+  void mirror(job);
+  if (typeof navigator === 'undefined' || navigator.onLine !== false) void syncPendingWoundImages().catch(() => {});
+  return job;
+}
+
+// ── Reading ────────────────────────────────────────────────────────────────
+const inFlight = new Map<string, Promise<ScanJob>>();
+
+/**
+ * Read a job's page with the cloud reader. Resolves with the job: 'ready' when
+ * read, still 'queued' when the network did not allow it, 'failed' after
+ * repeated non-network failures.
+ */
+export function readScan(id: string, onProgress?: (p: OCRProgress) => void, opts: { background?: boolean } = {}): Promise<ScanJob> {
+  const running = inFlight.get(id);
+  if (running) return running;
+  const p = (async () => {
+    let job = await getScanJob(id);
+    if (!job) throw new Error('Scan not found');
+    if (job.status !== 'queued' && job.status !== 'reading') return job;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return job;
+
+    const blob = await scanPageBlob(job.page_refs[0]);
+    if (!blob) {
+      job.status = 'failed';
+      job.last_error = 'The scanned page is no longer on this device';
+      return save(job);
+    }
+
+    job.status = 'reading';
+    job = await save(job);
+    try {
+      const r: AIEnhancedOCRResult = await ocrService.processDocumentWithAI(
+        blob, job.document_type, job.patient_context, onProgress,
+        { handwritingMode: job.handwriting, requireCloud: true },
+      );
+      job.status = 'ready';
+      job.last_error = null;
+      job.result = {
+        text: r.text, structuredData: r.structuredData ?? null, confidence: r.confidence,
+        aiConfidence: r.aiConfidence, aiProcessed: r.aiProcessed, documentType: r.documentType,
+      };
+    } catch (err: any) {
+      job.attempts += 1;
+      job.last_error = String(err?.message || err).slice(0, 300);
+      job.status = err instanceof ScanDeferredError || job.attempts < MAX_ATTEMPTS ? 'queued' : 'failed';
+    }
+    job = await save(job);
+    void mirror(job);
+    if (job.status === 'ready' && opts.background) announceScanReady(job);
+    return job;
+  })().finally(() => inFlight.delete(id));
+  inFlight.set(id, p);
+  return p;
+}
+
+/** Read every waiting job (oldest first). Safe to call often. */
+export async function processPendingScans(): Promise<number> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 0;
+  const waiting = (await listScanJobs({ statuses: ['queued', 'reading'] })).reverse();
+  let read = 0;
+  for (const j of waiting) {
+    // A 'reading' job not touched for 5 minutes was interrupted (tab closed).
+    if (j.status === 'reading' && Date.now() - Date.parse(j.updated_at) < 5 * 60_000) continue;
+    if (j.status === 'reading') await save({ ...j, status: 'queued' });
+    const out = await readScan(j.id, undefined, { background: true }).catch(() => null);
+    if (out?.status === 'ready') read += 1;
+    if (out?.status === 'queued' && typeof navigator !== 'undefined' && navigator.onLine === false) break;
+  }
+  return read;
+}
+
+/** Registered once from App: reads waiting scans now, when the network returns, and every two minutes. */
+export function startScanQueue(): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const run = () => { void processPendingScans(); };
+  run();
+  window.addEventListener('online', run);
+  const timer = window.setInterval(() => { if (document.visibilityState === 'visible') run(); }, 120_000);
+  return () => { window.removeEventListener('online', run); window.clearInterval(timer); };
+}
+
+// ── Clinician decisions ────────────────────────────────────────────────────
+export async function markScanApplied(id: string, by?: string | null): Promise<void> {
+  const job = await getScanJob(id);
+  if (!job) return;
+  job.status = 'applied';
+  job.applied_by = by ?? null;
+  job.applied_at = new Date().toISOString();
+  await save(job);
+  void mirror(job);
+}
+
+export async function discardScan(id: string): Promise<void> {
+  const job = await getScanJob(id);
+  if (!job) return;
+  job.status = 'discarded';
+  await save(job);
+  void mirror(job);
+}
+
+/** A failed job back into the queue. */
+export async function retryScan(id: string): Promise<void> {
+  const job = await getScanJob(id);
+  if (!job) return;
+  job.status = 'queued';
+  job.attempts = 0;
+  job.last_error = null;
+  await save(job);
+  void processPendingScans();
+}

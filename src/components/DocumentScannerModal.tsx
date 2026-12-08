@@ -4,8 +4,34 @@ import {
   Camera, Upload, X, AlertTriangle,
   RotateCw, Scan, Brain, Clipboard, Eye
 } from 'lucide-react';
-import { ocrService, AIEnhancedOCRResult } from '../services/ocrService';
+import type { AIEnhancedOCRResult } from '../services/ocrService';
 import type { DocumentType } from '../services/ocrService';
+import {
+  enqueueScan, readScan, markScanApplied, discardScan, retryScan, announceScanReady, patientKeyOf,
+  type ScanJob,
+} from '../services/scanQueue';
+import { useScanJobs } from '../hooks/useScanJobs';
+import { useAuthStore } from '../store/authStore';
+import { SCAN_STATUS } from './scans/ScanViewer';
+
+const DOC_LABEL: Record<string, string> = {
+  general: 'Document', handwritten_note: 'Handwritten note', lab_report: 'Lab report', prescription: 'Prescription',
+  imaging_report: 'Imaging report', clinical_note: 'Clinical note', consultation: 'Consultation note',
+  vital_signs_chart: 'Vital signs chart', fluid_chart: 'Fluid chart', consult_review: 'Consult review',
+};
+const TARGET_LABEL: Record<string, string> = {
+  ward_round: 'ward round', review_note: 'review note', progress_note: 'progress note', prescription: 'prescription', lab_entry: 'lab entry',
+  transfusion_chart: 'transfusion monitoring',
+};
+
+/** A stored scan result in the shape the review step shows. */
+function asResult(job: ScanJob): AIEnhancedOCRResult {
+  const r = job.result!;
+  return {
+    text: r.text, confidence: r.confidence, words: [], processingTime: 0, documentType: r.documentType,
+    structuredData: r.structuredData, aiConfidence: r.aiConfidence ?? 0, aiProcessed: !!r.aiProcessed,
+  } as AIEnhancedOCRResult;
+}
 
 interface DocumentScannerModalProps {
   isOpen: boolean;
@@ -19,10 +45,10 @@ interface DocumentScannerModalProps {
     diagnosis?: string;
   };
   /** Target form field mapping context */
-  targetForm?: 'ward_round' | 'review_note' | 'progress_note' | 'prescription' | 'lab_entry';
+  targetForm?: 'ward_round' | 'review_note' | 'progress_note' | 'prescription' | 'lab_entry' | 'transfusion_chart';
 }
 
-type ScanStep = 'capture' | 'processing' | 'review' | 'error';
+type ScanStep = 'capture' | 'processing' | 'queued' | 'review' | 'error';
 
 export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
   isOpen,
@@ -42,6 +68,18 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
   const [selectedFields, setSelectedFields] = useState<Set<string>>(new Set());
   const [showRawText, setShowRawText] = useState(false);
   const [handwritingMode, setHandwritingMode] = useState(true);
+  // The scan job behind what is on screen (services/scanQueue.ts).
+  const [jobId, setJobId] = useState<string | null>(null);
+  const currentJob = useRef<string | null>(null);
+  const watching = useRef(false);
+  useEffect(() => { watching.current = isOpen; return () => { watching.current = false; }; }, [isOpen]);
+  const { user } = useAuthStore();
+  const patientKey = patientKeyOf(patientContext);
+  const here = typeof location !== 'undefined' ? location.pathname + location.search : '/';
+  // Earlier scans for this form and patient: waiting for the network, or read and not yet confirmed.
+  const earlier = useScanJobs(patientKey
+    ? { target: targetForm, patientKey, statuses: ['queued', 'reading', 'ready', 'failed'] }
+    : { target: targetForm, returnPath: here, statuses: ['queued', 'reading', 'ready', 'failed'] });
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -60,6 +98,8 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
     setError(null);
     setSelectedFields(new Set());
     setShowRawText(false);
+    setJobId(null);
+    currentJob.current = null;
     // Keep handwriting mode ON by default — most clinical scans in this app are
     // handwritten notes/charts, and this routes them to the GPT-4o Vision engine
     // which is far more accurate for handwriting than printed-text OCR.
@@ -165,48 +205,70 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
     reader.readAsDataURL(file);
   };
 
+  const showJobResult = (job: ScanJob) => {
+    const r = asResult(job);
+    setResult(r);
+    if (r.structuredData) {
+      const fields = new Set<string>();
+      flattenFields(r.structuredData, '', fields);
+      setSelectedFields(fields);
+    }
+    setJobId(job.id);
+    currentJob.current = job.id;
+    setStep('review');
+  };
+
+  /**
+   * Save the page on this device first, then read it. When the network does
+   * not allow reading, the scan waits and is read automatically later; the
+   * clinician is told when it is ready to confirm.
+   */
   const processImage = async (imageSource: File | Blob | string) => {
     setStep('processing');
     setProgress(0);
-    setProgressText(handwritingMode ? 'Sending to AI Vision for handwriting recognition...' : 'Initializing OCR engine...');
+    setProgressText('Saving the scan on this device...');
     setError(null);
 
+    let job: ScanJob;
     try {
-      const aiResult = await ocrService.processDocumentWithAI(
-        imageSource,
-        selectedDocType,
+      job = await enqueueScan({
+        source: imageSource,
+        target: targetForm,
+        label: `${DOC_LABEL[selectedDocType] || 'Document'} (for ${TARGET_LABEL[targetForm] || targetForm})`,
+        documentType: selectedDocType,
+        handwriting: handwritingMode,
         patientContext,
-        (p) => {
-          setProgress(Math.round(p.progress * 100));
-          if (handwritingMode) {
-            if (p.progress < 0.3) setProgressText('Sending to AI Vision for handwriting recognition...');
-            else if (p.progress < 0.7) setProgressText('AI reading handwritten text...');
-            else if (p.progress < 0.9) setProgressText('Structuring clinical data...');
-            else setProgressText('Almost done...');
-          } else {
-            if (p.progress < 0.3) setProgressText('Initializing OCR engine...');
-            else if (p.progress < 0.5) setProgressText('Scanning document...');
-            else if (p.progress < 0.6) setProgressText('OCR text extracted, sending to AI...');
-            else if (p.progress < 0.85) setProgressText('AI analyzing clinical content...');
-            else setProgressText('Structuring form fields...');
-          }
-        },
-        { handwritingMode }
-      );
-
-      setResult(aiResult);
-      
-      // Pre-select all fields by default
-      if (aiResult.structuredData) {
-        const fields = new Set<string>();
-        flattenFields(aiResult.structuredData, '', fields);
-        setSelectedFields(fields);
-      }
-      
-      setStep('review');
+        returnPath: here,
+        createdBy: user?.name ?? null,
+      });
     } catch (err: any) {
-      console.error('Document processing failed:', err);
-      setError(err.message || 'Failed to process document');
+      console.error('Could not save the scan on this device:', err);
+      setError('The scan could not be saved on this device (storage full or unavailable). Free some space and try again.');
+      setStep('error');
+      return;
+    }
+    setJobId(job.id);
+    currentJob.current = job.id;
+
+    setProgressText(handwritingMode ? 'Sending to AI Vision for handwriting recognition...' : 'Sending to the AI reader...');
+    const out = await readScan(job.id, (p) => {
+      if (currentJob.current !== job.id) return;
+      setProgress(Math.round(p.progress * 100));
+      if (p.progress < 0.3) setProgressText(handwritingMode ? 'Sending to AI Vision for handwriting recognition...' : 'Sending to the AI reader...');
+      else if (p.progress < 0.7) setProgressText('AI reading the document...');
+      else if (p.progress < 0.9) setProgressText('Structuring clinical data...');
+      else setProgressText('Almost done...');
+    }).catch((e) => ({ ...job, status: 'failed', last_error: String(e?.message || e) } as ScanJob));
+
+    // Closed (or another scan started) while it was being read: tell the app instead.
+    if (!watching.current || currentJob.current !== job.id) {
+      if (out.status === 'ready') announceScanReady(out);
+      return;
+    }
+    if (out.status === 'ready') showJobResult(out);
+    else if (out.status === 'queued' || out.status === 'reading') setStep('queued');
+    else {
+      setError(out.last_error || 'The document could not be read.');
       setStep('error');
     }
   };
@@ -245,7 +307,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
     // Map structured data to the target form fields
     const data = result.structuredData;
     
-    if (targetForm === 'ward_round' || targetForm === 'review_note') {
+    if (targetForm === 'ward_round' || targetForm === 'review_note' || targetForm === 'transfusion_chart') {
       if (selectedFields.has('clinical_status') && data.clinical_status) {
         extractedFields.clinical_status = data.clinical_status;
       }
@@ -328,8 +390,16 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
     } else if (targetForm === 'prescription' && data.medications) {
       extractedFields.medications = data.medications;
       if (data.prescriber) extractedFields.prescriber = data.prescriber;
-    } else if (targetForm === 'lab_entry' && data.results) {
-      extractedFields.results = data.results;
+    } else if (targetForm === 'lab_entry' && (data.results || data.investigations)) {
+      // Lab reports come back as `results`; the rule-based reader returns `investigations`.
+      const rows = Array.isArray(data.results) ? data.results
+        : (data.investigations || []).map((inv: any) => ({
+            test_name: inv.name || inv.test_name, result_value: inv.result ?? inv.result_value ?? inv.value,
+            unit: inv.unit, reference_range: inv.reference_range, abnormal: inv.abnormal, flag: inv.flag,
+          }));
+      const key = Array.isArray(data.results) ? 'results' : 'investigations';
+      const chosen = rows.filter((_: any, i: number) => selectedFields.has(`${key}.${i}`));
+      extractedFields.results = chosen.length ? chosen : rows;
       if (data.specimen_type) extractedFields.specimen_type = data.specimen_type;
     } else {
       // Generic: pass through all selected field values
@@ -340,6 +410,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
     }
 
     onFieldsExtracted(extractedFields);
+    if (jobId) void markScanApplied(jobId, user?.name ?? null);
     onClose();
     resetState();
   };
@@ -541,6 +612,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
               <p className="text-xs text-gray-500">
                 {step === 'capture' && 'Scan or upload a clinical document'}
                 {step === 'processing' && 'Processing document with AI...'}
+                {step === 'queued' && 'Saved — waiting for the network'}
                 {step === 'review' && 'Review extracted fields'}
                 {step === 'error' && 'Processing failed'}
               </p>
@@ -584,6 +656,31 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
                 </div>
               ) : (
                 <>
+                  {earlier.length > 0 && (
+                    <div className="border border-amber-200 bg-amber-50 rounded-lg p-3" data-testid="earlier-scans">
+                      <h4 className="text-sm font-medium text-amber-900 mb-2">Scans saved earlier for this form</h4>
+                      <ul className="space-y-2">
+                        {earlier.map(j => (
+                          <li key={j.id} className="flex flex-wrap items-center justify-between gap-2 text-sm" data-testid="earlier-scan">
+                            <span className="min-w-0">
+                              <span className="font-medium text-gray-900">{j.label}</span>
+                              <span className="text-xs text-gray-600"> · {new Date(j.created_at).toLocaleString()}</span>
+                              <span className={`ml-2 px-2 py-0.5 rounded-full text-[11px] ${SCAN_STATUS[j.status].cls}`}>{SCAN_STATUS[j.status].label}</span>
+                            </span>
+                            <span className="flex gap-2">
+                              {j.status === 'ready' && (
+                                <button type="button" onClick={() => showJobResult(j)} className="px-3 py-1 rounded bg-amber-500 text-white text-xs font-medium">Review and confirm</button>
+                              )}
+                              {j.status === 'failed' && (
+                                <button type="button" onClick={() => retryScan(j.id)} className="px-3 py-1 rounded border text-xs">Retry</button>
+                              )}
+                              <button type="button" onClick={() => { if (window.confirm('Discard this scan?')) void discardScan(j.id); }} className="px-2 py-1 text-xs text-red-700">Discard</button>
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                   {imagePreview ? (
                     <div className="relative">
                       <img src={imagePreview} alt="Document preview" className="w-full rounded-lg border border-gray-200" />
@@ -731,6 +828,21 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
             </div>
           )}
 
+          {/* ─── STEP: Saved, waiting for the network ─── */}
+          {step === 'queued' && (
+            <div className="py-10 text-center space-y-4" data-testid="scan-queued">
+              <div className="w-16 h-16 mx-auto rounded-full bg-amber-100 flex items-center justify-center">
+                <Clipboard className="h-8 w-8 text-amber-700" />
+              </div>
+              <h3 className="text-lg font-medium text-gray-900">Saved on this device</h3>
+              <p className="text-sm text-gray-600 max-w-md mx-auto">
+                The network is not good enough to read it now. It will be read automatically when the
+                connection returns, and you will be asked to confirm what was read before anything is stored.
+              </p>
+              {imagePreview && <img src={imagePreview} alt="Saved scan" className="mx-auto w-40 rounded-lg border border-gray-200" />}
+            </div>
+          )}
+
           {/* ─── STEP: Review ─── */}
           {step === 'review' && result && (
             <div className="space-y-4">
@@ -818,7 +930,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
         <div className="border-t border-gray-200 px-6 py-3 flex items-center justify-between bg-gray-50 rounded-b-xl">
           <div className="text-xs text-gray-500">
             {step === 'review' && result && (
-              <>Processed in {(result.processingTime / 1000).toFixed(1)}s • {selectedFields.size} field(s) selected</>
+              <>{selectedFields.size} field(s) selected • Cancel keeps the scan to confirm later</>
             )}
           </div>
           <div className="flex space-x-3">
@@ -826,7 +938,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
               onClick={close}
               className="px-4 py-2 text-sm text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300 transition"
             >
-              Cancel
+              {step === 'queued' ? 'Close' : 'Cancel'}
             </button>
             {step === 'review' && (
               <button

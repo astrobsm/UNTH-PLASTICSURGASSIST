@@ -14,7 +14,10 @@ import toast from 'react-hot-toast';
 import { useAuthStore } from '../store/authStore';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { speechToTextService } from '../services/speechToTextService';
-import { ocrService } from '../services/ocrService';
+import { enqueueScan, readScan, markScanApplied, discardScan, type ScanJob } from '../services/scanQueue';
+import ReadyScansBanner from '../components/scans/ReadyScansBanner';
+import ScannedDocumentsSection from '../components/scans/ScannedDocumentsSection';
+import ScanViewer from '../components/scans/ScanViewer';
 import { DocumentScannerModal } from '../components/DocumentScannerModal';
 import FluidBalanceChart from '../components/FluidBalanceChart';
 import { ClinicalPhotosTab } from '../components/ClinicalPhotosTab';
@@ -49,6 +52,7 @@ import {
 const ENCOUNTER_SECTIONS = [
   { id: 'vital-signs', name: 'Vital Signs', icon: '💓' },
   { id: 'investigations', name: 'Investigations', icon: '🔬' },
+  { id: 'scanned-documents', name: 'Scanned Documents', icon: '🗂️' },
   { id: 'treatment-plans', name: 'Treatment Planning', icon: '📅' },
   { id: 'prescriptions', name: 'Patient Prescriptions', icon: '💊' },
   { id: 'shopping-list', name: 'Shopping List', icon: '🛒' },
@@ -408,6 +412,8 @@ export const PatientProfile: React.FC = () => {
       hospitalNumber: patient?.hospital_number,
     };
     switch (sectionId) {
+      case 'scanned-documents':
+        return <ScannedDocumentsSection hospitalNumber={hospitalNumber} patientName={patientName} />;
       case 'limb-salvage':
         return <LimbSalvageSection patient={moduleRef} />;
       case 'lymphedema':
@@ -1541,35 +1547,38 @@ const VitalSignsTab: React.FC<{ patientId: string; hospitalNumber: string; patie
     }
   };
 
-  // ── Direct image → GPT-4o Vision OCR for vital signs chart, with Tesseract.js offline fallback ──
+  // ── Vital signs chart scan ──
+  // The page is saved on this device first, then read by the cloud reader. If
+  // the network does not allow it, the page waits and is read automatically
+  // when the connection returns; the banner below then offers it for review.
   const handleVitalsScan = async (file: File) => {
     setScanning(true);
     try {
-      // ocrService.processDocumentWithAI handles the full pipeline:
-      // 1. Try /api/ocr/scan (Cloud Vision + AI)
-      // 2. On 504/network failure, fall back to local Tesseract.js + rule-based extraction
-      // This means OCR works even fully offline once Tesseract worker is cached.
-      const result = await ocrService.processDocumentWithAI(
-        file,
-        'vital_signs_chart',
-        { hospitalNumber },
-        undefined,
-        { handwritingMode: true }
-      );
-
-      const structured = (result as any)?.structured || (result as any)?.structuredData || result;
-      handleVitalsOCRExtracted(structured);
+      const job = await enqueueScan({
+        source: file, target: 'vitals_chart', label: 'Vital signs chart', documentType: 'vital_signs_chart',
+        handwriting: true, patientContext: { name: patientName, hospitalNumber }, createdBy: userName,
+      });
+      const out = await readScan(job.id);
+      if (out.status === 'ready') {
+        handleVitalsOCRExtracted(out.result?.structuredData || {});
+        void markScanApplied(out.id, userName);
+      } else if (out.status === 'failed') {
+        toast.error(`The chart could not be read: ${out.last_error || 'unknown error'}. Enter the values manually.`);
+      } else {
+        toast('Saved on this device. It will be read when the network returns, and you will be asked to confirm.', { icon: '📥', duration: 6000 });
+      }
     } catch (err: any) {
       console.error('Vital signs scan error:', err);
-      const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
-      alert(
-        offline
-          ? 'Cannot scan: device is offline and OCR engine is still loading. Try again in a moment, or enter values manually.'
-          : 'Failed to scan vital signs chart. Please try again or enter values manually.'
-      );
+      toast.error('The page could not be saved on this device. Free some storage, or enter the values manually.');
     } finally {
       setScanning(false);
     }
+  };
+
+  /** A chart read in the background: into the same review as a fresh scan. */
+  const reviewQueuedVitals = (job: ScanJob) => {
+    handleVitalsOCRExtracted(job.result?.structuredData || {});
+    void markScanApplied(job.id, userName);
   };
 
   const onFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1932,6 +1941,8 @@ const VitalSignsTab: React.FC<{ patientId: string; hospitalNumber: string; patie
       <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={onFileSelected} aria-label="Upload vitals chart pages" />
       <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={onFileSelected} aria-label="Capture vitals chart pages" />
 
+      <ReadyScansBanner target="vitals_chart" patient={{ name: patientName, hospitalNumber }} onReview={reviewQueuedVitals} />
+
       <div className="bg-white rounded-lg shadow-sm border border-gray-200">
         <div className="px-4 py-3 border-b border-gray-200 flex items-center justify-between flex-wrap gap-2">
           <h3 className="text-lg font-semibold text-gray-900">Vital Signs Records</h3>
@@ -2191,6 +2202,7 @@ const VitalSignsTab: React.FC<{ patientId: string; hospitalNumber: string; patie
 
 // ─── INVESTIGATIONS TAB ──────────────────────────────────────────────────────
 const InvestigationsTab: React.FC<{ patientId: string; hospitalNumber: string; patientName: string; userName: string }> = ({ patientId, hospitalNumber, patientName, userName }) => {
+  const [confirmLab, setConfirmLab] = useState<ScanJob | null>(null);
   const [requested, setRequested] = useState<any[]>([]);
   const [results, setResults] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -2261,41 +2273,6 @@ const InvestigationsTab: React.FC<{ patientId: string; hospitalNumber: string; p
         status: uploadType === 'form' ? 'pending' : 'completed',
       };
 
-      // Auto-OCR for result uploads to extract structured lab data for trends
-      if (uploadType === 'result') {
-        try {
-          const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
-          const ocrResp = await apiClient.post<any>('/ocr/scan', {
-            image: base64,
-            documentType: 'lab_report',
-            aiPostProcess: true,
-            patientContext: { name: patientName, hospitalNumber },
-          });
-          if (ocrResp?.success && ocrResp.structured) {
-            const fields = ocrResp.structured;
-            let labResults: any[] | undefined;
-            if (Array.isArray(fields.results)) {
-              labResults = fields.results;
-            } else if (Array.isArray(fields.investigations)) {
-              labResults = fields.investigations.map((inv: any) => ({
-                test_name: inv.name || inv.test_name || 'Unknown',
-                result_value: inv.result || inv.result_value || inv.value || '',
-                unit: inv.unit || '',
-                reference_range: inv.reference_range || '',
-                abnormal: inv.abnormal || false,
-                flag: inv.flag || (inv.abnormal ? 'abnormal' : 'normal'),
-              }));
-            }
-            if (labResults && labResults.length > 0) {
-              record.results = labResults;
-              record.test_name = fields.test_name || fields.testName || record.test_name;
-            }
-            record.ocr_text = JSON.stringify(fields);
-            record.ocr_extracted = true;
-          }
-        } catch { /* OCR failed — continue with basic upload */ }
-      }
-
       // Save to IndexedDB
       try {
         const localId = await db.investigation_uploads.add({ ...record, created_at: new Date().toISOString() });
@@ -2320,11 +2297,34 @@ const InvestigationsTab: React.FC<{ patientId: string; hospitalNumber: string; p
       } else {
         setResults(prev => [{ ...record, results: record.results || 'See scanned document', _type: 'upload' }, ...prev]);
       }
+
+      // Read the result for trends — saved on this device first, read now if
+      // the network allows, otherwise later. Nothing extracted is stored until
+      // the clinician confirms it against the page.
+      if (uploadType === 'result') {
+        try {
+          const job = await enqueueScan({
+            source: file, target: 'lab_upload', label: `Lab result — ${file.name}`, documentType: 'lab_report',
+            handwriting: false, patientContext: { name: patientName, hospitalNumber }, createdBy: userName,
+          });
+          const out = await readScan(job.id);
+          if (out.status === 'ready') setConfirmLab(out);
+          else if (out.status !== 'failed') toast('Upload saved. The results will be read when the network returns, then shown here to confirm.', { icon: '📥', duration: 6000 });
+        } catch { /* the upload itself is saved; reading can be done from Scan Results */ }
+      }
     } catch (err) {
       alert('Failed to process uploaded file');
     } finally {
       setter(false);
     }
+  };
+
+  /** Store the results read from an uploaded page, once the clinician has checked them. */
+  const confirmLabScan = (job: ScanJob) => {
+    handleOCRExtractedInv(job.result?.structuredData || {}, 'result');
+    void markScanApplied(job.id, userName);
+    setConfirmLab(null);
+    toast.success('Results saved to the record');
   };
 
   const handleOCRExtractedInv = (fields: Record<string, any>, scanType: 'form' | 'result') => {
@@ -2457,6 +2457,19 @@ const InvestigationsTab: React.FC<{ patientId: string; hospitalNumber: string; p
         onChange={e => { const f = e.target.files?.[0]; if (f) handleFileUpload(f, 'form'); e.target.value = ''; }} aria-label="Upload investigation form" />
       <input type="file" ref={resultFileRef} className="hidden" accept="image/*,.pdf" capture="environment"
         onChange={e => { const f = e.target.files?.[0]; if (f) handleFileUpload(f, 'result'); e.target.value = ''; }} aria-label="Upload investigation result" />
+
+      <ReadyScansBanner target="lab_upload" patient={{ name: patientName, hospitalNumber }} onReview={setConfirmLab} />
+      {confirmLab && (
+        <ScanViewer
+          scan={{ ...confirmLab, fields: confirmLab.result?.structuredData, raw_text: confirmLab.result?.text }}
+          onClose={() => setConfirmLab(null)}
+          actions={<>
+            <button type="button" onClick={() => { void discardScan(confirmLab.id); setConfirmLab(null); }} className="px-3 py-1.5 text-sm rounded-lg border text-red-700">Discard what was read</button>
+            <button type="button" onClick={() => setConfirmLab(null)} className="px-3 py-1.5 text-sm rounded-lg border">Later</button>
+            <button type="button" onClick={() => confirmLabScan(confirmLab)} className="px-3 py-1.5 text-sm rounded-lg bg-green-600 text-white font-medium" data-testid="confirm-lab-scan">Save results to the record</button>
+          </>}
+        />
+      )}
 
       <div className="bg-white rounded-lg shadow-sm border border-gray-200">
         <div className="px-4 py-3 border-b border-gray-200 flex items-center justify-between">

@@ -188,6 +188,9 @@ export async function listRemoteImages(params: {
   if (params.kind) qs.set('kind', params.kind);
 
   const data = await apiClient.get<{ images: WoundImageMeta[] }>(`/wound-images?${qs.toString()}`, params.fresh ? { freshRead: true } as any : undefined);
+  // Scanned document pages share this store; they are not photographs, so a
+  // listing shows them only when it asks for them.
+  if (data && Array.isArray(data.images) && params.kind !== 'scan') data.images = data.images.filter((i) => i.kind !== 'scan');
   return data?.images || [];
 }
 

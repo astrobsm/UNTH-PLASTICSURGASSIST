@@ -706,37 +706,41 @@ export default function BloodTransfusionForm({
   // OCR Scan monitoring chart handler
   const handleOCRChartExtracted = (fields: Record<string, any>) => {
     setShowOCRScanner(false);
-    // Parse extracted vitals from OCR and add them
-    const intervals = ['pre', '15min', '30min', '1hr', 'post'];
-    const vitalsTypes: ('pre' | 'during' | 'post')[] = ['pre', 'during', 'during', 'during', 'post'];
-    intervals.forEach((key, idx) => {
-      const temp = fields[`${key}_temperature`] || fields[`temperature_${key}`];
-      const pulse = fields[`${key}_pulse`] || fields[`pulse_${key}`];
-      const bpSys = fields[`${key}_bp_systolic`] || fields[`bp_systolic_${key}`];
-      const bpDia = fields[`${key}_bp_diastolic`] || fields[`bp_diastolic_${key}`];
-      const rr = fields[`${key}_respiratory_rate`] || fields[`respiratory_rate_${key}`];
-      const spo2 = fields[`${key}_spo2`] || fields[`spo2_${key}`];
-      if (temp || pulse || bpSys) {
-        const vitals: TransfusionVitals = {
+    // The scanner reads the monitoring chart as a series of readings
+    // (vital_signs_series, oldest first), or one reading (vital_signs).
+    // First = pre-transfusion, last = post, the rest = during. Only values
+    // actually read are kept: a blank stays blank rather than a "normal" guess.
+    const series: any[] = Array.isArray(fields.vital_signs_series) && fields.vital_signs_series.length
+      ? fields.vital_signs_series
+      : fields.vital_signs ? [{
+          temperature: fields.vital_signs.temperature, pulse: fields.vital_signs.pulse,
+          bp_systolic: fields.vital_signs.bp_systolic, bp_diastolic: fields.vital_signs.bp_diastolic,
+          respiratory_rate: fields.vital_signs.respiratoryRate, spo2: fields.vital_signs.oxygenSaturation,
+        }] : [];
+    const num = (v: any) => { const n = parseFloat(v); return Number.isFinite(n) ? n : (undefined as unknown as number); };
+    const added: TransfusionVitals[] = series
+      .filter((r) => r && (r.temperature || r.pulse || r.bp_systolic || r.spo2))
+      .map((r, idx, all) => {
+        const type: 'pre' | 'during' | 'post' = idx === 0 ? 'pre' : idx === all.length - 1 ? 'post' : 'during';
+        const when = r.date || r.time ? new Date(`${r.date || ''} ${r.time || ''}`.trim()) : null;
+        return {
           transfusion_id: '',
           patient_id: '0',
-          measurement_type: vitalsTypes[idx],
-          type: vitalsTypes[idx],
-          temperature: parseFloat(temp) || 36.5,
-          pulse: parseInt(pulse) || 80,
-          bp_systolic: parseInt(bpSys) || 120,
-          bp_diastolic: parseInt(bpDia) || 80,
-          respiratory_rate: parseInt(rr) || 18,
-          spo2: parseFloat(spo2) || 98,
-          recorded_at: new Date(),
-          recorded_by: `OCR Scan - ${formData.administered_by}`
+          measurement_type: type,
+          type,
+          temperature: num(r.temperature),
+          pulse: num(r.pulse ?? r.heart_rate),
+          bp_systolic: num(r.bp_systolic),
+          bp_diastolic: num(r.bp_diastolic),
+          respiratory_rate: num(r.respiratory_rate ?? r.resp_rate),
+          spo2: num(r.spo2 ?? r.oxygen_saturation),
+          recorded_at: when && !isNaN(when.getTime()) ? when : new Date(),
+          recorded_by: `OCR Scan - ${formData.administered_by}`,
         };
-        setFormData(prev => ({
-          ...prev,
-          vitals_monitoring: [...(prev.vitals_monitoring || []), vitals]
-        }));
-      }
-    });
+      });
+    if (added.length) {
+      setFormData(prev => ({ ...prev, vitals_monitoring: [...(prev.vitals_monitoring || []), ...added] }));
+    }
     // Also store any observations or adverse event notes
     if (fields.observations || fields.adverse_events) {
       setFormData(prev => ({
@@ -744,7 +748,9 @@ export default function BloodTransfusionForm({
         notes: `${prev.notes || ''}\n[OCR] ${fields.observations || ''} ${fields.adverse_events || ''}`.trim()
       }));
     }
-    alert('Monitoring chart data extracted via OCR and added to vitals.');
+    alert(added.length
+      ? `${added.length} reading${added.length === 1 ? '' : 's'} from the monitoring chart added to vitals. Check them against the chart.`
+      : 'No vital signs could be read from the chart. Enter them manually.');
   };
 
   // Generate Adverse Event Report PDF
@@ -2153,14 +2159,14 @@ export default function BloodTransfusionForm({
           isOpen={showOCRScanner}
           onClose={() => setShowOCRScanner(false)}
           onFieldsExtracted={handleOCRChartExtracted}
-          documentType="general"
+          documentType="vital_signs_chart"
           patientContext={{
             name: selectedPatient ? `${selectedPatient.first_name} ${selectedPatient.last_name}` : formData.patient_name,
             hospitalNumber: formData.hospital_number,
             ward: selectedPatient?.ward_id,
             diagnosis: formData.indication
           }}
-          targetForm="lab_entry"
+          targetForm="transfusion_chart"
         />
       )}
     </div>

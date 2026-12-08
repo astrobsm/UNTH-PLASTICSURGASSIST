@@ -51,6 +51,7 @@ import {
 import { useAuthStore } from '../store/authStore';
 import { canAccess } from '../config/routeAccess';
 import SyncStatusIndicator from './SyncStatusIndicator';
+import ScansTray from './scans/ScansTray';
 import { HeaderCheckForUpdates } from './SWUpdateBanner';
 import { OfflineSearchModal } from './OfflineSearchModal';
 
@@ -247,6 +248,9 @@ export default function Layout({ children }: LayoutProps) {
               <div className="hidden sm:block">
                 <SyncStatusIndicator />
               </div>
+
+              {/* Scanned documents waiting for the network or to be confirmed */}
+              <ScansTray />
 
               {/* Notifications */}
               {/* Opens the notification centre. It was a button that did

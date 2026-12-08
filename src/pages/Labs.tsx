@@ -1066,15 +1066,24 @@ const UploadSection = ({ investigations, onRefresh }: any) => {
   const [showOCRModal, setShowOCRModal] = useState(false);
 
   const handleOCRFields = (fields: Record<string, any>) => {
+    // The scanner returns a list of results (lab_entry); this form holds one.
+    // The first fills the form; any others are listed in the comments so
+    // nothing read from the page is silently dropped.
+    const rows: any[] = Array.isArray(fields.results) ? fields.results : [];
+    const first = rows[0] || fields;
+    const others = rows.slice(1).map((r: any) =>
+      `${r.test_name || r.name || 'Test'}: ${r.result_value ?? r.result ?? ''}${r.unit ? ` ${r.unit}` : ''}${r.reference_range ? ` (ref ${r.reference_range})` : ''}`);
+    const flag = first.flag || first.abnormal_flag || (first.abnormal === true ? 'abnormal' : first.abnormal === false ? 'normal' : '');
     setFormData(prev => ({
       ...prev,
-      test_id: fields.test_name || fields.test_id || fields.investigation || prev.test_id,
-      result_value: fields.result_value || fields.result || fields.value || prev.result_value,
-      unit: fields.unit || fields.units || prev.unit,
-      reference_range: fields.reference_range || fields.normal_range || fields.range || prev.reference_range,
-      abnormal_flag: fields.abnormal_flag || fields.flag || prev.abnormal_flag,
+      test_id: first.test_name || first.test_id || first.name || first.investigation || prev.test_id,
+      result_value: String(first.result_value ?? first.result ?? first.value ?? '') || prev.result_value,
+      unit: first.unit || first.units || prev.unit,
+      reference_range: first.reference_range || first.normal_range || first.range || prev.reference_range,
+      abnormal_flag: flag || prev.abnormal_flag,
       lab_technician: fields.technician || fields.lab_technician || fields.reported_by || prev.lab_technician,
-      comments: fields.comments || fields.notes || fields.interpretation || prev.comments
+      comments: [fields.comments || fields.notes || fields.interpretation || prev.comments,
+        others.length ? `Other results on the scanned page: ${others.join('; ')}` : ''].filter(Boolean).join('\n'),
     }));
     setShowOCRModal(false);
     toast.success('Lab result fields extracted from scan');

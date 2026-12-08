@@ -22,6 +22,7 @@ import { initializeCSRFToken } from './utils/csrf';
 import { logger } from './utils/logger';
 import { startBackgroundTracking, stopBackgroundTracking } from './services/geolocationService';
 import { startWoundImageSync } from './services/woundImageSync';
+import { startScanQueue } from './services/scanQueue';
 
 // Auto-retry dynamic imports: if a chunk fails (stale cache after deploy),
 // clear caches and reload the page once to get fresh assets.
@@ -247,6 +248,12 @@ function App() {
   useEffect(() => {
     if (!user) return;
     return startWoundImageSync();
+  }, [user]);
+
+  // ─── Read scanned documents that were saved while the network was down ───
+  useEffect(() => {
+    if (!user) return;
+    return startScanQueue();
   }, [user]);
 
   // ─── Check HO responsibilities acknowledgment status ───

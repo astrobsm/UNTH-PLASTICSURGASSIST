@@ -1361,6 +1361,13 @@ export class PlasticSurgeonDB extends Dexie {
       wound_images: '++id, ref, assessment_id, wound_id, patient_id, kind, captured_at, remote_path'
     });
 
+    // v41: scanned documents waiting to be read, or read and waiting to be
+    // confirmed (services/scanQueue.ts). The page images are wound_images rows
+    // of kind 'scan'.
+    this.version(41).stores({
+      scan_jobs: 'id, status, target, patient_key, created_at'
+    });
+
 
     // Add hooks to automatically track changes
     this.patients.hook('creating', (primKey, obj, _trans) => {

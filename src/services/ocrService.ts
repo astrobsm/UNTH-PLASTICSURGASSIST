@@ -17,6 +17,20 @@ import {
 import { validateVitals, validateLabValue, type ValidatedVitalReading, type VitalAlert } from './medicalValidation';
 import { type ClinicalNotesExtractionResult } from './clinicalNotesExtraction';
 
+
+/** The cloud reader could not be reached; the scan should wait for the network. */
+export class ScanDeferredError extends Error {
+  readonly deferred = true;
+  constructor(message: string) { super(message); this.name = 'ScanDeferredError'; }
+}
+
+/** Network failure, timeout, rate limit or server error: worth retrying later. */
+export function isTransientError(err: any): boolean {
+  const status = Number(err?.status) || 0;
+  if (!status) return true;
+  return status >= 500 || status === 408 || status === 429;
+}
+
 export interface OCRResult {
   text: string;
   confidence: number;
@@ -956,9 +970,21 @@ class OCRService {
       diagnosis?: string;
     },
     onProgress?: (progress: OCRProgress) => void,
-    options?: { handwritingMode?: boolean }
+    options?: {
+      handwritingMode?: boolean;
+      /**
+       * Wait for the network instead of reading on the device: when the cloud
+       * reader cannot be reached (offline, timeout, server error) throw
+       * ScanDeferredError rather than falling back to local OCR. Used by the
+       * scan queue, which keeps the page and reads it when the network returns.
+       */
+      requireCloud?: boolean;
+    }
   ): Promise<AIEnhancedOCRResult> {
     const startTime = Date.now();
+    if (options?.requireCloud && typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw new ScanDeferredError('Offline');
+    }
 
     // ── Attempt 1: Unified backend (Cloud Vision + AI in one call) ──
     // If handwritingMode, use GPT-4o Vision for direct image-to-text+structured
@@ -977,14 +1003,19 @@ class OCRService {
       //   - anything else       → VISION_OCR_SYSTEM_PROMPT (single-record extraction)
       // Previously we forced 'handwritten_note' whenever useVisionOCR was true, which caused
       // multi-row charts (e.g. UNTH post-op chart with 20+ readings) to return only ONE reading.
-      const backendResult = await apiClient.post('/ocr/scan', {
-        image: base64,
-        documentType,
-        aiPostProcess: true,
-        patientContext,
-        useVisionOCR,
-      });
+      // The server function may run for up to 30 s (vercel.json); the client's
+      // default 20 s would give up on a slow handwriting read and, for a queued
+      // scan, retry it forever.
+      const backendResult = await apiClient.request<any>('/ocr/scan', {
+        method: 'POST',
+        body: JSON.stringify({ image: base64, documentType, aiPostProcess: true, patientContext, useVisionOCR }),
+        timeout: 35000,
+      } as any);
 
+      // The service worker answers a failed network request with an "offline" body.
+      if (options?.requireCloud && (backendResult as any)?._offline) {
+        throw new ScanDeferredError('Offline');
+      }
       if (backendResult?.success && backendResult.raw_text) {
         onProgress?.({ status: 'AI structuring complete', progress: 1.0 });
 
@@ -1058,6 +1089,10 @@ class OCRService {
         return result;
       }
     } catch (backendErr: any) {
+      if (backendErr instanceof ScanDeferredError) throw backendErr;
+      if (options?.requireCloud && isTransientError(backendErr)) {
+        throw new ScanDeferredError(backendErr?.message || 'Network unavailable');
+      }
       console.warn('Backend OCR unavailable, falling back to Tesseract:', backendErr.message || backendErr);
     }
 
