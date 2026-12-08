@@ -6,6 +6,13 @@ import { PatientRegistrationForm } from '../components/PatientRegistrationForm';
 import patientService, { normalizeArrayField } from '../services/patientService';
 import { apiClient } from '../services/apiClient';
 import { preoperativeService } from '../services/preoperativeService';
+import { admissionDischargeService } from '../services/admissionDischargeService';
+import { callDutyService } from '../services/callDutyService';
+import { clinicDutyService } from '../services/clinicDutyService';
+import { unitNames } from '../utils/unitWeek';
+import {
+  type PatientView, type InpatientInfo, inpatientMap, inView, groupByWard, sortByName,
+} from '../utils/patientGroups';
 import { patientActions } from '../components/Layout';
 import {
   ChevronDown,
@@ -44,6 +51,12 @@ export const Patients: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [showRegistrationForm, setShowRegistrationForm] = useState(false);
   const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'discharged'>('all');
+  // In-patients / out-patients / each unit's in-patients (by ward).
+  const [view, setView] = useState<PatientView>('all');
+  const [activeAdmissions, setActiveAdmissions] = useState<any[]>([]);
+  const [unitConfig, setUnitConfig] = useState<any>(null);
+  const [consultants, setConsultants] = useState<{ id: string; full_name: string }[]>([]);
+  const [admissionsLoaded, setAdmissionsLoaded] = useState(false);
   
   // Records viewer state
   const [expandedPatientId, setExpandedPatientId] = useState<number | string | null>(null);
@@ -252,6 +265,17 @@ export const Patients: React.FC = () => {
       setLoading(false);
     }
 
+    // Who is admitted, under which unit and in which ward.
+    const [adm, cfg, cons] = await Promise.all([
+      admissionDischargeService.getActiveAdmissions().catch(() => []),
+      callDutyService.serverGetUnitConfig().catch(() => null),
+      clinicDutyService.getStaffByRole('consultant').catch(() => []),
+    ]);
+    setActiveAdmissions(adm as any[]);
+    setUnitConfig(cfg);
+    setConsultants(cons as any[]);
+    setAdmissionsLoaded(true);
+
     // Load MDT patient IDs
     try {
       const mdtTeams = await db.mdt_patient_teams.toArray();
@@ -264,7 +288,24 @@ export const Patients: React.FC = () => {
     }
   };
 
-  const filteredPatients = patients.filter(patient => {
+  const inpatients: Map<string, InpatientInfo> = React.useMemo(
+    () => inpatientMap(patients, activeAdmissions, unitConfig, consultants),
+    [patients, activeAdmissions, unitConfig, consultants],
+  );
+  const [unit1Name, unit2Name] = unitNames(unitConfig);
+  const viewCounts = React.useMemo(() => {
+    const c = { inpatients: 0, outpatients: 0, unit1: 0, unit2: 0, noUnit: 0 };
+    for (const p of patients) {
+      const info = inpatients.get(String(p.id));
+      if (!info) { c.outpatients++; continue; }
+      c.inpatients++;
+      if (info.unit === 0) c.unit1++; else if (info.unit === 1) c.unit2++; else c.noUnit++;
+    }
+    return c;
+  }, [patients, inpatients]);
+  const groupedByWard = view === 'inpatients' || view === 'unit1' || view === 'unit2';
+
+  const filteredPatientsUnsorted = patients.filter(patient => {
     const matchesSearch = searchTerm === '' || 
       (patient.first_name && patient.first_name.toLowerCase().includes(searchTerm.toLowerCase())) ||
       (patient.last_name && patient.last_name.toLowerCase().includes(searchTerm.toLowerCase())) ||
@@ -274,8 +315,11 @@ export const Patients: React.FC = () => {
     // For now, treating all patients as active since we don't have discharge status in the schema
     const matchesFilter = filterStatus === 'all' || filterStatus === 'active';
     
-    return matchesSearch && matchesFilter;
+    return matchesSearch && matchesFilter && inView(view, inpatients.get(String(patient.id)));
   });
+  // Every view but "All patients" lists names A–Z; the in-patient views by ward.
+  const filteredPatients = view === 'all' ? filteredPatientsUnsorted : sortByName(filteredPatientsUnsorted);
+  const wardGroups = groupedByWard ? groupByWard(filteredPatients, inpatients) : [];
 
   const handleRegistrationSuccess = (patientId: string) => {
     setShowRegistrationForm(false);
@@ -647,99 +691,8 @@ export const Patients: React.FC = () => {
     );
   }
 
-  return (
-    <div>
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4 sm:mb-6">
-        <div className="page-header mb-0">
-          <h1 className="page-title">Patients - UNTH</h1>
-          <p className="page-subtitle">Manage patient records and registrations</p>
-        </div>
-        <button
-          onClick={() => setShowRegistrationForm(true)}
-          className="btn-primary w-full sm:w-auto"
-        >
-          + Register New Patient
-        </button>
-      </div>
-
-      {/* Search and Filters */}
-      <div className="card p-3 sm:p-4 mb-4">
-        <div className="flex flex-col gap-3">
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <svg className="h-5 w-5 text-gray-400" viewBox="0 0 20 20" fill="currentColor">
-                <path fillRule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clipRule="evenodd" />
-              </svg>
-            </div>
-            <input
-              type="text"
-              placeholder="Search patients..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="form-input pl-10"
-            />
-          </div>
-          
-          <div className="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
-            <select
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value as any)}
-              className="form-select sm:w-48"
-              title="Filter patients by status"
-            >
-              <option value="all">All Patients</option>
-              <option value="active">Active</option>
-              <option value="discharged">Discharged</option>
-            </select>
-            
-            <span className="text-sm text-gray-500 text-center sm:text-right">
-              {filteredPatients.length} patient{filteredPatients.length !== 1 ? 's' : ''}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Patient List */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200">
-        {loading ? (
-          <div className="p-8">
-            <div className="animate-pulse space-y-4">
-              {[1, 2, 3].map(i => (
-                <div key={i} className="flex items-center space-x-4">
-                  <div className="w-12 h-12 bg-gray-200 rounded-full"></div>
-                  <div className="flex-1 space-y-2">
-                    <div className="h-4 bg-gray-200 rounded w-1/4"></div>
-                    <div className="h-3 bg-gray-200 rounded w-1/3"></div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : filteredPatients.length === 0 ? (
-          <div className="p-12 text-center">
-            <div className="text-gray-400 text-6xl mb-4">👥</div>
-            <h3 className="text-lg font-medium text-gray-900 mb-2">
-              {searchTerm ? 'No patients found' : 'No patients registered'}
-            </h3>
-            <p className="text-gray-500 mb-6">
-              {searchTerm 
-                ? 'Try adjusting your search criteria.' 
-                : 'Get started by registering your first patient.'
-              }
-            </p>
-            {!searchTerm && (
-              <button
-                onClick={() => setShowRegistrationForm(true)}
-                className="px-6 py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition-colors"
-              >
-                Register First Patient
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="divide-y divide-gray-200">
-            {filteredPatients.map((patient) => (
+  // One patient row (used by the plain list and by the ward groups).
+  const renderPatientRow = (patient: Patient) => (
               <div key={patient.id} className="transition-colors">
                 <div className="p-3 sm:p-4">
                   <div className="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -796,7 +749,7 @@ export const Patients: React.FC = () => {
                         </div>
 
                         {/* Allergies and Comorbidities */}
-                        {(patient.allergies?.length || patient.comorbidities?.length) && (
+                        {!!(patient.allergies?.length || patient.comorbidities?.length) && (
                           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
                             {patient.allergies && Array.isArray(patient.allergies) && patient.allergies.length > 0 && (
                               <div className="flex items-center space-x-1">
@@ -1136,8 +1089,154 @@ export const Patients: React.FC = () => {
                   </div>
                 )}
               </div>
-            ))}
+  );
+
+  return (
+    <div>
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4 sm:mb-6">
+        <div className="page-header mb-0">
+          <h1 className="page-title">Patients - UNTH</h1>
+          <p className="page-subtitle">Manage patient records and registrations</p>
+        </div>
+        <button
+          onClick={() => setShowRegistrationForm(true)}
+          className="btn-primary w-full sm:w-auto"
+        >
+          + Register New Patient
+        </button>
+      </div>
+
+      {/* In-patients, out-patients, and each unit's in-patients */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4" data-testid="patient-view-cards">
+        {([
+          { id: 'inpatients', label: 'In-patients', count: viewCounts.inpatients, hint: 'Admitted now, by ward', tone: 'border-emerald-300 bg-emerald-50 text-emerald-900', on: 'ring-emerald-500' },
+          { id: 'outpatients', label: 'Out-patients', count: viewCounts.outpatients, hint: 'Not on admission', tone: 'border-sky-300 bg-sky-50 text-sky-900', on: 'ring-sky-500' },
+          { id: 'unit1', label: `${unit1Name} patients`, count: viewCounts.unit1, hint: 'In-patients, by ward', tone: 'border-indigo-300 bg-indigo-50 text-indigo-900', on: 'ring-indigo-500' },
+          { id: 'unit2', label: `${unit2Name} patients`, count: viewCounts.unit2, hint: 'In-patients, by ward', tone: 'border-teal-300 bg-teal-50 text-teal-900', on: 'ring-teal-500' },
+        ] as const).map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            data-testid={`view-${c.id}`}
+            aria-pressed={view === c.id}
+            onClick={() => setView(view === c.id ? 'all' : c.id)}
+            className={`text-left rounded-xl border p-3 sm:p-4 shadow-sm transition ${c.tone} ${view === c.id ? `ring-2 ${c.on}` : 'hover:shadow-md'}`}
+          >
+            <div className="text-2xl sm:text-3xl font-bold">{loading || !admissionsLoaded ? '…' : c.count}</div>
+            <div className="font-semibold text-sm sm:text-base">{c.label}</div>
+            <div className="text-xs opacity-75">{view === c.id ? 'Showing — tap to show all' : c.hint}</div>
+          </button>
+        ))}
+      </div>
+
+      {/* Search and Filters */}
+      <div className="card p-3 sm:p-4 mb-4">
+        <div className="flex flex-col gap-3">
+          <div className="relative">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+              <svg className="h-5 w-5 text-gray-400" viewBox="0 0 20 20" fill="currentColor">
+                <path fillRule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clipRule="evenodd" />
+              </svg>
+            </div>
+            <input
+              type="text"
+              placeholder="Search patients..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="form-input pl-10"
+            />
           </div>
+          
+          <div className="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value as any)}
+              className="form-select sm:w-48"
+              title="Filter patients by status"
+            >
+              <option value="all">All Patients</option>
+              <option value="active">Active</option>
+              <option value="discharged">Discharged</option>
+            </select>
+            
+            <span className="text-sm text-gray-500 text-center sm:text-right">
+              {view !== 'all' && (
+                <button type="button" onClick={() => setView('all')} className="mr-2 text-green-700 underline">Show all patients</button>
+              )}
+              {filteredPatients.length} patient{filteredPatients.length !== 1 ? 's' : ''}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Patient List */}
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200">
+        {loading ? (
+          <div className="p-8">
+            <div className="animate-pulse space-y-4">
+              {[1, 2, 3].map(i => (
+                <div key={i} className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gray-200 rounded-full"></div>
+                  <div className="flex-1 space-y-2">
+                    <div className="h-4 bg-gray-200 rounded w-1/4"></div>
+                    <div className="h-3 bg-gray-200 rounded w-1/3"></div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : filteredPatients.length === 0 ? (
+          <div className="p-12 text-center">
+            <div className="text-gray-400 text-6xl mb-4">👥</div>
+            <h3 className="text-lg font-medium text-gray-900 mb-2">
+              {searchTerm ? 'No patients found'
+                : view === 'inpatients' ? 'No patients on admission'
+                : view === 'outpatients' ? 'No out-patients'
+                : view === 'unit1' ? `No ${unit1Name} patients on admission`
+                : view === 'unit2' ? `No ${unit2Name} patients on admission`
+                : 'No patients registered'}
+            </h3>
+            <p className="text-gray-500 mb-6">
+              {searchTerm 
+                ? 'Try adjusting your search criteria.' 
+                : 'Get started by registering your first patient.'
+              }
+            </p>
+            {!searchTerm && view === 'all' && (
+              <button
+                onClick={() => setShowRegistrationForm(true)}
+                className="px-6 py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition-colors"
+              >
+                Register First Patient
+              </button>
+            )}
+          </div>
+        ) : (
+          groupedByWard ? (
+            <div data-testid="ward-groups">
+              {view === 'inpatients' && viewCounts.noUnit > 0 && (
+                <div className="px-4 py-2 text-xs text-amber-800 bg-amber-50 border-b border-amber-200">
+                  {viewCounts.noUnit} in-patient{viewCounts.noUnit === 1 ? ' has' : 's have'} no unit recorded on the admission, so {viewCounts.noUnit === 1 ? 'is' : 'are'} not under {unit1Name} or {unit2Name}.
+                </div>
+              )}
+              {wardGroups.map((g) => (
+                <section key={g.ward} data-testid="ward-group" aria-label={g.ward}>
+                  <h2 className="sticky top-0 z-10 px-4 py-2 bg-gray-50 border-y border-gray-200 text-sm font-semibold text-gray-700 flex justify-between">
+                    <span>{g.ward}</span>
+                    <span className="font-normal text-gray-500">{g.patients.length} patient{g.patients.length !== 1 ? 's' : ''}</span>
+                  </h2>
+                  <div className="divide-y divide-gray-200">
+                    {g.patients.map(renderPatientRow)}
+                  </div>
+                </section>
+              ))}
+            </div>
+          ) : (
+          <div className="divide-y divide-gray-200">
+            {filteredPatients.map(renderPatientRow)}
+          </div>
+          )
         )}
       </div>
 
