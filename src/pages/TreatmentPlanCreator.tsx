@@ -13,6 +13,10 @@ import { apiClient } from '../services/apiClient';
 import { treatmentPlanningService } from '../services/treatmentPlanningService';
 import { medicalTeamService } from '../services/medicalTeamService';
 import { searchMedications, BNFMedication } from '../data/bnfMedications';
+import QuickPackPanel, { type QuickPackMedication } from '../components/prescribing/QuickPackPanel';
+import { mergeScreen, vteBandFromCaprini, infectionFromDiagnosis, type PackKind, type PackState } from '../clinical/prescribing/quickPacks';
+import { getScreen } from '../services/prescribingScreenService';
+import type { PrescribingScreen } from '../clinical/prescribing/safety';
 import { searchInvestigations } from '../data/investigationDatabase';
 import { DocumentScannerModal } from '../components/DocumentScannerModal';
 import toast from 'react-hot-toast';
@@ -215,6 +219,9 @@ const TreatmentPlanCreator: React.FC = () => {
   const [medSuggestions, setMedSuggestions] = useState<any[]>([]);
   const [newMed, setNewMed] = useState({ name: '', dosage: '', route: 'oral', frequency: 'OD', duration: '7 days', notes: '' });
   const [woundDressing, setWoundDressing] = useState<any[]>([]);
+  // Quick packs (analgesics / antibiotics / DVT prophylaxis) and the patient's saved safety screen.
+  const [openPack, setOpenPack] = useState<PackKind | null>(null);
+  const [savedScreen, setSavedScreen] = useState<PrescribingScreen | null>(null);
   const [woundDebridement, setWoundDebridement] = useState<any[]>([]);
 
   // Step 6: Ward Rounds & Reviews
@@ -325,6 +332,40 @@ const TreatmentPlanCreator: React.FC = () => {
     if (dvtScore <= 4) return { level: 'High', color: 'orange', prophylaxis: 'Enoxaparin 40mg SC OD + TED stockings + IPC + early ambulation' };
     return { level: 'Very High', color: 'red', prophylaxis: 'Enoxaparin 40mg SC BD + TED stockings + IPC + early ambulation + consider IVC filter' };
   }, [dvtScore]);
+
+  useEffect(() => {
+    const pid = selectedPatient?.serverId ?? selectedPatient?.server_id ?? selectedPatient?.id;
+    setSavedScreen(null);
+    if (pid != null) getScreen(pid).then(setSavedScreen).catch(() => setSavedScreen(null));
+  }, [selectedPatient?.id, selectedPatient?.serverId, selectedPatient?.server_id]);
+
+  /** The clinical state each quick pack starts from; the clinician can change it in the pack. */
+  const packState = useMemo<PackState>(() => {
+    const p = selectedPatient || {};
+    const allergyText = Array.isArray(p.allergies) ? p.allergies.join(', ') : String(p.allergies || '');
+    const conditionText = [diagnosis, clinicalSummary, ...comorbidities, ...(Array.isArray(p.comorbidities) ? p.comorbidities : [p.comorbidities || ''])].join(', ');
+    const dob = p.date_of_birth || p.dob;
+    const ageYears = p.age != null ? Number(p.age) : dob ? Math.floor((Date.now() - new Date(dob).getTime()) / 31557600000) : null;
+    const text = `${diagnosis} ${clinicalSummary}`.toLowerCase();
+    return {
+      ageYears: Number.isFinite(ageYears as number) ? ageYears : null,
+      screen: mergeScreen(savedScreen, allergyText, conditionText),
+      pain: /major|flap|amputation|debridement|fracture|burn|necroti/.test(text) ? 'severe' : /surgery|graft|post-?op|wound|ulcer/.test(text) ? 'moderate' : 'mild',
+      nilByMouth: false,
+      infection: infectionFromDiagnosis(`${diagnosis} ${clinicalSummary}`),
+      vte: vteBandFromCaprini(dvtScore),
+      bleedingRisk: dvtFactors.some(f => /bleed/i.test(f)) || (savedScreen?.conditions || []).includes('bleeding'),
+      cancerSurgery: /carcinoma|sarcoma|melanoma|malignan|cancer|tumou?r/.test(text) && procedures.length > 0,
+    };
+  }, [selectedPatient, diagnosis, clinicalSummary, comorbidities, savedScreen, dvtScore, dvtFactors, procedures.length]);
+
+  const addPackMedications = (meds: QuickPackMedication[]) => {
+    setMedications(prev => [...prev, ...meds.map(m => ({
+      ...m, id: `med_${Date.now()}_${Math.random().toString(36).slice(2)}`, status: 'active', start_date: new Date(),
+    }))]);
+    toast.success(`Added ${meds.length} medication${meds.length === 1 ? '' : 's'}`);
+    setOpenPack(null);
+  };
 
   const bradenTotal = useMemo(() => Object.values(bradenScores).reduce((a, b) => a + b, 0), [bradenScores]);
   const bradenRisk = useMemo(() => {
@@ -1152,7 +1193,21 @@ const TreatmentPlanCreator: React.FC = () => {
                 <button onClick={addWoundDebridementPrescription} className="px-3 py-2 bg-orange-100 text-orange-700 rounded-lg text-sm font-medium hover:bg-orange-200 flex items-center gap-1">
                   <Plus className="w-4 h-4" /> Wound Debridement Pack
                 </button>
+                {([
+                  ['analgesia', 'Analgesics', 'bg-rose-100 text-rose-700 hover:bg-rose-200'],
+                  ['antibiotics', 'Antibiotics', 'bg-teal-100 text-teal-700 hover:bg-teal-200'],
+                  ['vte', 'DVT Prophylaxis', 'bg-indigo-100 text-indigo-700 hover:bg-indigo-200'],
+                ] as [PackKind, string, string][]).map(([k, label, cls]) => (
+                  <button key={k} onClick={() => setOpenPack(openPack === k ? null : k)} aria-expanded={openPack === k}
+                    data-testid={`open-pack-${k}`}
+                    className={`px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-1 ${cls} ${openPack === k ? 'ring-2 ring-offset-1 ring-purple-400' : ''}`}>
+                    <Plus className="w-4 h-4" /> {label}
+                  </button>
+                ))}
               </div>
+              {openPack && (
+                <QuickPackPanel key={openPack} kind={openPack} initial={packState} onAdd={addPackMedications} onClose={() => setOpenPack(null)} />
+              )}
             </div>
 
             {/* Medications */}
