@@ -5,7 +5,7 @@
  * listed as warnings.
  */
 import { NUTRITION_CONFIG } from './config';
-import type { NutritionConfig } from './config/nutrition.v1';
+import type { NutritionConfig } from './config';
 import { adjustedBwOf, bmiCalc, gripOf, heightOf, ibwOf, lossPct3to6m, mamcOf, muacBmiBand, weightChanges, weightOf } from './anthropometry';
 import { glimOf, mustOf, nrs2002Of, nutricOf, sgaOf } from './screening';
 import {

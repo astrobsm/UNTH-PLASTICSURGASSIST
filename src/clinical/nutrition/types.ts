@@ -77,6 +77,8 @@ export interface NutritionInputs {
   heightMeasured?: boolean;
   kneeHeightCm?: number | null;
   ulnaCm?: number | null;
+  /** Medial tibial length: medial condyle to medial malleolus (cm). */
+  tibiaCm?: number | null;
   muacCm?: number | null;
   tsfMm?: number | null;
   calfCm?: number | null;

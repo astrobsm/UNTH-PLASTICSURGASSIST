@@ -20,7 +20,7 @@ const LAB_FIELD: Record<string, keyof NonNullable<NutritionInputs['labs']>> = {
   hba1c: 'hba1cPct', urea: 'ureaMmolL', creatinine: 'creatinineUmolL', na: 'naMmolL', k: 'kMmolL', po4: 'po4MmolL', mg: 'mgMmolL', uun: 'uunG',
 };
 const BODY_FIELD: Record<string, keyof NutritionInputs> = {
-  height: 'heightCm', knee_height: 'kneeHeightCm', ulna: 'ulnaCm', muac: 'muacCm', tsf: 'tsfMm', calf: 'calfCm', grip: 'gripKg',
+  height: 'heightCm', knee_height: 'kneeHeightCm', ulna: 'ulnaCm', tibial_length: 'tibiaCm', muac: 'muacCm', tsf: 'tsfMm', calf: 'calfCm', grip: 'gripKg',
   phase_angle: 'phaseAngle', quadriceps: 'quadricepsMm', dressing_weight: 'dressingKg', indirect_calorimetry: 'indirectCalorimetryKcal',
 };
 

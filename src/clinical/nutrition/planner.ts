@@ -21,7 +21,7 @@
  */
 import solver from 'javascript-lp-solver';
 import { NUTRITION_CONFIG } from './config';
-import type { NutritionConfig } from './config/nutrition.v1';
+import type { NutritionConfig } from './config';
 import { addNutrients, nutrientsOf, purchaseWeight, recipeNutrients, roundNutrients, scaleNutrients, type Food, type Nutrients, type Recipe } from './foods';
 
 export interface PlannerTargets {

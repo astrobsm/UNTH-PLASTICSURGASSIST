@@ -4,7 +4,7 @@
  * with its stepped schedule, fluid, micronutrient priorities and nitrogen
  * balance. Plus the out-of-scope gate.
  */
-import type { NutritionConfig } from './config/nutrition.v1';
+import type { NutritionConfig } from './config';
 import type { Calc, Goal, NutritionInputs } from './types';
 
 const r0 = (x: number) => Math.round(x);

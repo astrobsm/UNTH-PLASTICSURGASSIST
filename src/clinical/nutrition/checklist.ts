@@ -5,7 +5,7 @@
  * are appended from the food database by the caller.
  */
 import { NUTRITION_CONFIG } from './config';
-import type { NutritionConfig } from './config/nutrition.v1';
+import type { NutritionConfig } from './config';
 
 export interface ChecklistRow { key: string; value: string; source: string; note?: string }
 

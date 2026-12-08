@@ -3,7 +3,7 @@
  * Each returns null when its minimum inputs are missing, so the caller can
  * show "not enough data" rather than a falsely reassuring zero.
  */
-import type { NutritionConfig } from './config/nutrition.v1';
+import type { NutritionConfig } from './config';
 import type { Calc, NutritionInputs } from './types';
 
 export type Risk = 'low' | 'medium' | 'high';

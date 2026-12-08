@@ -2,7 +2,7 @@
  * Anthropometry: height and weight when they cannot be measured, body-weight
  * standards, and the derived indices (BMI, weight change, MAMC, grip).
  */
-import type { NutritionConfig } from './config/nutrition.v1';
+import type { NutritionConfig } from './config';
 import type { Calc, NutritionInputs, WeightPoint } from './types';
 
 const r1 = (x: number) => Math.round(x * 10) / 10;
@@ -21,6 +21,16 @@ export function heightOf(i: NutritionInputs, cfg: NutritionConfig): Calc | null 
       value: r1(h), method: `Knee height (Chumlea, ${pop}, ${older ? '> 60 y' : '18–60 y'})`,
       inputs: { kneeHeightCm: i.kneeHeightCm, ageYears: i.ageYears, sex: i.sex, population: pop },
       assumptions: ['Estimated stature — SEE about ±4 cm'], source: k.source,
+    };
+  }
+  // Medial tibial length (Nigerian adults) before the ulna (white UK).
+  if (pos(i.tibiaCm)) {
+    const t = cfg.tibia;
+    const k = i.sex === 'male' ? t.male : i.sex === 'female' ? t.female : t.combined;
+    return {
+      value: r1(k.value.a + k.value.b * i.tibiaCm), method: `Tibial length (Salawu 2025, ${i.sex || 'sex not recorded'})`,
+      inputs: { tibiaCm: i.tibiaCm, sex: i.sex ?? null },
+      assumptions: [`Estimated stature — SEE about ±${Math.round(k.value.see)} cm`, `Landmarks: ${t.landmarks}`, t.note], source: k.source,
     };
   }
   if (pos(i.ulnaCm) && i.sex) {

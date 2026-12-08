@@ -77,6 +77,10 @@ test("wound review: the unit's products, and MUAC / tibial length instead of wei
   await expect(fields.getByText('Weight', { exact: true })).toHaveCount(0);
   await fields.getByText('Mid-arm circumference', { exact: true }).scrollIntoViewIfNeeded();
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/wound-review-nutrition.png` });
+  // Tibial length estimates height; sex comes from the patient (Male in the harness).
+  const tibia = fields.locator('label, div').filter({ hasText: /^Tibial length/ }).locator('input').first();
+  await tibia.fill('36');
+  await expect(page.getByText('168.4 cm').first()).toBeVisible(); // 112.81 + 1.543 × 36
   const wh = fields.locator('select').filter({ has: page.locator('option', { hasText: 'Measured / known' }) });
   await wh.selectOption('Measured / known');
   await expect(fields.getByText('Weight', { exact: true })).toHaveCount(1);

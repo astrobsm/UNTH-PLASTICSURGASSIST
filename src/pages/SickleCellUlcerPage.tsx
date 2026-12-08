@@ -4,7 +4,8 @@
 // generates nutrition / hydration / lifestyle protocols and a 7-day Nigerian
 // meal plan. Recommends the unit's wound-care agents.
 import { CLEANSER, COBAN, HERA_GEL, HONEY_GAUZE, STOPAIN } from '../clinical/wound/unitFormulary';
-import { muacBmiBand } from '../clinical/nutrition/anthropometry';
+import { heightOf, muacBmiBand } from '../clinical/nutrition/anthropometry';
+import { normaliseSex } from '../clinical/nutrition/record';
 import { NUTRITION_CONFIG } from '../clinical/nutrition/config';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
@@ -119,7 +120,10 @@ export default function SickleCellUlcerPage() {
   const [history, setHistory] = useState<SickleCellUlcerAssessment[]>([]);
 
   const w = parseFloat(weight) || 0;
-  const h = parseFloat(height) || 0;
+  // Height: measured, else estimated from medial tibial length (Salawu 2025).
+  const heightCalc = heightOf({ heightCm: parseFloat(height) || null, tibiaCm: parseFloat(tibia) || null, sex: normaliseSex((patient as any)?.sex || (patient as any)?.gender) } as any, NUTRITION_CONFIG);
+  const h = heightCalc?.value || 0;
+  const heightEstimated = !!heightCalc && !(parseFloat(height) > 0);
   const bmi = w && h ? +(w / Math.pow(h / 100, 2)).toFixed(1) : 0;
   const muacCm = parseFloat(muac) || 0;
   const muacInfo = muacClass(muacCm);
@@ -310,7 +314,7 @@ export default function SickleCellUlcerPage() {
         <h2 className="font-semibold text-gray-800 flex items-center gap-2"><ClipboardList className="h-4 w-4 text-primary-600" /> WHO-aligned assessment</h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <div><label className="block text-xs text-gray-500 mb-1" title="Measured 10 cm below the shoulder tip">Mid-arm circumference (cm)</label><input type="number" value={muac} onChange={e => setMuac(e.target.value)} className={numInput} placeholder="10 cm below shoulder tip" /></div>
-          <div><label className="block text-xs text-gray-500 mb-1" title="Tibial tuberosity to the medial malleolus">Tibial length (cm)</label><input type="number" value={tibia} onChange={e => setTibia(e.target.value)} className={numInput} placeholder="Tuberosity → medial malleolus" /></div>
+          <div><label className="block text-xs text-gray-500 mb-1" title="Seated, leg crossed over the other knee: medial tibial condyle (knee joint line) to the medial malleolus">Tibial length (cm)</label><input type="number" value={tibia} onChange={e => setTibia(e.target.value)} className={numInput} placeholder="Medial condyle → malleolus" />{heightEstimated && <div className="text-xs text-teal-700 mt-1" data-testid="height-estimate">Height ≈ {h} cm ({heightCalc!.assumptions[0]})</div>}</div>
           <div><label className="block text-xs text-gray-500 mb-1">Weight (kg) — if known</label><input type="number" value={weight} onChange={e => setWeight(e.target.value)} className={numInput} /></div>
           <div><label className="block text-xs text-gray-500 mb-1">Height (cm) — if known</label><input type="number" value={height} onChange={e => setHeight(e.target.value)} className={numInput} /></div>
           <div><label className="block text-xs text-gray-500 mb-1">{bmi ? 'BMI' : 'Nutritional status'}</label><div className="px-3 py-2 bg-gray-50 rounded-md text-sm">{bmi || (muacInfo ? '' : '—')} <span className="text-xs text-gray-500">{bmi ? bmiInfo.label : muacInfo?.label ?? ''}</span></div></div>

@@ -4,7 +4,7 @@
  * worklist and PDFs all read a patient the same way.
  */
 import { NUTRITION_CONFIG } from './config';
-import type { NutritionConfig } from './config/nutrition.v1';
+import type { NutritionConfig } from './config';
 import { assessNutrition, type NutritionAssessment } from './assess';
 import { inputsFromMeasurements, latestByKind, seriesOf, type StoredMeasurement } from './fromRecord';
 import { diffAssessments, monitoringAlerts, scheduleFor, type MonitoringSeries, type Point } from './monitoring';

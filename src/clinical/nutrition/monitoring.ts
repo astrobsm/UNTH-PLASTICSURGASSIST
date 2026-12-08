@@ -3,7 +3,7 @@
  * conversion (fraction eaten → kcal/protein) and the "what changed and why"
  * diff between two assessments.
  */
-import type { NutritionConfig } from './config/nutrition.v1';
+import type { NutritionConfig } from './config';
 import type { NutritionAssessment } from './assess';
 
 export type Point = { date: string; value: number };
@@ -125,7 +125,7 @@ export function diffAssessments(prev: NutritionAssessment, next: NutritionAssess
     if (fa !== fb) changes.push({ what, from: fa, to: fb, why: inputsChanged(keys) });
   };
   cmp('Working weight (kg)', prev.weight?.value, next.weight?.value, ['weightKg', 'weightMethod', 'dressingKg', 'kneeHeightCm', 'muacCm', 'amputations']);
-  cmp('BMI', prev.bmi?.value, next.bmi?.value, ['weightKg', 'heightCm', 'kneeHeightCm', 'ulnaCm']);
+  cmp('BMI', prev.bmi?.value, next.bmi?.value, ['weightKg', 'heightCm', 'kneeHeightCm', 'ulnaCm', 'tibiaCm']);
   cmp('MUST', prev.screening.must?.value, next.screening.must?.value, ['weightKg', 'weightHistory', 'weightLossPct3to6m', 'acutelyIllNoIntake5d', 'muacCm']);
   cmp('GLIM', prev.screening.glim.value, next.screening.glim.value, ['weightHistory', 'weightLossPct3to6m', 'muscleMass', 'calfCm', 'intakePctOfNeeds', 'labs', 'sepsis']);
   cmp('Energy target (kcal)', prev.targets.kcal, next.targets.kcal, ['weightKg', 'goal', 'targetRateKgWk', 'mobility', 'stress', 'icu', 'ventilated', 'tbsaPct', 'indirectCalorimetryKcal', 'energyMethod']);

@@ -216,6 +216,9 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
     const restored = localDraft.load<{ data: TemplateData }>(patientId, key);
     const base = emptyTemplateData(t);
     if (linked) { base.answers = carryForward(linked.data, kind); base.linkedEncounterId = linked.id; }
+    // The patient's sex, for the height estimate from tibial length.
+    const sex = /^f/i.test(String(ctx.sex || '')) ? 'Female' : /^m/i.test(String(ctx.sex || '')) ? 'Male' : '';
+    if (sex && !base.answers.nutrition?.sex) base.answers = { ...base.answers, nutrition: { ...(base.answers.nutrition || {}), sex } };
     setData(restored?.data?.templateId === t.id && !linked ? restored.data : base);
     setPick({ kind, procedureId, linkedId: linked?.id ?? null });
     if (restored?.data && !linked) toast('Restored your unsaved draft from this device', { icon: '💾' });

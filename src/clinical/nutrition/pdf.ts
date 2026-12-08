@@ -12,7 +12,7 @@ import { DECISION_SUPPORT_NOTICE, type NutritionAssessment } from './assess';
 import type { Alert } from './monitoring';
 import type { MealPlan, PlanItem } from './planner';
 import { NUTRITION_CONFIG } from './config';
-import type { NutritionConfig } from './config/nutrition.v1';
+import type { NutritionConfig } from './config';
 
 export interface ReportMeta {
   patientName: string;
