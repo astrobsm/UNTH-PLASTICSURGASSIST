@@ -6,7 +6,10 @@ export const MEASUREMENT_KINDS = {
   height: { unit: 'cm', min: 90, max: 230, label: 'Height', group: 'body' },
   knee_height: { unit: 'cm', min: 30, max: 75, label: 'Knee height', group: 'body' },
   ulna: { unit: 'cm', min: 15, max: 40, label: 'Ulna length', group: 'body' },
-  muac: { unit: 'cm', min: 10, max: 70, label: 'MUAC', group: 'body' },
+  // Where weight and height cannot be measured on the ward, the unit takes the
+  // mid-arm circumference (10 cm below the shoulder tip) and tibial length.
+  muac: { unit: 'cm', min: 10, max: 70, label: 'MUAC (mid-arm circumference)', group: 'body' },
+  tibial_length: { unit: 'cm', min: 20, max: 60, label: 'Tibial length (tuberosity to medial malleolus)', group: 'body' },
   tsf: { unit: 'mm', min: 1, max: 80, label: 'Triceps skinfold', group: 'body' },
   calf: { unit: 'cm', min: 15, max: 70, label: 'Calf circumference', group: 'body' },
   grip: { unit: 'kg', min: 0, max: 100, label: 'Grip strength (best of 3)', group: 'body' },

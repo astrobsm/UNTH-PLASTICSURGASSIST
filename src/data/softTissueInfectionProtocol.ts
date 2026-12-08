@@ -1,3 +1,4 @@
+import { CLEANSER } from '../clinical/wound/unitFormulary';
 // Soft Tissue Infection / Necrotizing Soft Tissue Infection Protocol
 // Based on WHO World Best Standard Practice, IDSA Guidelines, WSES Guidelines
 
@@ -1051,7 +1052,7 @@ export const NURSING_PROTOCOLS: NursingProtocol[] = [
         steps: [
           'Don PPE (gown, gloves, eye protection)',
           'Remove old dressing carefully, note exudate amount and character',
-          'Irrigate wound with warm normal saline using syringe irrigation',
+          `Irrigate the wound with ${CLEANSER} (or warm normal saline) using syringe irrigation`,
           'Assess wound bed for residual necrosis',
           'Apply appropriate dressing (moist wound healing principles)',
           'If VAC in situ: check seal, pressure settings, canister volume',

@@ -53,6 +53,13 @@ describe('clinical review templates', () => {
 
   it('computes MUST, Caprini and NEWS2 correctly', () => {
     expect(mustOf({ nutrition: { weight: 45, height: 165, wt_loss: '> 10%', acute: 'No' } })).toBe(4); // BMI 16.5 → 2, loss → 2
+    // Weight and height not measurable: the MUAC band stands in for BMI (BAPEN).
+    expect(mustOf({ nutrition: { muac: 21, wt_loss: '< 5%', acute: 'No' } })).toBe(1);   // MUAC < 23.5 → BMI likely < 20
+    expect(mustOf({ nutrition: { muac: 27, wt_loss: '5–10%', acute: 'No' } })).toBe(1);  // BMI band 0, loss 1
+    expect(mustOf({ nutrition: { muac: 27, wt_loss: '< 5%', acute: 'Yes' } })).toBe(2);
+    expect(mustOf({ nutrition: { wt_loss: '< 5%', acute: 'No' } })).toBeNull();          // nothing to judge size from
+    // A measured BMI still wins over the arm.
+    expect(mustOf({ nutrition: { weight: 45, height: 165, muac: 30, wt_loss: '> 10%', acute: 'No' } })).toBe(4);
     expect(capriniOf({ vte: { caprini: ['Age 61–74', 'Major surgery > 45 min', 'Malignancy (present or previous)'] } })).toBe(6);
     expect(news2Of({ obs: { rr: 24, spo2: 93, o2: 'No', sbp: 100, hr: 115, temp: 38.5, avpu: 'Alert' } })?.total).toBe(2 + 2 + 2 + 2 + 1);
   });
@@ -113,5 +120,19 @@ describe('clinical review templates', () => {
 
   it('the server accepts the new encounter types', () => {
     for (const k of REVIEW_KINDS) expect(ENCOUNTER_TYPES).toContain(k.kind);
+  });
+
+  it("the wound review lists the unit's products first, and nutrition asks for MUAC, not weight and height", () => {
+    const t = buildTemplate("wound_review", null);
+    const q = (sec: string, id: string) => t.sections.find((s: any) => s.id === sec)?.questions.find((x: any) => x.id === id) as any;
+    const mx = t.sections.find((s: any) => s.questions.some((x: any) => x.id === 'cleansing'))!.id;
+    expect(q(mx, 'cleansing').options[0]).toBe('Wound-Clex spray solution');
+    expect(q(mx, 'primary').options.slice(0, 2)).toEqual(['Wound-care honey gauze', 'Hera wound gel']);
+    expect(q(mx, 'secondary').options[0]).toBe('Coban (self-adherent) bandage');
+    expect(q(mx, 'analgesia').options).toContain('Stopain spray');
+    expect(q('nutrition', 'muac').required).toBe(true);
+    expect(q('nutrition', 'tibia')).toBeTruthy();
+    expect(q('nutrition', 'weight').required).toBeFalsy();
+    expect(q('nutrition', 'weight').showIf).toEqual({ q: 'wh_measured', in: ['Measured / known'] });
   });
 });

@@ -65,3 +65,19 @@ for (const form of ['initial', 'followup']) {
     });
   }
 }
+
+test("wound review: the unit's products, and MUAC / tibial length instead of weight and height", async ({ page }) => {
+  await page.goto('/e2e-harness/clinical-review.html');
+  await page.getByText(/Wound care review/).first().click();
+  const fields = page.getByTestId('review-fields');
+  for (const t of ['Wound-Clex spray solution', 'Wound-care honey gauze', 'Hera wound gel', 'Coban (self-adherent) bandage', 'Stopain spray', 'Mid-arm circumference', 'Tibial length']) {
+    await expect(fields.getByText(t, { exact: true }).first(), t).toBeAttached();
+  }
+  // Weight and height appear only once marked as measured.
+  await expect(fields.getByText('Weight', { exact: true })).toHaveCount(0);
+  await fields.getByText('Mid-arm circumference', { exact: true }).scrollIntoViewIfNeeded();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/wound-review-nutrition.png` });
+  const wh = fields.locator('select').filter({ has: page.locator('option', { hasText: 'Measured / known' }) });
+  await wh.selectOption('Measured / known');
+  await expect(fields.getByText('Weight', { exact: true })).toHaveCount(1);
+});

@@ -31,7 +31,23 @@ describe('dressing protocol', () => {
   it('malodour adds odour control; dry eschar warns about ischaemia', () => {
     const p = dressingProtocol({ necrotic_pct: 50, malodour: true });
     expect(p.odour.join(' ')).toMatch(/Charcoal/);
-    expect(p.primary.join(' ')).toMatch(/Hydrogel/);
+    expect(p.primary.join(' ')).toMatch(/Hera wound gel \(hydrogel\)/);
     expect(p.cautions.join(' ')).toMatch(/ischaemic/);
+  });
+});
+
+describe("the unit's own products", () => {
+  it('cleanses with Wound-Clex, secures with Coban, offers Stopain for painful changes', () => {
+    const p = dressingProtocol({ granulation_pct: 90, exudate_amount: 'moderate', pain_score: 5 });
+    expect(p.cleansing).toMatch(/^Cleanse with Wound-Clex spray solution/);
+    expect(p.secondary).toMatch(/Coban/);
+    expect(p.cautions.join(' ')).toMatch(/Stopain spray/);
+    expect(dressingProtocol({ pain_score: 2 }).cautions.join(' ')).not.toMatch(/Stopain/);
+  });
+  it('honey gauze for slough and infection, Hera gel for a dry bed', () => {
+    expect(dressingProtocol({ slough_pct: 60, exudate_amount: 'heavy' }).primary[0]).toMatch(/Wound-care honey gauze/);
+    expect(dressingProtocol({ slough_pct: 60, exudate_amount: 'light' }).primary[0]).toMatch(/Hera wound gel/);
+    expect(dressingProtocol({ granulation_pct: 80, signs_of_infection: ['Erythema', 'Warmth'] }).primary[0]).toMatch(/honey gauze/);
+    expect(dressingProtocol({ exudate_type: 'purulent' }).cleansing).toMatch(/Wound-Clex.*every change/);
   });
 });

@@ -9,7 +9,7 @@
  * wound healing, J Dent Res) and the IWII 2022 consensus on host factors.
  */
 import { ans, multi, n, note, num, sel, text } from './common';
-import { bmiCalc } from '../nutrition/anthropometry';
+import { bmiCalc, muacBmiBand } from '../nutrition/anthropometry';
 import { mustOf as engineMust } from '../nutrition/screening';
 import { NUTRITION_CONFIG } from '../nutrition/config';
 import type { Answers, ScoreDef, TemplateSection } from './types';
@@ -19,8 +19,13 @@ export const nutritionSection = (): TemplateSection => ({
   title: 'Nutritional assessment (MUST)',
   subtitle: 'Malnutrition is the commonest correctable cause of poor healing, flap failure and dehiscence.',
   questions: [
-    num('weight', 'Weight', 'kg', { required: true }),
-    num('height', 'Height', 'cm', { required: true }),
+    // Weight and height usually cannot be measured on the ward here; MUST then
+    // takes its BMI band from the mid-upper-arm circumference (BAPEN).
+    num('muac', 'Mid-arm circumference', 'cm', { required: true, hint: 'Measured 10 cm below the shoulder tip. Under 23.5 cm: BMI likely under 20; over 32 cm: BMI likely over 30.' }),
+    num('tibia', 'Tibial length', 'cm', { hint: 'Tibial tuberosity to the medial malleolus' }),
+    sel('wh_measured', 'Weight and height', ['Not measurable', 'Measured / known']),
+    num('weight', 'Weight', 'kg', { showIf: { q: 'wh_measured', in: ['Measured / known'] } }),
+    num('height', 'Height', 'cm', { showIf: { q: 'wh_measured', in: ['Measured / known'] } }),
     sel('wt_loss', 'Unplanned weight loss in the past 3–6 months', ['< 5%', '5–10%', '> 10%', 'Unknown'], { required: true, redFlags: ['> 10%'] }),
     sel('acute', 'Acutely ill with no / likely no intake for > 5 days', ['No', 'Yes'], { required: true, redFlags: ['Yes'] }),
     sel('intake', 'Current oral intake', ['Normal', 'Reduced (< 75% of needs)', 'Poor (< 50% of needs)', 'Nil by mouth / tube fed'], { redFlags: ['Poor (< 50% of needs)'] }),
@@ -100,18 +105,37 @@ export function bmiOf(a: Answers): number | null {
 /** The template's categorical weight-loss answer, as the % the engine scores. */
 const LOSS_PCT: Record<string, number | null> = { '< 5%': 0, '5–10%': 7.5, '> 10%': 10.1, Unknown: null };
 
-/** MUST — the clinical nutrition engine's implementation, fed from the template answers. */
+/** BAPEN BMI band from the mid-arm circumference, when no BMI can be calculated. */
+export function muacBandOf(a: Answers): 'lt20' | 'gt30' | 'indeterminate' | null {
+  const muacCm = n(a, 'nutrition', 'muac');
+  return muacCm === null ? null : muacBmiBand({ muacCm } as any, NUTRITION_CONFIG)?.value ?? null;
+}
+
+/**
+ * MUST — the clinical nutrition engine's implementation, fed from the template
+ * answers: BMI when weight and height are known, else the MUAC band.
+ */
 export function mustOf(a: Answers): number | null {
   const bmi = bmiOf(a);
+  const muacBand = bmi === null ? muacBandOf(a) : null;
   const loss = ans(a, 'nutrition', 'wt_loss'), acute = ans(a, 'nutrition', 'acute');
-  if (bmi === null || !loss || !acute) return null;
-  return engineMust({ acutelyIllNoIntake5d: acute === 'Yes' }, { bmi, muacBand: null, lossPct: LOSS_PCT[loss] ?? null }, NUTRITION_CONFIG)?.value ?? null;
+  if ((bmi === null && muacBand === null) || !loss || !acute) return null;
+  return engineMust({ acutelyIllNoIntake5d: acute === 'Yes' }, { bmi, muacBand, lossPct: LOSS_PCT[loss] ?? null }, NUTRITION_CONFIG)?.value ?? null;
 }
+
+const MUAC_BAND: Record<string, { band: string; tone: 'ok' | 'warn' | 'danger' }> = {
+  lt20: { band: 'BMI likely < 20 (from MUAC)', tone: 'warn' },
+  gt30: { band: 'BMI likely > 30 (from MUAC)', tone: 'warn' },
+  indeterminate: { band: 'BMI likely 20–30 (from MUAC)', tone: 'ok' },
+};
 
 export const bmiScore: ScoreDef = {
   id: 'bmi', label: 'BMI', compute: (a) => {
     const b = bmiOf(a);
-    if (b === null) return null;
+    if (b === null) {
+      const m = muacBandOf(a);
+      return m ? { value: `MUAC ${n(a, 'nutrition', 'muac')} cm`, ...MUAC_BAND[m] } : null;
+    }
     const band = b < 18.5 ? 'Underweight' : b < 25 ? 'Normal' : b < 30 ? 'Overweight' : b < 40 ? 'Obese' : 'Morbidly obese';
     return { value: b, band, tone: b < 18.5 || b >= 40 ? 'danger' : b >= 30 ? 'warn' : 'ok' };
   },

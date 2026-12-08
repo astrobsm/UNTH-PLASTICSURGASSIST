@@ -93,7 +93,7 @@ export const BedsideAssessmentFields: React.FC<{ value: Partial<WoundAssessment>
         <label className="block">
           <span className="text-xs font-medium text-gray-600 mb-1 block">Dressing</span>
           <input value={value.dressing_type || ''} onChange={e => onChange({ dressing_type: e.target.value })}
-            className="w-full border rounded-lg px-2 py-1.5 text-sm" placeholder="e.g. alginate + secondary foam" />
+            className="w-full border rounded-lg px-2 py-1.5 text-sm" placeholder="e.g. Hera wound gel + honey gauze, Coban" />
         </label>
         <label className="block">
           <span className="text-xs font-medium text-gray-600 mb-1 block">Dressing frequency</span>

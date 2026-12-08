@@ -6,6 +6,7 @@
  */
 import { ans, bradenQuestions, bradenScore, has, multi, n, num, sel, text } from './common';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from './types';
+import { CLEANSER, COBAN, HERA_GEL, HONEY_GAUZE, STOPAIN } from '../wound/unitFormulary';
 
 const W = 'wound_hx', MSR = 'measure', BED = 'bed', INF = 'infection', MX = 'manage';
 
@@ -76,11 +77,13 @@ export const woundSections = (): TemplateSection[] => [
   {
     id: MX, title: 'Management today',
     questions: [
-      multi('cleansing', 'Cleansing', ['Normal saline', 'Potable water', 'Antiseptic solution (PHMB / hypochlorous / octenidine)', 'Povidone-iodine soak']),
+      // The unit's preferred products come first in each list.
+      multi('cleansing', 'Cleansing', [CLEANSER, 'Normal saline', 'Potable water', 'Antiseptic solution (PHMB / hypochlorous / octenidine)', 'Povidone-iodine soak']),
       multi('debridement', 'Debridement today', ['None', 'Mechanical (monofilament pad)', 'Sharp (conservative)', 'Autolytic', 'Larval', 'Refer for surgical debridement']),
-      multi('primary', 'Primary dressing', ['Non-adherent contact layer', 'Hydrogel', 'Hydrocolloid', 'Alginate', 'Hydrofibre', 'Foam', 'Silver', 'Iodine', 'Medical honey', 'PHMB', 'Paraffin gauze', 'Collagen / matrix']),
-      multi('secondary', 'Secondary / adjuncts', ['Absorbent pad', 'Retention bandage', 'Compression (multilayer)', 'NPWT', 'Offloading device', 'Barrier film on periwound']),
+      multi('primary', 'Primary dressing', [HONEY_GAUZE, HERA_GEL, 'Non-adherent contact layer', 'Hydrogel', 'Hydrocolloid', 'Alginate', 'Hydrofibre', 'Foam', 'Silver', 'Iodine', 'Medical honey', 'PHMB', 'Paraffin gauze', 'Collagen / matrix']),
+      multi('secondary', 'Secondary / adjuncts', [COBAN, 'Absorbent pad', 'Retention bandage', 'Compression (multilayer)', 'NPWT', 'Offloading device', 'Barrier film on periwound']),
       num('npwt_pressure', 'NPWT pressure', 'mmHg', { showIf: { q: 'secondary', in: ['NPWT'] } }),
+      multi('analgesia', 'Analgesia for the dressing change', ['None needed', STOPAIN, 'Oral analgesia 30–60 min before']),
       sel('frequency', 'Change frequency', ['Daily', 'Alternate days', 'Twice weekly', 'Weekly', 'NPWT: every 48–72 h'], { required: true }),
       sel('who_dresses', 'Who will dress it', ['Ward nurse', 'Outpatient dressing clinic', 'Patient / family at home', 'Primary health centre']),
       sel('goal', 'Goal of care', ['Healing', 'Prepare the bed for graft / flap', 'Maintenance (non-healable)', 'Palliative / symptom control'], { required: true }),
@@ -166,7 +169,7 @@ export const woundPlan: PlanRule[] = [
   { domain: 'Surgical / wound management', text: 'Exposed bone / joint / hardware — plan flap cover; NPWT as a bridge', priority: 'urgent', when: (a) => ['Bone', 'Joint', 'Hardware', 'Vessel'].some(x => has(a, BED, 'exposed', x)) },
   { domain: 'Surgical / wound management', text: 'Moisture balance: superabsorbent / alginate and barrier film to protect the periwound', why: 'TIME — Moisture', when: (a) => has(a, BED, 'exudate_amt', 'Heavy') || has(a, BED, 'periwound', 'Maceration') },
   { domain: 'Surgical / wound management', text: 'Edge: refresh rolled / callused edges (sharp debridement)', why: 'TIME — Edge', when: (a) => ['Rolled (epibole)', 'Callused'].includes(ans(a, BED, 'edge')) },
-  { domain: 'Infection control and antimicrobials', text: 'Topical antimicrobial dressing (silver / iodine / PHMB / honey) for 2 weeks, then reassess ("2-week challenge")', when: (a) => infectionLevel(a) === 'local' },
+  { domain: 'Infection control and antimicrobials', text: `Topical antimicrobial dressing (${HONEY_GAUZE}, or silver / iodine / PHMB) for 2 weeks, then reassess ("2-week challenge")`, when: (a) => infectionLevel(a) === 'local' },
   { domain: 'Infection control and antimicrobials', text: 'Systemic antibiotics guided by tissue culture plus topical antimicrobial', priority: 'urgent', when: (a) => ['spreading', 'systemic'].includes(infectionLevel(a) || '') },
   { domain: 'Investigations', kind: 'investigation', text: 'Wound tissue culture / Levine swab after cleansing', when: (a) => ['local', 'spreading', 'systemic'].includes(infectionLevel(a) || '') && !has(a, INF, 'swab', 'Taken today (Levine technique)') },
   { domain: 'Investigations', kind: 'investigation', text: 'FBC, CRP, blood cultures, lactate', priority: 'urgent', when: (a) => infectionLevel(a) === 'systemic' },
@@ -175,7 +178,7 @@ export const woundPlan: PlanRule[] = [
   { domain: 'Investigations', kind: 'investigation', text: 'ABPI / arterial duplex', when: (a) => ['Reduced', 'Absent'].includes(ans(a, 'perfusion', 'pulses')) && n(a, 'perfusion', 'abpi') === null },
   { domain: 'Rehabilitation and function', text: 'Multilayer compression (40 mmHg) with leg elevation', when: (a) => has(a, W, 'aetiology', 'Venous leg ulcer') && (n(a, 'perfusion', 'abpi') ?? 0) >= 0.8 },
   { domain: 'Rehabilitation and function', text: 'Offload the wound completely (positioning schedule / total-contact cast / walker)', when: (a) => ['Diabetic foot ulcer', 'Pressure injury'].includes(ans(a, W, 'aetiology')) },
-  { domain: 'Analgesia and comfort', text: 'Pre-dressing analgesia 30–60 min before changes; atraumatic silicone contact layers', when: (a) => (n(a, 'perfusion', 'pain_dressing') ?? 0) >= 4 },
+  { domain: 'Analgesia and comfort', text: `Analgesia for dressing changes (${STOPAIN} / oral analgesia 30–60 min before); atraumatic contact layers`, when: (a) => (n(a, 'perfusion', 'pain_dressing') ?? 0) >= 4 },
   { domain: 'Analgesia and comfort', text: 'Neuropathic pain agent (amitriptyline / gabapentinoid)', when: (a) => has(a, 'perfusion', 'pain_type', 'Neuropathic (burning / shooting)') },
   { domain: 'Follow-up and safety-netting', text: 'Re-measure and photograph every 2 weeks; if < 40% smaller at 4 weeks, re-evaluate the diagnosis and plan' },
 ];

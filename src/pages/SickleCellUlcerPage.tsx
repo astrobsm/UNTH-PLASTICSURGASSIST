@@ -3,6 +3,9 @@
 // hydration and nutritional status; computes wound-healing nutritional needs;
 // generates nutrition / hydration / lifestyle protocols and a 7-day Nigerian
 // meal plan. Recommends the unit's wound-care agents.
+import { CLEANSER, COBAN, HERA_GEL, HONEY_GAUZE, STOPAIN } from '../clinical/wound/unitFormulary';
+import { muacBmiBand } from '../clinical/nutrition/anthropometry';
+import { NUTRITION_CONFIG } from '../clinical/nutrition/config';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -59,13 +62,26 @@ const WEIGHTLOSS_OPTS = [
 const WOUND_BEDS = ['Necrotic / heavy slough', 'Mixed / granulating', 'Clean granulating (ready)'];
 
 const WOUND_AGENTS = [
-  { name: 'WoundClex Solution', role: 'Antiseptic cleansing / irrigation',
+  { name: CLEANSER, role: 'Antiseptic cleansing / irrigation',
     guidance: 'Use at EVERY dressing change to cleanse and irrigate. Essential for all ulcers, especially contaminated/sloughy beds.' },
-  { name: 'Hera Wound Gel', role: 'Hydrogel — moisture & autolytic debridement',
+  { name: HERA_GEL, role: 'Hydrogel — moisture & autolytic debridement',
     guidance: 'Maintains a moist bed, rehydrates dry slough and promotes granulation. Best on clean/granulating beds.' },
-  { name: 'Wound Care HoneyGauze', role: 'Medical honey gauze — antibacterial / debriding',
+  { name: HONEY_GAUZE, role: 'Medical honey gauze — antibacterial / debriding',
     guidance: 'For sloughy, infected or malodorous wounds: antibacterial, deodorizing and autolytic debridement.' },
+  { name: STOPAIN, role: 'Analgesic spray',
+    guidance: 'Before dressing changes when the ulcer is painful.' },
+  { name: COBAN, role: 'Self-adherent bandage — secures the dressing',
+    guidance: 'Light compression helps venous return only when the arterial supply is adequate (ABPI checked); otherwise apply without stretch.' },
 ];
+
+/** Nutritional status from the mid-arm circumference when no BMI (BAPEN bands). */
+function muacClass(muacCm: number): { label: string; points: number } | null {
+  if (!muacCm) return null;
+  const band = muacBmiBand({ muacCm } as any, NUTRITION_CONFIG)?.value;
+  if (band === 'lt20') return { label: `Likely underweight (MUAC ${muacCm} cm < 23.5)`, points: 2 };
+  if (band === 'gt30') return { label: `Likely obese (MUAC ${muacCm} cm > 32)`, points: 1 };
+  return { label: `MUAC ${muacCm} cm — BMI likely 20–30`, points: 0 };
+}
 
 function bmiClass(bmi: number): { label: string; points: number } {
   if (!bmi) return { label: '—', points: 0 };
@@ -81,6 +97,10 @@ export default function SickleCellUlcerPage() {
   const { user } = useAuthStore();
 
   // Anthropometry + clinical inputs
+  // Weight and height usually cannot be measured here: mid-arm circumference
+  // (10 cm below the shoulder tip) and tibial length are taken instead.
+  const [muac, setMuac] = useState('');
+  const [tibia, setTibia] = useState('');
   const [weight, setWeight] = useState('');
   const [height, setHeight] = useState('');
   const [crises, setCrises] = useState('');
@@ -101,7 +121,10 @@ export default function SickleCellUlcerPage() {
   const w = parseFloat(weight) || 0;
   const h = parseFloat(height) || 0;
   const bmi = w && h ? +(w / Math.pow(h / 100, 2)).toFixed(1) : 0;
-  const bmiInfo = bmiClass(bmi);
+  const muacCm = parseFloat(muac) || 0;
+  const muacInfo = muacClass(muacCm);
+  // BMI when weight and height are known; otherwise the MUAC band.
+  const bmiInfo = bmi ? bmiClass(bmi) : (muacInfo ?? bmiClass(0));
   const fluidTarget = w ? Math.max(3000, Math.round(w * 40)) : 3000;
 
   // ── Composite severity score ──
@@ -116,9 +139,9 @@ export default function SickleCellUlcerPage() {
       pain: painBand(pain),
       hb: hbBand(parseFloat(hb) || 0),
       hydration: hydrationFromIntake(parseFloat(oralWater) || 0, fluidTarget),
-      nutrition: { label: bmi ? `${bmiInfo.label} (BMI ${bmi})` : 'Enter weight & height', points: nStatus },
+      nutrition: { label: bmi ? `${bmiInfo.label} (BMI ${bmi})` : muacInfo ? muacInfo.label : 'Enter the mid-arm circumference', points: nStatus },
     };
-  }, [crises, pain, hb, oralWater, fluidTarget, weightLoss, albumin, bmi, bmiInfo.label, bmiInfo.points]);
+  }, [crises, pain, hb, oralWater, fluidTarget, weightLoss, albumin, bmi, muacInfo, bmiInfo.label, bmiInfo.points]);
 
   const totalSeverity = bands.crisis.points + bands.pain.points + bands.hb.points + bands.hydration.points + bands.nutrition.points;
   const maxSeverity = 3 + 2 + 3 + 3 + 3; // 14
@@ -156,13 +179,13 @@ export default function SickleCellUlcerPage() {
       `Protein target ≈ ${needs.protein} g/day (${needs.proteinPerKg} g/kg) — protein at every meal.`,
       'Small, frequent meals (3 meals + 2–3 snacks); high-protein Nigerian foods (fish, beans, moi moi, eggs, chicken, groundnut).',
       ...needs.micronutrients,
-    ] : ['Enter weight to calculate energy and protein targets.'];
+    ] : ['Energy and protein targets are per kg: enter a weight (measured or estimated) to calculate them.'];
     const hydrationP = needs ? [
       `Fluid target ≈ ${needs.fluid} mL/day (~${Math.round(needs.fluid / 250)} cups) unless cardiac/renal restriction.`,
       'Oral fluids through the day; IV fluids during vaso-occlusive crisis.',
       'Increase intake in heat, fever, exercise; monitor urine output/colour.',
       'Limit alcohol and caffeine (diuretic — worsen dehydration/sickling).',
-    ] : ['Enter weight to calculate fluid target.'];
+    ] : ['Enter a weight (measured or estimated) to calculate the fluid target; meanwhile aim for at least 3 L/day unless restricted.'];
     const lifestyle = [
       'Avoid crisis triggers: cold, dehydration, hypoxia, over-exertion, infection.',
       'Stop smoking and alcohol; keep limbs warm.',
@@ -175,11 +198,13 @@ export default function SickleCellUlcerPage() {
   }, [needs]);
 
   const recommendedAgents = useMemo(() => {
-    const rec = new Set<string>(['WoundClex Solution']);
-    if (woundBed === 0 || infection) rec.add('Wound Care HoneyGauze');
-    if (woundBed >= 1) rec.add('Hera Wound Gel');
+    const rec = new Set<string>([CLEANSER]);
+    if (woundBed === 0 || infection) rec.add(HONEY_GAUZE);
+    if (woundBed >= 1) rec.add(HERA_GEL);
+    if (pain >= 4) rec.add(STOPAIN);
+    rec.add(COBAN);
     return rec;
-  }, [woundBed, infection]);
+  }, [woundBed, infection, pain]);
 
   // Solved from WAFCT 2019 against these targets; Regenerate rotates the dishes.
   const { plan: mealPlan } = useQuickPlan(needs?.kcal ?? 0, needs?.protein ?? 0, { seed: `scd-${patient?.id ?? ''}-${planSeed}` }, !!needs);
@@ -211,6 +236,7 @@ export default function SickleCellUlcerPage() {
         wound_agents: Array.from(recommendedAgents),
         recommendations: [...protocols.nutrition, ...protocols.hydration, ...protocols.lifestyle],
         clinical: {
+          muac_cm: muacCm || null, tibial_length_cm: parseFloat(tibia) || null,
           weight_kg: w, height_cm: h, bmi, crises_per_year: parseFloat(crises) || 0,
           pain_vas: pain, hb, oral_water_ml: parseFloat(oralWater) || 0, hydration_target_ml: fluidTarget,
           hydration_status: bands.hydration.label, weight_loss: weightLoss, albumin,
@@ -283,9 +309,11 @@ export default function SickleCellUlcerPage() {
       <div className="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
         <h2 className="font-semibold text-gray-800 flex items-center gap-2"><ClipboardList className="h-4 w-4 text-primary-600" /> WHO-aligned assessment</h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          <div><label className="block text-xs text-gray-500 mb-1">Weight (kg)</label><input type="number" value={weight} onChange={e => setWeight(e.target.value)} className={numInput} /></div>
-          <div><label className="block text-xs text-gray-500 mb-1">Height (cm)</label><input type="number" value={height} onChange={e => setHeight(e.target.value)} className={numInput} /></div>
-          <div><label className="block text-xs text-gray-500 mb-1">BMI</label><div className="px-3 py-2 bg-gray-50 rounded-md text-sm">{bmi || '—'} <span className="text-xs text-gray-400">{bmi ? bmiInfo.label : ''}</span></div></div>
+          <div><label className="block text-xs text-gray-500 mb-1" title="Measured 10 cm below the shoulder tip">Mid-arm circumference (cm)</label><input type="number" value={muac} onChange={e => setMuac(e.target.value)} className={numInput} placeholder="10 cm below shoulder tip" /></div>
+          <div><label className="block text-xs text-gray-500 mb-1" title="Tibial tuberosity to the medial malleolus">Tibial length (cm)</label><input type="number" value={tibia} onChange={e => setTibia(e.target.value)} className={numInput} placeholder="Tuberosity → medial malleolus" /></div>
+          <div><label className="block text-xs text-gray-500 mb-1">Weight (kg) — if known</label><input type="number" value={weight} onChange={e => setWeight(e.target.value)} className={numInput} /></div>
+          <div><label className="block text-xs text-gray-500 mb-1">Height (cm) — if known</label><input type="number" value={height} onChange={e => setHeight(e.target.value)} className={numInput} /></div>
+          <div><label className="block text-xs text-gray-500 mb-1">{bmi ? 'BMI' : 'Nutritional status'}</label><div className="px-3 py-2 bg-gray-50 rounded-md text-sm">{bmi || (muacInfo ? '' : '—')} <span className="text-xs text-gray-500">{bmi ? bmiInfo.label : muacInfo?.label ?? ''}</span></div></div>
           <div><label className="block text-xs text-gray-500 mb-1">Crises / year</label><input type="number" value={crises} onChange={e => setCrises(e.target.value)} className={numInput} /></div>
           <div><label className="block text-xs text-gray-500 mb-1">Haemoglobin (g/dL)</label><input type="number" step="0.1" value={hb} onChange={e => setHb(e.target.value)} className={numInput} /></div>
           <div><label className="block text-xs text-gray-500 mb-1">Serum albumin (g/L, opt)</label><input type="number" value={albumin} onChange={e => setAlbumin(e.target.value)} className={numInput} /></div>
@@ -351,7 +379,7 @@ export default function SickleCellUlcerPage() {
               {needs.micronutrients.map((m, i) => <li key={i} className="flex gap-1.5"><span className="text-green-600">•</span>{m}</li>)}
             </ul>
           </>
-        ) : <p className="text-sm text-gray-500">Enter weight (and height) to calculate energy, protein and fluid targets.</p>}
+        ) : <p className="text-sm text-gray-500">Energy, protein and fluid targets are per kg: enter a weight (measured or estimated) to calculate them. Nutritional status above comes from the mid-arm circumference.</p>}
       </div>
 
       {/* Protocols */}

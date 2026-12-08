@@ -1,3 +1,4 @@
+import { CLEANSER, HERA_GEL, HONEY_GAUZE, STOPAIN } from '../clinical/wound/unitFormulary';
 // Pressure Sore (Pressure Injury/Ulcer) Management Protocol
 // Based on NPUAP/EPUAP/PPPIA International Guidelines, WHO Standards
 
@@ -532,7 +533,7 @@ export const TIME_FRAMEWORK: WoundBedPreparation[] = [
     ],
     interventions: [
       'Too wet: absorptive dressings (alginate, hydrofiber, foam)',
-      'Too dry: moisture-donating dressings (hydrogel, honey)',
+      `Too dry: moisture-donating dressings (${HERA_GEL}, ${HONEY_GAUZE})`,
       'Balanced: maintain with appropriate dressing',
       'Protect periwound skin with barrier product',
       'NPWT for high-exudate wounds',
@@ -634,7 +635,7 @@ export const PS_TREATMENT_PROTOCOLS: PressureSoreTreatment[] = [
         name: 'Stage 1 Protection',
         indication: 'Non-blanchable erythema, intact skin',
         technique: [
-          'Cleanse with normal saline or pH-balanced cleanser',
+          `Cleanse with ${CLEANSER} (or normal saline / pH-balanced cleanser)`,
           'Apply transparent film dressing or thin hydrocolloid',
           'Apply barrier cream to surrounding skin',
           'DO NOT massage over reddened area (causes further tissue damage)',
@@ -1153,10 +1154,10 @@ export const PS_NURSING_PROTOCOLS: PSNursingProtocol[] = [
         name: 'Wound Dressing Change Protocol',
         steps: [
           'Gather all equipment; explain procedure to patient',
-          'Administer analgesia 30 min prior if needed',
+          `Administer analgesia 30 min prior if needed (${STOPAIN} or oral analgesia)`,
           'Don PPE: gown, gloves, eye protection',
           'Remove old dressing carefully; note characteristics of exudate',
-          'Cleanse wound with normal saline using gentle irrigation',
+          `Cleanse the wound with ${CLEANSER} (or warmed normal saline) using gentle irrigation`,
           'Assess wound bed: tissue type, size, depth, undermining, tunneling',
           'Apply appropriate dressing (per wound care plan)',
           'Secure dressing without excess tension/pressure',

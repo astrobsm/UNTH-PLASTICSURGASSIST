@@ -1,4 +1,5 @@
 import { sanitizePdfDocument } from '../utils/pdfSafeText';
+import { CLEANSER, COBAN, STOPAIN } from '../clinical/wound/unitFormulary';
 import React, { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
 import { useOnSelectedPatient, useSelectedPatient } from '../hooks/useSelectedPatient';
 import {
@@ -162,8 +163,11 @@ const TISSUE_TYPES = ['Epithelial', 'Granulation', 'Slough', 'Necrotic', 'Eschar
 const generateDressingProtocol = (assessment: Partial<WoundAssessment>): DressingStep[] => {
   const steps: DressingStep[] = [];
   
+  // Before starting: analgesia if the wound is painful
+  if ((assessment.pain_level ?? 0) >= 4) steps.push({ step: 0, action: `Analgesia before the change: ${STOPAIN} (or oral analgesia 30–60 min before)` });
+
   // Step 1: Always clean
-  steps.push({ step: 1, action: 'Clean with Wound Clex Solution' });
+  steps.push({ step: 1, action: `Clean with ${CLEANSER}` });
   
   // Step 2: First layer based on tissue type
   if (assessment.tissue_types?.includes('Necrotic') || assessment.tissue_types?.includes('Eschar')) {
@@ -190,9 +194,10 @@ const generateDressingProtocol = (assessment: Partial<WoundAssessment>): Dressin
   steps.push({ step: 5, action: 'Absorbent layer: Cotton Wool' });
   
   // Step 6: Secure
-  steps.push({ step: 6, action: 'Secure with Crepe Bandage or Plaster' });
+  steps.push({ step: 6, action: `Secure with ${COBAN}, crepe bandage or plaster` });
   
-  return steps;
+  // Number in order (the analgesia step, when present, comes first).
+  return steps.map((s, i) => ({ ...s, step: i + 1 }));
 };
 
 // Skin Graft Recipient Site Protocol - Day 5 Post-Op onwards
