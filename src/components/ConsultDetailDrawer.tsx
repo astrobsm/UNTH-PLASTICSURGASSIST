@@ -17,7 +17,9 @@ import {
   type ReceivedConsultDetail, type ReceivedConsultStatus, type AttachmentKind, type ConsultAttachment,
 } from '../services/consultsModuleService';
 import { mdtService } from '../services/mdtService';
-import { ocrService } from '../services/ocrService';
+import { markScanApplied, scanPageBlob, updateScanMeta, type ScanJob } from '../services/scanQueue';
+import { useQueuedScan } from '../hooks/useQueuedScan';
+import { useScanJobs } from '../hooks/useScanJobs';
 import ConsultChartRecreator from './ConsultChartRecreator';
 import ConsultReviewForm, { downscaleToDataUrl } from './ConsultReviewForm';
 import PhoneActions from './PhoneActions';
@@ -211,6 +213,7 @@ export const ConsultDetailDrawer: React.FC<Props> = ({ consultId, onClose, onCha
         <Block icon={<ImageIcon className="w-4 h-4 text-purple-600" />} title="Attachments & OCR">
           <AttachmentManager
             consultId={consultId}
+            patient={{ name: (detail as any).patient_name || undefined, hospitalNumber: (detail as any).hospital_number || undefined }}
             attachments={detail.attachments}
             onChanged={reload}
             onRecreateChart={(a) => setChartFromAttachment(a)}
@@ -361,8 +364,9 @@ const KIND_LABEL: Record<AttachmentKind, string> = {
   document: 'Document',
 };
 
-function AttachmentManager({ consultId, attachments, onChanged, onRecreateChart }: {
+function AttachmentManager({ consultId, patient, attachments, onChanged, onRecreateChart }: {
   consultId: number;
+  patient?: { name?: string; hospitalNumber?: string };
   attachments: ConsultAttachment[];
   onChanged: () => void;
   onRecreateChart: (a: ConsultAttachment) => void;
@@ -371,40 +375,64 @@ function AttachmentManager({ consultId, attachments, onChanged, onRecreateChart 
   const [message, setMessage] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
 
+  // A scanned investigation or chart is saved on the device and read when the
+  // network allows. Read now: attached with its text. Not yet: the page is
+  // attached at once (so everyone sees it) and its text is offered below once
+  // read, replacing the image-only attachment when the user adds it.
+  const { scan: queueScan, progress: scanProgress } = useQueuedScan();
+  const readLater = useScanJobs({ target: 'consult_attachment', statuses: ['queued', 'reading', 'ready'] })
+    .filter(j => j.meta?.consultId === consultId);
+
   async function handleFile(file: File, kind: AttachmentKind) {
     setUploading(true); setMessage(null); setProgress(null);
     try {
-      let ocrText: string | undefined;
-      const ocrStructured: any = undefined;
-      let dataUrl: string;
-
       if (kind === 'clinical_photo') {
         // No OCR — just store the image. Use canvas to downscale.
-        dataUrl = await downscaleToDataUrl(file, 1600, 0.85);
-      } else {
-        // OCR-driven path
-        setProgress('Optimising image…');
-        const docType = kind === 'chart_ocr' ? 'vital_signs_chart' : 'lab_report';
-        const result = await ocrService.extractText(file, docType as any, (p) => setProgress(`${p.status} ${(p.progress * 100).toFixed(0)}%`));
-        ocrText = result.text;
-        // Re-encode the original file as a smaller data URL for storage
-        dataUrl = await downscaleToDataUrl(file, 1800, 0.82);
+        const dataUrl = await downscaleToDataUrl(file, 1600, 0.85);
+        await addAttachment('received', consultId, { kind, file_name: file.name, mime_type: file.type || 'image/jpeg', data_url: dataUrl });
+        setMessage('Uploaded');
+        onChanged();
+        return;
       }
-
-      await addAttachment('received', consultId, {
+      setProgress('Saving the page…');
+      const dataUrl = await downscaleToDataUrl(file, 1800, 0.82);
+      const docType = kind === 'chart_ocr' ? 'vital_signs_chart' : 'lab_report';
+      const r = await queueScan({
+        source: file, mode: 'text', target: 'consult_attachment', label: `${KIND_LABEL[kind]} for a consult`,
+        documentType: docType as any, patientContext: patient, meta: { consultId, kind, fileName: file.name },
+      }, { quiet: true });
+      const created = await addAttachment('received', consultId, {
         kind,
         file_name: file.name,
         mime_type: file.type || 'image/jpeg',
         data_url: dataUrl,
-        ocr_text: ocrText,
-        ocr_structured: ocrStructured,
+        ocr_text: r?.ready ? (r.job.result?.text || undefined) : undefined,
       });
-      setMessage('Uploaded');
+      if (r?.ready) void markScanApplied(r.job.id);
+      else if (r) void updateScanMeta(r.job.id, { attachmentId: (created as any)?.id ?? null });
+      setMessage(r?.ready || !r ? 'Uploaded' : 'Uploaded. The text will be read when the network allows — you will be asked to add it.');
       onChanged();
     } catch (e: any) {
       setMessage(`Failed: ${e.message || 'unknown error'}`);
     } finally {
       setUploading(false); setProgress(null);
+    }
+  }
+
+  async function addReadText(job: ScanJob) {
+    try {
+      const blob = await scanPageBlob(job.page_refs[0]);
+      const dataUrl = blob ? await downscaleToDataUrl(new File([blob], job.meta?.fileName || 'scan.jpg', { type: blob.type || 'image/jpeg' }), 1800, 0.82) : undefined;
+      await addAttachment('received', consultId, {
+        kind: job.meta?.kind || 'investigation_ocr', file_name: job.meta?.fileName || 'scan.jpg', mime_type: 'image/jpeg',
+        data_url: dataUrl, ocr_text: job.result?.text || undefined,
+      });
+      // The same page, now with its text: the image-only copy goes.
+      if (job.meta?.attachmentId) await deleteAttachment('received', consultId, job.meta.attachmentId).catch(() => {});
+      await markScanApplied(job.id);
+      onChanged();
+    } catch (e: any) {
+      setMessage(`Failed: ${e.message || 'unknown error'}`);
     }
   }
 
@@ -415,7 +443,17 @@ function AttachmentManager({ consultId, attachments, onChanged, onRecreateChart 
         <UploadButton label="Investigation" icon={<FileText className="w-4 h-4" />} onPick={(f) => handleFile(f, 'investigation_ocr')} />
         <UploadButton label="Chart (OCR)"   icon={<Activity className="w-4 h-4" />} onPick={(f) => handleFile(f, 'chart_ocr')} />
       </div>
-      {uploading && <div className="text-xs text-gray-500 flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" /> {progress || 'Uploading…'}</div>}
+      {uploading && <div className="text-xs text-gray-500 flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" /> {scanProgress || progress || 'Uploading…'}</div>}
+      {readLater.length > 0 && (
+        <div className="rounded border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs space-y-1" data-testid="consult-attachment-scans">
+          {readLater.map(j => (
+            <div key={j.id} className="flex items-center justify-between gap-2">
+              <span>{j.meta?.fileName || j.label}: {j.status === 'ready' ? 'text read' : 'waiting for the network to read the text'}</span>
+              {j.status === 'ready' && <button type="button" onClick={() => { void addReadText(j); }} className="px-2 py-0.5 rounded bg-amber-500 text-white">Add the text</button>}
+            </div>
+          ))}
+        </div>
+      )}
       {message && <div className="text-xs text-gray-600">{message}</div>}
 
       {attachments.length === 0 ? (

@@ -356,7 +356,7 @@ export function ImplementationDialog({ planId, patientId, item, actions, default
                     </label>
                   </div>
                   {showScan && (
-                    <MultiPageScanUploader pages={scanPages} onChange={setScanPages} enableOCR documentType="lab_results"
+                    <MultiPageScanUploader pages={scanPages} onChange={setScanPages} enableOCR documentType="lab_results" scanTarget="scribe_result"
                       label="Scan the result pages" helper="Text is read from the pages and kept with the result."
                       onOCRComplete={(text) => { if (!resultText.trim()) setResultText(text.slice(0, 2000)); }} />
                   )}

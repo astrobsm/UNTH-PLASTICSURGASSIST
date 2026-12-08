@@ -463,6 +463,8 @@ export const PatientEncounters: React.FC<PatientEncountersProps> = ({ patientId,
                 onChange={setEncounterPages}
                 enableOCR
                 documentType="medical_form"
+                scanTarget="encounter_note"
+                patient={{ name: patientName, hospitalNumber }}
                 label="Attach scanned pages (optional)"
                 helper="Capture or upload handwritten notes, charts or referral letters. Tap OCR to auto-append the extracted text."
                 onOCRComplete={(text) => {

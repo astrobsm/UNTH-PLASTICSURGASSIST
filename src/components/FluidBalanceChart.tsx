@@ -2,7 +2,9 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Droplets, Plus, Trash2, Camera, RefreshCw, ChevronDown, ChevronUp } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiClient } from '../services/apiClient';
-import { ocrService } from '../services/ocrService';
+import { markScanApplied, type ScanJob } from '../services/scanQueue';
+import { useQueuedScan } from '../hooks/useQueuedScan';
+import ReadyScansBanner from './scans/ReadyScansBanner';
 
 interface FluidEntry {
   id?: number;
@@ -50,7 +52,10 @@ const FluidBalanceChart: React.FC<FluidBalanceChartProps> = ({ patientId, hospit
   const [showAddInput, setShowAddInput] = useState(false);
   const [showAddOutput, setShowAddOutput] = useState(false);
   const [showOCR, setShowOCR] = useState(false);
-  const [scanning, setScanning] = useState(false);
+  const { scan: queueScan, busy: scanning } = useQueuedScan();
+  // Entries read from a scanned chart, shown for confirmation before saving.
+  const [review, setReview] = useState<{ job: ScanJob; date: string; rows: (Partial<FluidEntry> & { keep: boolean })[] } | null>(null);
+  const [savingReview, setSavingReview] = useState(false);
   const [newEntry, setNewEntry] = useState<Partial<FluidEntry>>({ entry_type: 'input', volume_ml: 0 });
   const [expandedSection, setExpandedSection] = useState<'input' | 'output' | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -111,40 +116,54 @@ const FluidBalanceChart: React.FC<FluidBalanceChartProps> = ({ patientId, hospit
     }
   };
 
-  // OCR scan handler
+  // Scanned chart: saved on the device, read when the network allows, and the
+  // entries shown for confirmation — nothing is saved until the user does.
+  const openReview = (job: ScanJob) => {
+    const parsed = parseFluidChartOCR(job.result?.text || '');
+    if (parsed.length === 0) {
+      toast.error('No fluid entries could be read from that chart. Enter them by hand, or scan a clearer photo. The page is kept under Scanned Documents.');
+      return;
+    }
+    setReview({ job, date: job.meta?.chartDate || chartDate, rows: parsed.map(p => ({ ...p, keep: true })) });
+  };
+
   const handleOCRScan = async (file: File) => {
-    setScanning(true);
+    const r = await queueScan({
+      source: file, mode: 'text', target: 'fluid_chart', label: `Fluid chart ${chartDate}`,
+      documentType: 'fluid_chart', patientContext: { hospitalNumber }, meta: { chartDate },
+    });
+    setShowOCR(false);
+    if (r?.ready) openReview(r.job);
+  };
+
+  const saveReview = async () => {
+    if (!review) return;
+    const chosen = review.rows.filter(r => r.keep && Number(r.volume_ml) > 0);
+    setSavingReview(true);
+    let saved = 0;
     try {
-      const result = await ocrService.extractText(file, 'fluid_chart');
-      const text = result?.text || '';
-      console.log('📋 Fluid chart OCR raw text:', text);
-      const parsed = parseFluidChartOCR(text);
-      console.log('📋 Fluid chart parsed entries:', parsed);
-      if (parsed.length === 0) {
-        toast.error('Could not extract fluid entries from the scanned document. Try a clearer photo.');
-        return;
-      }
-      // Bulk save parsed entries
-      let saved = 0;
-      for (const entry of parsed) {
+      for (const { keep: _keep, ...entry } of chosen) {
         try {
           await apiClient.post('/fluid-balance', {
             ...entry,
             patient_id: patientId,
             hospital_number: hospitalNumber,
-            chart_date: chartDate,
-            recorded_by: `${userName} (OCR)`,
+            chart_date: review.date,
+            recorded_by: `${userName} (scanned chart)`,
           });
           saved++;
-        } catch { /* skip failed entries */ }
+        } catch { /* reported below */ }
       }
-      toast.success(`Saved ${saved} of ${parsed.length} fluid entries from OCR`);
+      if (saved === chosen.length) {
+        await markScanApplied(review.job.id, userName);
+        toast.success(`Saved ${saved} fluid entr${saved === 1 ? 'y' : 'ies'} from the scanned chart`);
+        setReview(null);
+      } else {
+        toast.error(`Saved ${saved} of ${chosen.length}. Check the network and save again — the scan is kept.`);
+      }
       await loadEntries();
-    } catch (err: any) {
-      toast.error(err.message || 'OCR scan failed');
     } finally {
-      setScanning(false);
-      setShowOCR(false);
+      setSavingReview(false);
     }
   };
 
@@ -382,6 +401,7 @@ const FluidBalanceChart: React.FC<FluidBalanceChartProps> = ({ patientId, hospit
 
   return (
     <div className="space-y-4">
+      <ReadyScansBanner target="fluid_chart" patient={{ hospitalNumber }} onReview={openReview} />
       {/* Header with date picker and actions */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
         <div className="flex items-center justify-between flex-wrap gap-2">
@@ -595,7 +615,7 @@ const FluidBalanceChart: React.FC<FluidBalanceChartProps> = ({ patientId, hospit
             <h3 className="text-lg font-semibold">Scan Fluid Chart</h3>
             <p className="text-sm text-gray-500">
               Take a photo or upload an image of a fluid input/output chart. 
-              The system will extract entries automatically.
+              The photo is saved on this device first; the entries read from it are shown for you to check before anything is saved.
             </p>
             <input
               ref={fileInputRef}
@@ -609,11 +629,41 @@ const FluidBalanceChart: React.FC<FluidBalanceChartProps> = ({ patientId, hospit
             {scanning && (
               <div className="flex items-center gap-2 text-purple-600">
                 <RefreshCw className="w-4 h-4 animate-spin" />
-                <span className="text-sm">Scanning and extracting fluid entries...</span>
+                <span className="text-sm">Saving and reading the chart...</span>
               </div>
             )}
             <div className="flex justify-end gap-2">
               <button onClick={() => setShowOCR(false)} className="px-4 py-2 border rounded-lg text-sm hover:bg-gray-50" disabled={scanning}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Entries read from a scanned chart: confirm before saving */}
+      {review && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl max-w-lg w-full p-5 space-y-3 max-h-[90vh] flex flex-col" data-testid="fluid-scan-review">
+            <h3 className="text-lg font-semibold">Check the entries read from the chart</h3>
+            <p className="text-xs text-gray-600">Chart date {review.date}. Untick anything read wrongly and correct the volumes; only ticked entries are saved.</p>
+            <ul className="flex-1 overflow-y-auto divide-y border rounded-lg">
+              {review.rows.map((r, i) => (
+                <li key={i} className="flex items-center gap-2 px-3 py-2 text-sm">
+                  <input type="checkbox" checked={r.keep} aria-label={`Keep entry ${i + 1}`}
+                    onChange={e => setReview(v => v && { ...v, rows: v.rows.map((x, j) => (j === i ? { ...x, keep: e.target.checked } : x)) })} />
+                  <span className={`px-1.5 py-0.5 rounded text-[11px] ${r.entry_type === 'output' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}`}>{r.entry_type === 'output' ? 'Out' : 'In'}</span>
+                  <span className="flex-1 min-w-0 truncate">{String(r.fluid_type || '').replace(/_/g, ' ')}{r.recorded_at ? ` · ${r.recorded_at}` : ''}</span>
+                  <input type="number" inputMode="numeric" className="w-20 border rounded px-1.5 py-1 text-right" value={r.volume_ml ?? ''} aria-label={`Volume of entry ${i + 1}`}
+                    onChange={e => setReview(v => v && { ...v, rows: v.rows.map((x, j) => (j === i ? { ...x, volume_ml: Number(e.target.value) } : x)) })} />
+                  <span className="text-xs text-gray-500">ml</span>
+                </li>
+              ))}
+            </ul>
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setReview(null)} className="px-4 py-2 border rounded-lg text-sm hover:bg-gray-50" disabled={savingReview}>Not now</button>
+              <button onClick={saveReview} disabled={savingReview || !review.rows.some(r => r.keep)}
+                className="px-4 py-2 rounded-lg text-sm text-white bg-green-600 hover:bg-green-700 disabled:opacity-50">
+                {savingReview ? 'Saving…' : `Save ${review.rows.filter(r => r.keep).length} entr${review.rows.filter(r => r.keep).length === 1 ? 'y' : 'ies'}`}
+              </button>
             </div>
           </div>
         </div>

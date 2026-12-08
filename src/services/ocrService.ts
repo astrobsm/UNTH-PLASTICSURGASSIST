@@ -231,9 +231,21 @@ class OCRService {
   async extractText(
     imageSource: File | Blob | string | HTMLImageElement | HTMLCanvasElement,
     documentType: DocumentType = 'general',
-    onProgress?: (progress: OCRProgress) => void
+    onProgress?: (progress: OCRProgress) => void,
+    options?: {
+      /**
+       * Scan queue: read in the cloud or not at all. A network failure throws
+       * ScanDeferredError (the scan waits for the network) instead of falling
+       * back to on-device Tesseract.
+       */
+      requireCloud?: boolean;
+    },
   ): Promise<OCRResult> {
     const startTime = Date.now();
+    const requireCloud = !!options?.requireCloud;
+    if (requireCloud && typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw new ScanDeferredError('Offline');
+    }
 
     // Server-side OCR first: Google Document AI, falling back to GPT-4o Vision.
     // Both need a network; the Tesseract path below is what makes scanning work
@@ -243,11 +255,15 @@ class OCRService {
       const base64 = await this.prepareUploadImage(imageSource);
       onProgress?.({ status: 'Reading document...', progress: 0.15 });
 
-      const response = await apiClient.post('/ocr/scan', {
+      const body = {
         image: base64,
         documentType,
         aiPostProcess: false, // Raw OCR only — AI is handled separately in processDocumentWithAI
-      });
+      };
+      const response: any = requireCloud
+        ? await apiClient.request('/ocr/scan', { method: 'POST', body: JSON.stringify(body), timeout: 35000 } as any)
+        : await apiClient.post('/ocr/scan', body);
+      if (requireCloud && response?._offline) throw new ScanDeferredError('Offline');
 
       if (response?.success && response.raw_text) {
         onProgress?.({ status: 'Document read', progress: 1.0 });
@@ -267,7 +283,15 @@ class OCRService {
         console.log(`✅ Cloud Vision OCR completed in ${result.processingTime}ms with ${Math.round(result.confidence * 100)}% confidence`);
         return result;
       }
+      // Read, but empty: not a network problem, so not worth waiting for.
+      if (requireCloud) throw Object.assign(new Error('No writing was found on this page'), { status: 422 });
     } catch (cloudErr: any) {
+      if (requireCloud) {
+        if (cloudErr instanceof ScanDeferredError || isTransientError(cloudErr)) {
+          throw cloudErr instanceof ScanDeferredError ? cloudErr : new ScanDeferredError(String(cloudErr?.message || 'Network'));
+        }
+        throw cloudErr;
+      }
       console.warn('Cloud Vision OCR unavailable, falling back to Tesseract:', cloudErr.message || cloudErr);
     }
 

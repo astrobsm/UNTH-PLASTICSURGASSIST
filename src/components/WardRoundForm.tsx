@@ -16,7 +16,9 @@ import { ScribeNoteEditor } from './ScribeNoteEditor';
 import { medicalScribeService, StructuredNote, ScribeSession } from '../services/medicalScribeService';
 import { DocumentScannerModal } from './DocumentScannerModal';
 import { searchDrugs, BNFDrug } from '../data/bnfDrugDatabase';
-import { ocrService } from '../services/ocrService';
+import { markScanApplied, type ScanJob } from '../services/scanQueue';
+import { useQueuedScan } from '../hooks/useQueuedScan';
+import ReadyScansBanner from './scans/ReadyScansBanner';
 import { HO_ROUND_WINDOW } from '../config/psUnits';
 
 import { NutritionSummaryCard } from './nutrition/NutritionSummaryCard';
@@ -51,6 +53,7 @@ export const WardRoundForm: React.FC<WardRoundFormProps> = ({
   const [clinicalImages, setClinicalImages] = useState<ClinicalImage[]>([]);
   const [isProcessingOCR, setIsProcessingOCR] = useState(false);
   const [ocrProgress, setOcrProgress] = useState(0);
+  const { scan: queueScan } = useQueuedScan();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
 
@@ -621,45 +624,40 @@ export const WardRoundForm: React.FC<WardRoundFormProps> = ({
     }));
   };
 
+  const scanPatient = selectedPatient
+    ? { name: `${selectedPatient.first_name} ${selectedPatient.last_name}`, hospitalNumber: selectedPatient.hospital_number }
+    : undefined;
+
+  /** Text read from an image, put on the image (if it is still in the form) and into the round's OCR text. */
+  const applyImageText = (job: ScanJob) => {
+    const extractedText = (job.result?.text || '').trim();
+    const imageId = job.meta?.imageId;
+    setClinicalImages(prev => prev.map(img => (img.id === imageId ? { ...img, extracted_text: extractedText } : img)));
+    setFormData(prev => ({
+      ...prev,
+      clinical_images: prev.clinical_images.map(img => (img.id === imageId ? { ...img, extracted_text: extractedText } : img)),
+      ocr_extracted_text: prev.ocr_extracted_text ? `${prev.ocr_extracted_text}\n\n${extractedText}` : extractedText,
+    }));
+    void markScanApplied(job.id, (authUser as any)?.name ?? null);
+  };
+
+  // Saved on the device first, then read; if the network cannot read it now it
+  // waits and is offered back on this tab once read.
   const performOCR = async (imageId: string) => {
     const image = clinicalImages.find(img => img.id === imageId);
     if (!image) return;
-
     setIsProcessingOCR(true);
     setOcrProgress(0);
-
     try {
-      const ocrResult = await ocrService.extractText(
-        image.data,
-        'general',
-        (p) => setOcrProgress(Math.round(p.progress * 100))
-      );
-
-      const extractedText = ocrResult.text;
-      
-      if (!extractedText || extractedText.trim().length === 0) {
-        alert('No text could be extracted from this image. Try a clearer image.');
-        setIsProcessingOCR(false);
-        setOcrProgress(0);
-        return;
+      const r = await queueScan({
+        source: image.data, mode: 'text', target: 'ward_round_image',
+        label: `Ward round ${getImageTypeLabel(image.type).toLowerCase()}`, documentType: image.type === 'lab_result' ? 'lab_report' : 'handwritten_note',
+        patientContext: scanPatient, meta: { imageId },
+      });
+      if (r?.ready) {
+        if (!(r.job.result?.text || '').trim()) { alert('No text could be read from this image. Try a clearer image.'); return; }
+        applyImageText(r.job);
       }
-
-      // Update the image with extracted text
-      setClinicalImages(prev => prev.map(img => 
-        img.id === imageId ? { ...img, extracted_text: extractedText } : img
-      ));
-      setFormData(prev => ({
-        ...prev,
-        clinical_images: prev.clinical_images.map(img => 
-          img.id === imageId ? { ...img, extracted_text: extractedText } : img
-        ),
-        ocr_extracted_text: prev.ocr_extracted_text + '\n\n' + extractedText
-      }));
-
-      alert('Text extracted successfully!');
-    } catch (error) {
-      console.error('OCR Error:', error);
-      alert('Error extracting text. Please try again.');
     } finally {
       setIsProcessingOCR(false);
       setOcrProgress(0);
@@ -1175,6 +1173,7 @@ export const WardRoundForm: React.FC<WardRoundFormProps> = ({
             {/* Clinical Images Tab */}
             {activeTab === 'clinical_images' && (
               <div className="space-y-6">
+                {scanPatient && <ReadyScansBanner target="ward_round_image" patient={scanPatient} onReview={applyImageText} />}
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                   <h3 className="font-semibold text-blue-800 mb-2">📷 Clinical Documentation</h3>
                   <p className="text-sm text-blue-700">
@@ -1341,7 +1340,7 @@ export const WardRoundForm: React.FC<WardRoundFormProps> = ({
                                 {isProcessingOCR ? (
                                   <>
                                     <Loader2 className="w-4 h-4 animate-spin" />
-                                    Extracting... {ocrProgress}%
+                                    Reading…
                                   </>
                                 ) : (
                                   <>

@@ -18,7 +18,9 @@
  */
 import React, { useRef, useState, useCallback } from 'react';
 import { Camera, Upload, X, ScanLine, Loader2, ChevronUp, ChevronDown, FileImage, FileText } from 'lucide-react';
-import { ocrService } from '../services/ocrService';
+import { markScanApplied, type ScanJob } from '../services/scanQueue';
+import { useQueuedScan } from '../hooks/useQueuedScan';
+import ReadyScansBanner from './scans/ReadyScansBanner';
 
 export interface ScannedPage {
   id: string;
@@ -49,6 +51,12 @@ interface Props {
   allowCaption?: boolean;
   /** Disable the whole control */
   disabled?: boolean;
+  /**
+   * Which form the pages are read for, and whose: a scan the network could
+   * not read now waits on the device and is offered back here when read.
+   */
+  scanTarget?: string;
+  patient?: { name?: string; hospitalNumber?: string };
 }
 
 const fileToDataUrl = (file: File): Promise<string> =>
@@ -69,11 +77,13 @@ export const MultiPageScanUploader: React.FC<Props> = ({
   helper,
   allowCaption = true,
   disabled = false,
+  scanTarget = 'multi_page',
+  patient,
 }) => {
+  const { scan: queueScan, progress: scanProgress } = useQueuedScan();
   const cameraRef = useRef<HTMLInputElement>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
   const [ocrInProgress, setOcrInProgress] = useState(false);
-  const [ocrProgress, setOcrProgress] = useState<{ page: number; total: number; pct: number }>({ page: 0, total: 0, pct: 0 });
 
   const addFiles = useCallback(
     async (files: FileList | File[]) => {
@@ -124,38 +134,42 @@ export const MultiPageScanUploader: React.FC<Props> = ({
     onChange(pages.map((p) => (p.id === id ? { ...p, caption } : p)));
   };
 
+  /** Text read for a job, put back on the pages (matched by id) and handed to the form. */
+  const applyJob = (job: ScanJob, current: ScannedPage[]) => {
+    const ids: string[] = job.meta?.pageIds || [];
+    const captions: (string | undefined)[] = job.meta?.captions || [];
+    const texts = job.page_texts || [job.result?.text || ''];
+    const updated = current.map((p) => {
+      const k = ids.indexOf(p.id);
+      return k >= 0 ? { ...p, ocrText: texts[k] || '' } : p;
+    });
+    if (ids.some((id) => current.some((p) => p.id === id))) onChange(updated);
+    const combined = texts
+      .map((t, i) => {
+        const cap = captions[i] ? ` — ${captions[i]}` : '';
+        return `--- Page ${i + 1}${cap} ---\n${(t || '').trim()}`;
+      })
+      .join('\n\n');
+    onOCRComplete?.(combined, updated);
+    void markScanApplied(job.id);
+  };
+
+  // Saved on the device first, then read in the cloud. If the network cannot
+  // read them now they wait, and are offered back through the banner below.
   const runOCR = async () => {
     if (!pages.length) return;
     setOcrInProgress(true);
-    setOcrProgress({ page: 0, total: pages.length, pct: 0 });
-    const updated: ScannedPage[] = [];
     try {
-      for (let i = 0; i < pages.length; i++) {
-        const page = pages[i];
-        setOcrProgress({ page: i + 1, total: pages.length, pct: 0 });
-        let ocrText = page.ocrText || '';
-        if (!ocrText) {
-          try {
-            const result = await ocrService.extractText(
-              page.dataUrl,
-              documentType as any,
-              (p: any) => setOcrProgress((cur) => ({ ...cur, pct: Math.round((p?.progress ?? 0) * 100) }))
-            );
-            ocrText = result?.text || '';
-          } catch (err) {
-            console.warn('OCR failed for page', i + 1, err);
-          }
-        }
-        updated.push({ ...page, ocrText });
-      }
-      onChange(updated);
-      const combined = updated
-        .map((p, i) => {
-          const cap = p.caption ? ` — ${p.caption}` : '';
-          return `--- Page ${i + 1}${cap} ---\n${(p.ocrText || '').trim()}`;
-        })
-        .join('\n\n');
-      onOCRComplete?.(combined, updated);
+      const r = await queueScan({
+        sources: pages.map((p) => p.dataUrl),
+        mode: 'text',
+        target: scanTarget,
+        label: `${label} (${pages.length} page${pages.length > 1 ? 's' : ''})`,
+        documentType: documentType as any,
+        patientContext: patient,
+        meta: { pageIds: pages.map((p) => p.id), captions: pages.map((p) => p.caption) },
+      });
+      if (r?.ready) applyJob(r.job, pages);
     } finally {
       setOcrInProgress(false);
     }
@@ -196,7 +210,7 @@ export const MultiPageScanUploader: React.FC<Props> = ({
               title="Run OCR on all captured pages and append the text"
             >
               {ocrInProgress ? <Loader2 className="w-4 h-4 animate-spin" /> : <ScanLine className="w-4 h-4" />}
-              {ocrInProgress ? `OCR ${ocrProgress.page}/${ocrProgress.total}…` : `OCR ${pages.length} page${pages.length > 1 ? 's' : ''}`}
+              {ocrInProgress ? 'Reading…' : `OCR ${pages.length} page${pages.length > 1 ? 's' : ''}`}
             </button>
           )}
         </div>
@@ -211,15 +225,13 @@ export const MultiPageScanUploader: React.FC<Props> = ({
       <input ref={uploadRef} type="file" accept="image/*,application/pdf" multiple onChange={onUploadChange} className="hidden" />
 
       {ocrInProgress && (
-        <div className="bg-purple-50 border border-purple-200 rounded-lg p-3">
-          <div className="flex items-center justify-between text-xs text-purple-800 mb-1">
-            <span>Scanning page {ocrProgress.page} of {ocrProgress.total}…</span>
-            <span>{ocrProgress.pct}%</span>
-          </div>
-          <div className="w-full bg-purple-100 rounded-full h-1.5">
-            <div className="bg-purple-600 h-1.5 rounded-full transition-all" style={{ width: `${ocrProgress.pct}%` }} />
-          </div>
+        <div className="bg-purple-50 border border-purple-200 rounded-lg p-3 text-xs text-purple-800 flex items-center gap-2" data-testid="multipage-ocr-progress">
+          <Loader2 className="w-3.5 h-3.5 animate-spin" /> {scanProgress || 'Reading…'}
         </div>
+      )}
+
+      {enableOCR && patient && (
+        <ReadyScansBanner target={scanTarget} patient={patient || {}} onReview={(job) => applyJob(job, pages)} />
       )}
 
       {pages.length === 0 ? (

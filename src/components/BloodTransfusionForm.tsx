@@ -2070,17 +2070,13 @@ export default function BloodTransfusionForm({
                 </h3>
                 
                 <p className="text-sm text-gray-600 mb-4">
-                  Upload scanned or photographed transfusion monitoring charts. You can also use OCR to extract text from images for efficient storage.
+                  Photograph or upload the completed monitoring charts. Each is saved on this device first, read when the network allows, and kept with the patient's scanned documents.
                 </p>
 
                 <TransfusionChartUpload
                   transfusionId={transfusionId || 'new'}
                   hospitalNumber={formData.hospital_number || ''}
-                  onChartUploaded={(chart) => {
-                    console.log('Chart uploaded:', chart);
-                    // In production, save this to the database
-                  }}
-                  existingCharts={[]}
+                  patientName={selectedPatient ? `${selectedPatient.first_name} ${selectedPatient.last_name}` : formData.patient_name || undefined}
                 />
               </div>
 

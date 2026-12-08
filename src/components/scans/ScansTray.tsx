@@ -4,13 +4,7 @@ import toast from 'react-hot-toast';
 import { ScanLine, RotateCw, Trash2, ExternalLink, Eye } from 'lucide-react';
 import { useScanJobs } from '../../hooks/useScanJobs';
 import { discardScan, onScanReady, retryScan, processPendingScans, type ScanJob } from '../../services/scanQueue';
-import ScanViewer, { SCAN_STATUS } from './ScanViewer';
-
-const asViewable = (j: ScanJob) => ({
-  id: j.id, label: j.label, status: j.status, patient_name: j.patient_name, hospital_number: j.hospital_number,
-  page_refs: j.page_refs, fields: j.result?.structuredData, raw_text: j.result?.text, created_at: j.created_at,
-  applied_by: j.applied_by, applied_at: j.applied_at,
-});
+import ScanViewer, { SCAN_STATUS, viewableFromJob as asViewable } from './ScanViewer';
 
 /**
  * Header tray: scans on this device that are waiting for the network, ready to

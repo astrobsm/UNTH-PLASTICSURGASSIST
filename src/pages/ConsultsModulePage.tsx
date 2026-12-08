@@ -21,7 +21,9 @@ import {
   type ReceivedConsult, type ResponsibleConsultant, type DeliveredConsult, type SubmissionLink,
   type ReceivedConsultStatus, type Urgency, type StaffOption, type ConsultScanResult,
 } from '../services/consultsModuleService';
-import { ocrService } from '../services/ocrService';
+import { markScanApplied, scanPageBlob, type ScanJob } from '../services/scanQueue';
+import { useQueuedScan } from '../hooks/useQueuedScan';
+import { useScanJobs } from '../hooks/useScanJobs';
 import ConsultDetailDrawer from '../components/ConsultDetailDrawer';
 import ConsultChaseModal from '../components/ConsultChaseModal';
 import { markConsultsSeen } from '../services/newConsultsWatch';
@@ -614,14 +616,29 @@ function DeliveredConsultCreator({ onClose, onCreated }: { onClose: () => void; 
 
   function up<K extends keyof typeof form>(k: K, v: (typeof form)[K]) { setForm(p => ({ ...p, [k]: v })); }
 
+  // The page is shown at once; its text is read now, or — with no network —
+  // saved on the device and offered back below once read.
+  const { scan: queueScan, progress: scanProgress } = useQueuedScan();
+  const waiting = useScanJobs({ target: 'delivered_consult', statuses: ['queued', 'reading', 'ready'] });
+  const [scanJobId, setScanJobId] = useState<string | null>(null);
+
+  async function takeScanJob(job: ScanJob) {
+    setOcrText(job.result?.text || '');
+    setScanJobId(job.id);
+    if (!imageDataUrl) {
+      const blob = await scanPageBlob(job.page_refs[0]);
+      if (blob) setImageDataUrl(await new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsDataURL(blob); }));
+    }
+  }
+
   async function handleScan(file: File) {
     setScanning(true); setError(null);
     try {
-      const result = await ocrService.extractText(file, 'handwritten_note', (p) => setProgress(`${p.status} ${(p.progress * 100).toFixed(0)}%`));
-      setOcrText(result.text);
-      const dataUrl = await downscale(file, 1800, 0.82);
-      setImageDataUrl(dataUrl);
-    } catch (e: any) { setError(e.message || 'OCR failed'); }
+      setImageDataUrl(await downscale(file, 1800, 0.82));
+      const r = await queueScan({ source: file, mode: 'text', target: 'delivered_consult', label: 'Handwritten consult (delivered)', documentType: 'handwritten_note' });
+      if (r) setScanJobId(r.job.id);
+      if (r?.ready) setOcrText(r.job.result?.text || '');
+    } catch (e: any) { setError(e.message || 'Could not save the scan'); }
     finally { setScanning(false); setProgress(null); }
   }
 
@@ -638,6 +655,7 @@ function DeliveredConsultCreator({ onClose, onCreated }: { onClose: () => void; 
         handwritten_image_url: undefined,
       } as any);
       // Attach the image as the handwritten scan
+      if (scanJobId) void markScanApplied(scanJobId);
       if (imageDataUrl) {
         await addAttachment('delivered', created.id, {
           kind: 'document',
@@ -659,7 +677,18 @@ function DeliveredConsultCreator({ onClose, onCreated }: { onClose: () => void; 
           Scan or upload a photograph of the handwritten consult page. We will OCR it and let you confirm receiver details.
         </div>
         <FilePicker label="Scan handwritten consult" onPick={handleScan} />
-        {scanning && <div className="text-xs text-gray-500 flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" /> {progress || 'Scanning…'}</div>}
+        {scanning && <div className="text-xs text-gray-500 flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" /> {scanProgress || progress || 'Scanning…'}</div>}
+        {waiting.filter(j => j.id !== scanJobId || j.status === 'ready').length > 0 && (
+          <div className="rounded border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs space-y-1" data-testid="delivered-consult-scans">
+            {waiting.map(j => (
+              <div key={j.id} className="flex items-center justify-between gap-2">
+                <span>Scanned {new Date(j.created_at).toLocaleString()} — {j.status === 'ready' ? 'read, ready to use' : 'saved, waiting for the network to be read'}</span>
+                {j.status === 'ready' && j.id !== scanJobId && <button type="button" onClick={() => { void takeScanJob(j); }} className="px-2 py-0.5 rounded bg-amber-500 text-white">Use</button>}
+                {j.status === 'ready' && j.id === scanJobId && !ocrText && <button type="button" onClick={() => { void takeScanJob(j); }} className="px-2 py-0.5 rounded bg-amber-500 text-white">Show the text</button>}
+              </div>
+            ))}
+          </div>
+        )}
         {imageDataUrl && (
           <div className="flex gap-3">
             <img src={imageDataUrl} alt="handwritten consult" className="w-32 h-32 object-cover rounded border" />

@@ -9,7 +9,7 @@ import { ocrService, ScanDeferredError, isTransientError } from '../services/ocr
 import { apiClient } from '../services/apiClient';
 import {
   enqueueScan, readScan, processPendingScans, markScanApplied, discardScan, retryScan,
-  getScanJob, listScanJobs, onScanReady, patientKeyOf,
+  getScanJob, listScanJobs, onScanReady, patientKeyOf, combinePages, updateScanMeta,
 } from '../services/scanQueue';
 import { nextStatus } from '../../api/scan-documents.js';
 
@@ -106,6 +106,69 @@ describe('reading', () => {
     release(READ);
     await Promise.all([a, b]);
     expect(read).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('several pages, read as text', () => {
+  const ocr = (text: string) => ({ text, confidence: 0.9, words: [], processingTime: 1 });
+
+  it('keeps every page, reads them in order, and joins the text', async () => {
+    const read = vi.spyOn(ocrService, 'extractText')
+      .mockResolvedValueOnce(ocr('first page') as any)
+      .mockResolvedValueOnce(ocr('second page') as any);
+    const job = await enqueueScan({ ...input(), source: undefined, sources: [page(), page()], meta: { pageIds: ['a', 'b'] } });
+    expect(job.mode).toBe('text');
+    expect(job.page_refs).toHaveLength(2);
+    expect(await db.table('wound_images').count()).toBe(2);
+    const out = await readScan(job.id);
+    expect(out.status).toBe('ready');
+    expect(out.page_texts).toEqual(['first page', 'second page']);
+    expect(out.result?.text).toBe('--- Page 1 ---\nfirst page\n\n--- Page 2 ---\nsecond page');
+    expect(out.meta).toEqual({ pageIds: ['a', 'b'] });
+    expect(read.mock.calls[0][3]).toEqual({ requireCloud: true });
+  });
+
+  it('a network drop part-way keeps the pages already read; only the rest are read later', async () => {
+    const read = vi.spyOn(ocrService, 'extractText')
+      .mockResolvedValueOnce(ocr('first page') as any)
+      .mockRejectedValueOnce(new ScanDeferredError('timeout'));
+    const job = await enqueueScan({ ...input(), source: undefined, sources: [page(), page()] });
+    const first = await readScan(job.id);
+    expect(first.status).toBe('queued');
+    expect(first.page_texts).toEqual(['first page', null]);
+
+    read.mockResolvedValueOnce(ocr('second page') as any);
+    const second = await readScan(job.id);
+    expect(second.status).toBe('ready');
+    expect(read).toHaveBeenCalledTimes(3); // page 1 once, page 2 twice
+    expect(second.result?.text).toContain('second page');
+  });
+
+  it('one page in text mode has no page header', () => {
+    expect(combinePages(['  only  '])).toBe('only');
+  });
+
+  it('a form can note where the page went (e.g. its attachment)', async () => {
+    const job = await enqueueScan({ ...input(), meta: { consultId: 4 } });
+    await updateScanMeta(job.id, { attachmentId: 9 });
+    expect((await getScanJob(job.id))!.meta).toEqual({ consultId: 4, attachmentId: 9 });
+  });
+});
+
+describe('extractText for the queue (requireCloud)', () => {
+  it('offline: deferred, no local OCR', async () => {
+    setOnline(false);
+    await expect(ocrService.extractText(page(), 'general', undefined, { requireCloud: true })).rejects.toBeInstanceOf(ScanDeferredError);
+  });
+  it('network failure: deferred', async () => {
+    vi.spyOn(apiClient, 'request').mockRejectedValue(new TypeError('Failed to fetch'));
+    await expect(ocrService.extractText('data:image/png;base64,AAAA', 'general', undefined, { requireCloud: true })).rejects.toBeInstanceOf(ScanDeferredError);
+  });
+  it('read but empty: a real answer, not a reason to wait', async () => {
+    vi.spyOn(apiClient, 'request').mockResolvedValue({ success: true, raw_text: '' } as any);
+    const err: any = await ocrService.extractText('data:image/png;base64,AAAA', 'general', undefined, { requireCloud: true }).catch((e) => e);
+    expect(err).not.toBeInstanceOf(ScanDeferredError);
+    expect(err.status).toBe(422);
   });
 });
 

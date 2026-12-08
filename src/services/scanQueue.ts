@@ -53,6 +53,16 @@ export interface ScanJob {
   return_path: string;
   page_refs: string[];
   mime: string;
+  /**
+   * 'structured' (default): the AI reads the first page into form fields.
+   * 'text': every page is read as plain text, page by page; pages already
+   * read are kept when the network drops part-way.
+   */
+  mode?: 'structured' | 'text';
+  /** Text read so far, one entry per page ('text' mode). */
+  page_texts?: (string | null)[];
+  /** What the form that took the scan needs to apply it later (e.g. which field). */
+  meta?: Record<string, any>;
   created_by?: string | null;
   attempts: number;
   last_error?: string | null;
@@ -163,7 +173,12 @@ async function mirror(job: ScanJob): Promise<void> {
 
 // ── Capture ────────────────────────────────────────────────────────────────
 export interface EnqueueInput {
-  source: Blob | string;
+  /** One page… */
+  source?: Blob | string;
+  /** …or several, in order. */
+  sources?: (Blob | string)[];
+  mode?: 'structured' | 'text';
+  meta?: Record<string, any>;
   target: string;
   label: string;
   documentType: DocumentType;
@@ -175,10 +190,19 @@ export interface EnqueueInput {
 
 /** Save the page on this device and create its job. No network is used. */
 export async function enqueueScan(input: EnqueueInput): Promise<ScanJob> {
-  const blob = await toBlob(input.source);
-  const { width, height } = await sizeOf(blob);
+  const sources = input.sources?.length ? input.sources : input.source != null ? [input.source] : [];
+  if (sources.length === 0) throw new Error('Nothing to scan');
+  const refs: string[] = [];
+  let mime = 'image/jpeg';
+  for (let i = 0; i < sources.length; i++) {
+    const blob = await toBlob(sources[i]);
+    if (i === 0) mime = blob.type || mime;
+    const { width, height } = await sizeOf(blob);
+    const caption = sources.length > 1 ? `${input.label} — page ${i + 1} of ${sources.length}` : input.label;
+    refs.push(await putLocalImage({ blob, kind: 'scan', width, height, caption, takenBy: input.createdBy ?? undefined } as any));
+  }
   const now = new Date().toISOString();
-  const ref = await putLocalImage({ blob, kind: 'scan', width, height, caption: input.label, takenBy: input.createdBy ?? undefined } as any);
+  const mode = input.mode ?? (refs.length > 1 ? 'text' : 'structured');
   const job: ScanJob = {
     id: mintId(),
     status: 'queued',
@@ -193,8 +217,11 @@ export async function enqueueScan(input: EnqueueInput): Promise<ScanJob> {
     hospital_number: input.patientContext?.hospitalNumber ?? null,
     patient_context: input.patientContext,
     return_path: input.returnPath ?? (typeof location !== 'undefined' ? location.pathname + location.search : '/'),
-    page_refs: [ref],
-    mime: blob.type || 'image/jpeg',
+    page_refs: refs,
+    mime,
+    mode,
+    page_texts: mode === 'text' ? refs.map(() => null) : undefined,
+    meta: input.meta,
     created_by: input.createdBy ?? null,
     attempts: 0,
     last_error: null,
@@ -207,6 +234,12 @@ export async function enqueueScan(input: EnqueueInput): Promise<ScanJob> {
 }
 
 // ── Reading ────────────────────────────────────────────────────────────────
+/** Pages read as text, joined with a header per page when there is more than one. */
+export function combinePages(texts: string[]): string {
+  if (texts.length <= 1) return (texts[0] || '').trim();
+  return texts.map((t, i) => `--- Page ${i + 1} ---\n${(t || '').trim()}`).join('\n\n');
+}
+
 const inFlight = new Map<string, Promise<ScanJob>>();
 
 /**
@@ -223,27 +256,60 @@ export function readScan(id: string, onProgress?: (p: OCRProgress) => void, opts
     if (job.status !== 'queued' && job.status !== 'reading') return job;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return job;
 
-    const blob = await scanPageBlob(job.page_refs[0]);
-    if (!blob) {
-      job.status = 'failed';
-      job.last_error = 'The scanned page is no longer on this device';
-      return save(job);
+    const blobs: Blob[] = [];
+    for (const ref of (job.mode === 'text' ? job.page_refs : job.page_refs.slice(0, 1))) {
+      const b = await scanPageBlob(ref);
+      if (!b) {
+        job.status = 'failed';
+        job.last_error = 'The scanned page is no longer on this device';
+        return save(job);
+      }
+      blobs.push(b);
     }
 
     job.status = 'reading';
     job = await save(job);
     try {
-      const r: AIEnhancedOCRResult = await ocrService.processDocumentWithAI(
-        blob, job.document_type, job.patient_context, onProgress,
-        { handwritingMode: job.handwriting, requireCloud: true },
-      );
-      job.status = 'ready';
-      job.last_error = null;
-      job.result = {
-        text: r.text, structuredData: r.structuredData ?? null, confidence: r.confidence,
-        aiConfidence: r.aiConfidence, aiProcessed: r.aiProcessed, documentType: r.documentType,
-      };
+      if (job.mode === 'text') {
+        const texts = job.page_texts?.length === blobs.length ? [...job.page_texts] : blobs.map(() => null);
+        let confidence = 0;
+        for (let i = 0; i < blobs.length; i++) {
+          if (texts[i] != null) continue; // read on an earlier attempt
+          const n = i;
+          const r = await ocrService.extractText(blobs[i], job.document_type, onProgress && ((p) => onProgress({
+            ...p, status: blobs.length > 1 ? `Page ${n + 1} of ${blobs.length}: ${p.status}` : p.status,
+            progress: (n + p.progress) / blobs.length,
+          })), { requireCloud: true });
+          texts[i] = (r.text || '').trim();
+          confidence += r.confidence || 0;
+          // Keep each page as it is read: a dropped network costs only the page in hand.
+          job.page_texts = [...texts];
+          await table().put({ ...job, updated_at: new Date().toISOString() });
+        }
+        job.status = 'ready';
+        job.last_error = null;
+        job.result = {
+          text: combinePages(texts as string[]),
+          structuredData: null,
+          confidence: confidence / Math.max(1, blobs.length),
+          aiProcessed: false,
+          documentType: job.document_type,
+        };
+      } else {
+        const r: AIEnhancedOCRResult = await ocrService.processDocumentWithAI(
+          blobs[0], job.document_type, job.patient_context, onProgress,
+          { handwritingMode: job.handwriting, requireCloud: true },
+        );
+        job.status = 'ready';
+        job.last_error = null;
+        job.result = {
+          text: r.text, structuredData: r.structuredData ?? null, confidence: r.confidence,
+          aiConfidence: r.aiConfidence, aiProcessed: r.aiProcessed, documentType: r.documentType,
+        };
+      }
     } catch (err: any) {
+      // The text mode saved pages as it went; keep them.
+      if (job.mode === 'text') job.page_texts = (await getScanJob(job.id))?.page_texts ?? job.page_texts;
       job.attempts += 1;
       job.last_error = String(err?.message || err).slice(0, 300);
       job.status = err instanceof ScanDeferredError || job.attempts < MAX_ATTEMPTS ? 'queued' : 'failed';
@@ -300,6 +366,14 @@ export async function discardScan(id: string): Promise<void> {
   job.status = 'discarded';
   await save(job);
   void mirror(job);
+}
+
+/** Add to what the form that took the scan recorded (e.g. the attachment its page went into). */
+export async function updateScanMeta(id: string, patch: Record<string, any>): Promise<void> {
+  const job = await getScanJob(id);
+  if (!job) return;
+  job.meta = { ...(job.meta || {}), ...patch };
+  await save(job);
 }
 
 /** A failed job back into the queue. */

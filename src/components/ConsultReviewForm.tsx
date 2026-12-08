@@ -16,7 +16,9 @@
 
 import React, { useRef, useState } from 'react';
 import { Camera, Upload, ScanLine, Loader2, X, FileText, AlertTriangle, CheckCircle2 } from 'lucide-react';
-import { ocrService } from '../services/ocrService';
+import { markScanApplied, type ScanJob } from '../services/scanQueue';
+import { useQueuedScan } from '../hooks/useQueuedScan';
+import ReadyScansBanner from './scans/ReadyScansBanner';
 import {
   addAttachment, STATUS_META, updateReceivedStatus,
   type ReceivedConsult, type ReceivedConsultStatus,
@@ -152,42 +154,54 @@ export function ConsultReviewForm({ consult, nextStatus, busy, onSubmit }: {
     setFromScan(prev => { if (!prev.has(f)) return prev; const n = new Set(prev); n.delete(f); return n; });
   };
 
+  const { scan: queueScan } = useQueuedScan();
+  const scanPatient = { name: consult.patient_name, hospitalNumber: consult.hospital_number || undefined };
+
+  /** Place what was read into the fields (merged with anything typed), and onto its page. */
+  function applyScan(job: ScanJob): boolean {
+    const text = job.result?.text || '';
+    const structured = job.result?.aiProcessed ? (job.result?.structuredData || null) : null;
+    const target: ReviewField | 'all' = job.meta?.field && fields.includes(job.meta.field) ? job.meta.field : 'all';
+    setPages(prev => prev.map(p => (p.id === job.meta?.pageId ? { ...p, text, structured } : p)));
+    if (!text.trim() && !structured) { setError('No writing was found on that page. Retake the photo in better light, flat and in focus.'); return false; }
+    const wanted = target === 'all' ? fields : [target];
+    let extracted = fieldsFromScan(structured, text, wanted);
+    // A single-field scan with nothing mapped to that field takes the page as-is.
+    if (target !== 'all' && !extracted[target] && text.trim()) extracted = { [target]: text.trim() };
+    const filled = Object.keys(extracted) as ReviewField[];
+    void markScanApplied(job.id);
+    if (filled.length === 0) { setError('The page was read but nothing could be placed into these fields. Type it in, or scan a clearer photo.'); return false; }
+    setValues(prev => {
+      const next = { ...prev };
+      for (const f of filled) next[f] = merge(prev[f], extracted[f]!);
+      return next;
+    });
+    setFromScan(prev => new Set([...prev, ...filled]));
+    return true;
+  }
+
+  // The page is kept with the review at once; it is read now if the network
+  // allows, otherwise it waits on the device and is offered back here.
   async function scan(file: File, target: ReviewField | 'all') {
-    setScanning(target); setError(null); setProgress('Preparing image…');
+    setScanning(target); setError(null); setProgress('Saving the page…');
     try {
-      const result = await ocrService.processDocumentWithAI(
-        file, 'consult_review',
-        { name: consult.patient_name, hospitalNumber: consult.hospital_number || undefined, ward: consult.ward || undefined, diagnosis: consult.primary_diagnosis || undefined },
-        (p) => setProgress(p.status),
-        { handwritingMode: true },
-      );
-      const text = result.text || '';
-      const structured = result.aiProcessed ? (result.structuredData || null) : null;
-      if (!text.trim() && !structured) throw new Error('No writing was found on that page. Retake the photo in better light, flat and in focus.');
-
-      const wanted = target === 'all' ? fields : [target];
-      let extracted = fieldsFromScan(structured, text, wanted);
-      // A single-field scan with nothing mapped to that field takes the page as-is.
-      if (target !== 'all' && !extracted[target] && text.trim()) extracted = { [target]: text.trim() };
-      const filled = Object.keys(extracted) as ReviewField[];
-      if (filled.length === 0) throw new Error('The page was read but nothing could be placed into these fields. Type it in, or scan a clearer photo.');
-
-      setValues(prev => {
-        const next = { ...prev };
-        for (const f of filled) next[f] = merge(prev[f], extracted[f]!);
-        return next;
-      });
-      setFromScan(prev => new Set([...prev, ...filled]));
-
       const isImage = (file.type || '').startsWith('image/');
       const dataUrl = isImage ? await downscaleToDataUrl(file, 1800, 0.82) : await readAsDataUrl(file);
+      const pageId = `${Date.now()}-${pages.length}`;
       setPages(prev => [...prev, {
-        id: `${Date.now()}-${prev.length}`,
+        id: pageId,
         fileName: file.name || `review-scan-${prev.length + 1}.jpg`,
         mimeType: isImage ? 'image/jpeg' : (file.type || 'application/octet-stream'),
         previewUrl: isImage ? URL.createObjectURL(file) : null,
-        dataUrl, text, structured, target,
+        dataUrl, text: '', structured: null, target,
       }]);
+      setProgress('Reading…');
+      const r = await queueScan({
+        source: file, target: 'consult_review', label: 'Written consult review', documentType: 'consult_review',
+        handwriting: true, patientContext: { ...scanPatient, ward: consult.ward || undefined, diagnosis: consult.primary_diagnosis || undefined },
+        meta: { consultId: consult.id, field: target === 'all' ? null : target, pageId },
+      });
+      if (r?.ready) applyScan(r.job);
     } catch (e: any) {
       setError(e?.message || 'Scan failed');
     } finally {
@@ -248,6 +262,7 @@ export function ConsultReviewForm({ consult, nextStatus, busy, onSubmit }: {
         />
       </div>
       {scanning === 'all' && <ScanProgress text={progress} />}
+      <ReadyScansBanner target="consult_review" patient={scanPatient} onReview={(job) => { applyScan(job); }} />
 
       {fields.map(f => (
         <div key={f}>

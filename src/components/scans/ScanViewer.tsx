@@ -17,6 +17,19 @@ export interface ViewableScan {
   applied_at?: string | null;
 }
 
+/** A scan job on this device, in the shape the viewer shows. */
+export function viewableFromJob(j: {
+  id: string; label: string; status: string; patient_name?: string | null; hospital_number?: string | null;
+  page_refs: string[]; result?: { structuredData?: any; text?: string } | null; created_at: string;
+  applied_by?: string | null; applied_at?: string | null;
+}): ViewableScan {
+  return {
+    id: j.id, label: j.label, status: j.status, patient_name: j.patient_name, hospital_number: j.hospital_number,
+    page_refs: j.page_refs, fields: j.result?.structuredData, raw_text: j.result?.text, created_at: j.created_at,
+    applied_by: j.applied_by, applied_at: j.applied_at,
+  } as ViewableScan;
+}
+
 export const SCAN_STATUS: Record<string, { label: string; cls: string }> = {
   queued: { label: 'Waiting for network', cls: 'bg-gray-100 text-gray-700' },
   reading: { label: 'Reading…', cls: 'bg-blue-100 text-blue-800' },

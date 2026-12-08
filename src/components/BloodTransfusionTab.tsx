@@ -18,7 +18,9 @@
 import React, { useEffect, useRef, useState, lazy, Suspense } from 'react';
 const TransfusionVitalsChart = lazy(() => import('./TransfusionVitalsChart'));
 import { Droplet, Plus, ScanLine, Mic, MicOff, Save, AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
-import { ocrService } from '../services/ocrService';
+import { markScanApplied, type ScanJob } from '../services/scanQueue';
+import { useQueuedScan } from '../hooks/useQueuedScan';
+import ReadyScansBanner from './scans/ReadyScansBanner';
 import { speechToTextService } from '../services/speechToTextService';
 import {
   bloodTransfusionService,
@@ -37,6 +39,8 @@ interface Props {
 }
 
 type ScanTarget = 'order' | 'vitals' | 'bag';
+const SCAN_TARGET: Record<ScanTarget, string> = { order: 'transfusion_order', vitals: 'transfusion_vitals', bag: 'transfusion_bag' };
+const SCAN_LABEL: Record<ScanTarget, string> = { order: 'Transfusion order', vitals: 'Transfusion vitals chart', bag: 'Blood bag label' };
 
 const BLOOD_GROUPS: BloodBagDetails['blood_group'][] = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 const COMPONENTS: BloodBagDetails['component_type'][] = ['whole_blood', 'packed_rbc', 'platelets', 'ffp', 'cryoprecipitate'];
@@ -99,6 +103,7 @@ const BloodTransfusionTab: React.FC<Props> = ({ patientId, hospitalNumber, patie
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [scanning, setScanning] = useState<ScanTarget | null>(null);
+  const { scan: queueScan } = useQueuedScan();
   const [listening, setListening] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const scanTargetRef = useRef<ScanTarget>('order');
@@ -150,6 +155,8 @@ const BloodTransfusionTab: React.FC<Props> = ({ patientId, hospitalNumber, patie
     fileInputRef.current?.click();
   };
 
+  // Saved on the device first, then read. A scan the network cannot read now
+  // waits, and is offered back in the form (banners below) once read.
   const onFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -161,23 +168,20 @@ const BloodTransfusionTab: React.FC<Props> = ({ patientId, hospitalNumber, patie
         target === 'vitals' ? 'vital_signs_chart' :
         target === 'order'  ? 'prescription' :
                               'general';
-      const result = await ocrService.processDocumentWithAI(
-        file,
-        documentType,
-        { hospitalNumber, name: patientName },
-        undefined,
-        { handwritingMode: true }
-      );
-      const structured: any = (result as any)?.structured || (result as any)?.structuredData || {};
-      const rawText: string = (result as any)?.text || (result as any)?.rawText || '';
-      applyOcrToTarget(target, structured, rawText);
-      toast.success(`Scanned ${target === 'order' ? 'transfusion order' : target === 'vitals' ? 'vitals chart' : 'blood bag'}`);
-    } catch (err: any) {
-      const offline = !navigator.onLine || /offline|network/i.test(String(err?.message));
-      toast.error(offline ? 'Offline scan failed — try again when online or use the local fallback.' : 'OCR failed. You can fill the form manually.');
+      const r = await queueScan({
+        source: file, target: SCAN_TARGET[target], label: SCAN_LABEL[target],
+        documentType, handwriting: true, patientContext: { hospitalNumber, name: patientName },
+      });
+      if (r?.ready) applyJob(target, r.job);
     } finally {
       setScanning(null);
     }
+  };
+
+  const applyJob = (target: ScanTarget, job: ScanJob) => {
+    applyOcrToTarget(target, job.result?.structuredData || {}, job.result?.text || '');
+    void markScanApplied(job.id, userName);
+    toast.success(`Filled from the scanned ${SCAN_LABEL[target].toLowerCase()} — check every value before saving`);
   };
 
   const applyOcrToTarget = (target: ScanTarget, s: any, text: string) => {
@@ -209,9 +213,10 @@ const BloodTransfusionTab: React.FC<Props> = ({ patientId, hospitalNumber, patie
         : Array.isArray(s.vitals_series) ? s.vitals_series
         : Array.isArray(s.vitals) ? s.vitals : [];
 
-      const numOr = (val: any, fallback: number): number => {
+      // A reading missing from the chart stays blank — never a normal-looking default.
+      const numOr = (val: any, _fallback: number): number => {
         const f = parseFloat(val);
-        return Number.isFinite(f) ? f : fallback;
+        return (Number.isFinite(f) ? f : undefined) as number;
       };
 
       if (series.length > 0) {
@@ -424,6 +429,9 @@ const BloodTransfusionTab: React.FC<Props> = ({ patientId, hospitalNumber, patie
       {/* New record form */}
       {showForm && (
         <div className="bg-white border border-gray-200 rounded-lg p-4 sm:p-5 space-y-5">
+          {(['order', 'vitals', 'bag'] as ScanTarget[]).map(t => (
+            <ReadyScansBanner key={t} target={SCAN_TARGET[t]} patient={{ hospitalNumber, name: patientName }} onReview={(job) => applyJob(t, job)} />
+          ))}
           {/* OCR scan toolbar */}
           <div className="flex flex-wrap gap-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
             <span className="text-sm font-medium text-blue-900 mr-2 self-center">Quick scan:</span>

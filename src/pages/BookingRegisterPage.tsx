@@ -29,6 +29,9 @@ import type jsPDF from 'jspdf';
 import { sanitizePdfDocument } from '../utils/pdfSafeText';
 import { useAuthStore } from '../store/authStore';
 import { ocrService } from '../services/ocrService';
+import { markScanApplied, type ScanJob } from '../services/scanQueue';
+import { useQueuedScan } from '../hooks/useQueuedScan';
+import ReadyScansBanner from '../components/scans/ReadyScansBanner';
 import { getUnitTeam, UnitRosterConfig, PS_UNITS } from '../config/psUnits';
 
 import { NUTRITION_CONFIG } from '../clinical/nutrition/config';
@@ -556,6 +559,7 @@ export default function BookingRegisterPage({ embedded = false }: { embedded?: b
   const [paramEntries, setParamEntries] = useState<Record<string, string>>({});
   const [showRiskMedDb, setShowRiskMedDb] = useState(false);
   const [ocrScanning, setOcrScanning] = useState(false);
+  const { scan: queueScan } = useQueuedScan();
   const [ocrProgress, setOcrProgress] = useState(0);
   const [ocrProgressText, setOcrProgressText] = useState('');
   const ocrFileRef = useRef<HTMLInputElement>(null);
@@ -813,27 +817,30 @@ export default function BookingRegisterPage({ embedded = false }: { embedded?: b
     setInvResultEntry({ name: '', value: '', flag: 'normal' });
   }, [invResultEntry, selectedInvForEntry, paramEntries, planData, updatePlan, user]);
 
-  // OCR scan for investigation results — extracts lab values and auto-fills parameters
-  const handleOCRInvestigationScan = useCallback(async (file: File) => {
+  // OCR scan for investigation results — extracts lab values and auto-fills parameters.
+  // A new page is saved on the device first and read when the network allows;
+  // a page read later comes back here from the banner (input = the scan job).
+  const handleOCRInvestigationScan = useCallback(async (input: File | ScanJob) => {
     if (!planData) return;
     setOcrScanning(true);
     setOcrProgress(0);
-    setOcrProgressText('Initializing OCR...');
+    setOcrProgressText('Saving the scan on this device...');
 
     try {
-      // Use AI-enhanced OCR for best extraction
-      const aiResult = await ocrService.processDocumentWithAI(
-        file,
-        'lab_report',
-        { name: selectedPatient?.full_name, hospitalNumber: selectedPatient?.hospital_number },
-        (p) => {
-          setOcrProgress(Math.round(p.progress * 100));
-          if (p.progress < 0.3) setOcrProgressText('Scanning document...');
-          else if (p.progress < 0.6) setOcrProgressText('Extracting text...');
-          else if (p.progress < 0.85) setOcrProgressText('Identifying lab values...');
-          else setOcrProgressText('Mapping to parameters...');
-        }
-      );
+      let job: ScanJob;
+      if (input instanceof Blob) {
+        setOcrProgressText('Reading the report...');
+        const r = await queueScan({
+          source: input, target: 'booking_investigation', label: 'Lab report (booking register)', documentType: 'lab_report',
+          patientContext: { name: selectedPatient?.full_name, hospitalNumber: selectedPatient?.hospital_number },
+        });
+        if (!r?.ready) return;
+        job = r.job;
+      } else {
+        job = input;
+      }
+      const aiResult = { text: job.result?.text || '', structuredData: job.result?.structuredData };
+      void markScanApplied(job.id, user?.full_name ?? null);
 
       // Extract lab values from raw OCR text using regex patterns
       const labValues = ocrService.extractLabValues(aiResult.text);
@@ -938,7 +945,7 @@ export default function BookingRegisterPage({ embedded = false }: { embedded?: b
       setOcrProgress(0);
       setOcrProgressText('');
     }
-  }, [planData, selectedInvForEntry, selectedPatient, updatePlan, user]);
+  }, [planData, selectedInvForEntry, selectedPatient, updatePlan, user, queueScan]);
 
   // File uploads
   const handleFileUpload = useCallback((file: File, field: 'ecg_image' | 'payment_evidence' | 'consent_document') => {
@@ -2444,6 +2451,10 @@ export default function BookingRegisterPage({ embedded = false }: { embedded?: b
                             <Camera size={14} /> {ocrScanning ? 'Scanning...' : 'Scan Lab Report (OCR)'}
                           </button>
                         </div>
+                        {selectedPatient && (
+                          <ReadyScansBanner target="booking_investigation" patient={{ name: selectedPatient.full_name, hospitalNumber: selectedPatient.hospital_number }}
+                            onReview={(job) => { void handleOCRInvestigationScan(job); }} />
+                        )}
                         {ocrScanning && (
                           <div className="mb-2 space-y-1">
                             <div className="flex items-center gap-2 text-sm text-purple-700">
