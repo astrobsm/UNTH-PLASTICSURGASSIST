@@ -85,3 +85,24 @@ test("wound review: the unit's products, and MUAC / tibial length instead of wei
   await wh.selectOption('Measured / known');
   await expect(fields.getByText('Weight', { exact: true })).toHaveCount(1);
 });
+
+test('pre-op review: congenital anomaly templates are found and open', async ({ page }) => {
+  await page.goto('/e2e-harness/clinical-review.html');
+  await page.getByText(/Pre-operative review/).first().click();
+  const search = page.getByRole('textbox').first();
+  await search.fill('macro');
+  await expect(page.getByText('Macrodactyly debulking / epiphysiodesis / ray amputation')).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/preop-congenital-search.png` });
+  await search.fill('congenital');
+  for (const t of ['Syndactyly release', 'Cleft lip repair', 'Otoplasty (prominent ears)']) await expect(page.getByText(t, { exact: true })).toBeVisible();
+  await search.fill('macro');
+  await page.getByText('Macrodactyly debulking / epiphysiodesis / ray amputation').click();
+  const fields = page.getByTestId('review-fields');
+  for (const t of ['Growth pattern', 'Carpal tunnel symptoms / median nerve enlargement', 'Genetic testing (PIK3CA) discussed', 'Respiratory infection in the last 2 weeks']) {
+    await expect(fields.getByText(t, { exact: true }).first(), t).toBeAttached();
+  }
+  if (process.env.SHOTS) {
+    await fields.getByText('Growth pattern', { exact: true }).first().scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${process.env.SHOTS}/preop-macrodactyly.png` });
+  }
+});

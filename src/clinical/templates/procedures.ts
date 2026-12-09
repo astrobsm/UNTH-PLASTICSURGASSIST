@@ -9,6 +9,7 @@
  */
 import { ans, has, multi, n, num, sel, text } from './common';
 import type { Answers, FlagRule, PlanRule, ReviewKind, TemplateQuestion } from './types';
+import { CONGENITAL_PROCEDURES } from './congenital';
 
 export interface ProcedureSpec {
   id: string;
@@ -552,7 +553,7 @@ export const PROCEDURES: ProcedureSpec[] = [
 
   // Congenital
   {
-    id: 'cleft_lip', label: 'Cleft lip repair', group: 'Cleft and craniofacial', keywords: ['cleft', 'cheiloplasty', 'harelip'],
+    id: 'cleft_lip', label: 'Cleft lip repair', group: 'Cleft and craniofacial', keywords: ['cleft', 'cheiloplasty', 'harelip', 'congenital'],
     preop: [
       sel('cleft_type', 'Cleft', ['Unilateral incomplete', 'Unilateral complete', 'Bilateral', 'With cleft palate'], { required: true }),
       num('age_wk', 'Age', 'weeks', { required: true, hint: 'Rule of 10s: ≥ 10 weeks, ≥ 10 lb (4.5 kg), Hb ≥ 10 g/dL' }),
@@ -569,7 +570,7 @@ export const PROCEDURES: ProcedureSpec[] = [
     references: ['CRANE / Craniofacial Society of GB & I standards', 'ACPA Parameters for evaluation and treatment of cleft lip/palate (2018)', 'Smile Train safety and quality protocols'],
   },
   {
-    id: 'cleft_palate', label: 'Cleft palate repair', group: 'Cleft and craniofacial', keywords: ['palatoplasty', 'cleft palate'],
+    id: 'cleft_palate', label: 'Cleft palate repair', group: 'Cleft and craniofacial', keywords: ['palatoplasty', 'cleft palate', 'congenital'],
     preop: [
       sel('cleft_type', 'Cleft', ['Soft palate only', 'Hard and soft palate', 'With cleft lip (repaired)'], { required: true }),
       num('age_mo', 'Age', 'months', { required: true }),
@@ -584,7 +585,7 @@ export const PROCEDURES: ProcedureSpec[] = [
     references: ['ACPA Parameters (2018)', 'Craniofacial Society of GB & I standards'],
   },
   {
-    id: 'hypospadias', label: 'Hypospadias repair', group: 'Cleft and craniofacial', keywords: ['hypospadias', 'tip', 'urethroplasty'],
+    id: 'hypospadias', label: 'Hypospadias repair', group: 'Cleft and craniofacial', keywords: ['hypospadias', 'tip', 'urethroplasty', 'congenital'],
     preop: [
       sel('meatus', 'Meatal position', ['Glanular / coronal', 'Distal penile', 'Mid-shaft', 'Proximal / penoscrotal / perineal'], { required: true }),
       sel('chordee', 'Chordee', ['None', '< 30°', '> 30°']),
@@ -596,6 +597,8 @@ export const PROCEDURES: ProcedureSpec[] = [
     followUp: [sel('stream', 'Urinary stream', ['Single, good', 'Spraying / weak', 'Fistula leak'], { required: true, redFlags: ['Fistula leak'] }), sel('cosmesis', 'Cosmesis (HOSE)', ['Good', 'Acceptable', 'Poor'])],
     references: ['EAU / ESPU Paediatric urology guidelines — Hypospadias', 'HOSE score (Holland 2001)'],
   },
+  // Congenital hand and limb, head, ear, neck and skin (congenital.ts)
+  ...CONGENITAL_PROCEDURES,
   {
     id: 'facial_fracture', label: 'Facial fracture fixation (mandible / zygoma / orbit)', group: 'Cleft and craniofacial', keywords: ['mandible', 'zygoma', 'orbital', 'orif', 'maxillofacial', 'imf'],
     preop: [
