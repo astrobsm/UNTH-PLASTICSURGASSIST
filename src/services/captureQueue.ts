@@ -127,7 +127,9 @@ async function runSteps(job: CaptureJob): Promise<void> {
   const keep = async () => { await table().put({ ...job, updated_at: new Date().toISOString() }); };
 
   if (job.progress.assessmentId == null) {
-    const res = await post<any>('/wounds?action=assess', job.assessment);
+    // The capture id makes the save idempotent: a retry after a lost reply
+    // gets the row already saved, not a second one.
+    const res = await post<any>('/wounds?action=assess', { ...job.assessment, client_ref: job.id });
     const id = Number(res?.assessment?.id ?? res?.id);
     if (!Number.isFinite(id)) throw Object.assign(new Error('The server did not return the saved assessment'), { status: 502 });
     job.progress.assessmentId = id;
@@ -153,7 +155,7 @@ async function runSteps(job: CaptureJob): Promise<void> {
       const res = await post<any>('/scars/assessment', {
         scarId: job.scar.scarId, woundAssessmentId: assessmentId,
         measurementMethod: job.scar.measurementMethod, qualityFlag: job.scar.qualityFlag,
-        assessedAt: job.assessment.assessed_at,
+        assessedAt: job.assessment.assessed_at, clientRef: job.id,
       });
       const id = Number(res?.assessment?.id);
       if (!Number.isFinite(id)) throw Object.assign(new Error('The server did not return the scar assessment'), { status: 502 });

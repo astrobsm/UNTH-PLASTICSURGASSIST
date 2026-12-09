@@ -333,6 +333,19 @@ async function addAssessment(body, user, res) {
   if (wound.rows.length === 0) return res.status(404).json({ error: 'Wound not found' });
   const patientId = wound.rows[0].patient_id;
 
+  // Idempotency. A device that saved this offline sends its capture id; when
+  // the reply to an earlier send was lost, the retry gets the row already
+  // saved instead of a duplicate. Stored in source_record_id under its own
+  // prefix (the legacy import uses 'wcr:'), whose unique index also stops two
+  // sends racing each other.
+  const clientRef = captureRef(body?.client_ref);
+  if (clientRef) {
+    const prior = await savedCapture(clientRef, woundId);
+    if (prior) return prior.conflict
+      ? res.status(409).json({ error: 'This capture was saved against a different wound' })
+      : res.status(200).json({ assessment: prior.row, replayed: true });
+  }
+
   // Insert the assessment and recompute the wound's denormalised analytics in a
   // single transaction, so a reader never sees an assessment without its wound
   // summary updated (and a mid-way failure rolls both back).
@@ -393,6 +406,11 @@ async function addAssessment(body, user, res) {
     // shared with the scar and graft modules — is untouched.
     const extra = monitorExtras(body);
     let row = inserted.rows[0];
+    if (clientRef) {
+      row = (await client.query(
+        'UPDATE wound_assessments SET source_record_id = $2 WHERE id = $1 RETURNING *', [row.id, clientRef],
+      )).rows[0];
+    }
     if (extra) {
       row = (await client.query(
         `UPDATE wound_assessments SET tissue_types = $2, malodour = $3, dressing_type = $4,
@@ -407,10 +425,27 @@ async function addAssessment(body, user, res) {
     return res.status(201).json({ assessment: row });
   } catch (txErr) {
     await client.query('ROLLBACK').catch(() => {});
+    // The same capture arrived twice at once: the other send won; return its row.
+    if (clientRef && txErr?.code === '23505') {
+      const prior = await savedCapture(clientRef, woundId);
+      if (prior && !prior.conflict) return res.status(200).json({ assessment: prior.row, replayed: true });
+    }
     throw txErr;
   } finally {
     client.release();
   }
+}
+
+/** 'capture:<id>' for a well-formed client capture id, else null. */
+export function captureRef(v) {
+  return typeof v === 'string' && /^[A-Za-z0-9_-]{8,100}$/.test(v) ? `capture:${v}` : null;
+}
+
+async function savedCapture(clientRef, woundId) {
+  const r = await query('SELECT * FROM wound_assessments WHERE source_record_id = $1', [clientRef]);
+  const row = r.rows[0];
+  if (!row) return null;
+  return { row, conflict: Number(row.wound_id) !== Number(woundId) };
 }
 
 /** The upgrade's extra assessment fields, or null when none were sent. */

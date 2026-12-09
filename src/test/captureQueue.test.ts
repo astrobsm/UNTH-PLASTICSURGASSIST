@@ -140,6 +140,23 @@ describe('resuming', () => {
   });
 });
 
+describe('idempotency', () => {
+  it('every send of a capture carries the same key, so a lost reply cannot duplicate it', async () => {
+    // The server saved the assessment but the reply never arrived.
+    script['/wounds?action=assess'] = [netErr(), { assessment: { id: 501 }, replayed: true }];
+    script['/scars/assessment'] = [{ assessment: { id: 77 } }];
+    const { job } = await submitCapture(scarInput() as any);
+    expect(job.status).toBe('pending');
+    await processPendingCaptures();
+    const assess = calls.filter((c) => c.endpoint === '/wounds?action=assess');
+    expect(assess).toHaveLength(2);
+    expect(assess[0].body.client_ref).toBe(job.id);
+    expect(assess[1].body.client_ref).toBe(job.id);
+    expect(calls.find((c) => c.endpoint === '/scars/assessment')!.body.clientRef).toBe(job.id);
+    expect((await getCaptureJob(job.id))!.status).toBe('done');
+  });
+});
+
 describe('worthWaiting', () => {
   it('waits for network trouble, server errors and sign-in; not for refusals', () => {
     for (const s of [undefined, 0, 500, 503, 401, 403, 408, 429]) expect(worthWaiting({ status: s })).toBe(true);

@@ -451,6 +451,18 @@ async function openAssessment(body, user, res) {
   const b = body || {};
   if (!b.scarId) return res.status(400).json({ error: 'scarId is required' });
 
+  // Idempotency for a device sending a capture saved offline (clientRef set).
+  // Its wound assessment is itself idempotent, so a retry after a lost reply
+  // arrives with the same wound assessment id: return the visit already
+  // opened against it rather than a second one.
+  if (b.clientRef && b.woundAssessmentId) {
+    const prior = (await query(
+      `SELECT * FROM scar_assessments WHERE scar_id = $1 AND wound_assessment_id = $2
+       ORDER BY id ASC LIMIT 1`, [b.scarId, b.woundAssessmentId],
+    )).rows[0];
+    if (prior) return res.status(200).json({ assessment: prior, replayed: true });
+  }
+
   const prev = (await query(
     `SELECT id FROM scar_assessments WHERE scar_id = $1 AND superseded_by IS NULL
      ORDER BY assessed_at DESC LIMIT 1`, [b.scarId],
