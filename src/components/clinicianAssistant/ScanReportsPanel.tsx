@@ -14,8 +14,12 @@
 import React, { useRef, useState } from 'react';
 import { AlertTriangle, Camera, CheckCircle2, FileText, Loader2, Upload, X } from 'lucide-react';
 import {
-  scanReports, identityWarning, type ScannedFile, type ScanResult,
+  scanReports, identityWarning, readFromJob, REPORT_SCAN_TARGET, type ScannedFile, type ScanResult,
 } from '../../services/clinicianAssistant/scanPipeline';
+import { parseDemographics } from '../../services/clinicianAssistant/parse/labParser';
+import { markScanApplied, type ScanJob } from '../../services/scanQueue';
+import { useQueuedScan } from '../../hooks/useQueuedScan';
+import ReadyScansBanner from '../scans/ReadyScansBanner';
 import type { PatientContext } from '../../services/clinicianAssistant/engine/types';
 import type { Extraction } from '../../services/clinicianAssistant/engine/context';
 
@@ -33,6 +37,7 @@ const STATUS_LABEL: Record<ScannedFile['status'], string> = {
   parsing: 'Parsing',
   done: 'Read',
   failed: 'Failed',
+  waiting: 'Saved — waiting for the network',
 };
 
 export default function ScanReportsPanel({ patient, recordExtraction, onCancel, onAnalyse }: Props) {
@@ -44,6 +49,41 @@ export default function ScanReportsPanel({ patient, recordExtraction, onCancel, 
   const [result, setResult] = useState<ScanResult | null>(null);
   const [scanning, setScanning] = useState(false);
   const [combine, setCombine] = useState(true);
+  const { scan: queueScan } = useQueuedScan();
+
+  /** The scans that reached this review are used; the tray stops offering them. */
+  const consume = (files: ScannedFile[]) => {
+    for (const f of files) if (f.scanJobId && f.status !== 'waiting') void markScanApplied(f.scanJobId);
+  };
+
+  /** A report read after the network returned, added to the review. */
+  const addReadLater = (job: ScanJob) => {
+    const r = readFromJob(job, patient);
+    setResult((prev) => {
+      const base: ScanResult = prev ?? { extraction: { analytes: [], observations: [], micro: [], ecg: [] }, documents: [], files: [], demographics: null };
+      const files = base.files.some((f) => f.scanJobId === job.id)
+        ? base.files.map((f) => (f.scanJobId === job.id ? r.file : f))
+        : [...base.files, r.file];
+      let demographics = base.demographics;
+      if (!demographics && r.file.text) {
+        const d = parseDemographics(r.file.text);
+        if (d && (d.name || d.hospitalNumber)) demographics = d;
+      }
+      return {
+        extraction: {
+          analytes: [...base.extraction.analytes, ...r.extraction.analytes],
+          observations: [...base.extraction.observations, ...r.extraction.observations],
+          micro: [...base.extraction.micro, ...r.extraction.micro],
+          ecg: [...base.extraction.ecg, ...r.extraction.ecg],
+        },
+        documents: r.document ? [...base.documents, r.document] : base.documents,
+        files,
+        demographics,
+      };
+    });
+    setProgress((prev) => (prev.some((f) => f.scanJobId === job.id) ? prev.map((f) => (f.scanJobId === job.id ? r.file : f)) : prev));
+    void markScanApplied(job.id);
+  };
 
   const addFiles = (list: FileList | null) => {
     if (!list?.length) return;
@@ -56,7 +96,8 @@ export default function ScanReportsPanel({ patient, recordExtraction, onCancel, 
     setScanning(true);
     setProgress([]);
     try {
-      const r = await scanReports(queue, patient, setProgress);
+      const r = await scanReports(queue, patient, queueScan, setProgress);
+      consume(r.files);
       setResult(r);
     } finally {
       setScanning(false);
@@ -147,12 +188,18 @@ export default function ScanReportsPanel({ patient, recordExtraction, onCancel, 
           </button>
           {scanning && (
             <p className="text-xs text-gray-500 mt-2">
-              Pages are read one at a time. Recognition runs on this device, so it works with no
-              network — but it is slower than a server would be.
+              Each page is saved on this device first, then read. With no network the pages wait and
+              are read when the connection returns; PDFs with a text layer are read here directly.
             </p>
           )}
         </div>
       )}
+
+      <ReadyScansBanner
+        target={REPORT_SCAN_TARGET}
+        patient={{ name: patient.name, hospitalNumber: patient.hospitalNumber }}
+        onReview={addReadLater}
+      />
 
       {progress.length > 0 && (
         <div className="bg-white border rounded-lg divide-y">
@@ -181,6 +228,14 @@ export default function ScanReportsPanel({ patient, recordExtraction, onCancel, 
                 <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
                 <span>{warning}</span>
               </p>
+            </div>
+          )}
+
+          {result.files.some(f => f.status === 'waiting') && (
+            <div className="bg-sky-50 border border-sky-300 rounded-lg p-3 text-sm text-sky-900" data-testid="reports-waiting">
+              {result.files.filter(f => f.status === 'waiting').length} page(s) saved on this device could not be
+              read with this network. They will be read when the connection returns and offered above to add
+              to this analysis.
             </div>
           )}
 

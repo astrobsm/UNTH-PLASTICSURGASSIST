@@ -961,7 +961,7 @@ export const WardRoundForm: React.FC<WardRoundFormProps> = ({
                   </div>
                 )}
 
-                <MedicalTextInput
+                <MedicalTextInput scanScope="ward_round" scanPatient={scanPatient}
                   value={formData.subjective_complaints}
                   onChange={(value) => setFormData({ ...formData, subjective_complaints: value })}
                   label="Patient Complaints"
@@ -1130,7 +1130,7 @@ export const WardRoundForm: React.FC<WardRoundFormProps> = ({
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900 mb-4">Physical Examination</h3>
                   <div className="space-y-4">
-                    <MedicalTextInput
+                    <MedicalTextInput scanScope="ward_round" scanPatient={scanPatient}
                       value={formData.general_appearance}
                       onChange={(value) => setFormData({ ...formData, general_appearance: value })}
                       label="General Appearance"
@@ -1139,7 +1139,7 @@ export const WardRoundForm: React.FC<WardRoundFormProps> = ({
                       context="clinical_notes"
                     />
 
-                    <MedicalTextInput
+                    <MedicalTextInput scanScope="ward_round" scanPatient={scanPatient}
                       value={formData.wound_status}
                       onChange={(value) => setFormData({ ...formData, wound_status: value })}
                       label="Wound Status"
@@ -1148,7 +1148,7 @@ export const WardRoundForm: React.FC<WardRoundFormProps> = ({
                       context="wound_assessment"
                     />
 
-                    <MedicalTextInput
+                    <MedicalTextInput scanScope="ward_round" scanPatient={scanPatient}
                       value={formData.drain_output}
                       onChange={(value) => setFormData({ ...formData, drain_output: value })}
                       label="Drain Output"
@@ -1157,7 +1157,7 @@ export const WardRoundForm: React.FC<WardRoundFormProps> = ({
                       context="clinical_notes"
                     />
 
-                    <MedicalTextInput
+                    <MedicalTextInput scanScope="ward_round" scanPatient={scanPatient}
                       value={formData.mobility_status}
                       onChange={(value) => setFormData({ ...formData, mobility_status: value })}
                       label="Mobility Status"
@@ -1369,7 +1369,7 @@ export const WardRoundForm: React.FC<WardRoundFormProps> = ({
                 {formData.ocr_extracted_text && (
                   <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
                     <h4 className="font-semibold text-purple-800 mb-2">📝 Combined Extracted Text</h4>
-                    <MedicalTextInput
+                    <MedicalTextInput scanScope="ward_round" scanPatient={scanPatient}
                       value={formData.ocr_extracted_text}
                       onChange={(value) => setFormData({ ...formData, ocr_extracted_text: value })}
                       placeholder="Text extracted from handwritten notes will appear here..."
@@ -1387,7 +1387,7 @@ export const WardRoundForm: React.FC<WardRoundFormProps> = ({
             {/* Clinical Assessment Tab */}
             {activeTab === 'assessment' && (
               <div className="space-y-4">
-                <MedicalTextInput
+                <MedicalTextInput scanScope="ward_round" scanPatient={scanPatient}
                   value={formData.clinical_impression}
                   onChange={(value) => setFormData({ ...formData, clinical_impression: value })}
                   label="Clinical Impression"
@@ -1413,7 +1413,7 @@ export const WardRoundForm: React.FC<WardRoundFormProps> = ({
                   </select>
                 </div>
 
-                <MedicalTextInput
+                <MedicalTextInput scanScope="ward_round" scanPatient={scanPatient}
                   value={formData.complications}
                   onChange={(value) => setFormData({ ...formData, complications: value })}
                   label="Complications (if any)"
@@ -1525,7 +1525,7 @@ export const WardRoundForm: React.FC<WardRoundFormProps> = ({
                     )}
                   </div>
                 )}
-                <MedicalTextInput
+                <MedicalTextInput scanScope="ward_round" scanPatient={scanPatient}
                   value={formData.treatment_plan_changes}
                   onChange={(value) => setFormData({ ...formData, treatment_plan_changes: value })}
                   label="Treatment Plan Changes"
@@ -1534,7 +1534,7 @@ export const WardRoundForm: React.FC<WardRoundFormProps> = ({
                   context="clinical_notes"
                 />
 
-                <MedicalTextInput
+                <MedicalTextInput scanScope="ward_round" scanPatient={scanPatient}
                   value={formData.dietary_modifications}
                   onChange={(value) => setFormData({ ...formData, dietary_modifications: value })}
                   label="Dietary Modifications"
@@ -1544,7 +1544,7 @@ export const WardRoundForm: React.FC<WardRoundFormProps> = ({
                   showAIEnhance={false}
                 />
 
-                <MedicalTextInput
+                <MedicalTextInput scanScope="ward_round" scanPatient={scanPatient}
                   value={formData.activity_orders}
                   onChange={(value) => setFormData({ ...formData, activity_orders: value })}
                   label="Activity Orders"
@@ -1554,7 +1554,7 @@ export const WardRoundForm: React.FC<WardRoundFormProps> = ({
                   showAIEnhance={false}
                 />
 
-                <MedicalTextInput
+                <MedicalTextInput scanScope="ward_round" scanPatient={scanPatient}
                   value={formData.nursing_instructions}
                   onChange={(value) => setFormData({ ...formData, nursing_instructions: value })}
                   label="Nursing Instructions"
@@ -1849,7 +1849,7 @@ export const WardRoundForm: React.FC<WardRoundFormProps> = ({
                 </div>
 
                 {/* Lab notes */}
-                <MedicalTextInput
+                <MedicalTextInput scanScope="ward_round" scanPatient={scanPatient}
                   value={formData.lab_notes || ''}
                   onChange={(value) => setFormData({ ...formData, lab_notes: value })}
                   label="Lab Notes / Special Instructions"
@@ -2110,7 +2110,7 @@ export const WardRoundForm: React.FC<WardRoundFormProps> = ({
                   />
                 </div>
 
-                <MedicalTextInput
+                <MedicalTextInput scanScope="ward_round" scanPatient={scanPatient}
                   value={formData.discharge_plan}
                   onChange={(value) => setFormData({ ...formData, discharge_plan: value })}
                   label="Discharge Plan"
@@ -2131,7 +2131,7 @@ export const WardRoundForm: React.FC<WardRoundFormProps> = ({
                   </label>
                 </div>
 
-                <MedicalTextInput
+                <MedicalTextInput scanScope="ward_round" scanPatient={scanPatient}
                   value={formData.notes}
                   onChange={(value) => setFormData({ ...formData, notes: value })}
                   label="Additional Notes"

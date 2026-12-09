@@ -12,14 +12,17 @@
  * best guess. Only pages with no usable text layer are rasterised and passed
  * through OCR — which is what a scanned-to-PDF report is.
  *
- * OCR IS THE APP'S EXISTING ENGINE. ocrService already runs Cloud Vision with a
- * local Tesseract fallback, is self-hosted for offline use, and is the thing
- * this app maintains. PocketClinician's own OCR layer was deliberately not
- * ported — a second engine would be a duplicate that drifts. Only the PARSERS
- * came across, and they take text, so they attach to whatever produced it.
+ * PHOTOGRAPHS GO THROUGH THE APP'S SCAN QUEUE. Each photograph (and each PDF
+ * page with no text layer) is saved on the device first, then read in the
+ * cloud. When the network cannot read it now it waits, is read when the
+ * connection returns, and is offered back (target REPORT_SCAN_TARGET) to add
+ * to the analysis — never guessed at by a weaker on-device reader.
+ * PocketClinician's own OCR layer was deliberately not ported; only the
+ * PARSERS came across, and they take text, so they attach to whatever read it.
  */
 
-import { ocrService } from '../ocrService';
+import type { EnqueueInput, ScanJob } from '../scanQueue';
+import type { QueuedScanOutcome } from '../../hooks/useQueuedScan';
 import { readPdf } from './pdfReader';
 import { classifyReport } from './parse/classify';
 import { parseLabValues, resolvePercentages, parseDemographics } from './parse/labParser';
@@ -28,7 +31,13 @@ import { parseEcg } from './parse/ecgParser';
 import { emptyExtraction, type Extraction } from './engine/context';
 import type { PatientContext, ScannedDocument } from './engine/types';
 
-export type ScanStatus = 'queued' | 'reading' | 'parsing' | 'done' | 'failed';
+export type ScanStatus = 'queued' | 'reading' | 'parsing' | 'done' | 'failed' | 'waiting';
+
+/** Scan-queue target for diagnostic reports read for the clinician assistant. */
+export const REPORT_SCAN_TARGET = 'clinician_assistant_reports';
+
+/** useQueuedScan().scan — saves on the device, then reads when the network allows. */
+export type QueueScan = (input: EnqueueInput, opts?: { quiet?: boolean }) => Promise<QueuedScanOutcome | null>;
 
 export interface ScannedFile {
   id: string;
@@ -51,6 +60,8 @@ export interface ScannedFile {
    * how much the values need checking.
    */
   readMethod?: 'ocr' | 'text-layer' | 'mixed';
+  /** The device scan job holding the photograph(s), when one was needed. */
+  scanJobId?: string;
 }
 
 export interface ScanResult {
@@ -63,6 +74,92 @@ export interface ScanResult {
 
 const newId = () => `scan-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
+/** Parse text read off a report, whatever modality the classifier says it is. */
+function parseRead(
+  entry: ScannedFile,
+  text: string,
+  mime: string,
+  patient: PatientContext,
+): { file: ScannedFile; extraction: Extraction; document: ScannedDocument | null } {
+  const extraction = emptyExtraction();
+  entry.text = text;
+  entry.status = 'parsing';
+
+  if (!text.trim()) {
+    entry.status = 'failed';
+    entry.error = 'No text could be read from this page';
+    return { file: entry, extraction, document: null };
+  }
+
+  const classification = classifyReport(text);
+  entry.kind = classification.primary;
+
+  // Laboratory values. Percentages are held back and converted once the white
+  // cell count is known — the engine's own routine does that, including
+  // correcting a decimal point lost in recognition.
+  const lab = parseLabValues(text, patient, entry.id, entry.confidence);
+  extraction.analytes.push(...lab.analytes);
+  extraction.observations.push(...lab.observations);
+  const derived = resolvePercentages(lab, patient, entry.id, entry.confidence);
+  extraction.analytes.push(...derived);
+
+  // Microbiology and ECG report text are separate structures, not analytes.
+  const micro = parseMicrobiology(text);
+  if (micro) extraction.micro.push(micro);
+
+  const ecg = parseEcg(text);
+  if (ecg) extraction.ecg.push(ecg);
+
+  entry.valueCount =
+    extraction.analytes.length + extraction.micro.length + extraction.ecg.length;
+  entry.status = 'done';
+
+  const document: ScannedDocument = {
+    id: entry.id,
+    fileName: entry.name,
+    mime,
+    pageCount: entry.pageCount ?? 1,
+    rawText: text,
+    meanConfidence: entry.confidence,
+    detectedModules: classification.modules,
+    addedAt: new Date().toISOString(),
+    status: 'done',
+  };
+
+  return { file: entry, extraction, document };
+}
+
+const canvasBlob = (c: HTMLCanvasElement) =>
+  new Promise<Blob>((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not capture the PDF page'))), 'image/jpeg', 0.9));
+
+/**
+ * A report read by the scan queue, parsed. Used both when it was read at once
+ * and when it was read later and offered back for review.
+ *
+ * `meta.layerTexts` holds, per page of the source, the PDF text-layer text or
+ * null for a page that had to be read from its image; the job's page_texts
+ * fill the nulls in order.
+ */
+export function readFromJob(job: ScanJob, patient: PatientContext): { file: ScannedFile; extraction: Extraction; document: ScannedDocument | null } {
+  const layer: (string | null)[] = Array.isArray(job.meta?.layerTexts) ? job.meta!.layerTexts : [null];
+  const read = job.page_texts?.length ? job.page_texts : [job.result?.text ?? ''];
+  let k = 0;
+  const parts = layer.map((t) => (t != null ? t : (read[k++] ?? '')));
+  const ocrPages = layer.filter((t) => t == null).length;
+  const entry: ScannedFile = {
+    id: `scan-${job.id}`,
+    name: job.meta?.fileName || job.label,
+    status: 'reading',
+    progress: 1,
+    valueCount: 0,
+    confidence: job.result?.confidence ?? 0,
+    pageCount: layer.length,
+    readMethod: ocrPages === layer.length ? 'ocr' : 'mixed',
+    scanJobId: job.id,
+  };
+  return parseRead(entry, parts.join('\n\n'), job.meta?.mime || job.mime || 'image/*', patient);
+}
+
 /**
  * Read one file and parse whatever modality it turns out to be.
  *
@@ -72,6 +169,7 @@ const newId = () => `scan-${Date.now()}-${Math.random().toString(36).slice(2, 8)
 async function readOne(
   file: File,
   patient: PatientContext,
+  queueScan: QueueScan,
   onProgress: (p: number) => void
 ): Promise<{ file: ScannedFile; extraction: Extraction; document: ScannedDocument | null }> {
   const entry: ScannedFile = {
@@ -82,117 +180,71 @@ async function readOne(
     valueCount: 0,
     confidence: 0,
   };
-  const extraction = emptyExtraction();
+  const mime = file.type || 'image/*';
 
   try {
     const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-    let text = '';
-    let confidence = 0;
+    let layerTexts: (string | null)[] = [null];
+    let sources: Blob[] = [file];
 
     if (isPdf) {
-      // Text layer first. Pages that have one need no recognition at all, and
-      // their values are exact rather than inferred.
+      // Text layer first, on this device. Pages that have one need no
+      // recognition and no network, and their values are exact.
       const { pages } = await readPdf(file, (done, total) => {
         entry.progress = total ? done / total : 0;
         onProgress(entry.progress);
       });
-
-      const parts: string[] = [];
-      let ocrPages = 0;
-      let ocrConfidenceTotal = 0;
-
-      for (const page of pages) {
-        if (page.text) {
-          parts.push(page.text);
-          continue;
-        }
-        // No text layer: this page is a scan inside a PDF wrapper.
-        if (page.canvas) {
-          const ocr = await ocrService.extractText(page.canvas, 'lab_report');
-          if (ocr?.text) {
-            parts.push(ocr.text);
-            ocrPages++;
-            ocrConfidenceTotal += ocr.confidence ?? 0;
-          }
-        }
-      }
-
-      text = parts.join('\n\n');
-      // A page read from its text layer is exact; only OCR'd pages carry
-      // recognition uncertainty, so confidence reflects those alone.
-      confidence = ocrPages ? ocrConfidenceTotal / ocrPages : 1;
       entry.pageCount = pages.length;
-      entry.readMethod = ocrPages === 0 ? 'text-layer'
-        : ocrPages === pages.length ? 'ocr' : 'mixed';
-    } else {
-      const ocr = await ocrService.extractText(file, 'lab_report', p => {
-        entry.progress = p.progress ?? 0;
-        onProgress(entry.progress);
-      });
-      text = ocr?.text || '';
-      confidence = ocr?.confidence ?? 0;
-      entry.readMethod = 'ocr';
+      layerTexts = pages.map((pg) => (pg.text ? pg.text : pg.canvas ? null : ''));
+      const scanned = pages.filter((pg) => !pg.text && pg.canvas);
+      if (scanned.length === 0) {
+        entry.readMethod = 'text-layer';
+        entry.confidence = 1;
+        return parseRead(entry, layerTexts.join('\n\n'), mime, patient);
+      }
+      // No text layer: these pages are scans inside a PDF wrapper.
+      sources = await Promise.all(scanned.map((pg) => canvasBlob(pg.canvas!)));
     }
 
-    entry.text = text;
-    entry.confidence = confidence;
-    entry.status = 'parsing';
+    const out = await queueScan({
+      sources, mode: 'text', target: REPORT_SCAN_TARGET,
+      label: `Diagnostic report — ${file.name}`, documentType: 'lab_report', handwriting: false,
+      patientContext: { name: patient.name, hospitalNumber: patient.hospitalNumber },
+      meta: { fileName: file.name, mime, layerTexts },
+    }, { quiet: true });
 
-    if (!text.trim()) {
+    if (!out) {
       entry.status = 'failed';
-      entry.error = 'No text could be read from this page';
-      return { file: entry, extraction, document: null };
+      entry.error = 'Could not be saved on this device';
+      return { file: entry, extraction: emptyExtraction(), document: null };
     }
-
-    const classification = classifyReport(text);
-    entry.kind = classification.primary;
-
-    // Laboratory values. Percentages are held back and converted once the white
-    // cell count is known — the engine's own routine does that, including
-    // correcting a decimal point lost in recognition.
-    const lab = parseLabValues(text, patient, entry.id, entry.confidence);
-    extraction.analytes.push(...lab.analytes);
-    extraction.observations.push(...lab.observations);
-    const derived = resolvePercentages(lab, patient, entry.id, entry.confidence);
-    extraction.analytes.push(...derived);
-
-    // Microbiology and ECG report text are separate structures, not analytes.
-    const micro = parseMicrobiology(text);
-    if (micro) extraction.micro.push(micro);
-
-    const ecg = parseEcg(text);
-    if (ecg) extraction.ecg.push(ecg);
-
-    entry.valueCount =
-      extraction.analytes.length + extraction.micro.length + extraction.ecg.length;
-    entry.status = 'done';
-
-    const document: ScannedDocument = {
-      id: entry.id,
-      fileName: file.name,
-      mime: file.type || 'image/*',
-      pageCount: entry.pageCount ?? 1,
-      rawText: text,
-      meanConfidence: entry.confidence,
-      detectedModules: classification.modules,
-      addedAt: new Date().toISOString(),
-      status: 'done',
-    };
-
-    return { file: entry, extraction, document };
+    entry.scanJobId = out.job.id;
+    if (out.ready) {
+      const r = readFromJob(out.job, patient);
+      r.file.id = entry.id;
+      if (r.document) r.document.id = entry.id;
+      return r;
+    }
+    if (out.job.status === 'failed') {
+      entry.status = 'failed';
+      entry.error = out.job.last_error || 'Could not read this page';
+    } else {
+      entry.status = 'waiting';
+    }
+    return { file: entry, extraction: emptyExtraction(), document: null };
   } catch (err: any) {
     entry.status = 'failed';
     entry.error = err?.message || 'Could not read this page';
-    return { file: entry, extraction, document: null };
+    return { file: entry, extraction: emptyExtraction(), document: null };
   }
 }
 
 /**
  * Read a batch of reports and merge them.
  *
- * Sequential, not parallel: OCR is CPU-bound in a WebAssembly worker, and
- * running several at once on a ward tablet makes every one of them slower while
- * the interface stops responding.
+ * Sequential, not parallel: each page is saved on the device and read in
+ * turn, so a dropped network costs only the page in hand, and a ward tablet
+ * stays responsive.
  *
  * A page that fails is reported and skipped — one unreadable photograph must
  * not discard the four that read cleanly.
@@ -200,6 +252,7 @@ async function readOne(
 export async function scanReports(
   files: File[],
   patient: PatientContext,
+  queueScan: QueueScan,
   onUpdate?: (files: ScannedFile[]) => void
 ): Promise<ScanResult> {
   const merged = emptyExtraction();
@@ -217,7 +270,7 @@ export async function scanReports(
   let demographics: ScanResult['demographics'] = null;
 
   for (let i = 0; i < files.length; i++) {
-    const { file, extraction, document } = await readOne(files[i], patient, () => {
+    const { file, extraction, document } = await readOne(files[i], patient, queueScan, () => {
       entries[i] = { ...entries[i], status: 'reading' };
       onUpdate?.([...entries]);
     });

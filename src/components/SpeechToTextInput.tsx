@@ -7,7 +7,9 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { Mic, MicOff, Loader2, Wand2, RotateCcw, Volume2, Check, AlertCircle, Camera, Upload, ScanLine } from 'lucide-react';
 import { speechToTextService, SpeechRecognitionResult } from '../services/speechToTextService';
 import { aiTextEnhancementService, TextContext } from '../services/aiTextEnhancementService';
-import { ocrService } from '../services/ocrService';
+import { markScanApplied, type ScanJob } from '../services/scanQueue';
+import { useQueuedScan } from '../hooks/useQueuedScan';
+import ReadyScansBanner from './scans/ReadyScansBanner';
 
 interface SpeechToTextInputProps {
   value: string;
@@ -32,7 +34,17 @@ interface SpeechToTextInputProps {
   scanDocumentType?: string;
   /** Custom scan button tooltip. */
   scanLabel?: string;
+  /**
+   * Scans are saved on the device and read through the scan queue. With the
+   * patient, a scan read later (after the network returns) is offered back
+   * in this field; without one it is still kept and shown in the tray.
+   */
+  scanPatient?: { name?: string; hospitalNumber?: string };
+  /** Which form this field is in, so two forms' fields of the same name stay apart. */
+  scanScope?: string;
 }
+
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
 export const SpeechToTextInput: React.FC<SpeechToTextInputProps> = ({
   value,
@@ -53,7 +65,9 @@ export const SpeechToTextInput: React.FC<SpeechToTextInputProps> = ({
   error,
   enableScan = false,
   scanDocumentType = 'general',
-  scanLabel = 'Scan / upload document'
+  scanLabel = 'Scan / upload document',
+  scanPatient,
+  scanScope,
 }) => {
   const [isListening, setIsListening] = useState(false);
   const [isEnhancing, setIsEnhancing] = useState(false);
@@ -63,7 +77,9 @@ export const SpeechToTextInput: React.FC<SpeechToTextInputProps> = ({
   const [showEnhanceSuccess, setShowEnhanceSuccess] = useState(false);
   const [isSpeechSupported, setIsSpeechSupported] = useState(true);
   const [isScanning, setIsScanning] = useState(false);
-  const [scanProgress, setScanProgress] = useState<string>('');
+  const { scan: queueScan, progress: scanProgress } = useQueuedScan();
+  const scanTarget = `text:${scanScope || 'form'}:${slug(name || id || label || 'notes') || 'notes'}`;
+  const patientKnown = !!(scanPatient?.hospitalNumber || scanPatient?.name);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const originalValueRef = useRef<string>('');
   const currentValueRef = useRef<string>(value);
@@ -188,41 +204,49 @@ export const SpeechToTextInput: React.FC<SpeechToTextInputProps> = ({
     }
   }, [onChange]);
 
-  // Scan / upload document via OCR
+  /** Text read from a scan, added to the field (edited by the clinician before the form is saved). */
+  const applyScanText = useCallback((job: ScanJob) => {
+    const extracted = (job.result?.text || '').trim();
+    if (!extracted) {
+      setSpeechError('No readable text found in the scan. Try a clearer photo with better lighting.');
+      return;
+    }
+    originalValueRef.current = currentValueRef.current;
+    const currentVal = currentValueRef.current.trim();
+    const newValue = currentVal + (currentVal ? '\n\n' : '') + extracted;
+    currentValueRef.current = newValue;
+    onChange(newValue);
+    setShowEnhanceSuccess(true);
+    setTimeout(() => setShowEnhanceSuccess(false), 3000);
+    void markScanApplied(job.id);
+  }, [onChange]);
+
+  // The page is saved on this device first, then read. If the network cannot
+  // read it now it waits, is read when the connection returns, and is offered
+  // back in this field (banner below) to add.
   const handleScanFile = useCallback(async (file: File | null) => {
+    // Reset inputs so picking the same file again still fires onChange
+    if (cameraInputRef.current) cameraInputRef.current.value = '';
+    if (fileInputRef.current) fileInputRef.current.value = '';
     if (!file) return;
     setIsScanning(true);
     setSpeechError(null);
-    setScanProgress('Preparing image...');
-    originalValueRef.current = value;
     try {
-      const result = await ocrService.extractText(file, scanDocumentType as any, (p: any) => {
-        if (p?.status) setScanProgress(p.status);
+      const r = await queueScan({
+        source: file, mode: 'text', target: scanTarget,
+        label: label ? `${label} (scanned)` : 'Scanned text',
+        documentType: scanDocumentType as any,
+        patientContext: patientKnown ? scanPatient : undefined,
       });
-      const extracted = (result?.text || '').trim();
-      if (!extracted) {
-        setSpeechError('No readable text found in the scan. Try a clearer photo with better lighting.');
-        return;
-      }
-      const currentVal = currentValueRef.current.trim();
-      const separator = currentVal ? '\n\n' : '';
-      const newValue = currentVal + separator + extracted;
-      currentValueRef.current = newValue;
-      onChange(newValue);
-      setShowEnhanceSuccess(true);
-      setTimeout(() => setShowEnhanceSuccess(false), 3000);
+      if (r?.ready) applyScanText(r.job);
     } catch (err: any) {
-      console.error('OCR scan failed:', err);
+      console.error('Scan failed:', err);
       setSpeechError(err?.message || 'Failed to scan document. Please try again.');
       setTimeout(() => setSpeechError(null), 5000);
     } finally {
       setIsScanning(false);
-      setScanProgress('');
-      // Reset inputs so picking the same file again still fires onChange
-      if (cameraInputRef.current) cameraInputRef.current.value = '';
-      if (fileInputRef.current) fileInputRef.current.value = '';
     }
-  }, [onChange, scanDocumentType, value]);
+  }, [queueScan, scanTarget, label, scanDocumentType, patientKnown, scanPatient, applyScanText]);
 
   // Calculate word count
   const wordCount = value.trim() ? value.trim().split(/\s+/).length : 0;
@@ -443,6 +467,12 @@ export const SpeechToTextInput: React.FC<SpeechToTextInputProps> = ({
           </span>
         )}
       </div>
+
+      {enableScan && patientKnown && (
+        <div className="mt-1">
+          <ReadyScansBanner target={scanTarget} patient={scanPatient!} onReview={applyScanText} />
+        </div>
+      )}
 
       {/* Voice commands help */}
       {isListening && (

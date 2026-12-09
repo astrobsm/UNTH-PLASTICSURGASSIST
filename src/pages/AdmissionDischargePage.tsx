@@ -1348,7 +1348,7 @@ function NewAdmissionTab({ patients, onSuccess }: NewAdmissionTabProps) {
             rows={2}
             placeholder="Any additional notes about team assignment..."
             context="general"
-            enableScan
+            enableScan scanScope="admission" scanPatient={selectedPatient ? { name: `${selectedPatient.first_name || ''} ${selectedPatient.last_name || ''}`.trim(), hospitalNumber: selectedPatient.hospital_number } : undefined}
             scanDocumentType="general"
           />
         </div>
@@ -1422,7 +1422,7 @@ function NewAdmissionTab({ patients, onSuccess }: NewAdmissionTabProps) {
               rows={2}
               required
               context="clinical_note"
-              enableScan
+              enableScan scanScope="admission" scanPatient={selectedPatient ? { name: `${selectedPatient.first_name || ''} ${selectedPatient.last_name || ''}`.trim(), hospitalNumber: selectedPatient.hospital_number } : undefined}
               scanDocumentType="clinical_note"
             />
           </div>
@@ -1434,7 +1434,7 @@ function NewAdmissionTab({ patients, onSuccess }: NewAdmissionTabProps) {
                 onChange={(v) => setPresentingComplaint(v)}
                 rows={2}
                 context="clinical_note"
-                enableScan
+                enableScan scanScope="admission" scanPatient={selectedPatient ? { name: `${selectedPatient.first_name || ''} ${selectedPatient.last_name || ''}`.trim(), hospitalNumber: selectedPatient.hospital_number } : undefined}
                 scanDocumentType="clinical_note"
               />
             </div>
@@ -1448,7 +1448,7 @@ function NewAdmissionTab({ patients, onSuccess }: NewAdmissionTabProps) {
                 rows={2}
                 required
                 context="clinical_note"
-                enableScan
+                enableScan scanScope="admission" scanPatient={selectedPatient ? { name: `${selectedPatient.first_name || ''} ${selectedPatient.last_name || ''}`.trim(), hospitalNumber: selectedPatient.hospital_number } : undefined}
                 scanDocumentType="clinical_note"
               />
             </div>

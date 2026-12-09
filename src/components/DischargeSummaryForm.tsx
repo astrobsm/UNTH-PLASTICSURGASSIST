@@ -338,7 +338,7 @@ export default function DischargeSummaryForm({
               rows={2}
               required
               context="clinical_note"
-              enableScan
+              enableScan scanScope="discharge_summary" scanPatient={{ name: admission.patient_name, hospitalNumber: admission.hospital_number }}
               scanDocumentType="clinical_note"
             />
           </div>
@@ -407,7 +407,7 @@ export default function DischargeSummaryForm({
           required
           placeholder="Summarize the patient's hospital stay..."
           context="clinical_note"
-          enableScan
+          enableScan scanScope="discharge_summary" scanPatient={{ name: admission.patient_name, hospitalNumber: admission.hospital_number }}
           scanDocumentType="clinical_note"
         />
       </div>
@@ -467,7 +467,7 @@ export default function DischargeSummaryForm({
           rows={6}
           placeholder="Wound care instructions for the patient..."
           context="clinical_note"
-          enableScan
+          enableScan scanScope="discharge_summary" scanPatient={{ name: admission.patient_name, hospitalNumber: admission.hospital_number }}
           scanDocumentType="clinical_note"
         />
       </div>

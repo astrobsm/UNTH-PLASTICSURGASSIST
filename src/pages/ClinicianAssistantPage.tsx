@@ -32,6 +32,8 @@ import {
   EVIDENCE_BASIS, isAwaitingClinicalReview, provenanceLine,
 } from '../services/clinicianAssistant/clinicalProvenance';
 import ScanReportsPanel from '../components/clinicianAssistant/ScanReportsPanel';
+import ReadyScansBanner from '../components/scans/ReadyScansBanner';
+import { REPORT_SCAN_TARGET } from '../services/clinicianAssistant/scanPipeline';
 import { buildFromPatientRecord } from '../services/clinicianAssistant/patientBridge';
 import { runForContext } from '../services/clinicianAssistant/clinicianAssistantService';
 import type { Extraction } from '../services/clinicianAssistant/engine/context';
@@ -434,6 +436,15 @@ export default function ClinicianAssistantPage() {
             </p>
           )}
         </div>
+      )}
+
+      {/* Reports scanned with no network, read since: back to the scan review. */}
+      {mode !== 'scan' && !result && selected && (
+        <ReadyScansBanner
+          target={REPORT_SCAN_TARGET}
+          patient={{ name: `${selected.first_name || ''} ${selected.last_name || ''}`.trim(), hospitalNumber: selected.hospital_number || '' }}
+          onReview={() => { setMode('scan'); setAnalysisSource('scan'); }}
+        />
       )}
 
       {mode === 'scan' && !result && selected && (

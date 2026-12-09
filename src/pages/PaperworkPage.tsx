@@ -310,7 +310,7 @@ const PaperworkPage: React.FC = () => {
             required
             placeholder="Brief description of why consult is needed..."
             context="clinical_note"
-            enableScan
+            enableScan scanScope="paperwork" scanPatient={{ name: formData.patient_name, hospitalNumber: formData.hospital_number }}
             scanDocumentType="clinical_note"
           />
         </div>
@@ -324,7 +324,7 @@ const PaperworkPage: React.FC = () => {
             required
             placeholder="Relevant past medical/surgical history..."
             context="clinical_note"
-            enableScan
+            enableScan scanScope="paperwork" scanPatient={{ name: formData.patient_name, hospitalNumber: formData.hospital_number }}
             scanDocumentType="clinical_note"
           />
         </div>
@@ -338,7 +338,7 @@ const PaperworkPage: React.FC = () => {
             required
             placeholder="List current medications..."
             context="prescription"
-            enableScan
+            enableScan scanScope="paperwork" scanPatient={{ name: formData.patient_name, hospitalNumber: formData.hospital_number }}
             scanDocumentType="prescription"
           />
         </div>
@@ -352,7 +352,7 @@ const PaperworkPage: React.FC = () => {
             required
             placeholder="Relevant examination findings..."
             context="clinical_note"
-            enableScan
+            enableScan scanScope="paperwork" scanPatient={{ name: formData.patient_name, hospitalNumber: formData.hospital_number }}
             scanDocumentType="clinical_note"
           />
         </div>
@@ -366,7 +366,7 @@ const PaperworkPage: React.FC = () => {
             required
             placeholder="Recent lab/imaging results..."
             context="clinical_note"
-            enableScan
+            enableScan scanScope="paperwork" scanPatient={{ name: formData.patient_name, hospitalNumber: formData.hospital_number }}
             scanDocumentType="lab_report"
           />
         </div>
@@ -380,7 +380,7 @@ const PaperworkPage: React.FC = () => {
             required
             placeholder="What specific questions do you have for the consulting team?"
             context="clinical_note"
-            enableScan
+            enableScan scanScope="paperwork" scanPatient={{ name: formData.patient_name, hospitalNumber: formData.hospital_number }}
             scanDocumentType="clinical_note"
           />
         </div>
@@ -604,7 +604,7 @@ const PaperworkPage: React.FC = () => {
             required
             placeholder="Admission diagnosis"
             context="clinical_note"
-            enableScan
+            enableScan scanScope="paperwork" scanPatient={{ name: formData.patient_name, hospitalNumber: formData.hospital_number }}
             scanDocumentType="clinical_note"
           />
         </div>
@@ -618,7 +618,7 @@ const PaperworkPage: React.FC = () => {
             required
             placeholder="Final diagnosis"
             context="clinical_note"
-            enableScan
+            enableScan scanScope="paperwork" scanPatient={{ name: formData.patient_name, hospitalNumber: formData.hospital_number }}
             scanDocumentType="clinical_note"
           />
         </div>
@@ -673,7 +673,7 @@ const PaperworkPage: React.FC = () => {
             required
             placeholder="Describe the patient's hospital course..."
             context="clinical_note"
-            enableScan
+            enableScan scanScope="paperwork" scanPatient={{ name: formData.patient_name, hospitalNumber: formData.hospital_number }}
             scanDocumentType="clinical_note"
           />
         </div>
@@ -687,7 +687,7 @@ const PaperworkPage: React.FC = () => {
             required
             placeholder="List medications with dosages..."
             context="prescription"
-            enableScan
+            enableScan scanScope="paperwork" scanPatient={{ name: formData.patient_name, hospitalNumber: formData.hospital_number }}
             scanDocumentType="prescription"
           />
         </div>
@@ -701,7 +701,7 @@ const PaperworkPage: React.FC = () => {
             required
             placeholder="Follow-up appointments and care..."
             context="clinical_note"
-            enableScan
+            enableScan scanScope="paperwork" scanPatient={{ name: formData.patient_name, hospitalNumber: formData.hospital_number }}
             scanDocumentType="clinical_note"
           />
         </div>
@@ -933,7 +933,7 @@ const PaperworkPage: React.FC = () => {
             required
             placeholder="Full address..."
             context="general"
-            enableScan
+            enableScan scanScope="paperwork" scanPatient={{ name: formData.patient_name, hospitalNumber: formData.hospital_number }}
             scanDocumentType="general"
           />
         </div>
@@ -947,7 +947,7 @@ const PaperworkPage: React.FC = () => {
             required
             placeholder="Diagnosis"
             context="clinical_note"
-            enableScan
+            enableScan scanScope="paperwork" scanPatient={{ name: formData.patient_name, hospitalNumber: formData.hospital_number }}
             scanDocumentType="clinical_note"
           />
         </div>
@@ -961,7 +961,7 @@ const PaperworkPage: React.FC = () => {
             required
             placeholder="Treatment given"
             context="clinical_note"
-            enableScan
+            enableScan scanScope="paperwork" scanPatient={{ name: formData.patient_name, hospitalNumber: formData.hospital_number }}
             scanDocumentType="clinical_note"
           />
         </div>
@@ -975,7 +975,7 @@ const PaperworkPage: React.FC = () => {
             required
             placeholder="Current status"
             context="clinical_note"
-            enableScan
+            enableScan scanScope="paperwork" scanPatient={{ name: formData.patient_name, hospitalNumber: formData.hospital_number }}
             scanDocumentType="clinical_note"
           />
         </div>
@@ -989,7 +989,7 @@ const PaperworkPage: React.FC = () => {
             required
             placeholder="Prognosis"
             context="clinical_note"
-            enableScan
+            enableScan scanScope="paperwork" scanPatient={{ name: formData.patient_name, hospitalNumber: formData.hospital_number }}
             scanDocumentType="clinical_note"
           />
         </div>
@@ -1003,7 +1003,7 @@ const PaperworkPage: React.FC = () => {
             required
             placeholder="Any activity restrictions or work limitations..."
             context="clinical_note"
-            enableScan
+            enableScan scanScope="paperwork" scanPatient={{ name: formData.patient_name, hospitalNumber: formData.hospital_number }}
             scanDocumentType="clinical_note"
           />
         </div>
@@ -1016,7 +1016,7 @@ const PaperworkPage: React.FC = () => {
             rows={2}
             placeholder="Optional additional information..."
             context="general"
-            enableScan
+            enableScan scanScope="paperwork" scanPatient={{ name: formData.patient_name, hospitalNumber: formData.hospital_number }}
             scanDocumentType="general"
           />
         </div>

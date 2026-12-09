@@ -1777,6 +1777,8 @@ const ProcedureOverview: React.FC = () => {
 
 // Intraoperative Findings Modal
 const IntraoperativeFindingsModal: React.FC<{ procedure: any; onClose: () => void }> = ({ procedure, onClose }) => {
+  // Scans in these notes are kept on the device and offered back here once read.
+  const scanPatient = { name: procedure.patient_name || undefined, hospitalNumber: procedure.hospital_number || procedure.patient_hospital_number || undefined };
   const [formData, setFormData] = useState({
     surgical_approach: '',
     incision_details: '',
@@ -1855,7 +1857,7 @@ const IntraoperativeFindingsModal: React.FC<{ procedure: any; onClose: () => voi
             </div>
 
             <div>
-              <MedicalTextInput
+              <MedicalTextInput scanScope="procedure" scanPatient={scanPatient}
                 label="Incision Details"
                 value={formData.incision_details}
                 onChange={(value) => setFormData({ ...formData, incision_details: value })}
@@ -1867,7 +1869,7 @@ const IntraoperativeFindingsModal: React.FC<{ procedure: any; onClose: () => voi
             </div>
 
             <div>
-              <MedicalTextInput
+              <MedicalTextInput scanScope="procedure" scanPatient={scanPatient}
                 label="Anatomical Findings"
                 value={formData.anatomical_findings}
                 onChange={(value) => setFormData({ ...formData, anatomical_findings: value })}
@@ -1879,7 +1881,7 @@ const IntraoperativeFindingsModal: React.FC<{ procedure: any; onClose: () => voi
             </div>
 
             <div>
-              <MedicalTextInput
+              <MedicalTextInput scanScope="procedure" scanPatient={scanPatient}
                 label="Pathological Findings"
                 value={formData.pathological_findings}
                 onChange={(value) => setFormData({ ...formData, pathological_findings: value })}
@@ -1939,7 +1941,7 @@ const IntraoperativeFindingsModal: React.FC<{ procedure: any; onClose: () => voi
             </div>
 
             <div>
-              <MedicalTextInput
+              <MedicalTextInput scanScope="procedure" scanPatient={scanPatient}
                 label="Complications"
                 value={formData.complications}
                 onChange={(value) => setFormData({ ...formData, complications: value })}
@@ -1986,7 +1988,7 @@ const IntraoperativeFindingsModal: React.FC<{ procedure: any; onClose: () => voi
 
             {formData.specimen_sent && (
               <div>
-                <MedicalTextInput
+                <MedicalTextInput scanScope="procedure" scanPatient={scanPatient}
                   label="Specimen Details"
                   value={formData.specimen_details}
                   onChange={(value) => setFormData({ ...formData, specimen_details: value })}
@@ -1999,7 +2001,7 @@ const IntraoperativeFindingsModal: React.FC<{ procedure: any; onClose: () => voi
             )}
 
             <div>
-              <MedicalTextInput
+              <MedicalTextInput scanScope="procedure" scanPatient={scanPatient}
                 label="Additional Notes"
                 value={formData.additional_notes}
                 onChange={(value) => setFormData({ ...formData, additional_notes: value })}
@@ -2614,6 +2616,8 @@ const PostoperativeTreatmentModal: React.FC<{ procedure: any; onClose: () => voi
 
 // Postoperative Note Modal with Meal Plan
 const PostoperativeNoteModal: React.FC<{ procedure: any; onClose: () => void }> = ({ procedure, onClose }) => {
+  // Scans in these notes are kept on the device and offered back here once read.
+  const scanPatient = { name: procedure.patient_name || undefined, hospitalNumber: procedure.hospital_number || procedure.patient_hospital_number || undefined };
   const [formData, setFormData] = useState({
     patient_details: {
       name: procedure.patient_name || '',
@@ -2776,7 +2780,7 @@ const PostoperativeNoteModal: React.FC<{ procedure: any; onClose: () => void }> 
             {/* Surgical Details */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <MedicalTextInput
+                <MedicalTextInput scanScope="procedure" scanPatient={scanPatient}
                   label="Indication for Surgery"
                   required
                   value={formData.indication}
@@ -2810,7 +2814,7 @@ const PostoperativeNoteModal: React.FC<{ procedure: any; onClose: () => void }> 
             </div>
 
             <div>
-              <MedicalTextInput
+              <MedicalTextInput scanScope="procedure" scanPatient={scanPatient}
                 label="Intraoperative Findings"
                 required
                 value={formData.intraop_findings}
@@ -2823,7 +2827,7 @@ const PostoperativeNoteModal: React.FC<{ procedure: any; onClose: () => void }> 
             </div>
 
             <div>
-              <MedicalTextInput
+              <MedicalTextInput scanScope="procedure" scanPatient={scanPatient}
                 label="Postoperative Treatment Plan"
                 required
                 value={formData.postop_plan}
@@ -2836,7 +2840,7 @@ const PostoperativeNoteModal: React.FC<{ procedure: any; onClose: () => void }> 
             </div>
 
             <div>
-              <MedicalTextInput
+              <MedicalTextInput scanScope="procedure" scanPatient={scanPatient}
                 label="Medications Plan"
                 required
                 value={formData.medications}
@@ -2878,7 +2882,7 @@ const PostoperativeNoteModal: React.FC<{ procedure: any; onClose: () => void }> 
               </div>
 
               <div className="mb-4">
-                <MedicalTextInput
+                <MedicalTextInput scanScope="procedure" scanPatient={scanPatient}
                   label="Treatment Goals"
                   required
                   value={formData.treatment_goals}
@@ -2925,7 +2929,7 @@ const PostoperativeNoteModal: React.FC<{ procedure: any; onClose: () => void }> 
             {/* Ambulation & DVT Prophylaxis */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <MedicalTextInput
+                <MedicalTextInput scanScope="procedure" scanPatient={scanPatient}
                   label="Ambulation Plan"
                   required
                   value={formData.ambulation_plan}
@@ -2938,7 +2942,7 @@ const PostoperativeNoteModal: React.FC<{ procedure: any; onClose: () => void }> 
               </div>
 
               <div>
-                <MedicalTextInput
+                <MedicalTextInput scanScope="procedure" scanPatient={scanPatient}
                   label="Physiotherapy Needs"
                   required
                   value={formData.physiotherapy_needs}
@@ -2952,7 +2956,7 @@ const PostoperativeNoteModal: React.FC<{ procedure: any; onClose: () => void }> 
             </div>
 
             <div>
-              <MedicalTextInput
+              <MedicalTextInput scanScope="procedure" scanPatient={scanPatient}
                 label="DVT Prophylaxis"
                 required
                 value={formData.dvt_prophylaxis}

@@ -19,7 +19,10 @@ import {
 } from 'lucide-react';
 import { speechToTextService, SpeechRecognitionResult } from '../services/speechToTextService';
 import { aiTextEnhancementService, TextContext } from '../services/aiTextEnhancementService';
-import { ocrService, OCRProgress, DocumentType } from '../services/ocrService';
+import { ocrService, DocumentType } from '../services/ocrService';
+import { markScanApplied, type ScanJob } from '../services/scanQueue';
+import { useQueuedScan } from '../hooks/useQueuedScan';
+import ReadyScansBanner from './scans/ReadyScansBanner';
 import { medicalDictionary } from '../services/medicalDictionaryService';
 
 interface MedicalTextInputProps {
@@ -43,7 +46,19 @@ interface MedicalTextInputProps {
   helperText?: string;
   error?: string;
   onLabValuesExtracted?: (labValues: Record<string, { value: string; unit?: string }>) => void;
+  /**
+   * Scans are saved on the device and read through the scan queue. The
+   * patient lets a scan read later (after the network returns) be offered
+   * back in this field; without one it is still kept and shown in the tray.
+   */
+  scanPatient?: { name?: string; hospitalNumber?: string };
+  /** Which form this field is in, so two forms' "Additional notes" stay apart. */
+  scanScope?: string;
+  /** Overrides the scan target built from scanScope and the field's name or label. */
+  scanTarget?: string;
 }
+
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
 export const MedicalTextInput: React.FC<MedicalTextInputProps> = ({
   value,
@@ -65,7 +80,10 @@ export const MedicalTextInput: React.FC<MedicalTextInputProps> = ({
   maxLength,
   helperText,
   error,
-  onLabValuesExtracted
+  onLabValuesExtracted,
+  scanPatient,
+  scanScope,
+  scanTarget,
 }) => {
   // Speech-to-text state
   const [isListening, setIsListening] = useState(false);
@@ -74,8 +92,9 @@ export const MedicalTextInput: React.FC<MedicalTextInputProps> = ({
   
   // OCR state
   const [isScanning, setIsScanning] = useState(false);
-  const [ocrImage, setOcrImage] = useState<string | null>(null);
-  const [ocrProgress, setOcrProgress] = useState<OCRProgress | null>(null);
+  const { scan: queueScan, progress: scanProgress } = useQueuedScan();
+  const target = scanTarget ?? `text:${scanScope || 'form'}:${slug(name || id || label || 'notes') || 'notes'}`;
+  const patientKnown = !!(scanPatient?.hospitalNumber || scanPatient?.name);
   
   // AI enhancement state
   const [isEnhancing, setIsEnhancing] = useState(false);
@@ -189,70 +208,53 @@ export const MedicalTextInput: React.FC<MedicalTextInputProps> = ({
     };
   }, [isListening]);
 
-  // Handle file selection for OCR
+  /** Text read from a scan, added to the field (the clinician edits it before saving the form). */
+  const applyScanText = useCallback((job: ScanJob) => {
+    const text = (job.result?.text || '').trim();
+    if (!text) {
+      setInputError('No text detected in image. Try a clearer image.');
+      return;
+    }
+    const current = currentValueRef.current;
+    onChange(current ? `${current}\n\n--- Scanned Document ---\n${text}` : text);
+    if ((documentType === 'lab_report' || ocrService.isLabReport(text)) && onLabValuesExtracted) {
+      const labValues = ocrService.extractLabValues(text);
+      if (Object.keys(labValues).length > 0) onLabValuesExtracted(labValues);
+    }
+    void markScanApplied(job.id);
+  }, [documentType, onChange, onLabValuesExtracted]);
+
+  // The page is saved on this device first, then read. If the network cannot
+  // read it now it waits, is read when the connection returns, and is offered
+  // back in this field (banner below) to add.
   const handleFileSelect = useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (cameraInputRef.current) cameraInputRef.current.value = '';
     if (!file) return;
 
-    // Validate file size (10MB max)
     if (file.size > 10 * 1024 * 1024) {
       setInputError('File too large. Maximum size is 10MB.');
       return;
     }
 
-    // Create preview and process
-    const reader = new FileReader();
-    reader.onload = async (e) => {
-      const imageData = e.target?.result as string;
-      setOcrImage(imageData);
-      await processOCR(imageData);
-    };
-    reader.readAsDataURL(file);
-
-    // Reset input
-    if (fileInputRef.current) fileInputRef.current.value = '';
-    if (cameraInputRef.current) cameraInputRef.current.value = '';
-  }, []);
-
-  // Process image with OCR
-  const processOCR = useCallback(async (imageData: string) => {
     setIsScanning(true);
     setInputError(null);
-    setOcrProgress({ status: 'Initializing...', progress: 0 });
-
     try {
-      const result = await ocrService.extractText(
-        imageData,
+      const r = await queueScan({
+        source: file, mode: 'text', target,
+        label: label ? `${label} (scanned)` : 'Scanned text',
         documentType,
-        (p) => setOcrProgress(p)
-      );
-
-      if (result.text.trim()) {
-        // Append extracted text to existing content
-        const newValue = value 
-          ? `${value}\n\n--- Scanned Document ---\n${result.text}`
-          : result.text;
-        onChange(newValue);
-
-        // Extract lab values if applicable
-        if ((documentType === 'lab_report' || ocrService.isLabReport(result.text)) && onLabValuesExtracted) {
-          const labValues = ocrService.extractLabValues(result.text);
-          if (Object.keys(labValues).length > 0) {
-            onLabValuesExtracted(labValues);
-          }
-        }
-      } else {
-        setInputError('No text detected in image. Try a clearer image.');
-      }
+        patientContext: patientKnown ? scanPatient : undefined,
+      });
+      if (r?.ready) applyScanText(r.job);
     } catch (err: any) {
-      console.error('OCR failed:', err);
-      setInputError(err.message || 'Failed to extract text from image');
+      console.error('Scan failed:', err);
+      setInputError(err?.message || 'Failed to extract text from image');
     } finally {
       setIsScanning(false);
-      setOcrProgress(null);
-      setOcrImage(null);
     }
-  }, [documentType, value, onChange, onLabValuesExtracted]);
+  }, [queueScan, target, label, documentType, patientKnown, scanPatient, applyScanText]);
 
   // AI text enhancement
   const enhanceText = useCallback(async () => {
@@ -559,17 +561,14 @@ export const MedicalTextInput: React.FC<MedicalTextInputProps> = ({
         )}
 
         {/* Scanning indicator */}
-        {isScanning && ocrProgress && (
+        {isScanning && (
           <div className="absolute bottom-2 left-2 right-16 bg-white/95 px-3 py-2 rounded-lg shadow-sm">
-            <div className="flex items-center justify-between text-sm text-blue-600 mb-1">
-              <span>{ocrProgress.status}</span>
-              <span>{Math.round(ocrProgress.progress * 100)}%</span>
+            <div className="flex items-center gap-2 text-sm text-blue-600 mb-1">
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <span>{scanProgress || 'Saving the scan on this device…'}</span>
             </div>
             <div className="w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
-              <div 
-                className="bg-blue-500 h-full transition-all duration-300"
-                style={{ width: `${ocrProgress.progress * 100}%` }}
-              />
+              <div className="bg-blue-500 h-full w-1/3 motion-safe:animate-pulse" />
             </div>
           </div>
         )}
@@ -613,6 +612,12 @@ export const MedicalTextInput: React.FC<MedicalTextInputProps> = ({
           </span>
         )}
       </div>
+
+      {showOCR && patientKnown && (
+        <div className="mt-1">
+          <ReadyScansBanner target={target} patient={scanPatient!} onReview={applyScanText} />
+        </div>
+      )}
 
       {/* Voice commands tooltip */}
       {isListening && (
