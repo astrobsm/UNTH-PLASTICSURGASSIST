@@ -22,7 +22,10 @@ describe('the photographs are kept', () => {
   it('a capture is stored before anything else touches it', () => {
     // It used to be held in memory only and lost when the modal closed.
     expect(monitor).toContain('putLocalImage(');
-    expect(monitor).toContain('attachToAssessment(');
+    // Linked to the assessment by the capture queue, which waits for the
+    // network if it has to rather than losing the link.
+    expect(monitor).toContain('submitCapture(');
+    expect(read('src/services/captureQueue.ts')).toContain('attachToAssessment(');
   });
 
   it('is tagged with the patient, so it can be found later', () => {

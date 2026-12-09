@@ -34,8 +34,10 @@ import { aiWoundMeasurement } from '../../services/aiWoundMeasurement';
 import { assessImageQuality, type ImageQualityReport } from '../../services/woundImageQuality';
 import { renderContourOverlay } from '../../services/woundOverlayRenderer';
 import { putLocalImage } from '../../services/woundImageStore';
-import { addAssessment } from '../../services/woundMonitorService';
-import { skinGraftService, type GraftSite } from '../../services/skinGraftService';
+import { submitCapture } from '../../services/captureQueue';
+import { CAPTURE_WAITING_MESSAGE } from '../captures/PendingCapturesBanner';
+import toast from 'react-hot-toast';
+import type { GraftSite } from '../../services/skinGraftService';
 import { RegionTracer, type TraceResult } from '../wound/RegionTracer';
 import { LAYER_META } from '../../services/tracedRegions';
 
@@ -278,7 +280,7 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
     setStage('saving');
     setError('');
     try {
-      const saved = await addAssessment({
+      const assessment = {
         wound_id: Number(site.wound_id),
         patient_id: Number(patientId),
         image_url: imageRefRef.current ? `/wound-images?ref=${imageRefRef.current}` : undefined,
@@ -309,24 +311,27 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
         model_version: PIPELINE_VERSION,
         preprocessing_version: PIPELINE_VERSION,
         assessed_at: new Date().toISOString(),
-      } as never);
+      };
 
-      const assessmentId = Number((saved as { id?: number }).id);
-      if (Number.isFinite(assessmentId)) {
-        // The graft-specific half: take, trend, prediction, alerts.
-        await skinGraftService.analyse({
+      // Kept on the device and sent step by step: the assessment, then its
+      // photographs, then the graft-specific half (take, trend, prediction,
+      // alerts). With no network the chain waits and completes on its own.
+      const { sent } = await submitCapture({
+        kind: 'graft',
+        label: `Graft assessment${site.site_label ? ` — ${site.site_label}` : ''}`,
+        patientId,
+        assessment,
+        imageRefs: [imageRefRef.current, overlayRefRef.current],
+        woundId: Number(site.wound_id),
+        graft: {
           siteId: site.id,
-          assessmentId,
           pixelsPerCm: trace?.pixelsPerCm ?? measurement.pixelsPerCm,
           tracedTotalAreaCm2: trace?.totalAreaCm2,
           tracedRawAreaCm2: trace?.rawAreaCm2,
           tracedHealedPct: trace?.healedPct,
-        }).catch((e) => {
-          // The assessment is saved either way; only the derived numbers are
-          // missing, and re-running the analysis later recovers them.
-          console.warn('[graft] assessment saved but analysis failed:', e);
-        });
-      }
+        },
+      });
+      if (!sent) toast(CAPTURE_WAITING_MESSAGE, { icon: '💾', duration: 7000 });
 
       onSaved();
       onClose();

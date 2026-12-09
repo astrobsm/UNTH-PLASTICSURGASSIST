@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { ScanLine, RotateCw, Trash2, ExternalLink, Eye } from 'lucide-react';
 import { useScanJobs } from '../../hooks/useScanJobs';
 import { discardScan, onScanReady, retryScan, processPendingScans, type ScanJob } from '../../services/scanQueue';
+import { onCaptureSent } from '../../services/captureQueue';
 import ScanViewer, { SCAN_STATUS, viewableFromJob as asViewable } from './ScanViewer';
 
 /**
@@ -29,6 +30,11 @@ const ScansTray: React.FC = () => {
       </span>
     ), { duration: 15000, id: `scan-ready-${job.id}` });
   }), [navigate]);
+
+  // An assessment kept on the device while offline has reached the server.
+  useEffect(() => onCaptureSent((job) => {
+    toast.success(`${job.label} saved to the server — it can now be seen from other devices.`, { id: `capture-sent-${job.id}`, duration: 8000 });
+  }), []);
 
   useEffect(() => {
     if (!open) return;

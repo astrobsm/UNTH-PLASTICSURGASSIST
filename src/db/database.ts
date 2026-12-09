@@ -1368,6 +1368,12 @@ export class PlasticSurgeonDB extends Dexie {
       scan_jobs: 'id, status, target, patient_key, created_at'
     });
 
+    // v42: wound, graft and scar captures waiting to reach the server, with
+    // the steps that need the saved assessment's id (services/captureQueue.ts).
+    this.version(42).stores({
+      capture_jobs: 'id, status, kind, patient_id, created_at'
+    });
+
 
     // Add hooks to automatically track changes
     this.patients.hook('creating', (primKey, obj, _trans) => {

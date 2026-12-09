@@ -26,6 +26,7 @@ import { ScarTrendChart } from './ScarTrendChart';
 import { ScarAssessmentForm } from './ScarAssessmentForm';
 import { KeloidStatusPanel } from './KeloidStatusPanel';
 import { ScarCaptureFlow } from './ScarCaptureFlow';
+import { PendingCapturesBanner } from '../captures/PendingCapturesBanner';
 
 const VERDICT: Record<string, { cls: string; label: string }> = {
   consistent_progression: { cls: 'bg-red-50 border-red-200 text-red-900', label: 'Possible progression' },
@@ -72,6 +73,7 @@ export function ScarMonitoringPanel({ patientId, planId, hospitalNumber, classNa
 
   return (
     <div className={`space-y-4 ${className}`}>
+      <PendingCapturesBanner patientId={patientId} kind="scar" onSent={load} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="font-semibold text-gray-900 flex items-center gap-2">

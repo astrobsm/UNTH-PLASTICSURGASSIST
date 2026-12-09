@@ -21,6 +21,7 @@ import { GraftSitePanel } from '../components/graft/GraftSitePanel';
 import { GraftProgressChart } from '../components/graft/GraftProgressChart';
 import { HealingRecommendations } from '../components/graft/HealingRecommendations';
 import { GraftCaptureFlow } from '../components/graft/GraftCaptureFlow';
+import { PendingCapturesBanner } from '../components/captures/PendingCapturesBanner';
 import { NewGraftEpisode } from '../components/graft/NewGraftEpisode';
 import {
   PatientQuickPicker, displayName, type PickedPatient,
@@ -306,6 +307,8 @@ function EpisodeView({ id }: { id: string }) {
 
         {/* The whole episode on one time axis, before the per-site detail —
             a patient with a graft and its donor site is one healing story. */}
+        {episode && <PendingCapturesBanner patientId={episode.patient_id} kind="graft" onSent={load} />}
+
         {sites.length > 0 && <GraftProgressChart sites={sites} />}
 
         {[...recipients, ...donors].map((s) => (

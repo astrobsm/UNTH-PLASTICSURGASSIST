@@ -142,8 +142,14 @@ describe('the evidence is kept, not just shown', () => {
   it('attaches both the original and the overlay to the assessment', () => {
     // Auto measure attaches the original and the detected-margin overlay;
     // Trace the margin attaches the original and the annotated photograph.
-    expect(monitor).toContain('[imageRef, overlayRefRef.current]).filter(Boolean)');
+    // The capture queue links them once the assessment is saved (and drops
+    // a photograph that was never taken).
+    expect(monitor).toContain('[imageRef, overlayRefRef.current]');
     expect(monitor).toContain('[traceRefs.current.original, traceRefs.current.overlay]');
+    expect(monitor).toContain('imageRefs: refs');
+    const queue = read('src/services/captureQueue.ts');
+    expect(queue).toContain('input.imageRefs.filter((r): r is string => !!r)');
+    expect(queue).toContain('attachToAssessment(job.image_refs, assessmentId');
   });
 
   it('shows the trace before the clinician saves', () => {

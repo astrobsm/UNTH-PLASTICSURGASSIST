@@ -23,6 +23,7 @@ import { logger } from './utils/logger';
 import { startBackgroundTracking, stopBackgroundTracking } from './services/geolocationService';
 import { startWoundImageSync } from './services/woundImageSync';
 import { startScanQueue } from './services/scanQueue';
+import { startCaptureQueue } from './services/captureQueue';
 
 // Auto-retry dynamic imports: if a chunk fails (stale cache after deploy),
 // clear caches and reload the page once to get fresh assets.
@@ -254,6 +255,12 @@ function App() {
   useEffect(() => {
     if (!user) return;
     return startScanQueue();
+  }, [user]);
+
+  // ─── Send wound, graft and scar assessments taken while offline ───
+  useEffect(() => {
+    if (!user) return;
+    return startCaptureQueue();
   }, [user]);
 
   // ─── Check HO responsibilities acknowledgment status ───

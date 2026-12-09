@@ -27,7 +27,9 @@ import {
 import { aiWoundMeasurement } from '../../services/aiWoundMeasurement';
 import { assessImageQuality, type ImageQualityReport } from '../../services/woundImageQuality';
 import { putLocalImage } from '../../services/woundImageStore';
-import { addAssessment } from '../../services/woundMonitorService';
+import { submitCapture } from '../../services/captureQueue';
+import { CAPTURE_WAITING_MESSAGE } from '../captures/PendingCapturesBanner';
+import toast from 'react-hot-toast';
 import { RegionTracer, type TraceResult, type ElevationResult } from '../wound/RegionTracer';
 import { scarService, type ScarCase } from '../../services/scarService';
 import { measureContour, polygonArea, polygonCentroid } from '../../services/woundContourGeometry';
@@ -164,7 +166,7 @@ export function ScarCaptureFlow({ scar, onClose, onSaved }: Props) {
     setStep('saving');
     setError('');
     try {
-      const saved = await addAssessment({
+      const assessment = {
         wound_id: Number(scar.wound_id),
         patient_id: Number(scar.patient_id),
         image_url: topRef.current ? `/wound-images?ref=${topRef.current}` : undefined,
@@ -186,27 +188,31 @@ export function ScarCaptureFlow({ scar, onClose, onSaved }: Props) {
         model_version: PIPELINE_VERSION,
         preprocessing_version: PIPELINE_VERSION,
         assessed_at: new Date().toISOString(),
-      } as never);
+      };
 
-      const woundAssessmentId = Number((saved as { id?: number }).id);
-
-      const { assessment } = await scarService.openAssessment({
-        scarId: scar.id,
-        woundAssessmentId: Number.isFinite(woundAssessmentId) ? woundAssessmentId : undefined,
-        measurementMethod: 'clinician_traced',
-        qualityFlag: (quality?.score ?? 0) >= 0.75 ? 'high' : 'acceptable',
+      // Kept on the device and sent step by step: the assessment, its
+      // photographs, the scar assessment, then the side view (height and
+      // volume). With no network the chain waits and completes on its own.
+      const { sent } = await submitCapture({
+        kind: 'scar',
+        label: `Scar assessment${scar.label ? ` — ${scar.label}` : ''}`,
+        patientId: scar.patient_id,
+        assessment,
+        imageRefs: [topRef.current, sideRef.current],
+        woundId: Number(scar.wound_id),
+        scar: {
+          scarId: scar.id,
+          measurementMethod: 'clinician_traced',
+          qualityFlag: (quality?.score ?? 0) >= 0.75 ? 'high' : 'acceptable',
+          elevation: elevation ? {
+            profilePx: elevation.profilePx,
+            baselinePx: elevation.baselinePx,
+            pixelsPerCm: elevation.pixelsPerCm,
+            areaCm2: trace.totalAreaCm2,
+          } : null,
+        },
       });
-
-      // The third dimension, when a lateral view was traced.
-      if (elevation) {
-        await scarService.putElevation({
-          assessmentId: assessment.id,
-          profilePx: elevation.profilePx,
-          baselinePx: elevation.baselinePx,
-          pixelsPerCm: elevation.pixelsPerCm,
-          areaCm2: trace.totalAreaCm2,
-        }).catch((e) => console.warn('[scar] elevation not stored:', e));
-      }
+      if (!sent) toast(CAPTURE_WAITING_MESSAGE, { icon: '💾', duration: 7000 });
 
       onSaved();
       onClose();

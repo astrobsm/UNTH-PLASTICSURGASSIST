@@ -260,7 +260,9 @@ class ApiClient {
     // replayed later they do harm — the admin team backfill timed out, was
     // queued, replayed five times against the server and dead-lettered; an AI
     // or OCR call replayed hours later has no one waiting for its answer.
-    const isNonQueueable = NON_QUEUEABLE_PREFIXES.some(p => endpoint.startsWith(p));
+    // `noQueue`: the caller keeps its own outbox (services/captureQueue.ts) and
+    // needs the real reply — a queued placeholder has no server id to chain on.
+    const isNonQueueable = (options as any).noQueue === true || NON_QUEUEABLE_PREFIXES.some(p => endpoint.startsWith(p));
     // Sign-in itself gets longer: after a quiet spell the serverless function
     // and the database both wake from cold, and 8 s refused people whose login
     // would have succeeded a few seconds later.

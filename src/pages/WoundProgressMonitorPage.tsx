@@ -24,14 +24,16 @@ import {
 import { apiClient } from '../services/apiClient';
 import { aiWoundMeasurement, type WoundProgressEntry } from '../services/aiWoundMeasurement';
 import type { ImageQualityReport } from '../services/woundImageQuality';
-import { putLocalImage, attachToAssessment } from '../services/woundImageStore';
+import { putLocalImage } from '../services/woundImageStore';
+import { submitCapture } from '../services/captureQueue';
+import { CAPTURE_WAITING_MESSAGE, PendingCapturesBanner } from '../components/captures/PendingCapturesBanner';
+import toast from 'react-hot-toast';
 import { renderContourOverlay } from '../services/woundOverlayRenderer';
 import { correctionMagnitude } from '../services/woundContourGeometry';
 import type { TraceOutput } from '../components/wound/WoundTracer';
 import { PatientQuickPicker } from '../components/patients/PatientQuickPicker';
 import CalibrationEvidenceBadge from '../components/wound/CalibrationEvidenceBadge';
 import type { CalibrationEvidence } from '../services/aiWoundMeasurement';
-import { syncPendingWoundImages } from '../services/woundImageSync';
 import { TaxonomySelect } from '../components/wound/TaxonomySelect';
 import { WoundClassificationSelect } from '../components/wound/WoundClassificationSelect';
 import { BedsideAssessmentFields } from '../components/wound/BedsideAssessmentFields';
@@ -51,7 +53,7 @@ import {
  */
 const PIPELINE_VERSION = '2026.08-cv1';
 import {
-  listWounds, getWoundTimeline, getMonitorDashboard, createWound, addAssessment,
+  listWounds, getWoundTimeline, getMonitorDashboard, createWound,
   computeHealingAnalytics, healingAlerts, HEALING_STATUS_META,
   type Wound, type WoundAssessment, type HealingStatus,
 } from '../services/woundMonitorService';
@@ -462,6 +464,8 @@ const WoundDetailView: React.FC<{ patient: any; wound: Wound; onBack: () => void
       <button onClick={onBack} className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700">
         <ArrowLeft className="w-4 h-4" /> {[patient.first_name, patient.last_name].filter(Boolean).join(' ') || 'Patient'}
       </button>
+
+      <PendingCapturesBanner patientId={wound.patient_id} onSent={load} />
 
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
@@ -1041,7 +1045,7 @@ const CaptureAssessmentModal: React.FC<{ wound: Wound; onClose: () => void; onSa
       const enteredTissue = [m.granulation_pct, m.slough_pct, m.necrotic_pct, m.epithelial_pct]
         .some(v => numOrNull(v) != null);
 
-      const saved = await addAssessment({
+      const assessment = {
         wound_id: wound.id!,
         patient_id: wound.patient_id,
         // Points at the stored photograph. The ref is stable and server-side
@@ -1100,27 +1104,22 @@ const CaptureAssessmentModal: React.FC<{ wound: Wound; onClose: () => void; onSa
         model_version: PIPELINE_VERSION,
         preprocessing_version: PIPELINE_VERSION,
         assessed_at: new Date().toISOString(),
+      };
+
+      // Kept on the device and sent step by step: the assessment, then the
+      // link from its photographs (the original, so the measurement can be
+      // re-run, and the traced overlay as the evidence). With no network it
+      // waits and completes on its own; the photographs upload with it.
+      const refs = marginTrace ? [traceRefs.current.original, traceRefs.current.overlay] : [imageRef, overlayRefRef.current];
+      const { sent } = await submitCapture({
+        kind: 'wound',
+        label: `Wound assessment${wound.anatomical_location ? ` — ${wound.anatomical_location}` : ''}`,
+        patientId: wound.patient_id,
+        assessment: assessment as Record<string, any>,
+        imageRefs: refs,
+        woundId: wound.id != null ? Number(wound.id) : null,
       });
-
-      // Link the photograph to the assessment now that the row exists. Without
-      // this the image is orphaned and the pairing with the corrected outline —
-      // the whole reason for keeping it — is lost.
-      if ((saved as any)?.id) {
-        // Both the original and the traced overlay: the first so the
-        // measurement can be re-run or reviewed, the second as the evidence
-        // that the margin was found where the number says it was.
-        const refs = (marginTrace ? [traceRefs.current.original, traceRefs.current.overlay] : [imageRef, overlayRefRef.current]).filter(Boolean) as string[];
-        if (refs.length) {
-          await attachToAssessment(refs, Number((saved as any).id), wound.id != null ? Number(wound.id) : undefined)
-            .catch(e => console.warn('[wound] could not link photographs to assessment:', e));
-        }
-      }
-
-      // Send it on to the server, now that it is linked to a saved assessment.
-      // Deliberately not awaited: the clinician is finished, and on a ward with
-      // no signal this would otherwise hold the dialog open for a request that
-      // was always going to be retried later anyway.
-      void syncPendingWoundImages();
+      if (!sent) toast(CAPTURE_WAITING_MESSAGE, { icon: '💾', duration: 7000 });
 
       onSaved();
     } catch (e: any) {
