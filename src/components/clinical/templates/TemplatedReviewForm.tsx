@@ -12,7 +12,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import type { PatientContext } from '../../../clinical/clerking/engine';
 import {
-  buildPlan, buildTemplate, completeness, computeScores, daysSince, emptyTemplateData, planSuggestions, templateFlags, templateNarrative, templateSummary,
+  buildPlan, buildTemplate, completeness, computeScores, daysSince, emptyTemplateData, planSuggestions, templateFlags, templateForData, templateNarrative, templateSummary,
 } from '../../../clinical/templates/engine';
 import { downloadTemplatePdf } from '../../../clinical/templates/pdf';
 import { PROCEDURE_BY_ID, PROCEDURE_GROUPS, searchProcedures } from '../../../clinical/templates/procedures';
@@ -40,7 +40,7 @@ export function patientMetaFromLabel(patientLabel: string, ctx: PatientContext) 
 export function exportEncounterPdf(e: ClinicalEncounter, patientLabel: string, ctx: PatientContext) {
   const d = e.data as TemplateData;
   if (!d?.templateId || !isTemplateKind(e.encounter_type)) return;
-  const t = buildTemplate(d.kind, d.procedureId);
+  const t = templateForData(d);
   downloadTemplatePdf(t, { ...d, plan: d.plan || [] }, {
     ...patientMetaFromLabel(patientLabel, ctx), author: e.created_by_name || 'unknown', status: e.status,
     signedBy: e.signed_by_name, signedAt: e.signed_at, when: new Date(e.created_at),
@@ -204,18 +204,19 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
   const [encounter, setEncounter] = useState<ClinicalEncounter | null>(existing || null);
   const [pick, setPick] = useState<{ kind: ReviewKind; procedureId: string | null; linkedId: number | null } | null>(() =>
     existing?.data?.templateId ? { kind: existing.data.kind, procedureId: existing.data.procedureId, linkedId: existing.parent_encounter_id ?? null } : null);
-  const template = useMemo(() => (pick ? buildTemplate(pick.kind, pick.procedureId) : null), [pick?.kind, pick?.procedureId]);
   const draftKey = encounter ? `template-${encounter.id}` : pick ? `template-${pick.kind}-${pick.procedureId || 'wound'}` : '';
 
   const [data, setData] = useState<TemplateData | null>(() => (existing?.data?.templateId ? { ...existing.data, plan: existing.data.plan || [] } : null));
+  // Child or adult sections follow the age saved with the review, so a review re-opens as it was written.
+  const template = useMemo(() => (pick ? buildTemplate(pick.kind, pick.procedureId, { ageYears: data?.ageYears ?? null }) : null), [pick?.kind, pick?.procedureId, data?.ageYears]);
   const [saving, setSaving] = useState(false);
   const readOnly = encounter?.status === 'signed' || encounter?.status === 'entered_in_error';
 
   const choose = (kind: ReviewKind, procedureId: string | null, linked?: ClinicalEncounter) => {
-    const t = buildTemplate(kind, procedureId);
+    const t = buildTemplate(kind, procedureId, { ageYears: ctx.ageYears ?? null });
     const key = `template-${kind}-${procedureId || 'wound'}`;
     const restored = localDraft.load<{ data: TemplateData }>(patientId, key);
-    const base = emptyTemplateData(t);
+    const base = emptyTemplateData(t, ctx.ageYears ?? null);
     if (linked) { base.answers = carryForward(linked.data, kind); base.linkedEncounterId = linked.id; }
     // The patient's sex, for the height estimate from tibial length.
     const sex = /^f/i.test(String(ctx.sex || '')) ? 'Female' : /^m/i.test(String(ctx.sex || '')) ? 'Male' : '';

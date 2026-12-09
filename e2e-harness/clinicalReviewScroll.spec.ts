@@ -106,3 +106,20 @@ test('pre-op review: congenital anomaly templates are found and open', async ({ 
     await page.screenshot({ path: `${process.env.SHOTS}/preop-macrodactyly.png` });
   }
 });
+
+test('pre-op review for a child uses the paediatric sections', async ({ page }) => {
+  await page.goto('/e2e-harness/clinical-review.html?age=2');
+  await page.getByText(/Pre-operative review/).first().click();
+  await page.getByRole('textbox').first().fill('syndactyly');
+  await page.getByText('Syndactyly release', { exact: true }).click();
+  await expect(page.getByText(/Child \(2 y\) — paediatric review/)).toBeVisible();
+  const fields = page.getByTestId('review-fields');
+  for (const t of ['Nutritional assessment (STRONGkids)', 'The child and the family', 'VTE risk (child)', 'Counselling and consent (parent / guardian)', 'Fitness for anaesthesia and optimisation (child)']) {
+    await expect(fields.getByText(t, { exact: true }).first(), t).toBeAttached();
+  }
+  for (const t of [/^PHQ-2 —/, /Caprini risk factors/, /Capacity to consent/, /STOP-BANG/, /Nutritional assessment \(MUST\)/]) await expect(fields.getByText(t)).toHaveCount(0);
+  if (process.env.SHOTS) {
+    await fields.getByText('Nutritional assessment (STRONGkids)', { exact: true }).first().scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${process.env.SHOTS}/preop-child-nutrition.png` });
+  }
+});

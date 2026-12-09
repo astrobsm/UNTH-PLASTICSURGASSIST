@@ -11,7 +11,13 @@ import {
   fitnessSection, followUpBaseSection, has, n, news2Of, news2Score, note, outcomeSection, postopObsSection, rcriScore, scarSection, sel,
   stopBangScore, text, vssScore, vteSection, woundCheckSection,
 } from './common';
-import { HOLISTIC_REFS, bmiOf, counsellingSection, gad2Of, healingFactors, healingSection, holisticScores, mustOf, nutritionSection, phq2Of, psychSection } from './holistic';
+import { HOLISTIC_REFS, bmiOf, counsellingSection, gad2Of, gad2Score, healingFactors, healingSection, holisticScores, mustOf, nutritionSection, phq2Of, phq2Score, psychSection } from './holistic';
+import {
+  ADOLESCENT_PSYCH_REF, CHILD_HOLISTIC_FLAGS, CHILD_HOLISTIC_PLAN, CHILD_HOLISTIC_REFS, CHILD_POSTOP_REFS, CHILD_PREOP_FLAGS, CHILD_PREOP_PLAN, CHILD_PREOP_REFS,
+  acuteMalnutritionScore, adolescentPsychSection, ageLabel, ageProfile, childAcuteMalnutritionFlag, childAcuteMalnutritionPlan, childConsentSection,
+  childCounsellingSection, childDaySection, childFitnessSection, childHealingSection, childNutritionSection, childObsScore, childObsSection,
+  childPostopFlags, childPostopPlan, childProcedureQuestions, childPsychSection, childVteSection, strongKidsScore, type AgeProfile,
+} from './paediatric';
 import { PROCEDURE_BY_ID, type ProcedureSpec } from './procedures';
 import { WOUND_REFS, woundFlags, woundPlan, woundScores, woundSections } from './woundReview';
 import {
@@ -61,8 +67,8 @@ const careConsentSection = (): TemplateSection => ({
 const PROC_SECTION_TITLE: Record<ReviewKind, string> = {
   wound_review: '', preop_review: 'Procedure-specific assessment', postop_review: 'Procedure-specific monitoring', procedure_follow_up: 'Procedure-specific outcome',
 };
-const procSection = (kind: ReviewKind, spec: ProcedureSpec): TemplateSection | null => {
-  const qs = kind === 'preop_review' ? spec.preop : kind === 'postop_review' ? spec.postop : spec.followUp;
+const procSection = (kind: ReviewKind, spec: ProcedureSpec, age: AgeProfile): TemplateSection | null => {
+  const qs = childProcedureQuestions(kind === 'preop_review' ? spec.preop : kind === 'postop_review' ? spec.postop : spec.followUp, age);
   if (!qs.length) return null;
   return { id: kind === 'preop_review' ? 'procedure' : kind === 'postop_review' ? 'monitor' : 'proc_fu', title: `${PROC_SECTION_TITLE[kind]} — ${spec.label}`, questions: qs };
 };
@@ -190,66 +196,93 @@ const FOLLOWUP_PLAN: PlanRule[] = [
 
 const compact = <T,>(xs: (T | null | undefined | false)[]) => xs.filter(Boolean) as T[];
 
-export function buildTemplate(kind: ReviewKind, procedureId: string | null): ClinicalTemplate {
+/** Adult nutrition targets and MUST actions — a child's come from STRONGkids and the dietitian. */
+const ADULT_NUTRITION_PLAN = /^(Dietitian referral; high-protein|Document food and fluid intake for 3 days and repeat MUST|Protein 1\.25|Supervised weight-management)/;
+const CHILD_SAFE_HOLISTIC_PLAN = HOLISTIC_PLAN.filter(r => !(typeof r.text === 'string' && ADULT_NUTRITION_PLAN.test(r.text)));
+const NEWS2_RULE = /NEWS2/;
+
+export interface TemplateOptions {
+  /** The patient's age in whole years when the review is written. Unknown → the adult review. */
+  ageYears?: number | null;
+}
+
+export function buildTemplate(kind: ReviewKind, procedureId: string | null, opts: TemplateOptions = {}): ClinicalTemplate {
   const spec = procedureId ? PROCEDURE_BY_ID[procedureId] || null : null;
   const kindLabel = REVIEW_KINDS.find(k => k.kind === kind)!.label;
-  const holistic = [nutritionSection(), healingSection(), psychSection(), counsellingSection(spec?.counselling)];
+  const age = ageProfile(opts.ageYears);
+  const yrs = age.ageYears ?? 0;
+  const holistic = age.minor
+    ? [childNutritionSection(), childHealingSection(), age.under13 ? childPsychSection() : adolescentPsychSection(), childCounsellingSection(spec?.counselling)]
+    : [nutritionSection(), healingSection(), psychSection(), counsellingSection(spec?.counselling)];
+  const hScores = age.minor ? [strongKidsScore, acuteMalnutritionScore(yrs), ...(age.under13 ? [] : [phq2Score, gad2Score])] : holisticScores;
+  const hFlags = age.minor ? [...HOLISTIC_FLAGS, ...CHILD_HOLISTIC_FLAGS, childAcuteMalnutritionFlag(yrs)] : HOLISTIC_FLAGS;
+  const hPlan = age.minor ? [...CHILD_SAFE_HOLISTIC_PLAN, ...CHILD_HOLISTIC_PLAN, ...childAcuteMalnutritionPlan(yrs)] : HOLISTIC_PLAN;
+  const hRefs = age.minor ? [...CHILD_HOLISTIC_REFS, ...(age.under13 ? [] : [ADOLESCENT_PSYCH_REF])] : HOLISTIC_REFS;
   const specFlags = spec?.flags?.[kind] || [];
   const specPlan = spec?.plan?.[kind] || [];
   const refs = spec?.references || [];
+  const tag = ageLabel(age);
+  const sub = (s: string) => (tag ? `${s} · ${tag}` : s);
 
   if (kind === 'wound_review') {
     return {
-      id: 'wound_review', kind, procedureId: null, title: kindLabel, subtitle: 'TIME / TIMERS · IWII infection continuum · PUSH',
+      id: 'wound_review', kind, procedureId: null, title: kindLabel, subtitle: sub('TIME / TIMERS · IWII infection continuum · PUSH'),
       sections: [...woundSections(), ...holistic, careConsentSection()],
-      scores: [...woundScores, ...holisticScores], flags: [...woundFlags, ...HOLISTIC_FLAGS],
-      plan: [...woundPlan, ...HOLISTIC_PLAN], references: [...WOUND_REFS, ...HOLISTIC_REFS],
+      scores: [...woundScores, ...hScores], flags: [...woundFlags, ...hFlags],
+      plan: [...woundPlan, ...hPlan], references: [...WOUND_REFS, ...hRefs],
     };
   }
   if (!spec) throw new Error(`Unknown procedure: ${procedureId}`);
 
   if (kind === 'preop_review') {
     return {
-      id: `${kind}:${spec.id}`, kind, procedureId: spec.id, title: `${kindLabel} — ${spec.label}`, subtitle: spec.group,
+      id: `${kind}:${spec.id}`, kind, procedureId: spec.id, title: `${kindLabel} — ${spec.label}`, subtitle: sub(spec.group),
       sections: compact([
-        indicationSection(kind, spec), procSection(kind, spec), fitnessSection(spec.workup), vteSection(), ...holistic,
-        consentSection(spec.risks, spec.alternatives), daySection(spec.dayChecks),
+        indicationSection(kind, spec), procSection(kind, spec, age),
+        age.under16 ? childFitnessSection(spec.workup) : fitnessSection(spec.workup), age.under16 ? childVteSection() : vteSection(), ...holistic,
+        age.minor ? childConsentSection(spec.risks, spec.alternatives) : consentSection(spec.risks, spec.alternatives),
+        age.under16 ? childDaySection(spec.dayChecks) : daySection(spec.dayChecks),
       ]),
-      scores: [asaScore, capriniScore, stopBangScore, rcriScore, ...holisticScores],
-      flags: [...specFlags, ...PREOP_FLAGS, ...HOLISTIC_FLAGS],
-      plan: [...specPlan, ...PREOP_PLAN, ...HOLISTIC_PLAN],
-      references: [...refs, ...COMMON_PREOP_REFS, ...HOLISTIC_REFS],
+      scores: [...(age.under16 ? [asaScore] : [asaScore, capriniScore, stopBangScore, rcriScore]), ...hScores],
+      flags: [...specFlags, ...PREOP_FLAGS, ...(age.minor ? CHILD_PREOP_FLAGS : []), ...hFlags],
+      plan: [...specPlan, ...(age.under16 ? CHILD_PREOP_PLAN : PREOP_PLAN), ...hPlan],
+      references: [...refs, ...(age.under16 ? CHILD_PREOP_REFS : COMMON_PREOP_REFS), ...hRefs],
     };
   }
   if (kind === 'postop_review') {
     return {
-      id: `${kind}:${spec.id}`, kind, procedureId: spec.id, title: `${kindLabel} — ${spec.label}`, subtitle: spec.schedule || spec.group,
+      id: `${kind}:${spec.id}`, kind, procedureId: spec.id, title: `${kindLabel} — ${spec.label}`, subtitle: sub(spec.schedule || spec.group),
       sections: compact([
-        indicationSection(kind, spec), postopObsSection(), procSection(kind, spec), woundCheckSection(), drainSection(),
+        indicationSection(kind, spec), age.under16 ? childObsSection(postopObsSection()) : postopObsSection(), procSection(kind, spec, age), woundCheckSection(), drainSection(),
         ...holistic, careConsentSection(), dischargeSection(),
       ]),
-      scores: [news2Score, ...holisticScores],
-      flags: [...specFlags, ...POSTOP_FLAGS, ...HOLISTIC_FLAGS],
-      plan: [...specPlan, ...POSTOP_PLAN, ...HOLISTIC_PLAN],
-      references: [...refs, ...COMMON_POSTOP_REFS, ...HOLISTIC_REFS],
+      // NEWS2 is validated from 16; a child's observations are read against the range for age.
+      scores: [age.under16 ? childObsScore(yrs) : news2Score, ...hScores],
+      flags: [...specFlags, ...(age.under16 ? [...childPostopFlags(yrs), ...POSTOP_FLAGS.filter(r => !NEWS2_RULE.test(r.text))] : POSTOP_FLAGS), ...hFlags],
+      plan: [...specPlan, ...(age.under16 ? [...childPostopPlan(yrs), ...POSTOP_PLAN.filter(r => !(typeof r.text === 'string' && NEWS2_RULE.test(r.text)))] : POSTOP_PLAN), ...hPlan],
+      references: [...refs, ...(age.under16 ? CHILD_POSTOP_REFS : COMMON_POSTOP_REFS), ...hRefs],
     };
   }
   return {
-    id: `${kind}:${spec.id}`, kind, procedureId: spec.id, title: `${kindLabel} — ${spec.label}`, subtitle: spec.schedule || spec.group,
+    id: `${kind}:${spec.id}`, kind, procedureId: spec.id, title: `${kindLabel} — ${spec.label}`, subtitle: sub(spec.schedule || spec.group),
     sections: compact([
-      indicationSection(kind, spec), followUpBaseSection(), procSection(kind, spec), scarSection(),
+      indicationSection(kind, spec), followUpBaseSection(), procSection(kind, spec, age), scarSection(),
       ...holistic, careConsentSection(), outcomeSection(),
     ]),
-    scores: [vssScore, ...holisticScores],
-    flags: [...specFlags, ...HOLISTIC_FLAGS],
-    plan: [...specPlan, ...FOLLOWUP_PLAN, ...HOLISTIC_PLAN],
-    references: [...refs, ...HOLISTIC_REFS],
+    scores: [vssScore, ...hScores],
+    flags: [...specFlags, ...hFlags],
+    plan: [...specPlan, ...FOLLOWUP_PLAN, ...hPlan],
+    references: [...refs, ...hRefs],
   };
 }
 
-export function emptyTemplateData(t: ClinicalTemplate): TemplateData {
-  return { version: 1, templateId: t.id, kind: t.kind, procedureId: t.procedureId, procedureLabel: t.procedureId ? PROCEDURE_BY_ID[t.procedureId]?.label : undefined, answers: {}, plan: [] };
+export function emptyTemplateData(t: ClinicalTemplate, ageYears?: number | null): TemplateData {
+  const age = ageProfile(ageYears).ageYears;
+  return { version: 1, templateId: t.id, kind: t.kind, procedureId: t.procedureId, procedureLabel: t.procedureId ? PROCEDURE_BY_ID[t.procedureId]?.label : undefined, answers: {}, plan: [], ...(age !== null ? { ageYears: age } : {}) };
 }
+
+/** Rebuild the template a saved review was written on — at the age it was written, not today's. */
+export const templateForData = (d: Pick<TemplateData, 'kind' | 'procedureId' | 'ageYears'>) => buildTemplate(d.kind, d.procedureId, { ageYears: d.ageYears ?? null });
 
 // ── derived state ────────────────────────────────────────────────────────
 

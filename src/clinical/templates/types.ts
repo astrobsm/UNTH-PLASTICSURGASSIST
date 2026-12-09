@@ -119,6 +119,12 @@ export interface TemplateData {
   notes?: string;
   /** The integrated treatment plan as reviewed by the clinician. */
   plan: PlanLine[];
+  /**
+   * The patient's age in whole years when the review was written: picks the
+   * child or adult sections. Absent on reviews written before age-aware
+   * templates (and when the age was unknown) — those open as the adult review.
+   */
+  ageYears?: number | null;
   /** Linked encounter (e.g. the pre-op a post-op review follows). */
   linkedEncounterId?: number | null;
 }

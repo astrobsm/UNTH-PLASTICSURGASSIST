@@ -7,8 +7,11 @@ import { InitialEncounterForm } from '../src/components/clinical/clerking/Initia
 import { FollowUpEncounterForm } from '../src/components/clinical/clerking/FollowUpEncounterForm';
 
 localStorage.setItem('auth_token', 'test-token');
-const form = new URLSearchParams(location.search).get('form') || 'review';
-const common = { patientId: 'p1', patientLabel: 'EGBO FRANCIS · PT-209272', ctx: { ageYears: 58, sex: 'Male' }, userName: 'Dr Douglas', canSign: true, onClose: () => {}, onSaved: () => {} };
+const params = new URLSearchParams(location.search);
+const form = params.get('form') || 'review';
+// ?age=2 opens the dialog for a (synthetic) child.
+const age = params.get('age');
+const common = { patientId: 'p1', patientLabel: age ? 'TEST CHILD · PT-000002' : 'EGBO FRANCIS · PT-209272', ctx: { ageYears: age ? Number(age) : 58, sex: 'Male' }, userName: 'Dr Douglas', canSign: true, onClose: () => {}, onSaved: () => {} };
 const el = form === 'initial'
   ? <InitialEncounterForm {...common} existing={null} />
   : form === 'followup'
