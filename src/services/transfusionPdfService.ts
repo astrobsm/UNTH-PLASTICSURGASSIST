@@ -558,7 +558,7 @@ class TransfusionPdfService {
         xPos += colWidths[2];
         pdf.text(entry.pulse ? `${entry.pulse}` : '', xPos, yPos + 2);
         xPos += colWidths[3];
-        pdf.text(entry.bp_systolic ? `${entry.bp_systolic}/${entry.bp_diastolic}` : '', xPos, yPos + 2);
+        pdf.text(entry.bp_systolic || entry.bp_diastolic ? `${entry.bp_systolic || '—'}/${entry.bp_diastolic || '—'}` : '', xPos, yPos + 2);
         xPos += colWidths[4];
         pdf.text(entry.respiratory_rate ? `${entry.respiratory_rate}` : '', xPos, yPos + 2);
         xPos += colWidths[5];

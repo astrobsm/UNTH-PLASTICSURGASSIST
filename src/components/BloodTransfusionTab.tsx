@@ -27,8 +27,7 @@ import {
   type BloodTransfusion,
   type BloodBagDetails,
   type TransfusionVitals,
-  type TransfusionComplication,
-} from '../services/bloodTransfusionService';
+  type TransfusionComplication, readingFrom, hasAnyReading } from '../services/bloodTransfusionService';
 import toast from 'react-hot-toast';
 
 interface Props {
@@ -63,12 +62,13 @@ const emptyBag = (): BloodBagDetails => ({
 
 const emptyVitals = (kind: TransfusionVitals['measurement_type']): Omit<TransfusionVitals, 'transfusion_id' | 'patient_id' | 'recorded_by'> => ({
   measurement_type: kind,
-  temperature: 36.8,
-  pulse: 80,
-  bp_systolic: 120,
-  bp_diastolic: 80,
-  respiratory_rate: 16,
-  spo2: 98,
+  // Blank until measured: a normal-looking default would be recorded as if taken.
+  temperature: null,
+  pulse: null,
+  bp_systolic: null,
+  bp_diastolic: null,
+  respiratory_rate: null,
+  spo2: null,
   recorded_at: new Date(),
 });
 
@@ -214,9 +214,9 @@ const BloodTransfusionTab: React.FC<Props> = ({ patientId, hospitalNumber, patie
         : Array.isArray(s.vitals) ? s.vitals : [];
 
       // A reading missing from the chart stays blank — never a normal-looking default.
-      const numOr = (val: any, _fallback: number): number => {
+      const numOr = (val: any, _fallback: number | null): number | null => {
         const f = parseFloat(val);
-        return (Number.isFinite(f) ? f : undefined) as number;
+        return Number.isFinite(f) ? f : null;
       };
 
       if (series.length > 0) {
@@ -339,9 +339,10 @@ const BloodTransfusionTab: React.FC<Props> = ({ patientId, hospitalNumber, patie
         patient_identification_verified: true,
         blood_group_verified: true,
         crossmatch_checked: true,
-        pre_transfusion_vitals: { ...preVitals, transfusion_id: '', patient_id: String(patientId), recorded_by: userName } as TransfusionVitals,
-        during_transfusion_vitals: duringVitals.map((v) => ({ ...v, transfusion_id: '', patient_id: String(patientId), recorded_by: userName }) as TransfusionVitals),
-        post_transfusion_vitals: { ...postVitals, transfusion_id: '', patient_id: String(patientId), recorded_by: userName } as TransfusionVitals,
+        // Only readings actually entered are saved; an untouched row is left out.
+        pre_transfusion_vitals: hasAnyReading(preVitals) ? { ...preVitals, transfusion_id: '', patient_id: String(patientId), recorded_by: userName } as TransfusionVitals : undefined,
+        during_transfusion_vitals: duringVitals.filter(hasAnyReading).map((v) => ({ ...v, transfusion_id: '', patient_id: String(patientId), recorded_by: userName }) as TransfusionVitals),
+        post_transfusion_vitals: hasAnyReading(postVitals) ? { ...postVitals, transfusion_id: '', patient_id: String(patientId), recorded_by: userName } as TransfusionVitals : undefined,
         post_transfusion_hb: typeof postHb === 'number' ? postHb : undefined,
         hb_increment: typeof postHb === 'number' ? postHb - baselineHb : undefined,
         complications: reactions.map((r) => ({ ...r, transfusion_id: '', patient_id: String(patientId) }) as TransfusionComplication),
@@ -382,28 +383,28 @@ const BloodTransfusionTab: React.FC<Props> = ({ patientId, hospitalNumber, patie
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
         <label className="text-xs text-gray-600">Temp °C
-          <input type="number" step="0.1" className="mt-1 w-full border rounded px-2 py-1 text-sm" value={value.temperature}
-            onChange={(e) => onChange({ ...value, temperature: parseFloat(e.target.value) || 0 })} />
+          <input type="number" step="0.1" className="mt-1 w-full border rounded px-2 py-1 text-sm" value={value.temperature ?? ''}
+            onChange={(e) => onChange({ ...value, temperature: readingFrom(e.target.value) })} />
         </label>
         <label className="text-xs text-gray-600">Pulse
-          <input type="number" className="mt-1 w-full border rounded px-2 py-1 text-sm" value={value.pulse}
-            onChange={(e) => onChange({ ...value, pulse: parseInt(e.target.value) || 0 })} />
+          <input type="number" className="mt-1 w-full border rounded px-2 py-1 text-sm" value={value.pulse ?? ''}
+            onChange={(e) => onChange({ ...value, pulse: readingFrom(e.target.value, true) })} />
         </label>
         <label className="text-xs text-gray-600">BP Sys
-          <input type="number" className="mt-1 w-full border rounded px-2 py-1 text-sm" value={value.bp_systolic}
-            onChange={(e) => onChange({ ...value, bp_systolic: parseInt(e.target.value) || 0 })} />
+          <input type="number" className="mt-1 w-full border rounded px-2 py-1 text-sm" value={value.bp_systolic ?? ''}
+            onChange={(e) => onChange({ ...value, bp_systolic: readingFrom(e.target.value, true) })} />
         </label>
         <label className="text-xs text-gray-600">BP Dia
-          <input type="number" className="mt-1 w-full border rounded px-2 py-1 text-sm" value={value.bp_diastolic}
-            onChange={(e) => onChange({ ...value, bp_diastolic: parseInt(e.target.value) || 0 })} />
+          <input type="number" className="mt-1 w-full border rounded px-2 py-1 text-sm" value={value.bp_diastolic ?? ''}
+            onChange={(e) => onChange({ ...value, bp_diastolic: readingFrom(e.target.value, true) })} />
         </label>
         <label className="text-xs text-gray-600">RR
-          <input type="number" className="mt-1 w-full border rounded px-2 py-1 text-sm" value={value.respiratory_rate}
-            onChange={(e) => onChange({ ...value, respiratory_rate: parseInt(e.target.value) || 0 })} />
+          <input type="number" className="mt-1 w-full border rounded px-2 py-1 text-sm" value={value.respiratory_rate ?? ''}
+            onChange={(e) => onChange({ ...value, respiratory_rate: readingFrom(e.target.value, true) })} />
         </label>
         <label className="text-xs text-gray-600">SpO₂ %
-          <input type="number" className="mt-1 w-full border rounded px-2 py-1 text-sm" value={value.spo2}
-            onChange={(e) => onChange({ ...value, spo2: parseInt(e.target.value) || 0 })} />
+          <input type="number" className="mt-1 w-full border rounded px-2 py-1 text-sm" value={value.spo2 ?? ''}
+            onChange={(e) => onChange({ ...value, spo2: readingFrom(e.target.value, true) })} />
         </label>
       </div>
     </div>
@@ -450,7 +451,7 @@ const BloodTransfusionTab: React.FC<Props> = ({ patientId, hospitalNumber, patie
               {scanning === 'bag' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ScanLine className="w-3.5 h-3.5" />}
               Blood Bag Label
             </button>
-            <span className="text-xs text-blue-700 self-center ml-auto">📷 Camera or file • OCR works offline</span>
+            <span className="text-xs text-blue-700 self-center ml-auto">📷 Camera or file • saved on this device, read when online</span>
           </div>
 
           {/* Indication & Hb */}

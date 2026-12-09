@@ -65,18 +65,33 @@ export interface BloodBagDetails {
   transfused?: boolean;
 }
 
+/** A typed-in reading: blank (or not a number) is null, never 0. */
+export function readingFrom(raw: string, integer = false): number | null {
+  if (raw == null || String(raw).trim() === '') return null;
+  const n = integer ? parseInt(raw, 10) : parseFloat(raw);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** True when at least one of the six readings was entered. */
+export function hasAnyReading(v: Partial<Pick<TransfusionVitals, 'temperature' | 'pulse' | 'bp_systolic' | 'bp_diastolic' | 'respiratory_rate' | 'spo2'>> | null | undefined): boolean {
+  if (!v) return false;
+  return [v.temperature, v.pulse, v.bp_systolic, v.bp_diastolic, v.respiratory_rate, v.spo2]
+    .some((x) => x != null && Number.isFinite(Number(x)));
+}
+
 export interface TransfusionVitals {
   id?: string;
   type?: string;
   transfusion_id: string;
   patient_id: string;
   measurement_type: 'pre' | 'during' | 'post';
-  temperature: number; // Celsius
-  pulse: number; // bpm
-  bp_systolic: number;
-  bp_diastolic: number;
-  respiratory_rate: number;
-  spo2: number; // %
+  // A reading not taken is null, never a normal-looking default.
+  temperature: number | null; // Celsius
+  pulse: number | null; // bpm
+  bp_systolic: number | null;
+  bp_diastolic: number | null;
+  respiratory_rate: number | null;
+  spo2: number | null; // %
   recorded_at: Date;
   recorded_by: string;
 }
@@ -290,7 +305,7 @@ class BloodTransfusionService {
    */
   async recordVitals(vitals: TransfusionVitals): Promise<string> {
     try {
-      vitals.recorded_at = new Date();
+      if (!vitals.recorded_at) vitals.recorded_at = new Date();
       const id = await db.transfusion_vitals.add(vitals as any);
       
       // Update the transfusion record with vitals

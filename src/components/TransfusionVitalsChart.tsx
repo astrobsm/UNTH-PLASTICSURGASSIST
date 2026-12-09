@@ -108,18 +108,24 @@ export default function TransfusionVitalsChart({
   const generatePath = (vitalKey: keyof TransfusionVitals): string => {
     if (vitalKey === 'recorded_by' || vitalKey === 'recorded_at') return '';
     
-    const points = dataPoints.map((dp, i) => {
+    // A reading not taken leaves a gap: the line restarts after it.
+    let pen = 'M';
+    const points: string[] = [];
+    dataPoints.forEach((dp, i) => {
+      const value = dp.vitals[vitalKey] as number | null;
+      if (value == null || !Number.isFinite(Number(value))) { pen = 'M'; return; }
       const x = padding.left + (i * xStep);
-      const value = dp.vitals[vitalKey] as number;
-      const y = getY(value, vitalKey as keyof typeof NORMAL_RANGES);
-      return `${i === 0 ? 'M' : 'L'} ${x} ${y}`;
-    }).join(' ');
-    
-    return points;
+      const y = getY(Number(value), vitalKey as keyof typeof NORMAL_RANGES);
+      points.push(`${pen} ${x} ${y}`);
+      pen = 'L';
+    });
+
+    return points.join(' ');
   };
 
   // Check if a value is in normal range
-  const isNormal = (value: number, vitalType: keyof typeof NORMAL_RANGES): boolean => {
+  const isNormal = (value: number | null, vitalType: keyof typeof NORMAL_RANGES): boolean => {
+    if (value == null) return true; // not taken: nothing to flag
     const range = NORMAL_RANGES[vitalType];
     return value >= range.min && value <= range.max;
   };
@@ -213,6 +219,7 @@ export default function TransfusionVitalsChart({
             return (
               <g key={i}>
                 {/* Temperature point */}
+                {dp.vitals.temperature != null && (
                 <circle
                   cx={x}
                   cy={getY(dp.vitals.temperature, 'temperature')}
@@ -221,7 +228,9 @@ export default function TransfusionVitalsChart({
                   stroke="white"
                   strokeWidth={2}
                 />
+                )}
                 {/* Pulse point */}
+                {dp.vitals.pulse != null && (
                 <circle
                   cx={x}
                   cy={getY(dp.vitals.pulse, 'pulse')}
@@ -230,7 +239,9 @@ export default function TransfusionVitalsChart({
                   stroke="white"
                   strokeWidth={2}
                 />
+                )}
                 {/* BP Systolic point */}
+                {dp.vitals.bp_systolic != null && (
                 <circle
                   cx={x}
                   cy={getY(dp.vitals.bp_systolic, 'bp_systolic')}
@@ -239,7 +250,9 @@ export default function TransfusionVitalsChart({
                   stroke="white"
                   strokeWidth={2}
                 />
+                )}
                 {/* SpO2 point */}
+                {dp.vitals.spo2 != null && (
                 <circle
                   cx={x}
                   cy={getY(dp.vitals.spo2, 'spo2')}
@@ -248,6 +261,7 @@ export default function TransfusionVitalsChart({
                   stroke="white"
                   strokeWidth={2}
                 />
+                )}
                 
                 {/* X-axis label */}
                 <text
@@ -339,28 +353,28 @@ export default function TransfusionVitalsChart({
                 <td className={`border border-gray-200 px-3 py-2 text-center ${
                   !isNormal(dp.vitals.temperature, 'temperature') ? 'text-red-600 font-bold' : ''
                 }`}>
-                  {dp.vitals.temperature}
+                  {dp.vitals.temperature ?? '—'}
                 </td>
                 <td className={`border border-gray-200 px-3 py-2 text-center ${
                   !isNormal(dp.vitals.pulse, 'pulse') ? 'text-red-600 font-bold' : ''
                 }`}>
-                  {dp.vitals.pulse}
+                  {dp.vitals.pulse ?? '—'}
                 </td>
                 <td className={`border border-gray-200 px-3 py-2 text-center ${
                   !isNormal(dp.vitals.bp_systolic, 'bp_systolic') || !isNormal(dp.vitals.bp_diastolic, 'bp_diastolic') 
                     ? 'text-red-600 font-bold' : ''
                 }`}>
-                  {dp.vitals.bp_systolic}/{dp.vitals.bp_diastolic}
+                  {dp.vitals.bp_systolic == null && dp.vitals.bp_diastolic == null ? '—' : `${dp.vitals.bp_systolic ?? '—'}/${dp.vitals.bp_diastolic ?? '—'}`}
                 </td>
                 <td className={`border border-gray-200 px-3 py-2 text-center ${
                   !isNormal(dp.vitals.respiratory_rate, 'respiratory_rate') ? 'text-red-600 font-bold' : ''
                 }`}>
-                  {dp.vitals.respiratory_rate}
+                  {dp.vitals.respiratory_rate ?? '—'}
                 </td>
                 <td className={`border border-gray-200 px-3 py-2 text-center ${
                   !isNormal(dp.vitals.spo2, 'spo2') ? 'text-red-600 font-bold' : ''
                 }`}>
-                  {dp.vitals.spo2}%
+                  {dp.vitals.spo2 != null ? `${dp.vitals.spo2}%` : '—'}
                 </td>
                 <td className="border border-gray-200 px-3 py-2 text-center text-gray-500">
                   {dp.vitals.recorded_at ? format(new Date(dp.vitals.recorded_at), 'HH:mm') : '-'}

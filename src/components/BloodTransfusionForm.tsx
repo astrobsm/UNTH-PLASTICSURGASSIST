@@ -29,8 +29,7 @@ import {
   BloodBagDetails,
   TransfusionVitals,
   TransfusionComplication,
-  PreviousTransfusion
-} from '../services/bloodTransfusionService';
+  PreviousTransfusion, readingFrom, hasAnyReading } from '../services/bloodTransfusionService';
 import { transfusionPdfService, TransfusionOrderData, TransfusionMonitoringEntry } from '../services/transfusionPdfService';
 import TransfusionChartUpload from './TransfusionChartUpload';
 import TransfusionVitalsChart from './TransfusionVitalsChart';
@@ -43,11 +42,11 @@ import { getCurrentUserName } from '../utils/getCurrentUser';
 function VitalsDisplay({ vitals }: { vitals: TransfusionVitals }) {
   return (
     <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
-      <div><strong>Temperature:</strong> {vitals.temperature}°C</div>
-      <div><strong>Pulse:</strong> {vitals.pulse} bpm</div>
-      <div><strong>BP:</strong> {vitals.bp_systolic}/{vitals.bp_diastolic} mmHg</div>
-      <div><strong>Resp Rate:</strong> {vitals.respiratory_rate} bpm</div>
-      <div><strong>SpO₂:</strong> {vitals.spo2}%</div>
+      <div><strong>Temperature:</strong> {vitals.temperature != null ? `${vitals.temperature}°C` : '—'}</div>
+      <div><strong>Pulse:</strong> {vitals.pulse != null ? `${vitals.pulse} bpm` : '—'}</div>
+      <div><strong>BP:</strong> {vitals.bp_systolic != null || vitals.bp_diastolic != null ? `${vitals.bp_systolic ?? '—'}/${vitals.bp_diastolic ?? '—'} mmHg` : '—'}</div>
+      <div><strong>Resp Rate:</strong> {vitals.respiratory_rate != null ? `${vitals.respiratory_rate} bpm` : '—'}</div>
+      <div><strong>SpO₂:</strong> {vitals.spo2 != null ? `${vitals.spo2}%` : '—'}</div>
       <div><strong>Recorded by:</strong> {vitals.recorded_by}</div>
     </div>
   );
@@ -112,14 +111,11 @@ export default function BloodTransfusionForm({
   // Vitals form
   const [vitalsType, setVitalsType] = useState<'pre' | 'during' | 'post'>('pre');
   const [vitalsTime, setVitalsTime] = useState<string>(() => format(new Date(), "yyyy-MM-dd'T'HH:mm"));
-  const [newVitals, setNewVitals] = useState<Partial<TransfusionVitals>>({
-    temperature: 36.5,
-    pulse: 80,
-    bp_systolic: 120,
-    bp_diastolic: 80,
-    respiratory_rate: 18,
-    spo2: 98
-  });
+  // Blank until measured: a normal-looking default would be recorded as if taken.
+  const BLANK_VITALS: Partial<TransfusionVitals> = {
+    temperature: null, pulse: null, bp_systolic: null, bp_diastolic: null, respiratory_rate: null, spo2: null,
+  };
+  const [newVitals, setNewVitals] = useState<Partial<TransfusionVitals>>(BLANK_VITALS);
 
   // Complication form
   const [newComplication, setNewComplication] = useState<Partial<TransfusionComplication>>({
@@ -273,25 +269,32 @@ export default function BloodTransfusionForm({
       return;
     }
 
+    if (!hasAnyReading(newVitals)) {
+      alert('Enter at least one reading before recording vitals');
+      return;
+    }
+
     try {
       const vitals: TransfusionVitals = {
         transfusion_id: transfusionId,
         patient_id: formData.patient_id!,
         measurement_type: vitalsType,
-        temperature: newVitals.temperature!,
-        pulse: newVitals.pulse!,
-        bp_systolic: newVitals.bp_systolic!,
-        bp_diastolic: newVitals.bp_diastolic!,
-        respiratory_rate: newVitals.respiratory_rate!,
-        spo2: newVitals.spo2!,
+        temperature: newVitals.temperature ?? null,
+        pulse: newVitals.pulse ?? null,
+        bp_systolic: newVitals.bp_systolic ?? null,
+        bp_diastolic: newVitals.bp_diastolic ?? null,
+        respiratory_rate: newVitals.respiratory_rate ?? null,
+        spo2: newVitals.spo2 ?? null,
         recorded_at: vitalsTime ? new Date(vitalsTime) : new Date(),
         recorded_by: getCurrentUserName()
       };
 
       await bloodTransfusionService.recordVitals(vitals);
       alert('Vitals recorded successfully!');
-      // Advance the time picker so the next reading defaults to now
+      // Advance the time picker so the next reading defaults to now, and clear
+      // the readings so the next one is not pre-filled with this one's values.
       setVitalsTime(format(new Date(), "yyyy-MM-dd'T'HH:mm"));
+      setNewVitals(BLANK_VITALS);
       // Reload transfusion to get updated vitals
       await loadTransfusion();
     } catch (error) {
@@ -1379,8 +1382,8 @@ export default function BloodTransfusionForm({
                     <input
                       type="number"
                       step="0.1"
-                      value={newVitals.temperature}
-                      onChange={(e) => setNewVitals({ ...newVitals, temperature: parseFloat(e.target.value) })}
+                      value={newVitals.temperature ?? ''}
+                      onChange={(e) => setNewVitals({ ...newVitals, temperature: readingFrom(e.target.value) })}
                       className="w-full border border-gray-300 rounded-lg px-3 py-2"
                     />
                   </div>
@@ -1388,8 +1391,8 @@ export default function BloodTransfusionForm({
                     <label className="block text-sm font-medium text-gray-700 mb-1">Pulse (bpm)</label>
                     <input
                       type="number"
-                      value={newVitals.pulse}
-                      onChange={(e) => setNewVitals({ ...newVitals, pulse: parseInt(e.target.value) })}
+                      value={newVitals.pulse ?? ''}
+                      onChange={(e) => setNewVitals({ ...newVitals, pulse: readingFrom(e.target.value, true) })}
                       className="w-full border border-gray-300 rounded-lg px-3 py-2"
                     />
                   </div>
@@ -1397,8 +1400,8 @@ export default function BloodTransfusionForm({
                     <label className="block text-sm font-medium text-gray-700 mb-1">BP Systolic (mmHg)</label>
                     <input
                       type="number"
-                      value={newVitals.bp_systolic}
-                      onChange={(e) => setNewVitals({ ...newVitals, bp_systolic: parseInt(e.target.value) })}
+                      value={newVitals.bp_systolic ?? ''}
+                      onChange={(e) => setNewVitals({ ...newVitals, bp_systolic: readingFrom(e.target.value, true) })}
                       className="w-full border border-gray-300 rounded-lg px-3 py-2"
                     />
                   </div>
@@ -1406,8 +1409,8 @@ export default function BloodTransfusionForm({
                     <label className="block text-sm font-medium text-gray-700 mb-1">BP Diastolic (mmHg)</label>
                     <input
                       type="number"
-                      value={newVitals.bp_diastolic}
-                      onChange={(e) => setNewVitals({ ...newVitals, bp_diastolic: parseInt(e.target.value) })}
+                      value={newVitals.bp_diastolic ?? ''}
+                      onChange={(e) => setNewVitals({ ...newVitals, bp_diastolic: readingFrom(e.target.value, true) })}
                       className="w-full border border-gray-300 rounded-lg px-3 py-2"
                     />
                   </div>
@@ -1415,8 +1418,8 @@ export default function BloodTransfusionForm({
                     <label className="block text-sm font-medium text-gray-700 mb-1">Respiratory Rate (bpm)</label>
                     <input
                       type="number"
-                      value={newVitals.respiratory_rate}
-                      onChange={(e) => setNewVitals({ ...newVitals, respiratory_rate: parseInt(e.target.value) })}
+                      value={newVitals.respiratory_rate ?? ''}
+                      onChange={(e) => setNewVitals({ ...newVitals, respiratory_rate: readingFrom(e.target.value, true) })}
                       className="w-full border border-gray-300 rounded-lg px-3 py-2"
                     />
                   </div>
@@ -1424,8 +1427,8 @@ export default function BloodTransfusionForm({
                     <label className="block text-sm font-medium text-gray-700 mb-1">SpO₂ (%)</label>
                     <input
                       type="number"
-                      value={newVitals.spo2}
-                      onChange={(e) => setNewVitals({ ...newVitals, spo2: parseInt(e.target.value) })}
+                      value={newVitals.spo2 ?? ''}
+                      onChange={(e) => setNewVitals({ ...newVitals, spo2: readingFrom(e.target.value, true) })}
                       className="w-full border border-gray-300 rounded-lg px-3 py-2"
                     />
                   </div>
