@@ -122,3 +122,36 @@ describe('planning', () => {
     expect(r.statusCode).toBe(400);
   });
 });
+
+describe('previous presentations', () => {
+  it('pages back newest first and says when there is more', async () => {
+    rowsFor = (q, args) => {
+      if (/SELECT DISTINCT meeting_date::text AS d FROM academic_meetings WHERE meeting_date < \$1::date ORDER BY d DESC LIMIT \$2/.test(q)) {
+        return ['2026-12-10', '2026-12-03', '2026-11-26'].slice(0, args[1]).map((d) => ({ d }));
+      }
+      if (/meeting_date = ANY\(\$1::date\[\]\) ORDER BY meeting_date DESC/.test(q)) return args[0].map((d: string, i: number) => ({ id: i, meeting_date: d }));
+      return [];
+    };
+    const r = res(); await handler(req('house_officer', 'GET', 'action=past&before=2026-12-14&limit=2'), r);
+    expect(r.statusCode).toBe(200);
+    expect(r.body.more).toBe(true);
+    expect(r.body.canEdit).toBe(false);
+    expect(r.body.sessions.map((s: any) => s.meeting_date)).toEqual(['2026-12-10', '2026-12-03']);
+    const dates = sql.find((s) => /ORDER BY d DESC/.test(s.q))!;
+    expect(dates.args).toEqual(['2026-12-14', 3]);
+    // a past read never re-shares presenters
+    expect(sql.some((s) => /UPDATE academic_meetings/.test(s.q))).toBe(false);
+  });
+
+  it('the last page has no more, and a bad date falls back to today', async () => {
+    rowsFor = (q) => (/ORDER BY d DESC/.test(q) ? [{ d: '2026-11-26' }] : /= ANY/.test(q) ? [{ id: 1, meeting_date: '2026-11-26' }] : []);
+    const r = res(); await handler(req('consultant', 'GET', 'action=past&before=yesterday'), r);
+    expect(r.body).toMatchObject({ more: false, canEdit: true });
+    expect(sql.find((s) => /ORDER BY d DESC/.test(s.q))!.args[0]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('nothing held yet', async () => {
+    const r = res(); await handler(req('registrar', 'GET', 'action=past'), r);
+    expect(r.body).toMatchObject({ sessions: [], more: false });
+  });
+});

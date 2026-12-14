@@ -3,6 +3,7 @@
 //   GET  ?action=schedule&from=yyyy-mm-dd&weeks=n   -> { config, sessions }
 //   GET  ?action=week[&date=yyyy-mm-dd]              -> { config, date, sessions } the next (or that) meeting
 //   GET  ?action=topics                              -> { topics, used }
+//   GET  ?action=past[&before=yyyy-mm-dd&limit=n]    -> { sessions, more } previous Thursdays, newest first
 //   POST ?action=generate {from?, weeks?}            plan the Thursdays that have no sessions yet
 //   POST ?action=update   {id, presenter_id?, topic_id?, topic_title?, status?, notes?}
 //   POST ?action=moderator {date, moderator_id}      the consultant moderating that Thursday
@@ -138,6 +139,23 @@ export default async function handler(req, res) {
       if (action === 'topics') {
         const used = (await query(`SELECT topic_id, MAX(meeting_date)::text AS last FROM academic_meetings WHERE topic_id IS NOT NULL GROUP BY topic_id`)).rows;
         return res.status(200).json({ topics: ACADEMIC_TOPICS, used });
+      }
+      if (action === 'past') {
+        // Previous presentations, newest Thursday first, a page of Thursdays at
+        // a time; ?before= is the oldest date already shown. Past sessions are
+        // a record, so the presenter sync below never touches them.
+        const b = url.searchParams.get('before');
+        const before = /^\d{4}-\d{2}-\d{2}$/.test(b || '') ? b : todayWAT();
+        const limit = Math.min(52, Math.max(1, Number(url.searchParams.get('limit')) || 12));
+        const dates = (await query(
+          `SELECT DISTINCT meeting_date::text AS d FROM academic_meetings WHERE meeting_date < $1::date ORDER BY d DESC LIMIT $2`,
+          [before, limit + 1],
+        )).rows.map((x) => x.d);
+        const keep = dates.slice(0, limit);
+        const r = keep.length
+          ? await query(`SELECT ${COLS} FROM academic_meetings WHERE meeting_date = ANY($1::date[]) ORDER BY meeting_date DESC, slot`, [keep])
+          : { rows: [] };
+        return res.status(200).json({ config, sessions: r.rows, more: dates.length > limit, canEdit: EDITORS.includes(user?.role) });
       }
       // Planned presenters follow who is in the unit now: a house officer who
       // joined is given slots, one who left is replaced (best-effort; never fails the read).

@@ -21,6 +21,10 @@ export const academicMeetingService = {
   }> {
     return apiClient.get(`/academic-meetings?action=schedule&from=${from}&weeks=${weeks}`, { freshRead: true });
   },
+  /** Previous presentations, newest Thursday first; `before` = oldest date already shown. */
+  past(before?: string, limit = 12): Promise<{ sessions: AcademicSession[]; more: boolean; canEdit: boolean }> {
+    return apiClient.get(`/academic-meetings?action=past&limit=${limit}${before ? `&before=${before}` : ''}`, { freshRead: true });
+  },
   topics(): Promise<{ topics: AcademicTopic[]; used: Array<{ topic_id: string; last: string }> }> {
     return apiClient.get('/academic-meetings?action=topics');
   },
