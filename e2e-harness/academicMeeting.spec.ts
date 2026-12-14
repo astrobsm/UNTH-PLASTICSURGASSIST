@@ -169,3 +169,32 @@ test('a planner marks a past presentation as presented', async ({ page }) => {
   await expect(day.locator('select').first()).toHaveValue('h9');
   await expect(day.locator('select').first().locator('option:checked')).toHaveText('Dr Former House (no longer in the unit)');
 });
+
+test('a planner swaps this Thursday with last week, presented early', async ({ page }) => {
+  const posts: any[] = [];
+  await serve(page, {
+    canEdit: true,
+    onPost: (action, body) => {
+      posts.push({ action, body });
+      return { sessions: [
+        { ...SESSIONS[1], topic_title: PAST[1].topic_title, presenter_name: PAST[1].presenter_name },
+        { ...PAST[1], topic_title: SESSIONS[1].topic_title, presenter_name: SESSIONS[1].presenter_name },
+      ] };
+    },
+  });
+  await page.goto('/e2e-harness/academic-meeting.html?page=1&now=2026-12-05T10:00:00Z');
+  const day = page.getByTestId('meeting-2026-12-10');
+  await day.getByRole('button', { name: 'Edit' }).nth(1).click();
+  const box = day.getByTestId('swap-2');
+  const pick = box.getByLabel('Swap with');
+  // only house officer sessions on other Thursdays, last week included
+  await expect(pick.locator('option')).toHaveText(['— choose a Thursday —', 'Thursday, 3 December 2026 — Hand infections (Dr Former House)', 'Thursday, 26 November 2026 — Scalp lacerations (Dr Obi House)']);
+  await expect(box.getByRole('button', { name: 'Swap' })).toBeDisabled();
+  await pick.selectOption({ label: 'Thursday, 3 December 2026 — Hand infections (Dr Former House)' });
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/academic-swap.png`, fullPage: true });
+  await box.getByRole('button', { name: 'Swap' }).click();
+  await expect.poll(() => posts).toEqual([{ action: 'swap', body: { a: 2, b: 12, presenters: true } }]);
+  await expect(day).toContainText('Hand infections');
+  await page.getByRole('button', { name: 'Previous presentations' }).click();
+  await expect(page.getByTestId('academic-past').getByTestId('meeting-2026-12-03')).toContainText('Burns resuscitation in the first 24 hours');
+});

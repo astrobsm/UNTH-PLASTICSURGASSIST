@@ -9,7 +9,7 @@
  * administrators plan it and change presenters, topics and status.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { GraduationCap, Video, MessageCircle, CalendarPlus, RefreshCw, BookOpen, Settings, Mic, Search } from 'lucide-react';
+import { GraduationCap, Video, MessageCircle, CalendarPlus, RefreshCw, BookOpen, Settings, Mic, Search, ArrowLeftRight } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { academicMeetingService, type AcademicTopic, type StaffMember } from '../services/academicMeetingService';
 import {
@@ -45,6 +45,9 @@ export default function AcademicMeetingsPage() {
   const [editing, setEditing] = useState<number | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [linkDraft, setLinkDraft] = useState('');
+  const [swapWith, setSwapWith] = useState<Record<number, string>>({});
+  const [swapPresenters, setSwapPresenters] = useState(true);
+  const [preloadPast, setPreloadPast] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -55,6 +58,9 @@ export default function AcademicMeetingsPage() {
       setSessions(s?.sessions || []); setStaff(s?.staff || null); setCanEdit(!!s?.canEdit);
       setTopics(t?.topics || []);
       setUsed(Object.fromEntries((t?.used || []).map((u) => [u.topic_id, String(u.last).slice(0, 10)])));
+      // Planners get the recent past straight away, so a presentation given
+      // early or late can be swapped with last week's.
+      if (s?.canEdit) setPreloadPast(true);
     } catch (e: any) {
       setError(e?.message || 'Could not load the academic meeting schedule.');
     } finally { setLoading(false); }
@@ -86,7 +92,9 @@ export default function AcademicMeetingsPage() {
       setPastState('error');
     }
   }, []);
-  useEffect(() => { if (tab === 'past' && pastState === 'idle') loadPast(); }, [tab, pastState, loadPast]);
+  useEffect(() => {
+    if ((tab === 'past' || preloadPast) && pastState === 'idle') loadPast();
+  }, [tab, preloadPast, pastState, loadPast]);
 
   const pastByDate = useMemo(() => {
     const q = pastSearch.trim().toLowerCase();
@@ -120,6 +128,29 @@ export default function AcademicMeetingsPage() {
       setPast((xs) => xs.map((x) => (x.id === id ? session : x)));
       toast.success('Saved');
     } catch (e: any) { toast.error(e?.message || 'Could not save'); }
+  };
+
+  const swap = async (s: AcademicSession) => {
+    const other = Number(swapWith[s.id]);
+    if (!other) return;
+    try {
+      const { sessions: updated } = await academicMeetingService.swap(s.id, other, swapPresenters);
+      const byId = new Map(updated.map((u) => [u.id, u]));
+      setSessions((xs) => xs.map((x) => byId.get(x.id) || x));
+      setPast((xs) => xs.map((x) => byId.get(x.id) || x));
+      setSwapWith((m) => ({ ...m, [s.id]: '' }));
+      setEditing(null);
+      toast.success('Swapped. Swap the same two again to undo.');
+    } catch (e: any) { toast.error(e?.message || 'Could not swap'); }
+  };
+
+  // Every session a planner can swap with: same slot, any other Thursday
+  // loaded (upcoming or previous), nearest first.
+  const swapCandidates = (s: AcademicSession) => {
+    const seen = new Set<number>();
+    return [...sessions, ...past]
+      .filter((x) => x.slot === s.slot && x.id !== s.id && !seen.has(x.id) && seen.add(x.id))
+      .sort((x, y) => Math.abs(Date.parse(x.meeting_date) - Date.parse(s.meeting_date)) - Math.abs(Date.parse(y.meeting_date) - Date.parse(s.meeting_date)));
   };
 
   const setModerator = async (date: string, moderatorId: string) => {
@@ -243,6 +274,23 @@ export default function AcademicMeetingsPage() {
                   <span className="mb-1 block font-medium text-gray-700">Note</span>
                   <input className="input w-full" defaultValue={s.notes || ''} onBlur={(e) => { if (e.target.value !== (s.notes || '')) patch(s.id, { notes: e.target.value }); }} />
                 </label>
+                <div className="rounded-lg border border-indigo-100 bg-white p-2 text-xs sm:col-span-2" data-testid={`swap-${s.id}`}>
+                  <span className="mb-1 flex items-center gap-1 font-medium text-gray-700"><ArrowLeftRight className="h-3.5 w-3.5" aria-hidden /> Swap with another Thursday</span>
+                  <p className="mb-2 text-gray-500">For a presentation given early or late. The topics change places; the date, status, note and moderator stay with each Thursday.</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select className="input min-w-0 flex-1" aria-label="Swap with" value={swapWith[s.id] || ''} onChange={(e) => setSwapWith((m) => ({ ...m, [s.id]: e.target.value }))}>
+                      <option value="">— choose a Thursday —</option>
+                      {swapCandidates(s).map((x) => (
+                        <option key={x.id} value={x.id}>{longDate(x.meeting_date.slice(0, 10))} — {x.topic_title || 'topic to be confirmed'}{x.presenter_name ? ` (${x.presenter_name})` : ''}</option>
+                      ))}
+                    </select>
+                    <label className="inline-flex items-center gap-1.5 text-gray-700">
+                      <input type="checkbox" checked={swapPresenters} onChange={(e) => setSwapPresenters(e.target.checked)} />
+                      Each topic keeps who presents it
+                    </label>
+                    <button type="button" disabled={!swapWith[s.id]} onClick={() => swap(s)} className="btn btn-primary py-1 text-xs disabled:opacity-50">Swap</button>
+                  </div>
+                </div>
               </div>
             )}
           </li>

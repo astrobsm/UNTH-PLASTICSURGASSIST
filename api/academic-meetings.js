@@ -6,6 +6,7 @@
 //   GET  ?action=past[&before=yyyy-mm-dd&limit=n]    -> { sessions, more } previous Thursdays, newest first
 //   POST ?action=generate {from?, weeks?}            plan the Thursdays that have no sessions yet
 //   POST ?action=update   {id, presenter_id?, topic_id?, topic_title?, status?, notes?}
+//   POST ?action=swap     {a, b, presenters?}       exchange two sessions' topics (and presenters unless false)
 //   POST ?action=moderator {date, moderator_id}      the consultant moderating that Thursday
 //   POST ?action=config   {meet_link?, first_date?}
 //
@@ -260,6 +261,28 @@ export default async function handler(req, res) {
       const r = await query(`UPDATE academic_meetings SET ${sets.join(', ')}, updated_at = NOW() WHERE id = $${vals.length} RETURNING ${COLS}`, vals);
       if (!r.rows[0]) return res.status(404).json({ error: 'No such session' });
       return res.status(200).json({ session: r.rows[0] });
+    }
+
+    if (action === 'swap') {
+      // Exchange two sessions' topics (and, by default, their presenters) —
+      // for a presentation given early or late. Date, status, notes and
+      // moderator stay with the Thursday. One UPDATE ... FROM reads both old
+      // rows from the same snapshot, so the exchange is atomic.
+      const a = Number(body.a); const b = Number(body.b);
+      if (!Number.isFinite(a) || !Number.isFinite(b) || a === b) return res.status(400).json({ error: 'Choose two different sessions' });
+      const pair = (await query(`SELECT id, slot FROM academic_meetings WHERE id = ANY($1::int[])`, [[a, b]])).rows;
+      if (pair.length !== 2) return res.status(404).json({ error: 'No such session' });
+      if (pair[0].slot !== pair[1].slot) return res.status(400).json({ error: 'Swap a main presentation with a main presentation, and a house officer presentation with a house officer presentation' });
+      const cols = ['topic_id', 'topic_title', 'topic_source', 'topic_section', 'topic_focus'];
+      if (body.presenters !== false) cols.push('presenter_id', 'presenter_name', 'presenter_role');
+      const r = await query(
+        `UPDATE academic_meetings m SET ${cols.map((c) => `${c} = o.${c}`).join(', ')}, updated_at = NOW()
+           FROM academic_meetings o
+          WHERE (m.id = $1 AND o.id = $2) OR (m.id = $2 AND o.id = $1)
+          RETURNING ${COLS.split(',').map((c) => `m.${c.trim()}`).join(', ')}`,
+        [a, b],
+      );
+      return res.status(200).json({ sessions: r.rows });
     }
 
     if (action === 'moderator') {

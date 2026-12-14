@@ -34,6 +34,10 @@ export const academicMeetingService = {
   update(patch: Partial<AcademicSession> & { id: number }): Promise<{ session: AcademicSession }> {
     return apiClient.request('/academic-meetings?action=update', { method: 'POST', body: JSON.stringify(patch) } as any);
   },
+  /** Exchange two sessions' topics — and their presenters unless `presenters` is false. */
+  swap(a: number, b: number, presenters = true): Promise<{ sessions: AcademicSession[] }> {
+    return apiClient.request('/academic-meetings?action=swap', { method: 'POST', body: JSON.stringify({ a, b, presenters }) } as any);
+  },
   setModerator(date: string, moderatorId: string | null): Promise<{ sessions: AcademicSession[] }> {
     return apiClient.request('/academic-meetings?action=moderator', { method: 'POST', body: JSON.stringify({ date, moderator_id: moderatorId }) } as any);
   },

@@ -155,3 +155,41 @@ describe('previous presentations', () => {
     expect(r.body).toMatchObject({ sessions: [], more: false });
   });
 });
+
+describe('swap', () => {
+  const pair = (slots: string[]) => (q: string) => (/SELECT id, slot FROM academic_meetings/.test(q) ? slots.map((slot, i) => ({ id: i + 1, slot })) : /UPDATE academic_meetings m/.test(q) ? [{ id: 1 }, { id: 2 }] : []);
+
+  it('exchanges topics and presenters in one statement', async () => {
+    rowsFor = pair(['ho', 'ho']);
+    const r = res(); await handler(req('consultant', 'POST', 'action=swap', { a: 1, b: 2 }), r);
+    expect(r.statusCode).toBe(200);
+    expect(r.body.sessions).toHaveLength(2);
+    const u = sql.filter((s) => /UPDATE academic_meetings m/.test(s.q));
+    expect(u).toHaveLength(1);
+    expect(u[0].q).toMatch(/topic_id = o\.topic_id/);
+    expect(u[0].q).toMatch(/presenter_id = o\.presenter_id/);
+    expect(u[0].q).not.toMatch(/status = o\.|notes = o\.|moderator_id = o\.|meeting_date = o\./);
+    expect(u[0].args).toEqual([1, 2]);
+  });
+
+  it('can leave the presenters where they are', async () => {
+    rowsFor = pair(['main', 'main']);
+    const r = res(); await handler(req('senior_registrar', 'POST', 'action=swap', { a: 1, b: 2, presenters: false }), r);
+    expect(r.statusCode).toBe(200);
+    expect(sql.find((s) => /UPDATE academic_meetings m/.test(s.q))!.q).not.toMatch(/presenter_id = o\./);
+  });
+
+  it('refuses a main with a house officer slot, the same session twice, a missing one, and a reader', async () => {
+    rowsFor = pair(['main', 'ho']);
+    let r = res(); await handler(req('consultant', 'POST', 'action=swap', { a: 1, b: 2 }), r);
+    expect(r.statusCode).toBe(400);
+    r = res(); await handler(req('consultant', 'POST', 'action=swap', { a: 1, b: 1 }), r);
+    expect(r.statusCode).toBe(400);
+    rowsFor = pair(['ho']);
+    r = res(); await handler(req('consultant', 'POST', 'action=swap', { a: 1, b: 9 }), r);
+    expect(r.statusCode).toBe(404);
+    r = res(); await handler(req('house_officer', 'POST', 'action=swap', { a: 1, b: 2 }), r);
+    expect(r.statusCode).toBe(403);
+    expect(sql.some((s) => /UPDATE academic_meetings m/.test(s.q))).toBe(false);
+  });
+});
