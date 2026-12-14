@@ -10,6 +10,7 @@ import React, { Suspense, lazy, useState } from 'react';
 import { Loader2, Ruler, X } from 'lucide-react';
 import type { TraceApplied } from '../../wound/TraceCapture';
 import { StoredWoundImage } from '../../wound/StoredWoundImage';
+import { ClaudeWoundReviewButton } from '../../wound/ClaudeWoundReview';
 
 const TraceCapture = lazy(() => import('../../wound/TraceCapture'));
 
@@ -64,6 +65,13 @@ export const WoundPhotoMeasure: React.FC<{
             <br />Length is the longest dimension and width the widest at right angles to it, as in the Wound Monitor.
             Depth is not measured from a photograph — enter it below.
           </p>
+        </div>
+      )}
+      {hasTrace && (measure.trace_original || measure.trace_overlay) && (
+        <div className="mb-2">
+          <ClaudeWoundReviewButton patientId={patientId}
+            photos={[{ src: measure.trace_original || measure.trace_overlay, captured_at: measure.trace_at || null }]}
+            context={{ size_from_photograph: `${measure.length} × ${measure.width} cm, area ${measure.area} cm²` }} />
         </div>
       )}
       {!readOnly && !open && (

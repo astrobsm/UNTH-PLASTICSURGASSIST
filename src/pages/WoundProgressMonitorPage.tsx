@@ -64,6 +64,7 @@ const WoundTracer = lazy(() => import('../components/wound/WoundTracer'));
 const TraceCapture = lazy(() => import('../components/wound/TraceCapture'));
 const AssessmentTraceView = lazy(() => import('../components/wound/AssessmentTraceView'));
 import { StoredWoundImage } from '../components/wound/StoredWoundImage';
+import { ClaudeWoundReviewButton } from '../components/wound/ClaudeWoundReview';
 import { useAuthStore } from '../store/authStore';
 import { previewLegacyImport, runLegacyImport, type LegacyImportSummary } from '../services/woundMonitorService';
 const WoundProgressChart = lazy(() => import('../components/WoundProgressChart'));
@@ -458,6 +459,25 @@ const WoundDetailView: React.FC<{ patient: any; wound: Wound; onBack: () => void
   );
   const alerts = healingAlerts(analytics);
   const latest = assessments.find(a => a.assessed_at) || assessments[0];
+  // What the monitor knows about this wound, sent with the photographs when Claude reviews them.
+  const reviewContext = useMemo(() => ({
+    wound: [wound.label, wound.wound_type].filter(Boolean).join(' — ') || null,
+    location: [wound.body_side, wound.anatomical_location].filter(Boolean).join(' ') || null,
+    aetiology: wound.etiology || null, cause: wound.cause || null, stage: wound.stage || null,
+    date_of_injury: wound.date_of_injury || null, first_seen: wound.date_first_seen || null,
+    assessments: analytics.assessmentCount || null,
+    area_change: analytics.assessmentCount >= 2 ? `${analytics.percentAreaReduction.toFixed(0)}% reduction; ${analytics.velocityCm2PerWeek.toFixed(2)} cm²/week` : null,
+    healing_status: analytics.assessmentCount >= 2 ? String(analytics.status || '') || null : null,
+    latest_area: latest?.area_cm2 != null ? `${Number(latest.area_cm2).toFixed(1)} cm²${latest.scale_reliable === false ? ' (uncalibrated)' : ''}` : null,
+    latest_tissue: latest ? tissueLine(latest) : null,
+    latest_description: latest?.clinical_description || null,
+  }), [wound, analytics, latest]);
+  const reviewPhotosFor = (a: WoundAssessment) => {
+    const withPhoto = assessments.filter(x => x.image_url);
+    const earliest = withPhoto[withPhoto.length - 1];
+    return [a, earliest].filter((x, i, arr) => x?.image_url && arr.findIndex(y => y?.id === x.id) === i)
+      .map(x => ({ src: x!.image_url as string, captured_at: x!.assessed_at || null, label: x!.area_cm2 != null ? `${Number(x!.area_cm2).toFixed(1)} cm²` : null }));
+  };
 
   return (
     <div className="space-y-4">
@@ -517,10 +537,14 @@ const WoundDetailView: React.FC<{ patient: any; wound: Wound; onBack: () => void
         <div className="bg-white rounded-xl border p-4 flex flex-col">
           <div className="flex items-center justify-between gap-2 mb-3">
             <h3 className="text-sm font-semibold text-gray-700">Assessments</h3>
+            <div className="flex items-center gap-2">
+            <ClaudeWoundReviewButton patientId={wound.patient_id} context={reviewContext}
+              photos={assessments.filter(x => x.image_url).map(x => ({ src: x.image_url as string, captured_at: x.assessed_at || null, label: x.area_cm2 != null ? `${Number(x.area_cm2).toFixed(1)} cm²` : null }))} />
             <button onClick={() => setCapturing(true)}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-sm font-medium">
               <Camera className="w-4 h-4" /> New assessment
             </button>
+            </div>
           </div>
           {loading ? (
             <div className="h-20 bg-gray-50 rounded animate-pulse" />
@@ -615,6 +639,7 @@ const WoundDetailView: React.FC<{ patient: any; wound: Wound; onBack: () => void
         <h3 className="text-sm font-semibold text-gray-700 mb-3">Wound photographs</h3>
         <Suspense fallback={<div className="h-20 bg-gray-50 rounded animate-pulse" />}>
           <WoundPhotoHistory
+            reviewContext={reviewContext}
             woundId={wound.id != null ? Number(wound.id) : null}
             patientId={wound.patient_id != null ? Number(wound.patient_id) : null}
             assessments={assessments.map(a => ({
@@ -630,7 +655,8 @@ const WoundDetailView: React.FC<{ patient: any; wound: Wound; onBack: () => void
 
       {viewing && (
         <Suspense fallback={null}>
-          <AssessmentTraceView assessment={viewing} onClose={() => setViewing(null)} />
+          <AssessmentTraceView assessment={viewing} onClose={() => setViewing(null)}
+            patientId={wound.patient_id} reviewPhotos={reviewPhotosFor(viewing)} reviewContext={reviewContext} />
         </Suspense>
       )}
       {capturing && (

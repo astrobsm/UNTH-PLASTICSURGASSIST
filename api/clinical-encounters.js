@@ -10,11 +10,14 @@
 //   POST ?action=problem&id=          {status, note}
 //   POST ?action=plan_item&id=        {status, note}
 //   POST ?action=suggest              {patient_id, payload}  -> de-identified AI suggestions (D5)
+//   POST ?action=wound_ai_review      {patient_id, images[], context} -> Claude's DRAFT review of wound photographs (D5)
 import { cors, authenticateRequest } from './_lib/auth.js';
 import { auditClinical } from './_lib/clinicalRecords.js';
 import { externalAiAllowed } from './_lib/governance.js';
 import { chatJSON, getAIKey, AIError, AI_MODEL } from './_lib/claude.js';
 import { deidentifyText, identifiersForPatient } from './_lib/deidentify.js';
+import { query } from './_lib/db.js';
+import { WOUND_AI_PROMPT_VERSION, WOUND_AI_SYSTEM_PROMPT, ageFrom, checkImages, contextText, normaliseWoundReview } from './_lib/woundAiReview.js';
 import {
   ensureEncounterTables, listForPatient, getEncounter, saveEncounter, submitEncounter, markEncounterInError,
   updateTracked, canSign, AI_SYSTEM_PROMPT, normaliseAiSuggestions,
@@ -100,6 +103,43 @@ export default async function handler(req, res) {
         await auditClinical(user, { action: 'ai_request', entity: 'clinical_encounters', patientId: body.patient_id || null, detail: { purpose: 'clerking_suggestions', ok: false, status: e?.status || null } });
         const status = e instanceof AIError && e.status === 429 ? 429 : 502;
         return res.status(status).json({ error: 'The AI service did not respond. Rule-based suggestions are still available.' });
+      }
+    }
+
+    if (action === 'wound_ai_review') {
+      if (!(await externalAiAllowed())) {
+        return res.status(403).json({ error: 'External AI is switched off by the unit (Clinical Governance, D5).', code: 'AI_DISABLED' });
+      }
+      if (!getAIKey()) return res.status(503).json({ error: 'AI is not configured on the server.', code: 'AI_NOT_CONFIGURED' });
+      if (!body.patient_id) return res.status(400).json({ error: 'patient_id is required' });
+      const chk = checkImages(body.images);
+      if (chk.error) return res.status(400).json({ error: chk.error });
+      // Age and sex from the record; names and numbers never leave the server.
+      let ageYears = null, sex = null;
+      try {
+        const p = await query('SELECT date_of_birth, gender FROM patients WHERE id::text = $1', [String(body.patient_id)]);
+        ageYears = ageFrom(p.rows[0]?.date_of_birth);
+        sex = p.rows[0]?.gender ? String(p.rows[0].gender) : null;
+      } catch { /* the review still runs without them */ }
+      const text = deidentifyText(contextText({ context: body.context, ageYears, sex, images: chk.images }), await identifiersForPatient(body.patient_id));
+      try {
+        const raw = await chatJSON({
+          max_tokens: 3500,
+          messages: [
+            { role: 'system', content: WOUND_AI_SYSTEM_PROMPT },
+            { role: 'user', content: [
+              ...chk.images.map(im => ({ type: 'image_url', image_url: { url: im.url } })),
+              { type: 'text', text: `${text}\n\nReturn the JSON object only. Keep every key. Be concise: one or two sentences per text field, at most 6 differentials, at most 20 plan lines.` },
+            ] },
+          ],
+        }, { timeoutMs: 55000, retries: 0 });
+        const review = normaliseWoundReview(raw);
+        await auditClinical(user, { action: 'ai_request', entity: 'clinical_encounters', patientId: body.patient_id, detail: { purpose: 'wound_ai_review', model: AI_MODEL, prompt: WOUND_AI_PROMPT_VERSION, images: chk.images.length, deidentified: true, ok: true } });
+        return res.status(200).json({ review, model: AI_MODEL, prompt_version: WOUND_AI_PROMPT_VERSION, generated_at: new Date().toISOString(), age_years: ageYears });
+      } catch (e) {
+        await auditClinical(user, { action: 'ai_request', entity: 'clinical_encounters', patientId: body.patient_id, detail: { purpose: 'wound_ai_review', ok: false, status: e?.status || null } });
+        const status = e instanceof AIError && e.status === 429 ? 429 : e instanceof AIError && e.status === 422 ? 422 : 502;
+        return res.status(status).json({ error: status === 429 ? 'The AI service is busy — try again shortly.' : status === 422 ? 'Claude declined to review these photographs.' : 'The review did not complete in time. Try again, or with fewer photographs.' });
       }
     }
 

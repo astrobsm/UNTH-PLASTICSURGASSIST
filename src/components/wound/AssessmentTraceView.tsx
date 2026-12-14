@@ -11,10 +11,16 @@ import { StoredWoundImage, refFromStoredUrl } from './StoredWoundImage';
 import { resolveWoundImageUrl } from '../../services/woundImageSync';
 import { PATCH_STYLE, PATCH_TISSUES, computePatchTrace } from '../../services/woundPatchTrace';
 import type { WoundAssessment } from '../../services/woundMonitorService';
+import { ClaudeWoundReviewButton } from './ClaudeWoundReview';
+import type { ReviewPhoto, WoundReviewContext } from '../../services/woundAiReviewService';
 
 const fmt = (v: unknown, d = 2) => (v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toFixed(d));
 
-export const AssessmentTraceView: React.FC<{ assessment: WoundAssessment; onClose: () => void }> = ({ assessment: a, onClose }) => {
+export const AssessmentTraceView: React.FC<{
+  assessment: WoundAssessment; onClose: () => void;
+  /** For "Claude review": the patient, the photographs to offer (this one first) and the wound's context. */
+  patientId?: string | number | null; reviewPhotos?: ReviewPhoto[]; reviewContext?: WoundReviewContext;
+}> = ({ assessment: a, onClose, patientId, reviewPhotos, reviewContext }) => {
   const trace = a.trace_px && a.trace_px.woundPx?.length >= 3 ? a.trace_px : null;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [drawn, setDrawn] = useState<'pending' | 'ok' | 'failed'>('pending');
@@ -52,7 +58,12 @@ export const AssessmentTraceView: React.FC<{ assessment: WoundAssessment; onClos
             <div className="font-semibold text-gray-900">Assessment — {a.assessed_at ? new Date(a.assessed_at).toLocaleString() : ''}</div>
             <div className="text-xs text-gray-500">{(a as any).assessed_by_name ? `By ${(a as any).assessed_by_name}` : ''}</div>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded hover:bg-gray-100" aria-label="Close"><X className="w-4 h-4" /></button>
+          <div className="flex items-center gap-2">
+            <ClaudeWoundReviewButton patientId={patientId} context={reviewContext}
+              photos={reviewPhotos || (a.image_url ? [{ src: a.image_url, captured_at: a.assessed_at || null }] : [])}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-violet-600 hover:bg-violet-700 text-white" />
+            <button onClick={onClose} className="p-1.5 rounded hover:bg-gray-100" aria-label="Close"><X className="w-4 h-4" /></button>
+          </div>
         </div>
         <div className="p-3 space-y-3">
           {trace && drawn !== 'failed' ? (

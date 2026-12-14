@@ -17,6 +17,7 @@ import TemplatedReviewForm, { exportEncounterPdf, isTemplateKind } from '../temp
 import { REVIEW_KINDS } from '../../../clinical/templates/types';
 
 const CriticalCareReview = lazy(() => import('../../critical/CriticalCareReview'));
+const ClaudeWoundReviewDialog = lazy(() => import('../../wound/ClaudeWoundReview').then(m => ({ default: m.ClaudeWoundReviewDialog })));
 const STATUS_STYLE: Record<string, string> = {
   draft: 'bg-gray-100 text-gray-700', pending_review: 'bg-amber-100 text-amber-800', signed: 'bg-green-100 text-green-800', entered_in_error: 'bg-red-100 text-red-700 line-through',
   active: 'bg-blue-100 text-blue-800', improving: 'bg-green-100 text-green-800', worsening: 'bg-red-100 text-red-800', resolved: 'bg-emerald-100 text-emerald-800', ruled_out: 'bg-slate-100 text-slate-700',
@@ -156,6 +157,9 @@ export const StructuredEncountersPanel: React.FC<{ patientId: string; patientLab
                       {isTemplateKind(e.encounter_type) && e.data?.templateId && (
                         <button type="button" onClick={() => exportEncounterPdf(e, patientLabel, ctx)} className="px-2 py-1 text-xs rounded border">PDF</button>
                       )}
+                      {e.encounter_type === 'wound_ai_review' && !['draft', 'pending_review'].includes(e.status) && (
+                        <button type="button" onClick={() => openExisting(e)} className="px-2 py-1 text-xs rounded border">Open review</button>
+                      )}
                       {e.encounter_type === 'critical_care_review' && !['draft', 'pending_review'].includes(e.status) && (
                         <button type="button" onClick={() => openExisting(e)} className="px-2 py-1 text-xs rounded border">Open review</button>
                       )}
@@ -200,6 +204,11 @@ export const StructuredEncountersPanel: React.FC<{ patientId: string; patientLab
             </Suspense>
           </div>
         </div>
+      )}
+      {form?.type === 'wound_ai_review' && form.existing && (
+        <Suspense fallback={null}>
+          <ClaudeWoundReviewDialog patientId={patientId} existing={form.existing} onClose={() => setForm(null)} onSaved={reload} />
+        </Suspense>
       )}
       {form?.type === 'template' && (
         <TemplatedReviewForm patientId={patientId} patientLabel={patientLabel} ctx={ctx} userName={userName} canSign={canSign}

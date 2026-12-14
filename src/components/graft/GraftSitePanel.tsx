@@ -19,12 +19,17 @@ import {
 import type { GraftSite, SeriesPoint } from '../../services/skinGraftService';
 import { DonorHealingCurve } from './DonorHealingCurve';
 import { StoredWoundImage } from '../wound/StoredWoundImage';
+import { ClaudeWoundReviewButton } from '../wound/ClaudeWoundReview';
+import type { WoundReviewContext } from '../../services/woundAiReviewService';
 
 interface Props {
   site: GraftSite;
   onCapture?: (site: GraftSite) => void;
   onLockBaseline?: (site: GraftSite, point: SeriesPoint) => void;
   className?: string;
+  /** For "Claude review" of the site's photographs. */
+  patientId?: string | number | null;
+  reviewContext?: WoundReviewContext;
 }
 
 const TREND_STYLE: Record<string, { label: string; cls: string }> = {
@@ -37,7 +42,7 @@ const TREND_STYLE: Record<string, { label: string; cls: string }> = {
   uncertain:     { label: 'Uncertain',            cls: 'bg-gray-100 text-gray-600' },
 };
 
-export function GraftSitePanel({ site, onCapture, onLockBaseline, className = '' }: Props) {
+export function GraftSitePanel({ site, onCapture, onLockBaseline, className = '', patientId, reviewContext }: Props) {
   const [showAll, setShowAll] = useState(false);
 
   const isDonor = site.site_role === 'donor';
@@ -201,9 +206,15 @@ export function GraftSitePanel({ site, onCapture, onLockBaseline, className = ''
             {/* The evidence: the traced margin over the photograph it came from. */}
             {(latest.overlayUrl || latest.imageUrl) && (
               <div>
-                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">
-                  Most recent photograph{latest.overlayUrl ? ', with the traced margin' : ''}
-                </p>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                    Most recent photograph{latest.overlayUrl ? ', with the traced margin' : ''}
+                  </p>
+                  <ClaudeWoundReviewButton patientId={patientId}
+                    context={{ ...reviewContext, site: site.site_label || (isDonor ? 'Donor site' : 'Recipient site'), site_role: isDonor ? 'skin graft donor site' : 'skin graft recipient site', latest_postoperative_day: latest.day ?? null, latest_closure: latest.closurePct != null ? `${latest.closurePct.toFixed(0)}%` : null }}
+                    photos={site.series.filter(p => p.imageUrl).map(p => ({ src: p.imageUrl as string, captured_at: p.capturedAt, label: p.day != null ? `POD ${p.day}` : null }))}
+                    className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-lg font-medium bg-violet-600 hover:bg-violet-700 text-white" />
+                </div>
                 <StoredWoundImage
                   src={latest.overlayUrl || latest.imageUrl || ''}
                   alt={`${site.site_label || 'Graft site'} on postoperative day ${latest.day ?? '—'}`}

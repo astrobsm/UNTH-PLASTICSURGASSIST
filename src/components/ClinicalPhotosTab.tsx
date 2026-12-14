@@ -6,6 +6,12 @@ import {
   addClinicalPhoto, deleteClinicalPhoto, listClinicalPhotos, migrateLegacyPhotos, photoUrl, setCaption, uploadPending,
   type ClinicalPhoto,
 } from '../services/clinicalPhotoService';
+import { ClaudeWoundReviewButton } from './wound/ClaudeWoundReview';
+import type { ReviewPhoto } from '../services/woundAiReviewService';
+
+/** Clinical photographs live in the wound-image store, so the review reads them by the same ref. */
+const reviewPhoto = (p: ClinicalPhoto): ReviewPhoto => ({ src: `/wound-images?ref=${encodeURIComponent(p.ref)}`, captured_at: p.capturedAt || null, label: p.caption || null });
+const captions = (ps: ClinicalPhoto[]) => ps.map(p => p.caption).filter(Boolean).join('; ') || null;
 
 /**
  * Clinical photographs — on every device. Saved on this device at once, then
@@ -133,7 +139,9 @@ export const ClinicalPhotosTab: React.FC<{ patientId: string; hospitalNumber: st
       <div className="bg-white rounded-lg shadow-sm border border-gray-200">
         <div className="px-4 py-3 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-lg font-semibold text-gray-900">Clinical Photographs</h3>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <ClaudeWoundReviewButton patientId={patientId} photos={photos.map(reviewPhoto)} context={{ captions: captions(photos) }}
+              title="Claude reviews the wound in these photographs: characteristics, differential diagnosis and a holistic plan, for you to edit and approve" />
             <button onClick={() => cameraInputRef.current?.click()} className="flex items-center gap-1 px-3 py-1.5 bg-green-600 text-white text-sm rounded-lg hover:bg-green-700">
               <Camera className="w-4 h-4" /> Take Photo
             </button>
@@ -200,6 +208,9 @@ export const ClinicalPhotosTab: React.FC<{ patientId: string; hospitalNumber: st
                       patientHospitalNumber={hospitalNumber}
                       context={`Clinical photo from ${new Date(photo.capturedAt).toLocaleDateString()}`}
                     /></> : null}</p>
+                  </div>
+                  <div className="mt-2">
+                    <ClaudeWoundReviewButton patientId={patientId} label="Claude review this photograph" photos={[reviewPhoto(photo)]} context={{ caption: photo.caption || null }} />
                   </div>
                   <div className="mt-2">
                     <ConsultantCommentSection entityType="clinical_image" entityId={photo.ref} patientName={patientName} />

@@ -28,6 +28,8 @@ import {
   type WoundImageMeta,
 } from '../../services/woundImageSync';
 import { getImagesForAssessment } from '../../services/woundImageStore';
+import { ClaudeWoundReviewButton } from './ClaudeWoundReview';
+import type { ReviewPhoto, WoundReviewContext } from '../../services/woundAiReviewService';
 
 export interface WoundAssessmentSummary {
   id: number;
@@ -43,6 +45,8 @@ interface Props {
   /** Assessments, so a photograph can be shown with the size measured from it. */
   assessments?: WoundAssessmentSummary[];
   className?: string;
+  /** What is known about the wound, sent with the photographs when Claude reviews them. */
+  reviewContext?: WoundReviewContext;
 }
 
 interface Photo extends WoundImageMeta {
@@ -69,7 +73,10 @@ function dayLabel(key: string): string {
   return `${d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} · ${days} days ago`;
 }
 
-export function WoundPhotoHistory({ patientId, woundId, assessments = [], className = '' }: Props) {
+/** A photograph as the review sees it: the stored ref, so the record can show it again. */
+const asReviewPhoto = (p: Photo, size?: string | null): ReviewPhoto => ({ src: `/wound-images?ref=${encodeURIComponent(p.ref)}`, captured_at: p.captured_at, label: size || null });
+
+export function WoundPhotoHistory({ patientId, woundId, assessments = [], className = '', reviewContext }: Props) {
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -218,6 +225,10 @@ export function WoundPhotoHistory({ patientId, woundId, assessments = [], classN
           </span>
         </div>
         <div className="flex items-center gap-2">
+          <ClaudeWoundReviewButton patientId={patientId} context={reviewContext}
+            photos={(comparing && pinnedPhotos.length === 2 ? pinnedPhotos : photos).map(p => asReviewPhoto(p, sizeFor(p)))}
+            label={comparing && pinnedPhotos.length === 2 ? 'Claude: compare these two' : 'Claude review'}
+            className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg font-medium bg-violet-600 hover:bg-violet-700 text-white" />
           {pendingCount > 0 && (
             <button
               onClick={async () => { await syncPendingWoundImages(); void load(); }}
@@ -343,6 +354,8 @@ export function WoundPhotoHistory({ patientId, woundId, assessments = [], classN
           photos={photos}
           index={viewing}
           sizeFor={sizeFor}
+          patientId={patientId}
+          reviewContext={reviewContext}
           onIndex={setViewing}
           onClose={() => setViewing(null)}
         />
@@ -357,9 +370,10 @@ export function WoundPhotoHistory({ patientId, woundId, assessments = [], classN
  * Arrow keys move between photographs, because a clinician reviewing a wound
  * over six weeks should not have to close and reopen the picture each time.
  */
-function PhotoViewer({ photos, index, sizeFor, onIndex, onClose }: {
+function PhotoViewer({ photos, index, sizeFor, onIndex, onClose, patientId, reviewContext }: {
   photos: Photo[]; index: number;
   sizeFor: (p: Photo) => string | null;
+  patientId?: number | null; reviewContext?: WoundReviewContext;
   onIndex: (i: number) => void; onClose: () => void;
 }) {
   const photo = photos[index];
@@ -379,6 +393,10 @@ function PhotoViewer({ photos, index, sizeFor, onIndex, onClose }: {
       aria-label="Wound photograph">
       <div className="shrink-0 flex items-center justify-between px-4 py-2.5 text-white/80 text-sm">
         <span className="tabular-nums">{index + 1} of {photos.length}</span>
+        {/* This photograph, with the earliest one so Claude can judge progress. */}
+        <ClaudeWoundReviewButton patientId={patientId} context={reviewContext} label="Claude review this photograph"
+          photos={[photo, photos[photos.length - 1]].filter((p, i, a) => p && a.findIndex(q => q.ref === p.ref) === i).map(p => asReviewPhoto(p, sizeFor(p)))}
+          className="ml-auto mr-2 flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg font-medium bg-violet-600 hover:bg-violet-500 text-white" />
         <button onClick={onClose} className="p-2 rounded-full hover:bg-white/10" aria-label="Close">
           <X className="w-5 h-5" />
         </button>

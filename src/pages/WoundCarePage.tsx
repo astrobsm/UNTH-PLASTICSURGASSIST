@@ -22,6 +22,7 @@ import {
   } from 'lucide-react';
 import { patientService } from '../services/patientService';
 import { db } from '../db/database';
+import { ClaudeWoundReviewButton } from '../components/wound/ClaudeWoundReview';
 import { syncService } from '../db/syncService';
 import { getCurrentUserName } from '../utils/getCurrentUser';
 import { useAuthStore } from '../store/authStore';
@@ -105,6 +106,18 @@ interface WoundAssessment {
   notes?: string;
   created_at: Date;
   updated_at: Date;
+}
+
+/** What a wound-care assessment records, sent with the photographs when Claude reviews them (no identifiers). */
+function careReviewContext(a: WoundAssessment) {
+  return {
+    location: a.location || null, wound_type: a.wound_type || null, aetiology: a.etiology || null,
+    size: a.length || a.width ? `${a.length || '?'} × ${a.width || '?'} × ${a.depth || '?'} cm (area ${a.area || '?'} cm²)` : null,
+    tissue: [...(a.tissue_types || []), a.granulation_percentage ? `granulation ${a.granulation_percentage}%` : ''].filter(Boolean).join(', ') || null,
+    exudate: a.exudate_amount && a.exudate_amount !== 'none' ? `${a.exudate_amount} ${a.exudate_type}` : a.exudate_amount || null,
+    odour: a.odor_present ? 'present' : null, pain: a.pain_level != null ? `${a.pain_level}/10` : null,
+    periwound: a.periwound_condition || null, healing_phase: a.healing_phase || null, progress: a.healing_progress || null, notes: a.notes || null,
+  };
 }
 
 interface DressingStep {
@@ -1881,6 +1894,13 @@ const WoundCarePage: React.FC = () => {
           )}
 
           {/* Captured photos grid */}
+          {capturedPhotos.length > 0 && selectedPatient?.id && (
+            <div className="mt-3 flex justify-end">
+              <ClaudeWoundReviewButton patientId={selectedPatient.id}
+                photos={capturedPhotos.map(p => ({ src: p.dataUrl, captured_at: p.timestamp ? new Date(p.timestamp).toISOString() : null }))}
+                className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-lg font-medium bg-violet-600 hover:bg-violet-700 text-white" />
+            </div>
+          )}
           {capturedPhotos.length > 0 && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3">
               {capturedPhotos.map(photo => (
@@ -2419,14 +2439,20 @@ const WoundCarePage: React.FC = () => {
             <WoundImageGallery
               patientId={assessment.patient_id != null ? Number(assessment.patient_id) : null}
               title="Wound Photos"
+              reviewContext={careReviewContext(assessment)}
             />
           </Suspense>
 
           {assessment.photos.some(p => !p.ref) && (
             <div className="mt-4 pt-4 border-t">
-              <p className="text-xs text-gray-400 mb-2">
-                Captured on this device before photo sync — visible here only.
-              </p>
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <p className="text-xs text-gray-400">
+                  Captured on this device before photo sync — visible here only.
+                </p>
+                <ClaudeWoundReviewButton patientId={assessment.patient_id} context={careReviewContext(assessment)}
+                  photos={assessment.photos.filter(p => !p.ref).map(p => ({ src: p.dataUrl, captured_at: p.timestamp ? new Date(p.timestamp).toISOString() : null }))}
+                  className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-lg font-medium bg-violet-600 hover:bg-violet-700 text-white" />
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {assessment.photos.filter(p => !p.ref).map(photo => (
                   <div key={photo.id} className="relative">

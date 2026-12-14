@@ -25,6 +25,8 @@ import {
   type WoundImageMeta,
 } from '../services/woundImageSync';
 import { getImagesForAssessment } from '../services/woundImageStore';
+import { ClaudeWoundReviewButton } from './wound/ClaudeWoundReview';
+import type { WoundReviewContext } from '../services/woundAiReviewService';
 
 interface Props {
   assessmentId?: number | null;
@@ -33,6 +35,8 @@ interface Props {
   /** Heading text; omit for a bare grid. */
   title?: string;
   className?: string;
+  /** What is known about the wound, sent with the photographs when Claude reviews them. */
+  reviewContext?: WoundReviewContext;
 }
 
 interface Item {
@@ -46,7 +50,7 @@ interface Item {
 }
 
 const WoundImageGallery: React.FC<Props> = ({
-  assessmentId, woundId, patientId, title = 'Photographs', className = '',
+  assessmentId, woundId, patientId, title = 'Photographs', className = '', reviewContext,
 }) => {
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(true);
@@ -141,6 +145,9 @@ const WoundImageGallery: React.FC<Props> = ({
             {items.length > 0 && <span className="ml-1.5 text-gray-400 font-normal">({items.length})</span>}
           </h4>
           <div className="flex items-center gap-2">
+            <ClaudeWoundReviewButton patientId={patientId} context={reviewContext}
+              photos={items.filter(i => i.kind !== 'overlay').map(i => ({ src: `/wound-images?ref=${encodeURIComponent(i.ref)}`, captured_at: i.capturedAt || null }))}
+              className="flex items-center gap-1 text-xs px-2 py-1 rounded-lg font-medium bg-violet-600 hover:bg-violet-700 text-white" />
             {pending > 0 && (
               <button
                 onClick={retryUpload}
@@ -235,6 +242,10 @@ const WoundImageGallery: React.FC<Props> = ({
               {zoomed.capturedAt ? new Date(zoomed.capturedAt).toLocaleString() : ''}
               {!zoomed.uploaded && ' · not yet uploaded'}
             </figcaption>
+            <div className="mt-2 flex justify-center">
+              <ClaudeWoundReviewButton patientId={patientId} context={reviewContext} label="Claude review this photograph"
+                photos={[{ src: `/wound-images?ref=${encodeURIComponent(zoomed.ref)}`, captured_at: zoomed.capturedAt || null }]} />
+            </div>
           </figure>
         </div>
       )}
