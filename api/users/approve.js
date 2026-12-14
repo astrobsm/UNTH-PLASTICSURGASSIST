@@ -1,6 +1,7 @@
 // User approval endpoint
 import { query } from '../_lib/db.js';
 import { cors, authenticateRequest } from '../_lib/auth.js';
+import { syncAcademicPresenters } from '../_lib/academicPresenters.js';
 
 export default async function handler(req, res) {
   try {
@@ -37,6 +38,8 @@ export default async function handler(req, res) {
       return res.status(404).json({ error: 'User not found' });
     }
 
+    // A newly approved house officer / registrar joins the academic meeting rotation at once.
+    if (result.rows[0]) await syncAcademicPresenters();
     return res.status(200).json({ user: result.rows[0], message: 'User approved successfully' });
   } catch (error) {
     console.error('User approval error:', error);

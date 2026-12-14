@@ -2,6 +2,7 @@
 import { query } from '../_lib/db.js';
 import { cors, authenticateRequest } from '../_lib/auth.js';
 import { reassignDeactivatedUser, coverRosterVacancies } from '../_lib/teamAssignment.js';
+import { syncAcademicPresenters } from '../_lib/academicPresenters.js';
 
 export default async function handler(req, res) {
   try {
@@ -74,8 +75,13 @@ export default async function handler(req, res) {
       }
     }
 
+    // Academic meeting: a deactivated doctor's presentations go to colleagues;
+    // a reactivated one rejoins the rotation.
+    const academicMeeting = await syncAcademicPresenters();
+
     return res.status(200).json({
       user: result.rows[0],
+      academicMeeting,
       reassignment,
       rosterSlotsBlanked,
       rosterCover,

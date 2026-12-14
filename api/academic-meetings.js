@@ -18,7 +18,8 @@
 import { cors, authenticateRequest } from './_lib/auth.js';
 import { query } from './_lib/db.js';
 import { ACADEMIC_TOPICS } from './_lib/academicTopics.js';
-import { planSchedule, thursdays, gradeOfRole, firstThursdayOnOrAfter, assignModerators } from './_lib/academicSchedule.js';
+import { planSchedule, thursdays, firstThursdayOnOrAfter, assignModerators } from './_lib/academicSchedule.js';
+import { staffByGrade, syncAcademicPresenters } from './_lib/academicPresenters.js';
 
 const EDITORS = ['admin', 'super_admin', 'consultant', 'senior_registrar'];
 export const DEFAULT_CONFIG = {
@@ -66,18 +67,6 @@ async function getConfig() {
   return { ...DEFAULT_CONFIG, ...(r.rows[0]?.config || {}) };
 }
 
-async function staffByGrade() {
-  const r = await query(
-    `SELECT u.id, u.role, COALESCE(NULLIF(to_jsonb(u)->>'full_name', ''), NULLIF(to_jsonb(u)->>'name', ''), u.email) AS name,
-            to_jsonb(u)->>'phone' AS phone
-       FROM users u
-      WHERE u.role = ANY($1::text[]) AND u.is_active = TRUE AND u.is_approved = TRUE`,
-    [['senior_registrar', 'registrar', 'junior_registrar', 'house_officer']],
-  );
-  const out = { senior_registrar: [], registrar: [], house_officer: [] };
-  for (const u of r.rows) { const g = gradeOfRole(u.role); if (g) out[g].push({ id: String(u.id), name: u.name, role: u.role, phone: u.phone }); }
-  return out;
-}
 
 async function consultants() {
   const r = await query(
@@ -150,6 +139,9 @@ export default async function handler(req, res) {
         const used = (await query(`SELECT topic_id, MAX(meeting_date)::text AS last FROM academic_meetings WHERE topic_id IS NOT NULL GROUP BY topic_id`)).rows;
         return res.status(200).json({ topics: ACADEMIC_TOPICS, used });
       }
+      // Planned presenters follow who is in the unit now: a house officer who
+      // joined is given slots, one who left is replaced (best-effort; never fails the read).
+      await syncAcademicPresenters();
       if (action === 'week') {
         // ?date= asks for one Thursday (the dashboard works out which one,
         // since after 21:00 on Thursday it has moved on to next week).
@@ -217,6 +209,7 @@ export default async function handler(req, res) {
         );
       }
       const moderated = await fillModerators(dates);
+      await syncAcademicPresenters();
       return res.status(200).json({ created: plan.length, dates: open, moderated: moderated.length });
     }
 

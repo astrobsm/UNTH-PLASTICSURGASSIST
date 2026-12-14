@@ -92,6 +92,61 @@ export function assignModerators({ dates, consultants, lastModeratorId = null })
 export function gradeOfRole(role) {
   if (role === 'senior_registrar') return 'senior_registrar';
   if (role === 'registrar' || role === 'junior_registrar') return 'registrar';
-  if (role === 'house_officer') return 'house_officer';
+  // Interns are house officers (the training module maps them the same way).
+  if (role === 'house_officer' || role === 'intern') return 'house_officer';
   return null;
+}
+
+/** Sorted ids of a grade's active presenters — a change means someone joined or left. */
+export function rosterSignature(people) {
+  return (people || []).map((p) => String(p.id)).sort().join(',');
+}
+
+/**
+ * Keep planned sessions in step with who is actually in the unit.
+ *
+ * A presenter who has been deactivated, signed out or removed (no longer in
+ * `staff`) is always replaced. When a grade's roster has changed since the
+ * last sync (someone joined or left), that grade's future sessions are
+ * re-shared so everyone presents about equally — keeping the presenter a
+ * session already has wherever that is still fair, so little moves. Sessions
+ * before `protectUntil` keep a presenter who is still active: they may
+ * already be preparing. Otherwise manual choices are left alone.
+ *
+ * @param sessions       future scheduled sessions [{ id, meeting_date, grade, presenter_id }]
+ * @param staff          { senior_registrar: [...], registrar: [...], house_officer: [...] } — active people
+ * @param pastCounts     { presenterId: number } presentations before these sessions
+ * @param changedGrades  grades whose roster changed since the last sync
+ * @param protectUntil   yyyy-mm-dd; sessions before it keep an active presenter
+ * @returns              [{ id, presenter }] only the sessions that change (presenter null = nobody of that grade)
+ */
+export function syncPresenters({ sessions, staff, pastCounts = {}, changedGrades = [], protectUntil = '' }) {
+  const changes = [];
+  const byGrade = new Map();
+  for (const s of sessions || []) {
+    if (!s.grade) continue;
+    if (!byGrade.has(s.grade)) byGrade.set(s.grade, []);
+    byGrade.get(s.grade).push(s);
+  }
+  for (const [grade, list] of byGrade) {
+    const people = (staff[grade] || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name)) || String(a.id).localeCompare(String(b.id)));
+    const active = new Map(people.map((p) => [String(p.id), p]));
+    const counts = new Map(people.map((p) => [String(p.id), Number(pastCounts[String(p.id)] || 0)]));
+    const rebalance = changedGrades.includes(grade);
+    const least = () => people.reduce((best, p) => (best === null || counts.get(String(p.id)) < counts.get(String(best.id)) ? p : best), null);
+    list.sort((a, b) => String(a.meeting_date).localeCompare(String(b.meeting_date)));
+    for (const s of list) {
+      const cur = s.presenter_id != null ? String(s.presenter_id) : null;
+      const valid = cur !== null && active.has(cur);
+      let keep = valid;
+      if (valid && rebalance && String(s.meeting_date).slice(0, 10) >= protectUntil) {
+        const min = Math.min(...people.map((p) => counts.get(String(p.id))));
+        keep = counts.get(cur) <= min;
+      }
+      const next = keep ? active.get(cur) : least();
+      if (next) counts.set(String(next.id), counts.get(String(next.id)) + 1);
+      if ((next ? String(next.id) : null) !== cur) changes.push({ id: s.id, presenter: next || null });
+    }
+  }
+  return changes;
 }

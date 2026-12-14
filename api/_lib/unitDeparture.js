@@ -11,6 +11,7 @@
 //   duties           pending duty assignments, responsibilities, clinic
 //                    duties and reminders cancelled (completed ones kept)
 //   morning round    today's and later expectations dropped
+//   academic meeting future presentations handed to colleagues of the grade
 //   rotation         open training rotation closed as signed out
 //
 // Everything they documented stays attributed to them. Each step is
@@ -20,6 +21,7 @@
 import { query } from './db.js';
 import { reassignDeactivatedUser, coverRosterVacancies, removeFromUnits } from './teamAssignment.js';
 import { signOutRotation, scoreFor } from './rotationLifecycle.js';
+import { syncAcademicPresenters } from './academicPresenters.js';
 
 const PS_ROSTER_LISTS = ['senior_registrars', 'junior_registrars', 'house_officers', 'consultants_unit1', 'consultants_unit2'];
 
@@ -109,6 +111,8 @@ export async function releaseFromUnit({ userId, byUser = null, reason = '' }) {
   await step(report, 'morningRound', async () => ({
     daysDropped: await count(`DELETE FROM ho_morning_round_days WHERE ho_id = $1 AND day >= $2::date`, [uid, today]).catch(() => 0),
   }));
+  // Their academic meeting presentations go to colleagues still in the unit.
+  await step(report, 'academicMeeting', () => syncAcademicPresenters());
   await step(report, 'rotation', async () => {
     const open = (await query(
       `SELECT id, level FROM trainee_rotations WHERE user_id::text = $1 AND status IN ('active', 'extended', 'pending_signout')`, [uid]
