@@ -15,7 +15,15 @@ import {
   Check,
   Type,
   List,
+  StickyNote,
+  ImagePlus,
+  RotateCw,
+  Download,
+  FileText,
+  Presentation,
+  Loader2,
 } from 'lucide-react';
+import toast from 'react-hot-toast';
 
 // ─── Types ────────────────────────────────────────────
 export interface SlideData {
@@ -28,8 +36,14 @@ export interface SlideData {
   /** Optional clinical image (base64 or URL) shown on right half */
   image?: string;
   imageCaption?: string;
+  /** 'side' (default): image beside the text; 'full': the image fills the slide body. */
+  imageLayout?: 'side' | 'full';
   /** Slide type for styling */
   type?: 'title' | 'content' | 'summary' | 'divider';
+  /** Speaker notes: what the presenter says; shown under the slide, never in fullscreen. */
+  notes?: string;
+  /** The slide's text, to start the editor from when `content` is rich (not editableContent). */
+  plainText?: string;
 }
 
 interface PresentationSlideProps {
@@ -48,6 +62,8 @@ interface PresentationSlideProps {
   presentationDate?: string;
   /** Called when user wants to set a logo */
   onSetLogo?: () => void;
+  /** Attach a clinical image to the slide on screen. */
+  onAttachImage?: (slideId: string) => void;
 }
 
 // ─── Helper: render editable plain-text with basic formatting ──
@@ -96,6 +112,44 @@ function renderFormattedText(text: string) {
 }
 
 // ─── Component ────────────────────────────────────────
+// ─── Images ───────────────────────────────────────────
+/** Draw an image to a JPEG data URL, at most 1600 px on the long side, optionally turned 90° clockwise. */
+function redraw(src: string, rotate = false): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.round(img.naturalWidth * k); const h = Math.round(img.naturalHeight * k);
+      const c = document.createElement('canvas');
+      c.width = rotate ? h : w; c.height = rotate ? w : h;
+      const g = c.getContext('2d');
+      if (!g) return reject(new Error('This browser cannot edit images'));
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height);
+      if (rotate) { g.translate(c.width, 0); g.rotate(Math.PI / 2); }
+      g.drawImage(img, 0, 0, w, h);
+      resolve(c.toDataURL('image/jpeg', 0.86));
+    };
+    img.onerror = () => reject(new Error('That file is not an image this browser can open'));
+    img.src = src;
+  });
+}
+
+/** Ask for an image file; resolves with a resized data URL, or null if none was chosen. */
+function pickImage(): Promise<string | null> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) return resolve(null);
+      const url = URL.createObjectURL(file);
+      redraw(url).then(resolve, (e) => { toast.error(e.message); resolve(null); }).finally(() => URL.revokeObjectURL(url));
+    };
+    input.click();
+  });
+}
+
 export default function PresentationSlide({
   slides,
   onSlidesChange,
@@ -105,11 +159,15 @@ export default function PresentationSlide({
   presenterName,
   presentationDate,
   onSetLogo,
+  onAttachImage,
 }: PresentationSlideProps) {
+  const [showNotes, setShowNotes] = useState(true);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
-  const [editingField, setEditingField] = useState<'title' | 'subtitle' | 'content' | null>(null);
+  const [editingField, setEditingField] = useState<'title' | 'subtitle' | 'content' | 'caption' | null>(null);
+  const [exporting, setExporting] = useState<string | null>(null);
+  const [showExport, setShowExport] = useState(false);
   const [tempValue, setTempValue] = useState('');
   const [showSlidePanel, setShowSlidePanel] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -171,12 +229,13 @@ export default function PresentationSlide({
     [onSlidesChange, slides],
   );
 
-  const startEditing = (field: 'title' | 'subtitle' | 'content') => {
+  const startEditing = (field: 'title' | 'subtitle' | 'content' | 'caption') => {
     if (!canEdit) return;
     setEditingField(field);
     if (field === 'title') setTempValue(slide.title);
     else if (field === 'subtitle') setTempValue(slide.subtitle || '');
-    else setTempValue(slide.editableContent || '');
+    else if (field === 'caption') setTempValue(slide.imageCaption || '');
+    else setTempValue(slide.editableContent || slide.plainText || '');
     setTimeout(() => {
       if (field === 'content') editTextareaRef.current?.focus();
       else { editInputRef.current?.focus(); editInputRef.current?.select(); }
@@ -187,6 +246,7 @@ export default function PresentationSlide({
     if (!editingField) return;
     if (editingField === 'title') updateSlide(currentIndex, { title: tempValue });
     else if (editingField === 'subtitle') updateSlide(currentIndex, { subtitle: tempValue });
+    else if (editingField === 'caption') updateSlide(currentIndex, { imageCaption: tempValue.trim() || undefined });
     else updateSlide(currentIndex, { editableContent: tempValue || undefined });
     setEditingField(null);
     setTempValue('');
@@ -250,11 +310,55 @@ export default function PresentationSlide({
     setCurrentIndex(currentIndex + 1);
   };
 
+  // ─── Image editing ──────────────────────────────────
+  const setImage = async () => {
+    if (!canEdit) { onAttachImage?.(slide.id); return; }
+    const src = await pickImage();
+    if (src) updateSlide(currentIndex, { image: src, imageLayout: slide.imageLayout || 'side' });
+  };
+  const insertImageSlide = async () => {
+    if (!onSlidesChange) return;
+    const src = await pickImage();
+    if (!src) return;
+    const newSlide: SlideData = {
+      id: `image-${Date.now()}`, title: 'Clinical image', subtitle: '', type: 'content',
+      editableContent: '', content: <></>, image: src, imageLayout: 'full',
+    };
+    const idx = currentIndex + 1;
+    onSlidesChange([...slides.slice(0, idx), newSlide, ...slides.slice(idx)]);
+    setCurrentIndex(idx);
+  };
+  const rotateImage = async () => {
+    if (!slide.image) return;
+    try { updateSlide(currentIndex, { image: await redraw(slide.image, true) }); } catch (e: any) { toast.error(e?.message || 'Could not rotate the image'); }
+  };
+  const removeImage = () => updateSlide(currentIndex, { image: undefined, imageCaption: undefined, imageLayout: undefined });
+  const toggleImageLayout = () => updateSlide(currentIndex, { imageLayout: slide.imageLayout === 'full' ? 'side' : 'full' });
+
+  // ─── Export ─────────────────────────────────────────
+  const runExport = async (kind: 'pptx' | 'pdf' | 'pdf-notes') => {
+    setShowExport(false);
+    setExporting(kind);
+    try {
+      const { exportPptx, exportPdf } = await import('../../services/slideExport');
+      const deck = {
+        title: slides.find((x) => x.type === 'title')?.title || slides[0]?.title || 'Presentation',
+        slides, institutionName, presenterName, presentationDate, logoUrl,
+      };
+      const name = kind === 'pptx' ? await exportPptx(deck) : await exportPdf(deck, { withNotes: kind === 'pdf-notes' });
+      toast.success(`Saved ${name}`);
+    } catch (e: any) {
+      console.error('slide export failed', e);
+      toast.error(e?.message ? `Export failed: ${e.message}` : 'Export failed');
+    } finally { setExporting(null); }
+  };
+
   if (!slide) return null;
 
   const isTitleSlide = slide.type === 'title';
   const isDividerSlide = slide.type === 'divider';
   const hasImage = !!slide.image;
+  const imageFull = hasImage && slide.imageLayout === 'full';
   const hasEditableContent = slide.editableContent !== undefined && slide.editableContent !== '';
   const contentToRender = hasEditableContent
     ? renderFormattedText(slide.editableContent!)
@@ -306,10 +410,10 @@ export default function PresentationSlide({
       )}
 
       {/* ─── Title / Subtitle Edit Modal ─────────────── */}
-      {(editingField === 'title' || editingField === 'subtitle') && (
+      {(editingField === 'title' || editingField === 'subtitle' || editingField === 'caption') && (
         <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4" onClick={cancelEdit}>
           <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg p-6" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-sm font-bold text-gray-500 uppercase mb-2">Edit {editingField}</h3>
+            <h3 className="text-sm font-bold text-gray-500 uppercase mb-2">{editingField === 'caption' ? 'Image caption' : `Edit ${editingField}`}</h3>
             <input
               ref={editInputRef}
               type="text"
@@ -499,7 +603,7 @@ export default function PresentationSlide({
         {!isTitleSlide && !isDividerSlide && (
           <div className="flex flex-col h-full">
             {/* Slide header bar */}
-            <div className="bg-gradient-to-r from-green-700 to-green-600 px-8 py-3 flex-shrink-0">
+            <div className={`bg-gradient-to-r from-green-700 to-green-600 pr-8 py-3 flex-shrink-0 ${logoUrl || onSetLogo ? 'pl-32' : 'pl-8'}`}>
               <h2
                 className={`text-white font-bold ${isEditing ? 'cursor-pointer hover:bg-white/10 rounded px-1 transition' : ''}`}
                 style={{ fontSize: '28px' }}
@@ -524,7 +628,7 @@ export default function PresentationSlide({
             <div className={`flex flex-1 min-h-0`}>
               {/* Text content */}
               <div
-                className={`${hasImage ? 'w-1/2' : 'w-full'} p-6 overflow-y-auto text-gray-800 leading-relaxed relative`}
+                className={`${imageFull ? 'hidden' : hasImage ? 'w-1/2' : 'w-full'} p-6 overflow-y-auto text-gray-800 leading-relaxed relative`}
                 style={{ fontSize: '20px' }}
               >
                 {contentToRender}
@@ -540,7 +644,7 @@ export default function PresentationSlide({
 
               {/* Clinical image (right half) */}
               {hasImage && (
-                <div className="w-1/2 flex flex-col items-center justify-center p-4 bg-gray-50 border-l border-gray-200">
+                <div className={`${imageFull ? 'w-full' : 'w-1/2 border-l border-gray-200'} flex flex-col items-center justify-center p-4 bg-gray-50 min-h-0`} data-testid="slide-image">
                   <img
                     src={slide.image}
                     alt={slide.imageCaption || 'Clinical image'}
@@ -606,6 +710,38 @@ export default function PresentationSlide({
           >
             Move → <ArrowDown className="w-3 h-3 -rotate-90" />
           </button>
+          <span className="mx-1 h-5 w-px bg-gray-300" aria-hidden />
+          <button
+            onClick={setImage}
+            className="flex items-center gap-1 px-2.5 py-1.5 text-xs bg-sky-50 hover:bg-sky-100 rounded-lg text-sky-700 transition border border-sky-200"
+            title={slide.image ? 'Replace the image on this slide' : 'Add an image to this slide'}
+          >
+            <ImagePlus className="w-3 h-3" /> {slide.image ? 'Replace image' : 'Add image'}
+          </button>
+          <button
+            onClick={insertImageSlide}
+            className="flex items-center gap-1 px-2.5 py-1.5 text-xs bg-sky-50 hover:bg-sky-100 rounded-lg text-sky-700 transition border border-sky-200"
+            title="Insert a new slide with an image, after this one"
+          >
+            <Plus className="w-3 h-3" /> Image slide
+          </button>
+          {slide.image && (
+            <>
+              <button onClick={rotateImage} className="flex items-center gap-1 px-2.5 py-1.5 text-xs bg-sky-50 hover:bg-sky-100 rounded-lg text-sky-700 transition border border-sky-200" title="Turn the image 90° clockwise">
+                <RotateCw className="w-3 h-3" /> Rotate
+              </button>
+              <button onClick={() => startEditing('caption')} className="flex items-center gap-1 px-2.5 py-1.5 text-xs bg-sky-50 hover:bg-sky-100 rounded-lg text-sky-700 transition border border-sky-200" title="Add or change the caption">
+                <Type className="w-3 h-3" /> Caption
+              </button>
+              <button onClick={toggleImageLayout} className="flex items-center gap-1 px-2.5 py-1.5 text-xs bg-sky-50 hover:bg-sky-100 rounded-lg text-sky-700 transition border border-sky-200" title="Show the image beside the text, or alone across the slide">
+                <ImageIcon className="w-3 h-3" /> {slide.imageLayout === 'full' ? 'Beside text' : 'Full width'}
+              </button>
+              <button onClick={removeImage} className="flex items-center gap-1 px-2.5 py-1.5 text-xs bg-red-50 hover:bg-red-100 rounded-lg text-red-700 transition border border-red-200" title="Remove the image from this slide">
+                <X className="w-3 h-3" /> Remove image
+              </button>
+            </>
+          )}
+          <span className="mx-1 h-5 w-px bg-gray-300" aria-hidden />
           <button
             onClick={deleteSlide}
             disabled={slides.length <= 1}
@@ -685,8 +821,59 @@ export default function PresentationSlide({
           </button>
         </div>
 
-        {/* Right: edit toggle + fullscreen */}
+        {/* Right: export, image, notes, edit toggle + fullscreen */}
         <div className="flex items-center gap-2">
+          {!isFullscreen && (
+            <div className="relative">
+              <button
+                onClick={() => setShowExport((v) => !v)}
+                disabled={!!exporting}
+                className="flex items-center gap-1.5 p-2 rounded-lg bg-white border border-gray-200 hover:bg-gray-50 transition shadow-sm text-sm text-gray-700 disabled:opacity-60"
+                title="Export the slides"
+                aria-label="Export slides"
+                aria-expanded={showExport}
+              >
+                {exporting ? <Loader2 className="w-5 h-5 animate-spin" /> : <Download className="w-5 h-5" />}
+                <span className="hidden sm:inline" style={{ fontFamily: 'system-ui, sans-serif' }}>{exporting ? 'Exporting…' : 'Export'}</span>
+              </button>
+              {showExport && (
+                <div className="absolute bottom-full right-0 z-40 mb-2 w-64 rounded-lg border border-gray-200 bg-white p-1 shadow-xl" role="menu" style={{ fontFamily: 'system-ui, sans-serif' }}>
+                  <button role="menuitem" onClick={() => runExport('pptx')} className="flex w-full items-start gap-2 rounded px-3 py-2 text-left text-sm hover:bg-gray-50">
+                    <Presentation className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" />
+                    <span><span className="block font-medium text-gray-800">PowerPoint (.pptx)</span><span className="text-xs text-gray-500">Editable; speaker notes included</span></span>
+                  </button>
+                  <button role="menuitem" onClick={() => runExport('pdf')} className="flex w-full items-start gap-2 rounded px-3 py-2 text-left text-sm hover:bg-gray-50">
+                    <FileText className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                    <span><span className="block font-medium text-gray-800">PDF — slides</span><span className="text-xs text-gray-500">One page per slide</span></span>
+                  </button>
+                  <button role="menuitem" onClick={() => runExport('pdf-notes')} className="flex w-full items-start gap-2 rounded px-3 py-2 text-left text-sm hover:bg-gray-50">
+                    <FileText className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                    <span><span className="block font-medium text-gray-800">PDF — with speaker notes</span><span className="text-xs text-gray-500">A notes page after each slide</span></span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+          {(canEdit || onAttachImage) && !isTitleSlide && !isDividerSlide && (
+            <button
+              onClick={setImage}
+              className="p-2 rounded-lg bg-white border border-gray-200 hover:bg-gray-50 transition shadow-sm"
+              title="Add a clinical image to this slide"
+              aria-label="Add image to this slide"
+            >
+              <ImagePlus className="w-5 h-5 text-gray-700" />
+            </button>
+          )}
+          {(slide.notes !== undefined || slides.some((s) => s.notes)) && !isFullscreen && (
+            <button
+              onClick={() => setShowNotes((v) => !v)}
+              className={`p-2 rounded-lg border transition shadow-sm ${showNotes ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'}`}
+              title={showNotes ? 'Hide speaker notes' : 'Show speaker notes'}
+              aria-label={showNotes ? 'Hide speaker notes' : 'Show speaker notes'}
+            >
+              <StickyNote className="w-5 h-5" />
+            </button>
+          )}
           {canEdit && (
             <button
               onClick={() => { setIsEditing(!isEditing); if (isEditing) cancelEdit(); }}
@@ -713,6 +900,25 @@ export default function PresentationSlide({
           </button>
         </div>
       </div>
+
+      {/* ─── Speaker notes (presenter only, never in fullscreen) ─── */}
+      {showNotes && !isFullscreen && (slide.notes || (isEditing && canEdit)) && (
+        <section className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3" data-testid="speaker-notes" style={{ fontFamily: 'system-ui, sans-serif' }}>
+          <h3 className="mb-1 text-xs font-bold uppercase tracking-wide text-amber-800">Speaker notes — slide {currentIndex + 1}</h3>
+          {isEditing && canEdit ? (
+            <textarea
+              key={slide.id}
+              defaultValue={slide.notes || ''}
+              onBlur={(e) => { if (e.target.value !== (slide.notes || '')) updateSlide(currentIndex, { notes: e.target.value }); }}
+              className="w-full rounded border border-amber-200 bg-white p-2 text-sm leading-relaxed text-gray-800"
+              rows={6}
+              aria-label="Speaker notes"
+            />
+          ) : (
+            <div className="max-h-64 overflow-y-auto whitespace-pre-line text-sm leading-relaxed text-gray-800">{slide.notes}</div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

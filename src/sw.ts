@@ -253,6 +253,7 @@ const REALTIME_POST_PREFIXES = [
   '/api/call-duty-roster',
   '/api/clinical-governance',
   '/api/clinical-encounters',
+  '/api/clinical-conference', // Claude writing a deck section — now or not at all
   '/api/posting-onboarding',
   '/api/users/reset-password',
 ];

@@ -168,6 +168,8 @@ export default defineConfig(({ mode }) => ({
             // Empty stand-ins for Node built-ins that several libraries share.
             || id.includes('__vite-browser-external')) return 'vendor-helpers';
           // Core React
+          // react-dom/server is only for slide export; keep it off the first load.
+          if (id.includes('react-dom-server') || id.includes('react-dom/server')) return 'vendor-react-server';
           if (id.includes('react-dom')) return 'vendor-react';
           if (id.includes('react-router')) return 'vendor-react';
           if (id.includes('node_modules/react/')) return 'vendor-react';

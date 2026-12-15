@@ -32,29 +32,13 @@ export default function VTEAudit() {
   const [slides, setSlides] = useState<SlideData[]>([]);
   const [showPresentation, setShowPresentation] = useState(false);
   const [logoUrl] = useState(localStorage.getItem('meeting_logo') || '');
-  const [clinicalImages, setClinicalImages] = useState<Record<string, string>>({});
+  const [clinicalImages] = useState<Record<string, string>>({});
   const [vteData, setVteData] = useState<PatientVTEData[]>([]);
   const [errorMsg, setErrorMsg] = useState('');
   const [presentationDate] = useState(
     new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
   );
 
-  // ─── Image attachment ───────────────────────────────
-  const attachImage = (slideId: string) => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = 'image/*';
-    input.onchange = (e) => {
-      const file = (e.target as HTMLInputElement).files?.[0];
-      if (file) {
-        const reader = new FileReader();
-        reader.onload = () =>
-          setClinicalImages((prev) => ({ ...prev, [slideId]: reader.result as string }));
-        reader.readAsDataURL(file);
-      }
-    };
-    input.click();
-  };
 
   // ─── Helpers ────────────────────────────────────────
   const daysBetween = (a: Date | string, b: Date | string) =>
@@ -576,21 +560,10 @@ export default function VTEAudit() {
           >
             ← Back to Editor
           </button>
-          <div className="flex flex-wrap gap-2">
-            {slides.slice(0, 8).map((s, i) => (
-              <button
-                key={i}
-                onClick={() => attachImage(s.id)}
-                className="px-2 py-1 text-xs bg-blue-50 hover:bg-blue-100 rounded text-blue-600 transition"
-                title={`Attach image to: ${s.title}`}
-              >
-                📷 {s.title.slice(0, 12)}
-              </button>
-            ))}
-          </div>
+          <span className="text-xs text-gray-500">Edit mode (pencil) adds, rotates and captions images; Export saves PowerPoint or PDF.</span>
         </div>
         <PresentationSlide
-          slides={slides.map((s) => ({ ...s, image: clinicalImages[s.id] || s.image }))}
+          slides={slides}
           onSlidesChange={(updated) => setSlides(updated)}
           institutionName="Burns, Plastic & Reconstructive Surgery UNIT, Department of Surgery, UNTH"
           logoUrl={logoUrl}

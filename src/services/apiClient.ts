@@ -107,6 +107,8 @@ const NON_QUEUEABLE_PREFIXES = [
   '/chat', '/conference-attendance', '/pre-surgical-brief', '/tumor-board',
   // Writing a paper section or planning the academic rota happens now, or not at all.
   '/research', '/academic-meetings',
+  // A conference section written by Claude is wanted now; replayed later it has no caller.
+  '/clinical-conference',
 ];
 
 class ApiClient {
