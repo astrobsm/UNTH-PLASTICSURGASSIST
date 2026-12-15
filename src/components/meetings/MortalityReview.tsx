@@ -16,6 +16,9 @@ import { patientService } from '../../services/patientService';
 import { admissionDischargeService, Admission } from '../../services/admissionDischargeService';
 import { labService } from '../../services/labService';
 import { wardRoundsService } from '../../services/wardRoundsService';
+import toast from 'react-hot-toast';
+import { MORTALITY_SECTIONS, mortalityRecordText, normaliseRound } from '../../utils/conferenceDeck';
+import { AiDeckBanner, AiDeckButton, AiDeckProgress, buildAiDeckSlides, useAiDeck } from './aiDeck';
 
 export default function MortalityReview() {
   // ─── State ──────────────────────────────────────────
@@ -27,6 +30,8 @@ export default function MortalityReview() {
   const [showPresentation, setShowPresentation] = useState(false);
   const [logoUrl] = useState(localStorage.getItem('meeting_logo') || '');
   const [clinicalImages] = useState<Record<string, string>>({});
+  const ai = useAiDeck('mortality');
+  const [aiDeck, setAiDeck] = useState(false);
   const [presentationDate] = useState(
     new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
   );
@@ -60,13 +65,11 @@ export default function MortalityReview() {
   };
 
   // ─── Generate Slides ───────────────────────────────
-  const generateSlides = async () => {
-    if (!selectedPatientId) return;
-    setLoading(true);
-
-    try {
+  /** Load the record and lay it out: the plain review, and the appendix of Claude's. */
+  const buildRecordDeck = async () => {
+    {
       const patient = patients.find((p) => String(p.id) === selectedPatientId);
-      if (!patient) return;
+      if (!patient) return null;
 
       // Fetch clinical data
       let admissions: Admission[] = [];
@@ -76,6 +79,10 @@ export default function MortalityReview() {
       try { admissions = await admissionDischargeService.getPatientAdmissions(Number(selectedPatientId)); } catch { /* Value is left as it was when it does not parse. */ }
       try { wardRounds = await wardRoundsService.getPatientWardRounds(selectedPatientId); } catch { /* Value is left as it was when it does not parse. */ }
       try { labs = await labService.getLabInvestigations(selectedPatientId); } catch { /* Value is left as it was when it does not parse. */ }
+
+      // The ward-round service returns round_date and separate vitals; the
+      // slides below read created_at, vital_signs and management_plan.
+      wardRounds = (wardRounds || []).map(normaliseRound);
 
       // Sort chronologically
       wardRounds.sort((a: any, b: any) => new Date(a.created_at || a.date).getTime() - new Date(b.created_at || b.date).getTime());
@@ -163,7 +170,9 @@ export default function MortalityReview() {
       // Group ward rounds by day relative to admission
       const roundsByDay: Record<number, any[]> = {};
       wardRounds.forEach((wr: any) => {
-        const dayNum = daysBetween(admissionDate, new Date(wr.created_at || wr.date));
+        // Day 0 is the day of admission: round down (rounding up put a round on
+        // the morning of admission on "Day 1", under the next day's date).
+        const dayNum = Math.floor((new Date(wr.created_at || wr.date).getTime() - admissionDate.getTime()) / 86400000);
         const day = Math.max(dayNum, 0);
         if (!roundsByDay[day]) roundsByDay[day] = [];
         roundsByDay[day].push(wr);
@@ -493,10 +502,70 @@ export default function MortalityReview() {
         image: clinicalImages[s.id] || s.image,
       }));
 
-      setSlides(finalSlides);
+      return { slides: finalSlides, patient, admissions, wardRounds, labs };
+    }
+  };
+
+  const generateSlides = async () => {
+    if (!selectedPatientId) return;
+    setLoading(true);
+    try {
+      const rec = await buildRecordDeck();
+      if (!rec) return;
+      setAiDeck(false);
+      ai.reset();
+      setSlides(rec.slides);
       setShowPresentation(true);
     } catch (error) {
       console.error('Error generating mortality review slides:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  /**
+   * Claude reviews the death a section at a time, from the de-identified
+   * record; the documented record follows as an appendix. `only` retries
+   * the sections that failed.
+   */
+  const generateAiReview = async (only?: string[]) => {
+    if (!selectedPatientId) return;
+    setLoading(true);
+    try {
+      const rec = await buildRecordDeck();
+      if (!rec) return;
+      const diagnosis = rec.admissions[0]?.provisional_diagnosis || '';
+      const r = await ai.run(only || MORTALITY_SECTIONS.map((x) => x.id), {
+        topic: diagnosis ? `Death of a patient admitted with ${diagnosis}` : 'Death of a patient under the unit',
+        patient_id: selectedPatientId,
+        case_text: mortalityRecordText(rec.patient, rec.admissions, rec.wardRounds, rec.labs),
+      }, { keep: !!only });
+      if ('error' in r) { toast.error(r.error); return; }
+      const record = rec.slides.filter((x) => !['title', 'summary', 'learning-points', 'thankyou'].includes(x.id));
+      setSlides(buildAiDeckSlides({
+        plan: MORTALITY_SECTIONS, sections: r.sections, closing: 'Discussion & Recommendations',
+        lead: [{
+          id: 'title', title: 'MORTALITY REVIEW', subtitle: diagnosis || 'Departmental mortality and morbidity meeting', type: 'title',
+          content: (
+            <div className="text-gray-500 space-y-1" style={{ fontSize: '16px' }}>
+              <p>Burns, Plastic & Reconstructive Surgery UNIT</p>
+              <p>Department of Surgery</p>
+              <p>University of Nigeria Teaching Hospital, Enugu</p>
+            </div>
+          ),
+        }],
+        appendix: [
+          { id: 'div-record', title: 'Appendix: the documented record', subtitle: 'Day-by-day notes, investigations and vital signs', type: 'divider', content: <></> },
+          ...record,
+        ],
+      }));
+      setAiDeck(true);
+      setShowPresentation(true);
+      if (r.failed.length) toast.error(`${r.failed.length} section${r.failed.length === 1 ? '' : 's'} could not be written — retry from the banner.`);
+      else toast.success('Mortality review ready — check it against the notes before the meeting.');
+    } catch (error: any) {
+      console.error('Error generating the AI mortality review:', error);
+      toast.error(error?.message || 'Could not prepare the mortality review');
     } finally {
       setLoading(false);
     }
@@ -515,8 +584,16 @@ export default function MortalityReview() {
           >
             ← Back to Editor
           </button>
-          <span className="text-xs text-gray-500">Edit mode (pencil) adds, rotates and captions images; Export saves PowerPoint or PDF.</span>
+          <span className="text-xs text-gray-500">Pencil = edit text and images · Export = PowerPoint or PDF</span>
         </div>
+        {aiDeck && (
+          <AiDeckBanner
+            text="Mortality review written by Claude as a senior West African plastic surgeon and WACS trainer — systems, not blame; only the facts in the record; one idea per slide with speaker notes. The documented record is in the appendix."
+            failed={ai.failed} progress={ai.progress}
+            labelOf={(id) => MORTALITY_SECTIONS.find((x) => x.id === id)?.label || id}
+            onRetry={() => generateAiReview(ai.failed)}
+          />
+        )}
         <PresentationSlide
           slides={slides}
           onSlidesChange={(updated) => setSlides(updated)}
@@ -602,11 +679,12 @@ export default function MortalityReview() {
         )}
       </div>
 
-      {/* Generate Button */}
+      {/* Generate Buttons */}
+      <div className="flex flex-col gap-3 sm:flex-row">
       <button
         onClick={generateSlides}
         disabled={!selectedPatientId || loading}
-        className="w-full py-4 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold text-lg transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-3 shadow-lg"
+        className="flex-1 py-4 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold text-lg transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-3 shadow-lg"
         style={{ fontFamily: 'Georgia, serif' }}
       >
         {loading ? (
@@ -621,6 +699,15 @@ export default function MortalityReview() {
           </>
         )}
       </button>
+      <AiDeckButton
+        onClick={() => generateAiReview()}
+        disabled={!selectedPatientId || loading}
+        progress={ai.progress}
+        label="Professor-level mortality review"
+        detail="Claude as a senior West African plastic surgeon and WACS trainer · cause of death, contributory factors, preventability, actions · speaker notes"
+      />
+      </div>
+      <AiDeckProgress progress={ai.progress} />
     </div>
   );
 }

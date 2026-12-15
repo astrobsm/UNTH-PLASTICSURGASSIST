@@ -14,6 +14,20 @@ import PresentationSlide, { SlideData } from './PresentationSlide';
 import { admissionDischargeService, Admission } from '../../services/admissionDischargeService';
 import { riskAssessmentService, DVTRiskAssessment } from '../../services/riskAssessmentService';
 import { patientService } from '../../services/patientService';
+import toast from 'react-hot-toast';
+import { VTE_SECTIONS, vteAuditText } from '../../utils/conferenceDeck';
+import { AiDeckBanner, AiDeckButton, AiDeckProgress, buildAiDeckSlides, useAiDeck } from './aiDeck';
+
+/** The prophylaxis documented on a Caprini assessment, as labels. */
+function measuresOf(a?: DVTRiskAssessment): string[] {
+  const m: any = a?.prevention_measures;
+  if (!m) return [];
+  return [
+    m.mechanical_prophylaxis && 'Mechanical Prophylaxis', m.pharmacological_prophylaxis && 'Pharmacological Prophylaxis',
+    m.early_mobilization && 'Early Mobilization', m.hydration && 'Adequate Hydration',
+    m.compression_stockings && 'Compression Stockings (TED)', m.sequential_compression_device && 'Sequential Compression Device (SCD)',
+  ].filter(Boolean) as string[];
+}
 
 interface PatientVTEData {
   patient: any;
@@ -35,6 +49,8 @@ export default function VTEAudit() {
   const [clinicalImages] = useState<Record<string, string>>({});
   const [vteData, setVteData] = useState<PatientVTEData[]>([]);
   const [errorMsg, setErrorMsg] = useState('');
+  const ai = useAiDeck('vte');
+  const [aiDeck, setAiDeck] = useState(false);
   const [presentationDate] = useState(
     new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
   );
@@ -135,11 +151,9 @@ export default function VTEAudit() {
   }, []);
 
   // ─── Generate Slides ───────────────────────────────
-  const generateSlides = async () => {
-    if (vteData.length === 0) return;
-    setLoading(true);
-
-    try {
+  /** The plain audit deck (also the appendix of Claude's). */
+  const buildAuditSlides = (): SlideData[] => {
+    {
       const generatedSlides: SlideData[] = [];
 
       // ── 1. Title Slide ──
@@ -540,10 +554,61 @@ export default function VTEAudit() {
         image: clinicalImages[s.id] || s.image,
       }));
 
-      setSlides(finalSlides);
+      return finalSlides;
+    }
+  };
+
+  const generateSlides = async () => {
+    if (vteData.length === 0) return;
+    setLoading(true);
+    try {
+      setAiDeck(false);
+      ai.reset();
+      setSlides(buildAuditSlides());
       setShowPresentation(true);
     } catch (error) {
       console.error('Error generating VTE audit slides:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  /**
+   * Claude presents the audit a section at a time, from the totals and one
+   * anonymous line per patient (no names or hospital numbers); the audit
+   * tables follow as an appendix. `only` retries the sections that failed.
+   */
+  const generateAiAudit = async (only?: string[]) => {
+    if (vteData.length === 0) return;
+    setLoading(true);
+    try {
+      const ageOf = (dob?: string) => (dob && !Number.isNaN(Date.parse(dob)) ? Math.floor((Date.now() - Date.parse(dob)) / (365.25 * 864e5)) : null);
+      const text = vteAuditText(vteData.map((d) => ({
+        diagnosis: d.admission.provisional_diagnosis, daysAdmitted: d.daysAdmitted, capriniScore: d.capriniScore,
+        riskLevel: d.riskLevel, assessed: !!d.dvtAssessment, prophylaxis: measuresOf(d.dvtAssessment),
+        ageYears: ageOf(d.patient?.date_of_birth), sex: d.patient?.gender || null,
+      })), presentationDate);
+      const r = await ai.run(only || VTE_SECTIONS.map((x) => x.id), {
+        topic: `VTE prophylaxis audit of ${vteData.length} admitted patients, ${presentationDate}`, case_text: text,
+      }, { keep: !!only });
+      if ('error' in r) { toast.error(r.error); return; }
+      const all = buildAuditSlides();
+      const appendix = all.filter((x) => x.id === 'summary' || x.id.startsWith('table-'));
+      setSlides(buildAiDeckSlides({
+        plan: VTE_SECTIONS, sections: r.sections,
+        lead: all.filter((x) => x.id === 'title'),
+        appendix: [
+          { id: 'div-data', title: 'Appendix: the audit data', subtitle: `${vteData.length} admitted patients`, type: 'divider', content: <></> },
+          ...appendix,
+        ],
+      }));
+      setAiDeck(true);
+      setShowPresentation(true);
+      if (r.failed.length) toast.error(`${r.failed.length} section${r.failed.length === 1 ? '' : 's'} could not be written — retry from the banner.`);
+      else toast.success('VTE audit ready — check it before the meeting.');
+    } catch (error: any) {
+      console.error('Error generating the AI VTE audit:', error);
+      toast.error(error?.message || 'Could not prepare the VTE audit');
     } finally {
       setLoading(false);
     }
@@ -560,8 +625,16 @@ export default function VTEAudit() {
           >
             ← Back to Editor
           </button>
-          <span className="text-xs text-gray-500">Edit mode (pencil) adds, rotates and captions images; Export saves PowerPoint or PDF.</span>
+          <span className="text-xs text-gray-500">Pencil = edit text and images · Export = PowerPoint or PDF</span>
         </div>
+        {aiDeck && (
+          <AiDeckBanner
+            text="VTE audit written by Claude as a senior West African plastic surgeon and WACS trainer — only the audit figures, judged against the standard; one idea per slide with speaker notes. The audit tables are in the appendix."
+            failed={ai.failed} progress={ai.progress}
+            labelOf={(id) => VTE_SECTIONS.find((x) => x.id === id)?.label || id}
+            onRetry={() => generateAiAudit(ai.failed)}
+          />
+        )}
         <PresentationSlide
           slides={slides}
           onSlidesChange={(updated) => setSlides(updated)}
@@ -692,11 +765,12 @@ export default function VTEAudit() {
         </div>
       )}
 
-      {/* Generate Button */}
+      {/* Generate Buttons */}
+      <div className="flex flex-col gap-3 sm:flex-row">
       <button
         onClick={generateSlides}
         disabled={vteData.length === 0 || loading}
-        className="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-lg transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-3 shadow-lg"
+        className="flex-1 py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-lg transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-3 shadow-lg"
         style={{ fontFamily: 'Georgia, serif' }}
       >
         {loading ? (
@@ -711,6 +785,15 @@ export default function VTEAudit() {
           </>
         )}
       </button>
+      <AiDeckButton
+        onClick={() => generateAiAudit()}
+        disabled={vteData.length === 0 || loading}
+        progress={ai.progress}
+        label="Professor-level VTE audit"
+        detail="Claude as a senior West African plastic surgeon and WACS trainer · results against the standard, gaps, Caprini science, re-audit · speaker notes"
+      />
+      </div>
+      <AiDeckProgress progress={ai.progress} />
     </div>
   );
 }

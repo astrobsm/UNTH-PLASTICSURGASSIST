@@ -7,7 +7,6 @@ import {
   User,
   BookOpen,
   FileText,
-  Sparkles,
 } from 'lucide-react';
 import PresentationSlide, { SlideData } from './PresentationSlide';
 import { patientService } from '../../services/patientService';
@@ -15,10 +14,8 @@ import { labService } from '../../services/labService';
 import { wardRoundsService } from '../../services/wardRoundsService';
 import { getTopicContent, getAvailableTopics, ClinicalTopicContent } from '../../utils/medicalContentDB';
 import toast from 'react-hot-toast';
-import { conferenceService } from '../../services/conferenceService';
-import {
-  type AiSection, type AiSlide, caseTextFor, mergeReferences, runSections, sectionsFor, slideNotes, slideText,
-} from '../../utils/conferenceDeck';
+import { caseTextFor, sectionsFor } from '../../utils/conferenceDeck';
+import { AiDeckBanner, AiDeckButton, AiDeckProgress, buildAiDeckSlides, useAiDeck } from './aiDeck';
 
 interface Presenter {
   name: string;
@@ -50,37 +47,6 @@ export function presenterFor(sectionId: string, presenters: Presenter[]): string
   return '';
 }
 
-/** One idea: the supporting lines, a pearl, and the evidence behind it. */
-function AiSlideBody({ s, numbered }: { s: AiSlide; numbered?: boolean }) {
-  return (
-    <div className="flex h-full flex-col" data-testid="ai-slide-body">
-      <ul className="space-y-4">
-        {s.points.map((p, i) => (
-          <li key={i} className="flex items-start gap-3">
-            {numbered ? (
-              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green-600 font-bold text-white" style={{ fontSize: '15px' }}>{i + 1}</span>
-            ) : (
-              <span className="mt-3 h-2.5 w-2.5 shrink-0 rounded-full bg-green-600" />
-            )}
-            <span style={{ fontSize: '24px', lineHeight: 1.4 }}>{p}</span>
-          </li>
-        ))}
-      </ul>
-      {s.pearl && (
-        <div className="mt-6 rounded-r-lg border-l-4 border-amber-500 bg-amber-50 px-4 py-3" style={{ fontSize: '19px' }}>
-          <span className="font-bold text-amber-800">Pearl · </span>{s.pearl}
-        </div>
-      )}
-      {(s.evidence || s.refs.length > 0) && (
-        <div className="mt-auto flex flex-wrap items-center gap-3 pt-4 text-gray-500" style={{ fontSize: '14px' }}>
-          {s.evidence && <span className="rounded-full border border-green-300 bg-green-50 px-2.5 py-0.5 text-green-800">Evidence: {s.evidence}</span>}
-          {s.refs.length > 0 && <span>References [{s.refs.join(', ')}]</span>}
-        </div>
-      )}
-    </div>
-  );
-}
-
 export default function ClinicalConference() {
   // ─── State ──────────────────────────────────────────
   const [topic, setTopic] = useState('');
@@ -102,9 +68,8 @@ export default function ClinicalConference() {
   );
   const [clinicalImages] = useState<{ [slideId: string]: string }>({});
   // The professor-level deck Claude writes, section by section.
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const [aiSections, setAiSections] = useState<Record<string, AiSection>>({});
-  const [failedSections, setFailedSections] = useState<string[]>([]);
+  const ai = useAiDeck('conference');
+  const [withCase, setWithCase] = useState(false);
   const [aiDeck, setAiDeck] = useState(false);
   const [presentationDate, setPresentationDate] = useState(
     new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -169,70 +134,16 @@ export default function ClinicalConference() {
     return { labs, rounds };
   };
 
-  const buildProfessorSlides = (sections: Record<string, AiSection>, withCase: boolean): SlideData[] => {
-    const plan = sectionsFor(withCase).filter((x) => sections[x.id]);
-    const merged = mergeReferences(plan.map((x) => ({ id: x.id, section: sections[x.id] })));
-    const out: SlideData[] = [{
-      id: 'title', title: topic.toUpperCase(), subtitle: 'Clinical Conference', type: 'title',
-      content: (
-        <div className="text-gray-500 space-y-1" style={{ fontSize: '16px' }}>
-          <p>Burns, Plastic & Reconstructive Surgery UNIT</p>
-          <p>Department of Surgery</p>
-          <p>University of Nigeria Teaching Hospital, Enugu</p>
-        </div>
-      ),
-    }, {
-      id: 'outline', title: 'Outline', type: 'content',
-      plainText: plan.map((x, i) => `${i + 1}. ${x.label}`).join('\n'),
-      content: (
-        <div className="grid gap-x-8 gap-y-1.5 sm:grid-cols-2">
-          {plan.map((x, i) => (
-            <div key={x.id} className="flex items-center gap-3 border-b border-gray-100 py-1">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-green-100 font-bold text-green-700" style={{ fontSize: '13px' }}>{i + 1}</span>
-              <span className="flex-1 font-medium" style={{ fontSize: '19px' }}>{x.label}</span>
-              {presenterFor(x.id, presenters) && <span className="italic text-green-600" style={{ fontSize: '14px' }}>{presenterFor(x.id, presenters)}</span>}
-            </div>
-          ))}
-        </div>
-      ),
-    }];
-    for (const { id, section } of merged.sections) {
-      const label = plan.find((x) => x.id === id)!.label;
-      const who = presenterFor(id, presenters);
-      out.push({ id: `div-${id}`, title: label, subtitle: who ? `Presented by ${who}` : '', type: 'divider', content: <></> });
-      section.slides.forEach((sl, i) => {
-        const numbered = id === 'summary' || (id === 'intro' && i === 0);
-        out.push({
-          id: `${id}-${i + 1}`, title: sl.title, subtitle: label,
-          type: id === 'summary' && i === 0 ? 'summary' : 'content',
-          content: <AiSlideBody s={sl} numbered={numbered} />,
-          plainText: slideText(sl), notes: slideNotes(sl),
-        });
-      });
-    }
-    const PER = 8;
-    for (let i = 0; i < merged.references.length; i += PER) {
-      const page = merged.references.slice(i, i + PER);
-      const pages = Math.ceil(merged.references.length / PER);
-      out.push({
-        id: `references-${i / PER + 1}`, title: 'References', subtitle: pages > 1 ? `${i / PER + 1} of ${pages}` : '', type: 'content',
-        notes: 'Claude drafted these references. Check every one against the source (PubMed or the book) before presenting.',
-        plainText: page.map((r, j) => `${i + j + 1}. ${r}`).join('\n'),
-        content: (
-          <ol className="space-y-2.5">
-            {page.map((r, j) => (
-              <li key={j} className="flex items-start gap-3">
-                <span className="shrink-0 font-bold text-green-600" style={{ fontSize: '15px' }}>[{i + j + 1}]</span>
-                <span className="text-gray-700" style={{ fontSize: '15px' }}>{r}</span>
-              </li>
-            ))}
-          </ol>
-        ),
-      });
-    }
-    out.push({ id: 'thankyou', title: 'Thank You', subtitle: 'Questions & Discussion', type: 'divider', content: <></> });
-    return out;
-  };
+  const titleSlide = (): SlideData => ({
+    id: 'title', title: topic.toUpperCase(), subtitle: 'Clinical Conference', type: 'title',
+    content: (
+      <div className="text-gray-500 space-y-1" style={{ fontSize: '16px' }}>
+        <p>Burns, Plastic & Reconstructive Surgery UNIT</p>
+        <p>Department of Surgery</p>
+        <p>University of Nigeria Teaching Hospital, Enugu</p>
+      </div>
+    ),
+  });
 
   /** Claude writes the deck a section at a time; `only` retries the sections that failed. */
   const generateProfessorDeck = async (only?: string[]) => {
@@ -243,27 +154,19 @@ export default function ClinicalConference() {
       const { labs, rounds } = await loadPatientRecords(selectedPatientId);
       const caseText = patient ? caseTextFor(patient, rounds, labs) : '';
       const ids = only || sectionsFor(!!caseText).map((x) => x.id);
-      let n = 0;
-      setProgress({ done: 0, total: ids.length });
-      const { done, failed } = await runSections(ids, (id) => conferenceService.section({
-        topic: topic.trim(), section: id, patient_id: selectedPatientId || null, case_text: caseText || undefined,
-      }), { concurrency: 4, onDone: () => setProgress({ done: ++n, total: ids.length }) });
-      const sections = { ...(only ? aiSections : {}), ...done };
-      const failedIds = Object.keys(failed);
-      if (!Object.keys(sections).length) {
-        toast.error(Object.values(failed)[0] || 'Claude could not write the presentation');
-        return;
-      }
-      setAiSections(sections);
-      setFailedSections(failedIds);
+      const r = await ai.run(ids, { topic: topic.trim(), patient_id: selectedPatientId || null, case_text: caseText || undefined }, { keep: !!only });
+      if ('error' in r) { toast.error(r.error); return; }
+      setWithCase(!!caseText);
       setAiDeck(true);
-      setSlides(buildProfessorSlides(sections, !!caseText));
+      setSlides(buildAiDeckSlides({
+        plan: sectionsFor(!!caseText), sections: r.sections, lead: [titleSlide()],
+        presenterOf: (id) => presenterFor(id, presenters),
+      }));
       setShowPresentation(true);
-      if (failedIds.length) toast.error(`${failedIds.length} section${failedIds.length === 1 ? '' : 's'} could not be written — retry from the banner.`);
+      if (r.failed.length) toast.error(`${r.failed.length} section${r.failed.length === 1 ? '' : 's'} could not be written — retry from the banner.`);
       else toast.success('Presentation ready — check it before you present.');
     } finally {
       setLoading(false);
-      setProgress(null);
     }
   };
 
@@ -272,7 +175,7 @@ export default function ClinicalConference() {
     if (!topic.trim()) return;
     setLoading(true);
     setAiDeck(false);
-    setFailedSections([]);
+    ai.reset();
 
     try {
       const content: ClinicalTopicContent = getTopicContent(topic);
@@ -671,20 +574,12 @@ export default function ClinicalConference() {
           <span className="text-xs text-gray-500">Pencil = edit text and images · Export = PowerPoint or PDF</span>
         </div>
         {aiDeck && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900" data-testid="ai-deck-banner">
-            Written by Claude as a senior West African plastic surgeon and WACS trainer — one idea per slide, exam points and viva questions, speaker notes under each slide.
-            Check the facts, doses and every reference before you present.
-          </div>
-        )}
-        {aiDeck && failedSections.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800" data-testid="ai-deck-failed">
-            <span>Not written: {failedSections.map((id) => sectionsFor(true).find((x) => x.id === id)?.label || id).join(', ')}.</span>
-            <button type="button" disabled={loading} onClick={() => generateProfessorDeck(failedSections)}
-              className="rounded bg-red-600 px-3 py-1 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-50">
-              {loading ? `Writing… ${progress ? `${progress.done}/${progress.total}` : ''}` : 'Retry these sections'}
-            </button>
-            <span className="text-xs">Retrying rebuilds the deck, so do it before you edit slides.</span>
-          </div>
+          <AiDeckBanner
+            text="Written by Claude as a senior West African plastic surgeon and WACS trainer — one idea per slide, exam points and viva questions, speaker notes under each slide."
+            failed={ai.failed} progress={ai.progress}
+            labelOf={(id) => sectionsFor(withCase).find((x) => x.id === id)?.label || id}
+            onRetry={() => generateProfessorDeck(ai.failed)}
+          />
         )}
         <PresentationSlide
           slides={slides}
@@ -885,39 +780,15 @@ export default function ClinicalConference() {
             </>
           )}
         </button>
-        <button
+        <AiDeckButton
           onClick={() => generateProfessorDeck()}
           disabled={!topic.trim() || loading}
-          className="flex-1 py-4 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-bold text-lg transition disabled:opacity-50 disabled:cursor-not-allowed flex flex-col items-center justify-center shadow-lg"
-          style={{ fontFamily: 'Georgia, serif' }}
-        >
-          {loading && progress ? (
-            <span className="flex items-center gap-3">
-              <RefreshCw className="w-5 h-5 animate-spin" />
-              Writing… {progress.done} of {progress.total} sections
-            </span>
-          ) : (
-            <>
-              <span className="flex items-center gap-3"><Sparkles className="w-5 h-5" /> Professor-level presentation</span>
-              <span className="text-xs font-normal text-purple-100" style={{ fontFamily: 'system-ui, sans-serif' }}>
-                Claude as a senior West African plastic surgeon and WACS trainer · one idea per slide · speaker notes · Membership & Fellowship standard
-              </span>
-            </>
-          )}
-        </button>
+          progress={ai.progress}
+          label="Professor-level presentation"
+          detail="Claude as a senior West African plastic surgeon and WACS trainer · one idea per slide · speaker notes · Membership & Fellowship standard"
+        />
       </div>
-      {loading && progress && (
-        <div className="rounded-xl border border-purple-200 bg-purple-50 p-4" data-testid="deck-progress">
-          <div className="mb-2 flex justify-between text-sm text-purple-900">
-            <span>Claude is writing the presentation section by section.</span>
-            <span>{progress.done} of {progress.total}</span>
-          </div>
-          <div className="h-2 overflow-hidden rounded-full bg-purple-100">
-            <div className="h-full bg-purple-600 transition-all" style={{ width: `${Math.round((progress.done / Math.max(1, progress.total)) * 100)}%` }} />
-          </div>
-          <p className="mt-2 text-xs text-purple-800">A full deck takes about two to four minutes. Keep this page open.</p>
-        </div>
-      )}
+      <AiDeckProgress progress={ai.progress} />
     </div>
   );
 }

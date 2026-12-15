@@ -26,8 +26,8 @@ vi.mock('../../api/_lib/claude.js', () => ({
 }));
 
 import handler from '../../api/clinical-conference.js';
-import { CONFERENCE_SECTIONS as SERVER, CONFERENCE_SYSTEM_PROMPT, normaliseSection, sectionRequest } from '../../api/_lib/conferenceDeck.js';
-import { CONFERENCE_SECTIONS as CLIENT } from '../utils/conferenceDeck';
+import { CONFERENCE_SECTIONS as SERVER, CONFERENCE_SYSTEM_PROMPT, MORTALITY_SECTIONS as SERVER_MR, VTE_SECTIONS as SERVER_VTE, normaliseSection, sectionRequest, systemPromptFor } from '../../api/_lib/conferenceDeck.js';
+import { CONFERENCE_SECTIONS as CLIENT, MORTALITY_SECTIONS as CLIENT_MR, VTE_SECTIONS as CLIENT_VTE } from '../utils/conferenceDeck';
 import { auditClinical } from '../../api/_lib/clinicalRecords.js';
 
 const res = () => ({ statusCode: 200, body: null as any, status(c: number) { this.statusCode = c; return this; }, json(b: any) { this.body = b; return this; } }) as any;
@@ -121,5 +121,69 @@ describe('normaliseSection', () => {
     const many = { slides: Array.from({ length: 9 }, (_, i) => ({ title: `Idea ${i}`, points: ['a'], notes: 'n', refs: [] })), references: [] };
     expect(normaliseSection(many, 'investigations').slides).toHaveLength(4);
     expect(normaliseSection(many, 'summary').slides).toHaveLength(3);
+  });
+});
+
+describe('mortality review and VTE audit decks', () => {
+  it('the browser and the server list the same sections for both', () => {
+    expect(CLIENT_MR.map((x) => [x.id, x.label])).toEqual(SERVER_MR.map((x: any) => [x.id, x.label]));
+    expect(CLIENT_VTE.map((x) => [x.id, x.label])).toEqual(SERVER_VTE.map((x: any) => [x.id, x.label]));
+  });
+
+  it('same persona and slide rules, each with its own meeting', () => {
+    const mr = systemPromptFor('mortality'); const vte = systemPromptFor('vte');
+    for (const p of [mr, vte]) {
+      expect(p).toMatch(/West African College of Surgeons/);
+      expect(p).toMatch(/ONE IDEA PER SLIDE/);
+      expect(p).toMatch(/Never fabricate a citation/);
+      expect(p).not.toMatch(/THIS IS A TRAINING CONFERENCE/);
+    }
+    expect(mr).toMatch(/just-culture, systems-focused/);
+    expect(mr).toMatch(/Use ONLY the facts in the case record/);
+    expect(mr).toMatch(/London Protocol/);
+    expect(mr).toMatch(/immediate, antecedent and underlying causes/);
+    expect(vte).toMatch(/Use ONLY the figures in the audit data/);
+    expect(vte).toMatch(/Caprini/);
+    expect(vte).toMatch(/re-audit/);
+  });
+
+  it('a mortality section needs the record, and its topic and record leave de-identified', async () => {
+    let r = res(); await handler(req({ deck: 'mortality', topic: 'Death after burns', section: 'mr-course' }), r);
+    expect(r.statusCode).toBe(400);
+    r = res();
+    await handler(req({ deck: 'mortality', topic: 'Death of Adaeze Testperson', section: 'mr-course', patient_id: '5', case_text: 'Age: 30 years; sex: female\nDay 2: complaint: Adaeze Testperson breathless' }), r);
+    expect(r.statusCode).toBe(200);
+    const [system, user] = sent[0].messages;
+    expect(system.content).toBe(systemPromptFor('mortality'));
+    expect(user.content).toContain('MORTALITY REVIEW OF');
+    expect(user.content).toContain('CASE RECORD (de-identified; the only facts you may use)');
+    expect(user.content).toContain('>> The clinical course');
+    expect(user.content).not.toMatch(/Adaeze|Testperson/);
+    expect(auditClinical).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ detail: expect.objectContaining({ deck: 'mortality', section: 'mr-course' }) }));
+  });
+
+  it('a VTE section needs the audit figures; an unknown deck or a section from another deck is refused', async () => {
+    let r = res(); await handler(req({ deck: 'vte', topic: 'VTE audit', section: 'vte-results' }), r);
+    expect(r.statusCode).toBe(400);
+    r = res(); await handler(req({ deck: 'vte', topic: 'VTE audit', section: 'vte-results', case_text: 'Risk-assessed: 3 of 4' }), r);
+    expect(r.statusCode).toBe(200);
+    expect(sent[0].messages[1].content).toContain('AUDIT DATA (the only figures you may use)');
+    r = res(); await handler(req({ deck: 'nope', topic: 'x', section: 'intro' }), r);
+    expect(r.statusCode).toBe(400);
+    r = res(); await handler(req({ deck: 'vte', topic: 'x', section: 'intro', case_text: 'x' }), r);
+    expect(r.statusCode).toBe(400);
+  });
+
+  it('closing sections are capped and allow longer lists', () => {
+    const many = { slides: Array.from({ length: 5 }, (_, i) => ({ title: `T${i}`, points: Array.from({ length: 8 }, (_, j) => `p${j}`), notes: 'n', refs: [] })), references: [] };
+    const out = normaliseSection(many, 'mr-close', 'mortality');
+    expect(out.slides).toHaveLength(2);
+    expect(out.slides[0].points).toHaveLength(8);
+    expect(normaliseSection(many, 'vte-results', 'vte').slides[0].points).toHaveLength(5);
+  });
+
+  it('the plan given to Claude is the deck being written', () => {
+    expect(sectionRequest({ topic: 'x', sectionId: 'vte-gaps', deck: 'vte', caseText: 'n' })).toContain('>> Gaps and their causes');
+    expect(sectionRequest({ topic: 'x', sectionId: 'vte-gaps', deck: 'vte', caseText: 'n' })).not.toContain('Pathophysiology');
   });
 });
