@@ -43,10 +43,14 @@ if ('serviceWorker' in navigator) {
     });
   }
 
-  // Reload page when a new SW takes control (after user clicks "Update Now")
+  // Reload when a new SW takes control. A new version only takes control when
+  // this page asks (activateNewSW: the Update banner, or a fresh open below),
+  // never in the middle of something — see the install handler in sw.ts.
+  // The very first install claiming an uncontrolled page needs no reload.
+  const hadController = !!navigator.serviceWorker.controller;
   let refreshing = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (refreshing) return;
+    if (refreshing || (!hadController && !updateRequested)) return;
     refreshing = true;
     window.location.reload();
   });
@@ -61,11 +65,19 @@ if ('serviceWorker' in navigator) {
       swRegistration = registration;
       console.log('✅ Service Worker registered:', registration.scope);
 
-      // ── Check if there's already a waiting SW (e.g. from a previous visit) ──
+      // ── A version that was waiting from a previous visit ──
+      // The app has only just opened, so nothing has been typed or scanned
+      // yet: apply it now rather than leave the user on the old version until
+      // they notice the banner. Later in the session it waits for a tap.
       if (registration.waiting) {
-        swUpdateAvailable = true;
-        swUpdateListeners.forEach(l => l(true));
-        console.log('🔄 Update was already waiting — prompting user');
+        if (navigator.serviceWorker.controller && performance.now() < 15000) {
+          console.log('🔄 Update was waiting — applying it while the app is still opening');
+          activateNewSW();
+        } else {
+          swUpdateAvailable = true;
+          swUpdateListeners.forEach(l => l(true));
+          console.log('🔄 Update was already waiting — prompting user');
+        }
       }
 
       // ── Handle updates ──
@@ -162,7 +174,9 @@ if ('serviceWorker' in navigator) {
 }
 
 // Allow SW to skip waiting (called from update banner)
+let updateRequested = false;
 export function activateNewSW() {
+  updateRequested = true;
   if (swRegistration?.waiting) {
     swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
   }

@@ -88,6 +88,43 @@ for (const device of [
       expect(out.overlayWidth).toBe(1200);
     });
 
+    test('exposed bone and a foreign body are traced; the remainder offers the four bed tissues', async ({ page }) => {
+      await page.goto('/e2e-harness/margin-tracer.html');
+      await tap(page, 100, 100, device.touch);
+      await tap(page, 300, 100, device.touch);
+      await page.getByLabel('Length of this line in cm').fill('2');
+      await page.getByRole('button', { name: 'Set scale' }).click();
+      await page.getByRole('button', { name: 'Continue to the wound' }).click();
+      await page.getByRole('button', { name: 'Click points' }).click();
+      await square(page, 500, 400, 200, device.touch);
+
+      // 100x100 bone (25 %), 50x50 foreign body (6.25 %).
+      await square(page, 550, 480, 100, device.touch);
+      await expect(page.getByRole('button', { name: 'Exposed bone', exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Exposed bone', exact: true }).click();
+      await square(page, 510, 410, 50, device.touch);
+      await page.getByRole('button', { name: 'Foreign body', exact: true }).click();
+
+      await page.getByRole('button', { name: 'Continue to the remainder' }).click();
+      const choices = page.getByRole('button', { name: /^Mostly / });
+      await expect(choices).toHaveText([
+        'Mostly granulation', 'Mostly slough', 'Mostly eschar / necrotic', 'Mostly epithelialised',
+      ]);
+      await page.getByRole('button', { name: 'Mostly eschar / necrotic' }).click();
+      await page.getByRole('button', { name: 'Review the result' }).click();
+      const table = page.getByTestId('trace-review-table');
+      await expect(table).toContainText('Exposed bone');
+      await expect(table).toContainText('Foreign body');
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/findings-${device.name}.png` });
+      await page.getByRole('button', { name: 'Done' }).click();
+
+      const out: any = await page.waitForFunction(() => (window as any).__traceOut).then(h => h.jsonValue());
+      expect(out.bone).toBeCloseTo(25, 0);
+      expect(out.foreignBody).toBeCloseTo(6.25, 0);
+      expect(out.necrotic).toBeCloseTo(68.75, 0);
+      expect(out.granulation).toBe(0);
+    });
+
     test('freehand is the default and the drawing method is remembered', async ({ page }) => {
       await page.goto('/e2e-harness/margin-tracer.html');
       await tap(page, 100, 100, device.touch);

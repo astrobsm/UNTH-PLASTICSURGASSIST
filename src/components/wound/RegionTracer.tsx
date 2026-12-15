@@ -30,6 +30,7 @@ import {
   type TracedRegion, type Point, type TissueLayerKey, type LayerRegions,
   type LayeredMeasurement,
 } from '../../services/tracedRegions';
+import { SCALE_QUICK_PICKS, parseCm } from '../../services/woundPatchTrace';
 
 type Mode = 'calibrate' | 'pan' | 'crop' | 'baseline' | 'profile' | 'total' | TissueLayerKey;
 
@@ -81,11 +82,17 @@ interface Props {
    *             edge — it is not an open wound, and offering those layers
    *             invites a clinician to record tissue that is not there.
    * 'elevation' the lateral view: skin baseline and profile, for height.
+   * 'scale'     only the calibration: drag along the ruler or marker, enter
+   *             its length, and hand the scale back through onScale.
    *
    * All three share the crop, the calibration and the pan/zoom, because those
    * are the same problem whatever is being traced.
    */
-  purpose?: 'area' | 'lesion' | 'elevation';
+  purpose?: 'area' | 'lesion' | 'elevation' | 'scale';
+  /** Where a preset scale came from, when it was not a detected marker. */
+  presetSource?: 'detected' | 'traced';
+  /** purpose 'scale': the scale the clinician set, and the length they gave. */
+  onScale?: (pixelsPerCm: number, cm: number) => void;
   onCancel: () => void;
   onConfirm?: (result: TraceResult) => void;
   onConfirmElevation?: (result: ElevationResult) => void;
@@ -93,7 +100,7 @@ interface Props {
 
 export function RegionTracer({
   imageUrl, detectedPixelsPerCm, siteRole, markerCm = 5,
-  purpose = 'area', onCancel, onConfirm, onConfirmElevation,
+  purpose = 'area', presetSource = 'detected', onScale, onCancel, onConfirm, onConfirmElevation,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -101,7 +108,7 @@ export function RegionTracer({
 
   const [loaded, setLoaded] = useState(false);
   const [mode, setMode] = useState<Mode>(
-    detectedPixelsPerCm ? (purpose === 'elevation' ? 'baseline' : 'total') : 'calibrate');
+    purpose === 'scale' || !detectedPixelsPerCm ? 'calibrate' : (purpose === 'elevation' ? 'baseline' : 'total'));
   const isLesion = purpose === 'lesion';
   const [totalRegions, setTotalRegions] = useState<TracedRegion[]>([]);
   const [layers, setLayers] = useState<LayerRegions>({});
@@ -144,7 +151,7 @@ export function RegionTracer({
   const drawing = useRef(false);
 
   const pixelsPerCm = tracedPxPerCm ?? detectedPixelsPerCm ?? null;
-  const calibrationSource: 'detected' | 'traced' = tracedPxPerCm ? 'traced' : 'detected';
+  const calibrationSource: 'detected' | 'traced' = tracedPxPerCm ? 'traced' : presetSource;
   const isRecipient = siteRole === 'recipient';
   const labelFor = (k: TissueLayerKey) =>
     isRecipient ? LAYER_META[k].recipientLabel : LAYER_META[k].label;
@@ -441,8 +448,11 @@ export function RegionTracer({
 
   const applyCalibration = () => {
     if (!calLine) return;
-    const s = calibrationFromLine(calLine[0], calLine[1], Number(knownCm));
-    if (s) { setTracedPxPerCm(s); setMode('total'); }
+    const cm = parseCm(knownCm);
+    const s = cm ? calibrationFromLine(calLine[0], calLine[1], cm) : null;
+    if (!s || !cm) return;
+    if (purpose === 'scale') { onScale?.(s, cm); return; }
+    setTracedPxPerCm(s); setMode('total');
   };
 
   const measurement = useMemo(
@@ -496,11 +506,14 @@ export function RegionTracer({
         <Pencil className="w-5 h-5 text-teal-400 shrink-0" />
         <div className="min-w-0 flex-1">
           <h2 className="font-semibold text-sm truncate">
-            {purpose === 'elevation' ? 'Trace the profile'
+            {purpose === 'scale' ? 'Set the scale'
+              : purpose === 'elevation' ? 'Trace the profile'
               : isLesion ? 'Trace the lesion' : 'Trace the surface'}
           </h2>
           <p className="text-[11px] text-gray-400 truncate">
-            {purpose === 'elevation'
+            {purpose === 'scale'
+              ? 'Drag along the ruler or marker in the photograph, then give its length'
+              : purpose === 'elevation'
               ? 'Skin line first, then the profile of the lesion above it'
               : isLesion
                 ? 'Outline the margin of the keloid or scar'
@@ -553,7 +566,8 @@ export function RegionTracer({
 
         {mode === 'calibrate' && (
           <div className="absolute bottom-2 left-2 right-2 rounded-lg bg-blue-600/90 text-white px-3 py-2 text-xs">
-            Drag a line along the full length of the calibration marker, then confirm its length.
+            Pinch or scroll to zoom in, then drag a line along the ruler or calibration marker
+            (end to end, or between two marks a known distance apart) and give its length below.
           </div>
         )}
       </div>
@@ -570,8 +584,13 @@ export function RegionTracer({
           </span>
           {mode === 'calibrate' ? (
             <div className="flex items-center gap-2 ml-auto">
+              {calLine && (
+                <span className="text-[11px] text-gray-400 tabular-nums" data-testid="cal-line-px">
+                  line {Math.round(Math.hypot(calLine[1].x - calLine[0].x, calLine[1].y - calLine[0].y))} px
+                </span>
+              )}
               <input
-                type="number" step="0.1" min="0.1" value={knownCm}
+                type="text" inputMode="decimal" value={knownCm}
                 onChange={(e) => setKnownCm(e.target.value)}
                 aria-label="Marker length in centimetres"
                 className="w-20 px-2 py-1 rounded bg-gray-700 text-white text-sm"
@@ -579,18 +598,44 @@ export function RegionTracer({
               <span className="text-xs text-gray-400">cm</span>
               <button
                 onClick={applyCalibration}
-                disabled={!calLine || !(Number(knownCm) > 0)}
+                disabled={!calLine || !parseCm(knownCm)}
                 className="px-3 py-1.5 rounded-lg bg-blue-600 text-sm font-medium disabled:opacity-40"
               >
-                Set scale
+                {purpose === 'scale' ? 'Use this scale' : 'Set scale'}
               </button>
             </div>
           ) : (
-            <button onClick={() => setMode('calibrate')} className="ml-auto text-xs underline text-gray-300 hover:text-white">
-              {pixelsPerCm ? 'Re-set the scale by hand' : 'Set the scale by hand'}
+            <button
+              onClick={() => setMode('calibrate')}
+              className="ml-auto flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 text-xs font-medium"
+            >
+              <Ruler className="w-3.5 h-3.5" />
+              {pixelsPerCm ? 'Calibrate / re-set the scale' : 'Calibrate / set the scale'}
             </button>
           )}
         </div>
+        {mode === 'calibrate' && (
+          <div className="flex flex-wrap gap-1.5" aria-label="Common reference lengths">
+            {SCALE_QUICK_PICKS.map((q) => (
+              <button
+                key={q.label}
+                onClick={() => setKnownCm(String(q.cm))}
+                className={`px-2 py-1 rounded-full border text-[11px] ${
+                  parseCm(knownCm) === q.cm ? 'bg-white text-gray-900 border-white' : 'border-gray-500 text-gray-200'
+                }`}
+              >
+                {q.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {purpose === 'scale' ? (
+          <p className="text-[11px] text-gray-400 flex items-start gap-1.5">
+            <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+            The ruler or marker must lie flat in the same plane as the site, and the photograph
+            must be taken square to it. A longer line gives a more accurate scale.
+          </p>
+        ) : (<>
 
         {/* Cropping to the lesion. Said plainly, because a clinician has every
             reason to distrust an app that changes their photograph. */}
@@ -843,6 +888,7 @@ export function RegionTracer({
                   : 'Confirm'}
           </button>
         </div>
+        </>)}
       </div>
     </div>
   );

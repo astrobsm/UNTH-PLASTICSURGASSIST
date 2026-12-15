@@ -62,10 +62,16 @@ self.addEventListener('fetch', (event: FetchEvent) => {
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
 
-// ─── Install: skip waiting + pre-warm critical routes ───────
+// ─── Install: wait to be told ────────────────────────────────
+// A new version does NOT take over an open page by itself. Taking over makes
+// the page reload (main.tsx, controllerchange), and the update check runs
+// whenever the page becomes visible again — which is exactly what happens on
+// returning from the phone's camera app. Activating on install therefore
+// reloaded the app in the middle of a multi-page scan after every deploy.
+// The page asks (SKIP_WAITING) when the user taps Update, or on a fresh open
+// before anything has been entered.
 self.addEventListener('install', () => {
-  console.log('[SW] New service worker installed, activating immediately...');
-  self.skipWaiting();
+  console.log('[SW] New service worker installed; waiting until the page asks to activate it');
 });
 
 self.addEventListener('activate', (event) => {

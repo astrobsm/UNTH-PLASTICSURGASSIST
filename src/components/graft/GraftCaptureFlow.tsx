@@ -39,7 +39,8 @@ import { CAPTURE_WAITING_MESSAGE } from '../captures/PendingCapturesBanner';
 import toast from 'react-hot-toast';
 import type { GraftSite } from '../../services/skinGraftService';
 import { RegionTracer, type TraceResult } from '../wound/RegionTracer';
-import { LAYER_META } from '../../services/tracedRegions';
+import { LAYER_META, measureLayeredTrace } from '../../services/tracedRegions';
+import { measurementAtScale, type PixelMeasurements, type Point as PxPoint } from '../../services/manualScale';
 
 const PIPELINE_VERSION = '2026.08-cv1';
 
@@ -55,7 +56,7 @@ interface Props {
   onSaved: () => void;
 }
 
-type Stage = 'capture' | 'analysing' | 'review' | 'tracing' | 'saving';
+type Stage = 'capture' | 'analysing' | 'review' | 'tracing' | 'scale' | 'saving';
 
 export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
   const [stage, setStage] = useState<Stage>('capture');
@@ -82,6 +83,12 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
   // proportion because both of its outlines come from this one photograph.
   const [trace, setTrace] = useState<TraceResult | null>(null);
   const overlayRefRef = useRef<string | null>(null);
+  // The pipeline's pixel measurements and the photograph, kept so a scale set
+  // by hand can re-measure the same outline (with no marker found, every
+  // centimetre figure is 0 and could not be rescaled from).
+  const pixelRef = useRef<{
+    px: PixelMeasurements; contour: PxPoint[]; centroid: PxPoint; image: ImageData;
+  } | null>(null);
 
   const isDonor = site.site_role === 'donor';
 
@@ -225,6 +232,9 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
         console.warn('[graft] could not render the margin overlay:', e);
       }
 
+      pixelRef.current = {
+        px: result.measurements, contour: result.contourPoints, centroid: result.centroid, image: imageData,
+      };
       setMeasurement({
         areaCm2: result.area,
         perimeterCm: result.perimeter,
@@ -272,6 +282,53 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
     setPreviewUrl(URL.createObjectURL(file));
     await analyse(file, canvas.width, canvas.height, ctx.getImageData(0, 0, canvas.width, canvas.height));
   }, [analyse]);
+
+  /**
+   * The clinician drew along the ruler or marker. Every figure is re-measured
+   * from the pipeline's pixels at that scale, the overlay is redrawn so its
+   * printed area matches, and any tracing is re-measured too.
+   */
+  const applyScale = async (pixelsPerCm: number, cm: number) => {
+    const raw = pixelRef.current;
+    const m = raw ? measurementAtScale(raw.px, raw.contour, raw.centroid, pixelsPerCm) : null;
+    if (!raw || !m || !measurement) { setStage('review'); return; }
+    setMeasurement({
+      ...measurement,
+      ...m,
+      calibrated: true,
+      scaleReliable: true,
+      calibrationType: 'two_point',
+      pixelsPerCm,
+    });
+    setTrace((t) => {
+      if (!t) return t;
+      const lm = measureLayeredTrace(t.totalRegions, t.layers, pixelsPerCm);
+      if (!lm) return t;
+      return {
+        ...t, pixelsPerCm, calibrationSource: 'traced', measurement: lm,
+        totalAreaCm2: lm.totalAreaCm2, rawAreaCm2: lm.openAreaCm2,
+        healedAreaCm2: lm.healedAreaCm2, healedPct: lm.healedPct,
+        composition: Object.fromEntries(lm.layers.map((l) => [l.key, l.pct])) as typeof t.composition,
+      };
+    });
+    setStage('review');
+    toast.success(`Scale set: ${pixelsPerCm.toFixed(1)} px/cm from a ${cm} cm line`);
+    try {
+      const overlay = await renderContourOverlay(raw.image, {
+        contour: raw.contour, pixelsPerCm, areaCm2: m.areaCm2, lengthCm: m.lengthCm, widthCm: m.widthCm,
+        calibrated: true, capturedAt: new Date(),
+      });
+      if (overlay) {
+        setOverlayUrl(URL.createObjectURL(overlay));
+        overlayRefRef.current = await putLocalImage({
+          blob: overlay, kind: 'overlay', width: raw.image.width, height: raw.image.height,
+          woundId: Number(site.wound_id), patientId: Number(patientId),
+        });
+      }
+    } catch (e) {
+      console.warn('[graft] could not redraw the overlay at the new scale:', e);
+    }
+  };
 
   // ---- save ---------------------------------------------------------------
 
@@ -480,9 +537,23 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
           <RegionTracer
             imageUrl={previewUrl}
             detectedPixelsPerCm={measurement.scaleReliable ? measurement.pixelsPerCm : null}
+            presetSource={measurement.calibrationType === 'two_point' ? 'traced' : 'detected'}
             siteRole={isDonor ? 'donor' : 'recipient'}
             onCancel={() => setStage('review')}
             onConfirm={(r) => { setTrace(r); setStage('review'); }}
+          />
+        )}
+
+        {/* Calibrating by hand: a line along the ruler or marker, and its length. */}
+        {stage === 'scale' && measurement && (
+          <RegionTracer
+            imageUrl={previewUrl}
+            purpose="scale"
+            detectedPixelsPerCm={measurement.scaleReliable ? measurement.pixelsPerCm : null}
+            presetSource={measurement.calibrationType === 'two_point' ? 'traced' : 'detected'}
+            siteRole={isDonor ? 'donor' : 'recipient'}
+            onCancel={() => setStage('review')}
+            onScale={(s, cm) => void applyScale(s, cm)}
           />
         )}
 
@@ -570,14 +641,39 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
               </button>
             )}
 
-            {!measurement.scaleReliable && (
-              <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-900">
-                <Ruler className="w-4 h-4 mt-0.5 shrink-0" />
-                <span>
-                  No calibration marker was resolved, so this area is not in reliable real-world
-                  units. It will be saved and shown, but it will not be used for longitudinal
-                  comparison. Recapture with the marker in the plane of the wound if the trend matters.
+            {/* Calibration: always reachable, and the first thing offered when no marker was found. */}
+            {measurement.scaleReliable ? (
+              <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-gray-50 border text-sm text-gray-700"
+                   data-testid="graft-scale-panel">
+                <Ruler className="w-4 h-4 text-green-600 shrink-0" />
+                <span className="flex-1 min-w-0">
+                  Scale <strong className="tabular-nums">{measurement.pixelsPerCm.toFixed(1)} px/cm</strong>
+                  {measurement.calibrationType === 'two_point' ? ', set by hand' : `, ${measurement.calibrationType}`}
                 </span>
+                <button
+                  onClick={() => setStage('scale')}
+                  className="px-3 py-1.5 rounded-lg border border-teal-300 text-teal-700 text-xs font-medium hover:bg-teal-50"
+                >
+                  Re-calibrate
+                </button>
+              </div>
+            ) : (
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-900 space-y-2"
+                   data-testid="graft-scale-panel">
+                <div className="flex items-start gap-2">
+                  <Ruler className="w-4 h-4 mt-0.5 shrink-0" />
+                  <span>
+                    No calibration marker was found, so this area is not yet in real-world units and
+                    would not count towards the trend. Set the scale against the ruler or marker in the
+                    photograph to measure it in centimetres.
+                  </span>
+                </div>
+                <button
+                  onClick={() => setStage('scale')}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-700"
+                >
+                  <Ruler className="w-4 h-4" /> Calibrate — set the scale
+                </button>
               </div>
             )}
 

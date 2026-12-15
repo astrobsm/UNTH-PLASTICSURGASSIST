@@ -33,6 +33,7 @@ function App() {
       areaCm2: r.margin.areaCm2, perimeterCm: r.margin.perimeterCm, pixelsPerCm: done.trace.pixelsPerCm,
       granulation: r.tissues.granulation.finalPct, slough: r.tissues.slough.finalPct,
       necrotic: r.tissues.necrotic.finalPct, epithelial: r.tissues.epithelial.finalPct,
+      bone: r.tissues.bone.finalPct, foreignBody: r.tissues.foreign_body.finalPct,
       patches: done.trace.patches.length, overlay: !!done.overlay, overlayWidth: done.overlayWidth,
     };
     window.__traceOut = out;

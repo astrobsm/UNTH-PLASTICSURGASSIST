@@ -12,7 +12,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Hand, Pencil, Undo2, Trash2, X, ZoomIn, ZoomOut, Wand2 } from 'lucide-react';
 import type { Point } from '../../services/woundContourGeometry';
-import { computeTrace, TISSUES, TISSUE_STYLE, type Remainder, type Tissue, type TraceResult } from '../../services/woundTissueTrace';
+import { computeTrace, REMAINDER_TISSUES, TISSUES, TISSUE_STYLE, type Remainder, type Tissue, type TraceResult } from '../../services/woundTissueTrace';
 
 type Layer = 'wound' | Tissue;
 
@@ -31,12 +31,12 @@ interface Props {
   scaleLabel?: string;
   /** The automatic outline, in image pixels, offered as a starting point. */
   initialWoundPx?: Point[] | null;
-  initial?: { woundPx: Point[]; regions: Record<Tissue, Point[][]>; remainder: Remainder } | null;
+  initial?: { woundPx: Point[]; regions: Partial<Record<Tissue, Point[][]>>; remainder: Remainder } | null;
   onCancel: () => void;
   onDone: (out: TraceOutput) => void;
 }
 
-const EMPTY_REGIONS = (): Record<Tissue, Point[][]> => ({ granulation: [], slough: [], necrotic: [], epithelial: [] });
+const EMPTY_REGIONS = (): Record<Tissue, Point[][]> => Object.fromEntries(TISSUES.map(t => [t, []])) as unknown as Record<Tissue, Point[][]>;
 
 function tracePath(ctx: CanvasRenderingContext2D, pts: Point[], k: number, close = true) {
   ctx.beginPath();
@@ -77,7 +77,7 @@ export default function WoundTracer({ source, width, height, pixelsPerCm, scaleL
   const [mode, setMode] = useState<'draw' | 'move'>('draw');
   const [layer, setLayer] = useState<Layer>(initial?.woundPx?.length ? 'granulation' : 'wound');
   const [wound, setWound] = useState<Point[]>(initial?.woundPx || []);
-  const [regions, setRegions] = useState<Record<Tissue, Point[][]>>(initial?.regions || EMPTY_REGIONS());
+  const [regions, setRegions] = useState<Record<Tissue, Point[][]>>({ ...EMPTY_REGIONS(), ...(initial?.regions || {}) });
   const [remainder, setRemainder] = useState<Remainder>(initial?.remainder || 'granulation');
   const [history, setHistory] = useState<Array<{ wound: Point[]; regions: Record<Tissue, Point[][]> }>>([]);
   const live = useRef<Point[] | null>(null);
@@ -261,7 +261,7 @@ export default function WoundTracer({ source, width, height, pixelsPerCm, scaleL
               <label className="flex items-center gap-2 text-xs">
                 <span className="text-gray-600">Untraced part of the wound counts as</span>
                 <select value={remainder} onChange={e => setRemainder(e.target.value as Remainder)} className="border rounded px-1.5 py-1 text-xs">
-                  {TISSUES.map(t => <option key={t} value={t}>{TISSUE_STYLE[t].label}</option>)}
+                  {REMAINDER_TISSUES.map(t => <option key={t} value={t}>{TISSUE_STYLE[t].label}</option>)}
                   <option value="unassigned">Leave unassigned</option>
                 </select>
               </label>

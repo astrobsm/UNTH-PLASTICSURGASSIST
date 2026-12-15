@@ -13,19 +13,25 @@
  */
 import { measureContour, polygonCentroid, type ContourMeasurements, type Point } from './woundContourGeometry';
 
-export const TISSUES = ['granulation', 'slough', 'necrotic', 'epithelial'] as const;
+export const TISSUES = ['granulation', 'slough', 'necrotic', 'epithelial', 'bone', 'foreign_body'] as const;
 export type Tissue = typeof TISSUES[number];
-export type Remainder = Tissue | 'unassigned';
+/** The remainder is never assumed to be bone or a foreign body: those count only where traced. */
+export const REMAINDER_TISSUES = ['granulation', 'slough', 'necrotic', 'epithelial'] as const;
+export type Remainder = typeof REMAINDER_TISSUES[number] | 'unassigned';
 
-/** Overlaps resolve to the most serious tissue. */
-const PRIORITY: Tissue[] = ['necrotic', 'slough', 'granulation', 'epithelial'];
+/** Overlaps resolve to the most serious finding. */
+const PRIORITY: Tissue[] = ['foreign_body', 'bone', 'necrotic', 'slough', 'granulation', 'epithelial'];
+
+const zeros = () => Object.fromEntries(TISSUES.map(t => [t, 0])) as Record<Tissue, number>;
 
 export const TISSUE_STYLE: Record<Tissue | 'wound', { label: string; stroke: string; fill: string }> = {
   wound:       { label: 'Wound margin',      stroke: '#111827', fill: 'rgba(17,24,39,0.08)' },
   granulation: { label: 'Granulation',       stroke: '#dc2626', fill: 'rgba(220,38,38,0.35)' },
   slough:      { label: 'Slough',            stroke: '#ca8a04', fill: 'rgba(234,179,8,0.45)' },
-  necrotic:    { label: 'Necrotic / eschar', stroke: '#1f2937', fill: 'rgba(31,41,55,0.55)' },
-  epithelial:  { label: 'Epithelial',        stroke: '#db2777', fill: 'rgba(244,114,182,0.40)' },
+  necrotic:    { label: 'Eschar / necrotic', stroke: '#1f2937', fill: 'rgba(31,41,55,0.55)' },
+  epithelial:  { label: 'Epithelialised',    stroke: '#db2777', fill: 'rgba(244,114,182,0.40)' },
+  bone:        { label: 'Exposed bone',      stroke: '#a8a29e', fill: 'rgba(245,245,220,0.70)' },
+  foreign_body:{ label: 'Foreign body',      stroke: '#7c3aed', fill: 'rgba(124,58,237,0.40)' },
 };
 
 /** Even–odd ray casting. */
@@ -83,7 +89,7 @@ export function computeTrace(input: {
   const step = Math.max(Math.sqrt((w * h) / target), 0.5);
 
   const polys = PRIORITY.map(t => [t, (regions[t] || []).filter(p => p.length >= 3)] as const);
-  const counts: Record<Tissue, number> = { granulation: 0, slough: 0, necrotic: 0, epithelial: 0 };
+  const counts = zeros();
   let inWound = 0, unlabelled = 0;
 
   for (let y = minY + step / 2; y < maxY; y += step) {
@@ -108,8 +114,8 @@ export function computeTrace(input: {
   if (inWound === 0) {
     return {
       measurements, contourCm, centroidPx, tracedOutsideMargin,
-      tissueAreaCm2: { granulation: 0, slough: 0, necrotic: 0, epithelial: 0 },
-      tissuePct: { granulation: 0, slough: 0, necrotic: 0, epithelial: 0 }, unassignedPct: 100,
+      tissueAreaCm2: zeros(),
+      tissuePct: zeros(), unassignedPct: 100,
     };
   }
 

@@ -6,7 +6,7 @@
 import React from 'react';
 import type { WoundAssessment } from '../../services/woundMonitorService';
 
-export const TISSUE_CHIPS = ['epithelial', 'granulation', 'slough', 'necrotic', 'eschar'] as const;
+export const TISSUE_CHIPS = ['epithelial', 'granulation', 'slough', 'necrotic', 'eschar', 'exposed bone', 'foreign body'] as const;
 export const EXUDATE_AMOUNTS = ['none', 'light', 'moderate', 'heavy'] as const;
 export const EXUDATE_TYPES = ['serous', 'sanguineous', 'serosanguineous', 'purulent'] as const;
 export const INFECTION_SIGNS = [

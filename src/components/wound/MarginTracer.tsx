@@ -9,7 +9,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronLeft, Hand, MousePointer2, Pencil, Redo2, RotateCcw, Ruler, Trash2, Undo2, X, ZoomIn, ZoomOut, Spline, Maximize } from 'lucide-react';
 import {
-  PATCH_STYLE, PATCH_TISSUES, SCALE_QUICK_PICKS, closesShape, computePatchTrace, distancePx, parseCm,
+  PATCH_STYLE, PATCH_TISSUES, REMAINDER_TISSUES, SCALE_QUICK_PICKS, closesShape, computePatchTrace, distancePx, parseCm,
   scaleFromLine, shortLineWarning, type PatchTissue, type PatchTraceResult, type Point, type RemainderChoice,
   type SavedTrace, type TracedPatch,
 } from '../../services/woundPatchTrace';
@@ -495,7 +495,7 @@ export const MarginTracer: React.FC<{
             <div className="space-y-2">
               <div className="text-sm">Untraced: <b>{fmt(result.untracedCm2)} cm²</b> ({result.untracedPct}%)</div>
               <div className="grid grid-cols-1 gap-1">
-                {PATCH_TISSUES.map(t => (
+                {REMAINDER_TISSUES.map(t => (
                   <button key={t} onClick={() => setRemainder(t)} className={`text-left px-2.5 py-1.5 rounded border text-xs ${remainder === t ? 'bg-teal-600 text-white border-teal-600' : 'bg-white'}`}>
                     Mostly {tissueLabel(t).toLowerCase()}
                   </button>

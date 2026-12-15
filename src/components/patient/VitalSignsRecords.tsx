@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { db } from '../../db/database';
 import { useAuthStore } from '../../store/authStore';
 import { DocumentScannerModal } from '../DocumentScannerModal';
+import ReadyScansBanner from '../scans/ReadyScansBanner';
 
 interface VitalSign {
   id?: number;
@@ -264,6 +265,10 @@ export const VitalSignsRecords: React.FC<VitalSignsRecordsProps> = ({ patientId,
           <button onClick={() => setShowScanner(true)} className="px-4 py-2 bg-purple-600 text-white text-sm font-medium rounded-lg hover:bg-purple-700">
             📷 Scan Vitals
           </button>
+        </div>
+        {/* Pages scanned earlier — still here if the app was closed or reloaded mid-scan. */}
+        <div className="px-4 sm:px-6 pb-3 empty:hidden">
+          <ReadyScansBanner target="ward_round" patient={{ name: patientName }} onReview={() => setShowScanner(true)} />
         </div>
       </div>
 

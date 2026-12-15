@@ -38,7 +38,7 @@ import { TaxonomySelect } from '../components/wound/TaxonomySelect';
 import { WoundClassificationSelect } from '../components/wound/WoundClassificationSelect';
 import { BedsideAssessmentFields } from '../components/wound/BedsideAssessmentFields';
 import type { TraceApplied } from '../components/wound/TraceCapture';
-import { tissueTotalExceeds100, type SavedTrace } from '../services/woundPatchTrace';
+import { compositionOf, tissueTotalExceeds100, tracedFindings, type SavedTrace } from '../services/woundPatchTrace';
 import type { WoundPhotoMeta } from '../services/woundMonitorService';
 import {
   ANATOMICAL_SITES, BODY_SIDES, etiologiesFor, chronicityOf, etiologyStillApplies,
@@ -672,8 +672,13 @@ const WoundDetailView: React.FC<{ patient: any; wound: Wound; onBack: () => void
 
 function tissueLine(a: WoundAssessment): string {
   const parts = [
-    ['Gran', a.granulation_pct], ['Slough', a.slough_pct], ['Nec', a.necrotic_pct], ['Epi', a.epithelial_pct],
+    ['Gran', a.granulation_pct], ['Slough', a.slough_pct], ['Eschar', a.necrotic_pct], ['Epi', a.epithelial_pct],
+    ['Bone', a.trace_px?.composition?.bone], ['FB', a.trace_px?.composition?.foreign_body],
   ].filter(([, v]) => v != null && Number(v) > 0).map(([k, v]) => `${k} ${Math.round(Number(v))}%`);
+  // Ticked without a traced percentage (manual entry): still worth showing.
+  const chips = ((a.tissue_types || []) as string[]);
+  if (chips.includes('exposed bone') && !a.trace_px?.composition?.bone) parts.push('Bone exposed');
+  if (chips.includes('foreign body') && !a.trace_px?.composition?.foreign_body) parts.push('Foreign body');
   return parts.join(' · ') || 'Tissue not recorded';
 }
 
@@ -688,8 +693,10 @@ const TissueBar: React.FC<{ latest: WoundAssessment }> = ({ latest }) => {
   const seg = [
     { pct: Number(latest.granulation_pct) || 0, color: 'bg-red-400', label: 'Granulation' },
     { pct: Number(latest.slough_pct) || 0, color: 'bg-yellow-400', label: 'Slough' },
-    { pct: Number(latest.necrotic_pct) || 0, color: 'bg-gray-800', label: 'Necrotic' },
+    { pct: Number(latest.necrotic_pct) || 0, color: 'bg-gray-800', label: 'Eschar / necrotic' },
     { pct: Number(latest.epithelial_pct) || 0, color: 'bg-pink-300', label: 'Epithelial' },
+    { pct: Number(latest.trace_px?.composition?.bone) || 0, color: 'bg-stone-200', label: 'Exposed bone' },
+    { pct: Number(latest.trace_px?.composition?.foreign_body) || 0, color: 'bg-violet-500', label: 'Foreign body' },
   ].filter(s => s.pct > 0);
   const total = seg.reduce((s, x) => s + x.pct, 0) || 1;
   return (
@@ -1175,6 +1182,9 @@ const CaptureAssessmentModal: React.FC<{ wound: Wound; onClose: () => void; onSa
         necrotic_pct: out.tissuePct.necrotic,
         epithelial_pct: out.tissuePct.epithelial,
       } : {}),
+      tissue_types: [...new Set([...((prev.tissue_types || []) as string[]),
+        ...(out.regions.bone?.length ? ['exposed bone'] : []),
+        ...(out.regions.foreign_body?.length ? ['foreign body'] : [])])] as any,
     }));
     if (out.overlay && pending) {
       setOverlayUrl(URL.createObjectURL(out.overlay));
@@ -1191,7 +1201,7 @@ const CaptureAssessmentModal: React.FC<{ wound: Wound; onClose: () => void; onSa
   const applyMarginTrace = (a: TraceApplied) => {
     const { result, trace } = a.out;
     traceRefs.current = { original: a.originalRef, overlay: a.overlayRef };
-    setMarginTrace(trace);
+    setMarginTrace({ ...trace, composition: compositionOf(result) });
     setTracePhotos(a.photos);
     setPxPerCm(trace.pixelsPerCm);
     setScaleReliable(true);
@@ -1212,6 +1222,9 @@ const CaptureAssessmentModal: React.FC<{ wound: Wound; onClose: () => void; onSa
         necrotic_pct: result.tissues.necrotic.finalPct,
         epithelial_pct: result.tissues.epithelial.finalPct,
       } : {}),
+      // Traced bone or a foreign body ticks its chip, so it shows on the record
+      // and in the list even though it has no percentage column.
+      tissue_types: [...new Set([...((prev.tissue_types || []) as string[]), ...tracedFindings(trace)])] as any,
     }));
     setError('');
   };
@@ -1428,7 +1441,7 @@ const CaptureAssessmentModal: React.FC<{ wound: Wound; onClose: () => void; onSa
         <NumField label="Perimeter (cm)" value={m.perimeter_cm} onChange={v => setField('perimeter_cm', v)} />
         <NumField label="Granulation %" value={m.granulation_pct} onChange={v => setField('granulation_pct', v)} />
         <NumField label="Slough %" value={m.slough_pct} onChange={v => setField('slough_pct', v)} />
-        <NumField label="Necrotic %" value={m.necrotic_pct} onChange={v => setField('necrotic_pct', v)} />
+        <NumField label="Eschar / necrotic %" value={m.necrotic_pct} onChange={v => setField('necrotic_pct', v)} />
         <NumField label="Epithelial %" value={m.epithelial_pct} onChange={v => setField('epithelial_pct', v)} />
       </div>
       {tissueOver100 && (

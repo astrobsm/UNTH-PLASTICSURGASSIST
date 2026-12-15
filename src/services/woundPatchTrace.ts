@@ -21,17 +21,31 @@ import { calibrationFromLine, pointInPolygon } from './tracedRegions';
 import { measureContour, polygonArea, type Point } from './woundContourGeometry';
 
 export type { Point };
-export const PATCH_TISSUES = ['granulation', 'slough', 'necrotic', 'epithelial'] as const;
+/**
+ * What a traced patch can be labelled. The first four are the wound-bed
+ * tissues that have their own columns on the assessment; exposed bone and a
+ * foreign body are findings the clinician traces where they are seen, and
+ * their share is kept with the saved trace (`composition`).
+ */
+export const PATCH_TISSUES = ['granulation', 'slough', 'necrotic', 'epithelial', 'bone', 'foreign_body'] as const;
 export type PatchTissue = typeof PATCH_TISSUES[number];
-export type RemainderChoice = PatchTissue | 'unassigned';
+/**
+ * What the untraced remainder can be called. Bone and a foreign body are
+ * never assumed: they are only ever counted where someone has traced them.
+ */
+export const REMAINDER_TISSUES = ['granulation', 'slough', 'necrotic', 'epithelial'] as const;
+export type RemainderTissue = typeof REMAINDER_TISSUES[number];
+export type RemainderChoice = RemainderTissue | 'unassigned';
 
 export const PATCH_STYLE: Record<PatchTissue | 'wound' | 'scale', { label: string; stroke: string; fill: string }> = {
   wound:       { label: 'Wound margin',   stroke: '#111827', fill: 'rgba(17,24,39,0.06)' },
   scale:       { label: 'Scale line',     stroke: '#2563eb', fill: 'transparent' },
   granulation: { label: 'Granulation',    stroke: '#dc2626', fill: 'rgba(220,38,38,0.38)' },
   slough:      { label: 'Slough',         stroke: '#ca8a04', fill: 'rgba(234,179,8,0.48)' },
-  necrotic:    { label: 'Necrotic',       stroke: '#111827', fill: 'rgba(17,24,39,0.60)' },
+  necrotic:    { label: 'Eschar / necrotic', stroke: '#111827', fill: 'rgba(17,24,39,0.60)' },
   epithelial:  { label: 'Epithelialised', stroke: '#db2777', fill: 'rgba(244,114,182,0.42)' },
+  bone:        { label: 'Exposed bone',   stroke: '#a8a29e', fill: 'rgba(245,245,220,0.70)' },
+  foreign_body:{ label: 'Foreign body',   stroke: '#7c3aed', fill: 'rgba(124,58,237,0.40)' },
 };
 
 /** Quick picks for the length of the calibration line. */
@@ -206,8 +220,9 @@ export function computePatchTrace(input: {
 
   // Areas scale to the exact shoelace area of the margin.
   const toCm2 = (n: number) => (inWound ? (n / inWound) * margin.areaCm2 : n * cellCm2);
-  const tracedCount: Record<PatchTissue, number> = { granulation: 0, slough: 0, necrotic: 0, epithelial: 0 };
-  patches.forEach((p, i) => { tracedCount[p.tissue] += counted[i]; });
+  const tracedCount = Object.fromEntries(PATCH_TISSUES.map(t => [t, 0])) as Record<PatchTissue, number>;
+  // A patch saved under a label this version does not know is counted as untraced, not lost silently.
+  patches.forEach((p, i) => { if (p.tissue in tracedCount) tracedCount[p.tissue] += counted[i]; });
   const untracedCount = Math.max(0, inWound - counted.reduce((s, v) => s + v, 0));
 
   const remainder = input.remainder;
@@ -267,4 +282,25 @@ export interface SavedTrace {
   woundPx: Point[];
   patches: TracedPatch[];
   remainder: RemainderChoice | null;
+  /**
+   * The final percentages when the trace was finished. Exposed bone and a
+   * foreign body have no column on the assessment, so this is where their
+   * share is recorded; the four wound-bed tissues are also in their columns.
+   */
+  composition?: Partial<Record<PatchTissue, number>>;
+}
+
+/** Final % of every tissue, for keeping with the saved trace. */
+export function compositionOf(result: PatchTraceResult): Partial<Record<PatchTissue, number>> {
+  const out: Partial<Record<PatchTissue, number>> = {};
+  for (const t of PATCH_TISSUES) if (result.tissues[t].finalPct > 0) out[t] = result.tissues[t].finalPct;
+  return out;
+}
+
+/** The tissue chips a trace implies: exposed bone and foreign body, when traced. */
+export function tracedFindings(trace: Pick<SavedTrace, 'patches'>): ('exposed bone' | 'foreign body')[] {
+  const out: ('exposed bone' | 'foreign body')[] = [];
+  if (trace.patches.some(p => p.tissue === 'bone')) out.push('exposed bone');
+  if (trace.patches.some(p => p.tissue === 'foreign_body')) out.push('foreign body');
+  return out;
 }
