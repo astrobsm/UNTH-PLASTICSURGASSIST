@@ -19,6 +19,12 @@ export interface DressingProtocol {
   secondary: string;
   frequency: string;
   infection: { suspected: boolean; signs: string[]; actions: string[] };
+  /**
+   * Bone showing in the wound bed. Recorded as a traced %, typed %, or the
+   * "exposed bone" chip. The dressing over it, and what must happen beyond
+   * the dressing — bone will not take a graft and may be infected.
+   */
+  exposedBone: { present: boolean; pct: number | null; dressing: string[]; actions: string[] };
   odour: string[];
   cautions: string[];
 }
@@ -64,6 +70,14 @@ const PHASE: Record<WoundPhase, { label: string; aim: string; primaryDry: string
 
 const MAJOR_SIGNS = ['Purulent discharge', 'Increasing pain', 'Warmth', 'Swelling', 'Erythema'];
 
+/** Exposed bone as % of the bed, from its column or the saved trace; 0 when ticked without a %. */
+export function exposedBoneOf(a: Partial<WoundAssessment>): { present: boolean; pct: number | null } {
+  const raw = a.bone_pct ?? (a as WoundAssessment).trace_px?.composition?.bone ?? null;
+  const pct = raw == null || !Number.isFinite(Number(raw)) ? null : Number(raw);
+  const ticked = ((a.tissue_types || []) as string[]).includes('exposed bone');
+  return { present: (pct != null && pct > 0) || ticked, pct: pct != null && pct > 0 ? pct : null };
+}
+
 export function dressingProtocol(a: Partial<WoundAssessment>): DressingProtocol {
   const phase = woundPhase(a);
   const p = PHASE[phase];
@@ -78,7 +92,26 @@ export function dressingProtocol(a: Partial<WoundAssessment>): DressingProtocol 
   const primary = [...(wet ? p.primaryWet : p.primaryDry)];
   if (suspected) primary.unshift(`Antimicrobial dressing — ${HONEY_GAUZE} (or silver / iodine / PHMB) — for two weeks, then review`);
 
+  const bone = exposedBoneOf(a);
+  const exposedBone = {
+    ...bone,
+    dressing: bone.present ? [
+      `Over the exposed bone: keep it moist at all times — ${HERA_GEL} (hydrogel) or ${HONEY_GAUZE}, under a non-adherent contact layer (paraffin gauze or silicone)`,
+      'Never dry gauze directly on bone: bone left to dry out dies and separates (sequestrum)',
+      'The rest of the wound bed is dressed as below',
+    ] : [],
+    actions: bone.present ? [
+      'Treat exposed bone as possible osteomyelitis until excluded: probe the bone, plain X-ray (MRI if available), and bone biopsy for culture and histology when suspected',
+      'Senior / plastic surgery review for cover: bone without periosteum will not take a skin graft — plan flap cover, or negative pressure wound therapy to granulate over it first',
+      'Negative pressure wound therapy can be considered once the wound is debrided and infection is controlled',
+      'Dead or exposed cortex that does not granulate may need debridement or burring of the outer cortex to bleeding bone (theatre, senior decision)',
+    ] : [],
+  };
+  // After the antimicrobial line when infection is suspected; otherwise first.
+  if (bone.present) primary.splice(suspected ? 1 : 0, 0, exposedBone.dressing[0]);
+
   const frequency = exudate === 'heavy' || suspected ? 'Daily, or when strike-through occurs'
+    : bone.present ? 'Daily, so the exposed bone never dries out'
     : exudate === 'moderate' ? 'Every 1–2 days'
     : phase === 'epithelialising' ? 'Every 3–7 days (leave undisturbed)'
     : 'Every 2–3 days';
@@ -98,6 +131,7 @@ export function dressingProtocol(a: Partial<WoundAssessment>): DressingProtocol 
   if (exudate === 'heavy') cautions.push('Protect the periwound skin with a barrier film to prevent maceration.');
   if (n(a.pain_score) >= 4) cautions.push(`Painful dressing changes: ${STOPAIN} or oral analgesia 30–60 min before.`);
   if (n(a.pain_score) >= 7) cautions.push('Severe pain: review the cause (infection, ischaemia).');
+  if (bone.present) cautions.push('Exposed bone: do not let it dry out between dressings, and do not apply dry gauze directly to it.');
   if (phase === 'necrotic' || exudate === 'heavy') cautions.push(`Apply ${COBAN} without stretch over a limb with absent pulses or ABPI < 0.8.`);
 
   return {
@@ -114,6 +148,7 @@ export function dressingProtocol(a: Partial<WoundAssessment>): DressingProtocol 
         'Senior review of the wound',
       ] : [],
     },
+    exposedBone,
     odour, cautions,
   };
 }

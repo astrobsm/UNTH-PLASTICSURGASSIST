@@ -155,6 +155,10 @@ export function downloadDressingProtocolPdf(patient: PatientInfo, wound: Wound, 
     `Secondary dressing: ${p.secondary}`,
     `Change: ${p.frequency}`,
   ], y);
+  if (p.exposedBone.present) {
+    y = addWarningBox(pdf, `Exposed bone${p.exposedBone.pct != null ? ` (${p.exposedBone.pct.toFixed(0)}% of the wound bed)` : ''}`,
+      [...p.exposedBone.dressing.slice(1, 2), ...p.exposedBone.actions], y + 3);
+  }
   if (p.infection.suspected) y = addWarningBox(pdf, `Infection suspected (${p.infection.signs.join(', ') || 'purulent exudate'})`, p.infection.actions, y + 3);
   if (p.odour.length) { y = addSectionHeader(pdf, 'Malodour', y + 3); y = addBulletList(pdf, p.odour, y); }
   if (p.cautions.length) y = addWarningBox(pdf, 'Cautions', p.cautions, y + 3);

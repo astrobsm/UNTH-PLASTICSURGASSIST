@@ -51,3 +51,37 @@ describe("the unit's own products", () => {
     expect(dressingProtocol({ exudate_type: 'purulent' }).cleansing).toMatch(/Wound-Clex.*every change/);
   });
 });
+
+describe('exposed bone', () => {
+  it('a traced or typed % puts bone first: kept moist, daily, osteomyelitis and cover', () => {
+    const p = dressingProtocol({ granulation_pct: 80, bone_pct: 20, exudate_amount: 'light' });
+    expect(p.exposedBone.present).toBe(true);
+    expect(p.exposedBone.pct).toBe(20);
+    expect(p.primary[0]).toMatch(/exposed bone: keep it moist/);
+    expect(p.frequency).toMatch(/Daily, so the exposed bone never dries out/);
+    expect(p.exposedBone.actions.join(' ')).toMatch(/osteomyelitis/);
+    expect(p.exposedBone.actions.join(' ')).toMatch(/will not take a skin graft/);
+    expect(p.cautions.join(' ')).toMatch(/do not let it dry out/);
+  });
+  it('the chip alone counts, with no %', () => {
+    const p = dressingProtocol({ tissue_types: ['granulation', 'exposed bone'] });
+    expect(p.exposedBone.present).toBe(true);
+    expect(p.exposedBone.pct).toBeNull();
+  });
+  it('a trace saved before the column still counts', () => {
+    const p = dressingProtocol({ granulation_pct: 90, trace_px: { composition: { bone: 10 } } as any });
+    expect(p.exposedBone.pct).toBe(10);
+  });
+  it('infection still comes first, and keeps its daily change', () => {
+    const p = dressingProtocol({ bone_pct: 5, exudate_type: 'purulent' });
+    expect(p.primary[0]).toMatch(/Antimicrobial/);
+    expect(p.primary[1]).toMatch(/exposed bone/);
+    expect(p.frequency).toMatch(/strike-through/);
+  });
+  it('nothing about bone when there is none', () => {
+    const p = dressingProtocol({ granulation_pct: 100, bone_pct: 0 });
+    expect(p.exposedBone.present).toBe(false);
+    expect(p.exposedBone.actions).toEqual([]);
+    expect(p.primary.join(' ')).not.toMatch(/bone/);
+  });
+});

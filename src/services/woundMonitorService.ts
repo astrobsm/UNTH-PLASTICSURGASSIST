@@ -122,7 +122,7 @@ export interface WoundAssessment {
   no_wound_detected?: boolean;
   // ── Wound Monitor upgrade (all optional; old assessments lack them) ──
   /** Qualitative tissue chips seen at the bedside. */
-  tissue_types?: ('epithelial' | 'granulation' | 'slough' | 'necrotic' | 'eschar')[] | null;
+  tissue_types?: ('epithelial' | 'granulation' | 'slough' | 'necrotic' | 'eschar' | 'exposed bone' | 'foreign body')[] | null;
   malodour?: boolean | null;
   dressing_type?: string | null;
   dressing_frequency?: string | null;
