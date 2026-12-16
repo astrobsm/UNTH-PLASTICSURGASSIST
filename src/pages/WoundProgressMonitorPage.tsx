@@ -65,6 +65,8 @@ const TraceCapture = lazy(() => import('../components/wound/TraceCapture'));
 const AssessmentTraceView = lazy(() => import('../components/wound/AssessmentTraceView'));
 import { StoredWoundImage } from '../components/wound/StoredWoundImage';
 import { ClaudeWoundReviewButton } from '../components/wound/ClaudeWoundReview';
+import { WoundCarePlan } from '../components/wound/WoundCarePlan';
+import { foreignBodyOf } from '../services/woundDressingProtocol';
 import { useAuthStore } from '../store/authStore';
 import { previewLegacyImport, runLegacyImport, type LegacyImportSummary } from '../services/woundMonitorService';
 const WoundProgressChart = lazy(() => import('../components/WoundProgressChart'));
@@ -457,8 +459,12 @@ const WoundDetailView: React.FC<{ patient: any; wound: Wound; onBack: () => void
     () => (entries.length >= 2 ? aiWoundMeasurement.generateProgressReport(entries) : null),
     [entries],
   );
-  const alerts = healingAlerts(analytics);
   const latest = assessments.find(a => a.assessed_at) || assessments[0];
+  const alerts = [
+    ...healingAlerts(analytics),
+    ...(latest && foreignBodyOf(latest).present
+      ? ['A foreign body is recorded in the latest assessment: healing usually stalls until it is removed (see the care plan).'] : []),
+  ];
   // What the monitor knows about this wound, sent with the photographs when Claude reviews them.
   const reviewContext = useMemo(() => ({
     wound: [wound.label, wound.wound_type].filter(Boolean).join(' — ') || null,
@@ -629,6 +635,9 @@ const WoundDetailView: React.FC<{ patient: any; wound: Wound; onBack: () => void
           )}
         </div>
       </div>
+
+      {/* The plan for the latest assessment — same rules as the protocol PDF. */}
+      {latest && <WoundCarePlan latest={latest} />}
 
       {/* Photographs, kept and reviewable.
           The whole run rather than the latest few: whether a wound is healing
