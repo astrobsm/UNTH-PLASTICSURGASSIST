@@ -34,7 +34,10 @@ interface Props {
   onChanged?: () => void;
 }
 
-export const ConsultDetailDrawer: React.FC<Props> = ({ consultId, onClose, onChanged }) => {
+export const ConsultDetailDrawer: React.FC<Props> = ({ consultId: openedId, onClose, onChanged }) => {
+  // A related consult opens in the same drawer.
+  const [consultId, setConsultId] = useState(openedId);
+  useEffect(() => { setConsultId(openedId); }, [openedId]);
   const [detail, setDetail] = useState<ReceivedConsultDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -120,8 +123,37 @@ export const ConsultDetailDrawer: React.FC<Props> = ({ consultId, onClose, onCha
       </div>
 
       <div className="px-5 py-4 space-y-5">
+        {(detail.related?.length ?? 0) > 0 && (
+          <Block icon={<History className="w-4 h-4 text-amber-700" />}
+            title={c.reminder_number ? `Reminder ${c.reminder_number} — this patient's other consults` : `This patient was sent again ${detail.related!.length} time${detail.related!.length === 1 ? '' : 's'}`}>
+            <p className="text-xs text-gray-500">
+              {c.reminder_number
+                ? 'This consult is a reminder. It belongs to the unit and consultant who received the first consult, below.'
+                : 'Each reminder went to the unit and consultant who received this consult first.'}
+            </p>
+            <ul className="divide-y divide-gray-100 border-t border-gray-100" data-testid="related-consults">
+              {detail.related!.map(r => (
+                <li key={r.id}>
+                  <button onClick={() => setConsultId(r.id)} className="w-full text-left py-2 hover:bg-gray-50 rounded px-1">
+                    <div className="flex items-center gap-2 flex-wrap text-xs">
+                      <span className="font-mono text-gray-500">{r.consult_ref}</span>
+                      <span className="px-1.5 py-0.5 rounded-full font-semibold bg-amber-100 text-amber-800 border border-amber-300">
+                        {r.reminder_number ? `Reminder ${r.reminder_number}` : 'First consult'}
+                      </span>
+                      <span className={`px-1.5 py-0.5 rounded-full ${(STATUS_META[r.status] || STATUS_META.received).bg} ${(STATUS_META[r.status] || STATUS_META.received).color}`}>{(STATUS_META[r.status] || STATUS_META.received).label}</span>
+                      <span className="ml-auto text-gray-400">{new Date(r.created_at).toLocaleString()}</span>
+                    </div>
+                    <div className="text-xs text-gray-600 mt-0.5">{r.referring_unit}{r.referring_doctor_name ? ` · ${r.referring_doctor_name}` : ''}</div>
+                    {r.indication && <div className="text-xs text-gray-500 line-clamp-2">{r.indication}</div>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Block>
+        )}
+
         {/* Responsible on-call team */}
-        <Block icon={<Stethoscope className="w-4 h-4 text-green-700" />} title="Responsible team (on call when received)">
+        <Block icon={<Stethoscope className="w-4 h-4 text-green-700" />} title={c.reminder_number ? 'Responsible team (received the first consult)' : 'Responsible team (on call when received)'}>
           {c.oncall_team?.consultant?.name ? (
             <>
               {c.oncall_team.unit_name && (

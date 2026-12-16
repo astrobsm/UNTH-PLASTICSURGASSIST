@@ -231,8 +231,17 @@ export interface ConsultFeedbackEvent {
   error_message?: string | null;
 }
 
+/** Another consult in the same patient's chain (the first, or a reminder). */
+export interface RelatedConsult {
+  id: number; consult_ref: string; status: ReceivedConsultStatus; urgency: Urgency;
+  referring_unit: string; referring_doctor_name?: string | null; indication?: string | null; created_at: string;
+  first_consult_id?: number | null; reminder_number?: number | null; reminder_count?: number | null;
+}
+
 export interface ReceivedConsultDetail {
   consult: ReceivedConsult;
+  /** The patient's other consults in the same chain, oldest first. */
+  related?: RelatedConsult[];
   attachments: ConsultAttachment[];
   history: ConsultStatusEvent[];
   charts: ConsultDigitalChart[];

@@ -31,9 +31,10 @@
 import crypto from 'crypto';
 import { query } from './_lib/db.js';
 import { cors, authenticateRequest } from './_lib/auth.js';
-import { autoAdmitFromConsult } from './_lib/teamAssignment.js';
+import { autoAdmitFromConsult, assignOnCallTeamFromConsult, consultUnitIndex, UNIT_IDS } from './_lib/teamAssignment.js';
+import { findPatientsByHospitalNumber } from './_lib/hospitalNumber.js';
 import { onCallTeamAt } from './_lib/callRoster.js';
-import { REMINDER_ALTERS, findFirstOpenConsult, countReminder, linkReminder, reminderWording } from './_lib/consultReminder.js';
+import { REMINDER_ALTERS, findFirstOpenConsult, countReminder, linkReminder, reminderWording, planReminderChains } from './_lib/consultReminder.js';
 import { notifyUsers } from './_lib/notify.js';
 import { whatsAppLink } from './_lib/messaging.js';
 import { chatJSON, getAIKey, AIError, AI_MODEL } from './_lib/claude.js';
@@ -361,6 +362,120 @@ async function backfillOnCallTeams() {
     console.warn('on-call backfill skipped:', e.message);
   }
 }
+// Consults received before reminders existed (owner, 16 Dec): link every
+// earlier repeat to the first consult for that patient, give it the team that
+// received the first one, count the reminders, and move the patient back to
+// that team. Idempotent — a chain already right is skipped — and budgeted, so
+// a large backlog finishes over a few requests. The team a reminder had before
+// is written into its timeline.
+let reminderBackfillDone = false;
+let lastReminderBackfill = null;
+async function backfillReminderChains({ budgetMs = 8000 } = {}) {
+  if (reminderBackfillDone) return lastReminderBackfill;
+  reminderBackfillDone = true;
+  const started = Date.now();
+  const summary = { chains: 0, linked: 0, patients_moved: 0, patients_left: 0, finished: true };
+  try {
+    const rows = (await query(
+      `SELECT id, consult_ref, patient_name, hospital_number, referring_unit, status, created_at, closed_at, updated_at,
+              first_consult_id, reminder_number, reminder_count, last_reminder_at,
+              oncall_assigned_at, oncall_consultant_id, oncall_senior_registrar_id, oncall_registrar_id,
+              oncall_house_officer_id, oncall_ho_ward_id, oncall_team
+         FROM received_consults ORDER BY created_at ASC`)).rows;
+    for (const ch of planReminderChains(rows)) {
+      if (Date.now() - started > budgetMs) { reminderBackfillDone = false; summary.finished = false; break; }
+      let first = ch.first;
+      if (!first.oncall_assigned_at) {
+        const team = await onCallTeamAt(first.created_at, { autoGenerate: false }).catch(() => null);
+        if (team) first = (await writeOnCallTeam(first.id, team)) || first;
+      }
+      const hasTeam = !!first.oncall_assigned_at;
+      const todo = ch.reminders.filter(({ consult: r, number }) =>
+        String(r.first_consult_id ?? '') !== String(first.id) || Number(r.reminder_number) !== number
+        || (hasTeam && String(r.oncall_consultant_id ?? '') !== String(first.oncall_consultant_id ?? '')));
+      const count = ch.reminders.length;
+      if (!todo.length && Number(first.reminder_count) === count) continue;
+      summary.chains++;
+      const firstTeam = teamOf(first);
+      const formerConsultants = new Set(ch.reminders.map(x => x.consult.oncall_consultant_id).filter(Boolean).map(String));
+      for (const { consult: r, number } of todo) {
+        const was = teamOf(r)?.consultant?.name;
+        await recordHistory('received', r.id, r.status, r.status,
+          `Linked as reminder ${number} of ${first.consult_ref} (earlier repeat consult, linked on review). `
+          + (hasTeam ? `Moved from ${was || 'no recorded on-call team'} to ${firstTeam?.consultant?.name || 'the team'} who received the first consult.` : 'No team was recorded for the first consult, so its own team is kept.'),
+          null).catch(() => {});
+        await linkReminder(query, r.id, first, number);
+        summary.linked++;
+      }
+      const lastAt = ch.reminders[ch.reminders.length - 1].consult.created_at;
+      await query(`UPDATE received_consults SET reminder_count = $2, last_reminder_at = $3 WHERE id = $1`, [first.id, count, lastAt]);
+      if (todo.length) {
+        await recordHistory('received', first.id, first.status, first.status,
+          `${todo.length} repeat consult${todo.length === 1 ? '' : 's'} linked as reminders: ${todo.map(x => x.consult.consult_ref).join(', ')}.`, null).catch(() => {});
+      }
+      // The patient goes back to the first team while any consult of the chain is open.
+      const open = [first, ...ch.reminders.map(x => x.consult)].some(c => OPEN_STATUSES.includes(c.status));
+      if (open && hasTeam) {
+        const moved = await movePatientToFirstTeam(first, ch.reminders.map(x => x.consult), formerConsultants);
+        summary.patients_moved += moved.moved; summary.patients_left += moved.left;
+      }
+    }
+  } catch (e) {
+    console.error('reminder backfill failed:', e.message);
+    summary.error = e.message;
+  }
+  lastReminderBackfill = summary;
+  if (summary.chains) console.log('[consults] reminder backfill:', JSON.stringify(summary));
+  return summary;
+}
+
+function teamOf(c) {
+  const t = c?.oncall_team;
+  if (typeof t === 'string') { try { return JSON.parse(t); } catch { return null; } }
+  return t || null;
+}
+
+/**
+ * Re-assign the chain's patient record(s) to the first consult's team. A patient
+ * whose consultant was changed by hand to someone outside the chain is left alone.
+ */
+async function movePatientToFirstTeam(first, reminders, formerConsultants) {
+  const out = { moved: 0, left: 0 };
+  const members = [first, ...reminders];
+  // Auto-admission registered a consult with no number as CONSULT-<ref>.
+  const numbers = [...new Set(members.map(c => c.hospital_number || `CONSULT-${c.consult_ref}`))];
+  const seen = new Set();
+  const unit = await consultUnitIndex(first).catch(() => undefined);
+  for (const hn of numbers) {
+    const found = await findPatientsByHospitalNumber(query, hn).catch(() => []);
+    for (const p of found) {
+      if (seen.has(String(p.id))) continue;
+      seen.add(String(p.id));
+      try {
+      const cur = (await query(`SELECT consultant_id FROM patient_assignments WHERE patient_id = $1`, [String(p.id)]).catch(() => ({ rows: [] }))).rows[0]?.consultant_id;
+      const ok = !cur || String(cur) === String(first.oncall_consultant_id) || formerConsultants.has(String(cur));
+      if (!ok) { out.left++; continue; }
+      await query(
+        `UPDATE patient_assignments SET consultant_id = $2,
+                senior_registrar_id = COALESCE($3, senior_registrar_id), registrar_id = COALESCE($4, registrar_id),
+                house_officer_id = COALESCE($5, house_officer_id), updated_at = CURRENT_TIMESTAMP
+          WHERE patient_id = $1`,
+        [String(p.id), String(first.oncall_consultant_id),
+         first.oncall_senior_registrar_id ? String(first.oncall_senior_registrar_id) : null,
+         first.oncall_registrar_id ? String(first.oncall_registrar_id) : null,
+         (first.oncall_ho_ward_id || first.oncall_house_officer_id) ? String(first.oncall_ho_ward_id || first.oncall_house_officer_id) : null]);
+      if (!cur) await assignOnCallTeamFromConsult(p.id, p.hospital_number, first).catch(() => {});
+      if (unit !== undefined && UNIT_IDS[unit]) {
+        await query(`UPDATE admissions SET assigned_unit = $2 WHERE patient_id::text = $1 AND status IN ('active','admitted')`,
+          [String(p.id), UNIT_IDS[unit]]).catch(() => {});
+      }
+      out.moved++;
+      } catch (e) { console.warn('reminder backfill: patient not moved:', e.message); out.left++; }
+    }
+  }
+  return out;
+}
+
 // SMS provider stub. Replace with Termii/Twilio/etc. by reading envs and calling provider HTTP API.
 // Always logs the message to consult_feedback_log so the workflow is observable.
 async function sendSms({ toPhone, toName, message }) {
@@ -582,6 +697,7 @@ async function listReceived(req, res, user) {
     mine, open,
   } = req.query;
   const where = []; const args = [];
+  await backfillReminderChains().catch(() => {});
   if (mine === '1' || mine === 'true') {
     await backfillOnCallTeams();
     // Consults routed to the requesting user as part of the on-call team.
@@ -784,8 +900,16 @@ async function getReceivedDetail(id, res) {
     query(`SELECT id, channel, to_phone, to_name, message, status, provider, sent_by_name, created_at, sent_at, error_message
              FROM consult_feedback_log WHERE consult_kind='received' AND consult_id=$1 ORDER BY created_at DESC`, [id]),
   ]);
+  // The patient's other consults in the same chain: the first and every reminder.
+  const root = c.first_consult_id || c.id;
+  const related = (await query(
+    `SELECT id, consult_ref, status, urgency, referring_unit, referring_doctor_name, indication, created_at,
+            first_consult_id, reminder_number, reminder_count
+       FROM received_consults WHERE (id = $1 OR first_consult_id = $1) AND id <> $2
+      ORDER BY created_at ASC`, [root, c.id]).catch(() => ({ rows: [] }))).rows;
   return res.status(200).json({
     consult: c,
+    related,
     attachments: attachments.rows,
     history: history.rows,
     charts: charts.rows,

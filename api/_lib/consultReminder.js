@@ -115,3 +115,48 @@ export function reminderWording(first, number, responsible) {
     pushTitle: (urgency) => `REMINDER ${number} — ${urgency} consult first sent ${day}`,
   };
 }
+
+// ── Catch-up for consults received before reminders existed ───────────────
+// The same rules, applied in arrival order to every consult on record: a
+// consult is a reminder of the earliest first consult for the same patient
+// that was still open when it arrived. Links made at arrival are kept.
+
+const ENDED = ['closed', 'cancelled'];
+
+/** Was this first consult still open at time t (ms)? */
+export function openAt(first, t) {
+  if (!ENDED.includes(String(first.status))) return true;
+  const end = first.closed_at || first.updated_at;
+  return !!end && t < new Date(end).getTime();
+}
+
+/** The routing rule: same hospital number, else same name and referring unit, never across two numbers. */
+export function samePatient(a, b) {
+  const ha = hospitalNumberKey(a.hospital_number), hb = hospitalNumberKey(b.hospital_number);
+  if (ha && hb && ha === hb) return true;
+  if (ha && hb) return false;
+  const na = textKey(a.patient_name), ua = textKey(a.referring_unit);
+  return !!na && !!ua && na === textKey(b.patient_name) && ua === textKey(b.referring_unit);
+}
+
+/**
+ * Chains of first consult + reminders, from every received consult.
+ * Returns only chains that have reminders: [{ first, reminders: [{ consult, number }] }].
+ */
+export function planReminderChains(rows) {
+  const sorted = [...rows].sort((a, b) => new Date(a.created_at) - new Date(b.created_at) || Number(a.id) - Number(b.id));
+  const chains = [];
+  const byFirst = new Map();
+  for (const c of sorted) {
+    const linked = c.first_consult_id != null && byFirst.get(String(c.first_consult_id));
+    if (linked) { linked.members.push(c); continue; }
+    const t = new Date(c.created_at).getTime();
+    const chain = chains.find(ch => openAt(ch.first, t) && samePatient(c, ch.first));
+    if (chain) { chain.members.push(c); continue; }
+    const ch = { first: c, members: [] };
+    chains.push(ch);
+    byFirst.set(String(c.id), ch);
+  }
+  return chains.filter(ch => ch.members.length)
+    .map(ch => ({ first: ch.first, reminders: ch.members.map((consult, i) => ({ consult, number: i + 1 })) }));
+}
