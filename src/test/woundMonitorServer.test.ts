@@ -40,5 +40,14 @@ describe('assessment extras', () => {
     expect(JSON.parse(e[4] as string)).toEqual(trace);
     expect(e[5]).toBe(100);
     expect(JSON.parse(e[6] as string)).toEqual([{ ref: 'r1' }]);
+    expect(e[7]).toBeNull();
+    expect(e[8]).toBeNull();
+  });
+  it('stores exposed bone and foreign body, kept within 0-100 %', () => {
+    const e = monitorExtras({ bone_pct: '12.5', foreign_body_pct: 140 })!;
+    expect(e).not.toBeNull();
+    expect(e[7]).toBe(12.5);
+    expect(e[8]).toBe(100);
+    expect(monitorExtras({ bone_pct: -4 })![7]).toBe(0);
   });
 });

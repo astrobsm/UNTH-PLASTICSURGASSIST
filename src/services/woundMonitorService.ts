@@ -74,6 +74,9 @@ export interface WoundAssessment {
   slough_pct?: number | null;
   necrotic_pct?: number | null;
   epithelial_pct?: number | null;
+  /** Exposed bone and foreign body, as % of the wound bed. */
+  bone_pct?: number | null;
+  foreign_body_pct?: number | null;
   exudate_amount?: string;
   exudate_type?: string;
   edges?: string;

@@ -670,15 +670,19 @@ const WoundDetailView: React.FC<{ patient: any; wound: Wound; onBack: () => void
   );
 };
 
+/** Exposed bone %, from its column (or the saved trace, for the few saved before the column). */
+const bonePct = (a: WoundAssessment) => a.bone_pct ?? a.trace_px?.composition?.bone ?? null;
+const foreignBodyPct = (a: WoundAssessment) => a.foreign_body_pct ?? a.trace_px?.composition?.foreign_body ?? null;
+
 function tissueLine(a: WoundAssessment): string {
   const parts = [
     ['Gran', a.granulation_pct], ['Slough', a.slough_pct], ['Eschar', a.necrotic_pct], ['Epi', a.epithelial_pct],
-    ['Bone', a.trace_px?.composition?.bone], ['FB', a.trace_px?.composition?.foreign_body],
+    ['Bone', bonePct(a)], ['FB', foreignBodyPct(a)],
   ].filter(([, v]) => v != null && Number(v) > 0).map(([k, v]) => `${k} ${Math.round(Number(v))}%`);
-  // Ticked without a traced percentage (manual entry): still worth showing.
+  // Ticked without a percentage: still worth showing.
   const chips = ((a.tissue_types || []) as string[]);
-  if (chips.includes('exposed bone') && !a.trace_px?.composition?.bone) parts.push('Bone exposed');
-  if (chips.includes('foreign body') && !a.trace_px?.composition?.foreign_body) parts.push('Foreign body');
+  if (chips.includes('exposed bone') && !(Number(bonePct(a)) > 0)) parts.push('Bone exposed');
+  if (chips.includes('foreign body') && !(Number(foreignBodyPct(a)) > 0)) parts.push('Foreign body');
   return parts.join(' · ') || 'Tissue not recorded';
 }
 
@@ -695,8 +699,8 @@ const TissueBar: React.FC<{ latest: WoundAssessment }> = ({ latest }) => {
     { pct: Number(latest.slough_pct) || 0, color: 'bg-yellow-400', label: 'Slough' },
     { pct: Number(latest.necrotic_pct) || 0, color: 'bg-gray-800', label: 'Eschar / necrotic' },
     { pct: Number(latest.epithelial_pct) || 0, color: 'bg-pink-300', label: 'Epithelial' },
-    { pct: Number(latest.trace_px?.composition?.bone) || 0, color: 'bg-stone-200', label: 'Exposed bone' },
-    { pct: Number(latest.trace_px?.composition?.foreign_body) || 0, color: 'bg-violet-500', label: 'Foreign body' },
+    { pct: Number(bonePct(latest)) || 0, color: 'bg-stone-200', label: 'Exposed bone' },
+    { pct: Number(foreignBodyPct(latest)) || 0, color: 'bg-violet-500', label: 'Foreign body' },
   ].filter(s => s.pct > 0);
   const total = seg.reduce((s, x) => s + x.pct, 0) || 1;
   return (
@@ -1075,7 +1079,7 @@ const CaptureAssessmentModal: React.FC<{ wound: Wound; onClose: () => void; onSa
       // Tissue percentages here are typed by the clinician, so they are recorded
       // as such. Nothing in this app may write 'model' until a validated model
       // exists — see TISSUE_MODEL_VALIDATED.
-      const enteredTissue = [m.granulation_pct, m.slough_pct, m.necrotic_pct, m.epithelial_pct]
+      const enteredTissue = [m.granulation_pct, m.slough_pct, m.necrotic_pct, m.epithelial_pct, m.bone_pct, m.foreign_body_pct]
         .some(v => numOrNull(v) != null);
 
       const assessment = {
@@ -1102,6 +1106,8 @@ const CaptureAssessmentModal: React.FC<{ wound: Wound; onClose: () => void; onSa
         slough_pct: numOrNull(m.slough_pct),
         necrotic_pct: numOrNull(m.necrotic_pct),
         epithelial_pct: numOrNull(m.epithelial_pct),
+        bone_pct: numOrNull(m.bone_pct),
+        foreign_body_pct: numOrNull(m.foreign_body_pct),
         tissue_source: enteredTissue ? 'clinician' : 'none',
         clinical_description: m.clinical_description,
         exudate_amount: m.exudate_amount,
@@ -1168,7 +1174,7 @@ const CaptureAssessmentModal: React.FC<{ wound: Wound; onClose: () => void; onSa
     setTrace(out);
     const magnitude = aiContour && aiContour.length > 2 ? correctionMagnitude(aiContour, out.contourCm) : 0;
     setCorrection({ contourCm: out.contourCm, reason: aiContour ? 'Traced by clinician' : 'Traced by clinician (no automatic outline)', magnitude });
-    const traced = (['granulation', 'slough', 'necrotic', 'epithelial'] as const).some(t => out.regions[t].length) || out.remainder !== 'unassigned';
+    const traced = (['granulation', 'slough', 'necrotic', 'epithelial', 'bone', 'foreign_body'] as const).some(t => out.regions[t]?.length) || out.remainder !== 'unassigned';
     setM(prev => ({
       ...prev,
       length_cm: out.measurements.length,
@@ -1181,6 +1187,8 @@ const CaptureAssessmentModal: React.FC<{ wound: Wound; onClose: () => void; onSa
         slough_pct: out.tissuePct.slough,
         necrotic_pct: out.tissuePct.necrotic,
         epithelial_pct: out.tissuePct.epithelial,
+        bone_pct: out.tissuePct.bone,
+        foreign_body_pct: out.tissuePct.foreign_body,
       } : {}),
       tissue_types: [...new Set([...((prev.tissue_types || []) as string[]),
         ...(out.regions.bone?.length ? ['exposed bone'] : []),
@@ -1221,6 +1229,8 @@ const CaptureAssessmentModal: React.FC<{ wound: Wound; onClose: () => void; onSa
         slough_pct: result.tissues.slough.finalPct,
         necrotic_pct: result.tissues.necrotic.finalPct,
         epithelial_pct: result.tissues.epithelial.finalPct,
+        bone_pct: result.tissues.bone.finalPct,
+        foreign_body_pct: result.tissues.foreign_body.finalPct,
       } : {}),
       // Traced bone or a foreign body ticks its chip, so it shows on the record
       // and in the list even though it has no percentage column.
@@ -1228,7 +1238,7 @@ const CaptureAssessmentModal: React.FC<{ wound: Wound; onClose: () => void; onSa
     }));
     setError('');
   };
-  const tissueOver100 = tissueTotalExceeds100([m.granulation_pct, m.slough_pct, m.necrotic_pct, m.epithelial_pct]);
+  const tissueOver100 = tissueTotalExceeds100([m.granulation_pct, m.slough_pct, m.necrotic_pct, m.epithelial_pct, m.bone_pct, m.foreign_body_pct]);
 
   const setField = (k: keyof WoundAssessment, v: string) => setM(prev => ({ ...prev, [k]: v === '' ? undefined : Number(v) }));
 
@@ -1443,6 +1453,8 @@ const CaptureAssessmentModal: React.FC<{ wound: Wound; onClose: () => void; onSa
         <NumField label="Slough %" value={m.slough_pct} onChange={v => setField('slough_pct', v)} />
         <NumField label="Eschar / necrotic %" value={m.necrotic_pct} onChange={v => setField('necrotic_pct', v)} />
         <NumField label="Epithelial %" value={m.epithelial_pct} onChange={v => setField('epithelial_pct', v)} />
+        <NumField label="Exposed bone %" value={m.bone_pct} onChange={v => setField('bone_pct', v)} />
+        <NumField label="Foreign body %" value={m.foreign_body_pct} onChange={v => setField('foreign_body_pct', v)} />
       </div>
       {tissueOver100 && (
         <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded p-2 -mt-2 mb-3" role="alert">

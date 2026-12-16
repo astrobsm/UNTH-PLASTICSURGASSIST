@@ -85,8 +85,9 @@ export async function downloadWoundAssessmentPdf(patient: PatientInfo, wound: Wo
   } else {
     y = addSimpleTable(pdf, ['Area cm²', 'Length cm', 'Width cm', 'Depth cm', 'Perimeter cm'],
       [[num(latest.area_cm2), num(latest.length_cm), num(latest.width_cm), num(latest.depth_cm), num(latest.perimeter_cm)]], y);
-    y = addSimpleTable(pdf, ['Granulation %', 'Slough %', 'Necrotic %', 'Epithelial %'],
-      [[num(latest.granulation_pct, 1), num(latest.slough_pct, 1), num(latest.necrotic_pct, 1), num(latest.epithelial_pct, 1)]], y + 2);
+    y = addSimpleTable(pdf, ['Granulation %', 'Slough %', 'Eschar %', 'Epithelial %', 'Bone %', 'Foreign body %'],
+      [[num(latest.granulation_pct, 1), num(latest.slough_pct, 1), num(latest.necrotic_pct, 1), num(latest.epithelial_pct, 1),
+        num(latest.bone_pct, 1), num(latest.foreign_body_pct, 1)]], y + 2);
     const bedside = [
       latest.exudate_amount && `Exudate: ${latest.exudate_amount}${latest.exudate_type ? ` (${latest.exudate_type})` : ''}`,
       latest.malodour != null && `Malodour: ${latest.malodour ? 'yes' : 'no'}`,
@@ -128,11 +129,11 @@ export async function downloadWoundAssessmentPdf(patient: PatientInfo, wound: Wo
 
   page(40);
   y = addSectionHeader(pdf, 'Assessment history', y);
-  addSimpleTable(pdf, ['Date', 'Area cm²', 'L × W cm', 'Gran / Slough / Nec / Epi %'],
+  addSimpleTable(pdf, ['Date', 'Area cm²', 'L × W cm', 'Gran / Slough / Eschar / Epi / Bone / FB %'],
     [...sorted].reverse().slice(0, 25).map(a => [
       a.assessed_at ? formatDateForPDF(a.assessed_at) : '—', num(a.area_cm2),
       `${num(a.length_cm, 1)} × ${num(a.width_cm, 1)}`,
-      [a.granulation_pct, a.slough_pct, a.necrotic_pct, a.epithelial_pct].map(v => num(v, 0)).join(' / '),
+      [a.granulation_pct, a.slough_pct, a.necrotic_pct, a.epithelial_pct, a.bone_pct, a.foreign_body_pct].map(v => num(v, 0)).join(' / '),
     ]), y);
   addFooter(pdf);
   pdf.save(`Wound_Assessment_${(wound.label || 'wound').replace(/[^\w]+/g, '_')}_${new Date().toISOString().slice(0, 10)}.pdf`);

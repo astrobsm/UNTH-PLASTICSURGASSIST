@@ -93,7 +93,8 @@ async function ensureWoundTables() {
       image_quality_score DECIMAL(4,3), image_quality_flags JSONB DEFAULT '[]',
       tissue_source VARCHAR(20) DEFAULT 'none',
       epithelialised_pct DECIMAL(5,2), residual_raw_pct DECIMAL(5,2),
-      no_wound_detected BOOLEAN DEFAULT FALSE
+      no_wound_detected BOOLEAN DEFAULT FALSE,
+      bone_pct DECIMAL(5,2), foreign_body_pct DECIMAL(5,2)
     );
     CREATE INDEX IF NOT EXISTS idx_wound_assessments_wound ON wound_assessments(wound_id);
     CREATE INDEX IF NOT EXISTS idx_wound_assessments_patient ON wound_assessments(patient_id);
@@ -131,6 +132,27 @@ async function ensureWoundTables() {
       ADD COLUMN IF NOT EXISTS photos              JSONB,
       ADD COLUMN IF NOT EXISTS source_record_id    VARCHAR(120);
   `);
+  // Exposed bone and foreign body, traced on the wound bed (approved by the
+  // user 2026-12-16). Additive and nullable: older assessments read as
+  // "not recorded", never as 0 %.
+  await query(`
+    ALTER TABLE wound_assessments
+      ADD COLUMN IF NOT EXISTS bone_pct          DECIMAL(5,2),
+      ADD COLUMN IF NOT EXISTS foreign_body_pct  DECIMAL(5,2);
+  `);
+  // Assessments saved between bbfb061 and these columns kept the figures in
+  // the saved trace only. Copy them across; fills NULLs only, so it is safe
+  // to run on every cold start and never overwrites an entered value.
+  try {
+    await query(`
+      UPDATE wound_assessments
+         SET bone_pct = COALESCE(bone_pct, NULLIF(trace_px->'composition'->>'bone', '')::numeric),
+             foreign_body_pct = COALESCE(foreign_body_pct, NULLIF(trace_px->'composition'->>'foreign_body', '')::numeric)
+       WHERE trace_px ? 'composition'
+         AND ((bone_pct IS NULL AND trace_px->'composition' ? 'bone')
+           OR (foreign_body_pct IS NULL AND trace_px->'composition' ? 'foreign_body'))
+    `);
+  } catch (e) { console.warn('wound bone/foreign body backfill skipped:', e.message); }
   await query(`ALTER TABLE wounds ADD COLUMN IF NOT EXISTS source_wound_id VARCHAR(120)`);
   for (const sql of [
     `CREATE UNIQUE INDEX IF NOT EXISTS uq_wounds_source ON wounds(source_wound_id) WHERE source_wound_id IS NOT NULL`,
@@ -414,7 +436,8 @@ async function addAssessment(body, user, res) {
     if (extra) {
       row = (await client.query(
         `UPDATE wound_assessments SET tissue_types = $2, malodour = $3, dressing_type = $4,
-                dressing_frequency = $5, trace_px = $6, pixels_per_cm = $7, photos = $8
+                dressing_frequency = $5, trace_px = $6, pixels_per_cm = $7, photos = $8,
+                bone_pct = $9, foreign_body_pct = $10
           WHERE id = $1 RETURNING *`,
         [row.id, ...extra]
       )).rows[0];
@@ -451,8 +474,10 @@ async function savedCapture(clientRef, woundId) {
 /** The upgrade's extra assessment fields, or null when none were sent. */
 export function monitorExtras(body) {
   const b = body || {};
-  const has = ['tissue_types', 'malodour', 'dressing_type', 'dressing_frequency', 'trace_px', 'pixels_per_cm', 'photos']
+  const has = ['tissue_types', 'malodour', 'dressing_type', 'dressing_frequency', 'trace_px', 'pixels_per_cm', 'photos',
+    'bone_pct', 'foreign_body_pct']
     .some(k => b[k] !== undefined && b[k] !== null);
+  const pct = (v) => { const n = num(v); return n == null ? null : Math.min(100, Math.max(0, n)); };
   if (!has) return null;
   const arr = (v) => (Array.isArray(v) ? v : null);
   return [
@@ -463,6 +488,8 @@ export function monitorExtras(body) {
     b.trace_px && typeof b.trace_px === 'object' ? JSON.stringify(b.trace_px) : null,
     num(b.pixels_per_cm),
     arr(b.photos) ? JSON.stringify(b.photos.slice(0, 10)) : null,
+    pct(b.bone_pct),
+    pct(b.foreign_body_pct),
   ];
 }
 
@@ -684,7 +711,11 @@ async function recomputeWound(client, woundId) {
        status = COALESCE($8, status),
        updated_at = NOW()
      WHERE id = $1`,
-    [woundId, baseline, latest, latestAt, count, status, velocity, woundStatus]
+    // Two visits minutes apart give a slope of thousands of cm2 a week, which
+    // overflowed DECIMAL(8,3) and failed the whole save (the outbox then
+    // retried it forever). Store it within the column's range.
+    [woundId, baseline, latest, latestAt, count, status,
+      velocity == null ? null : Math.max(-99999, Math.min(99999, velocity)), woundStatus]
   );
 }
 

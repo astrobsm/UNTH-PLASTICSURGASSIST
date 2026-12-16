@@ -2383,6 +2383,8 @@ async function createTables() {
       slough_pct DECIMAL(5,2),
       necrotic_pct DECIMAL(5,2),
       epithelial_pct DECIMAL(5,2),
+      bone_pct DECIMAL(5,2),
+      foreign_body_pct DECIMAL(5,2),
       -- Qualitative assessment.
       exudate_amount VARCHAR(30),
       exudate_type VARCHAR(50),

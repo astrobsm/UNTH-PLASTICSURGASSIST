@@ -93,7 +93,9 @@ export const AssessmentTraceView: React.FC<{
             </table>
           ) : (
             <div className="text-xs text-gray-600">
-              Granulation {fmt(a.granulation_pct, 0)}% · Slough {fmt(a.slough_pct, 0)}% · Necrotic {fmt(a.necrotic_pct, 0)}% · Epithelial {fmt(a.epithelial_pct, 0)}%
+              Granulation {fmt(a.granulation_pct, 0)}% · Slough {fmt(a.slough_pct, 0)}% · Eschar {fmt(a.necrotic_pct, 0)}% · Epithelial {fmt(a.epithelial_pct, 0)}%
+              {a.bone_pct != null && <> · Exposed bone {fmt(a.bone_pct, 0)}%</>}
+              {a.foreign_body_pct != null && <> · Foreign body {fmt(a.foreign_body_pct, 0)}%</>}
             </div>
           )}
           <div className="text-xs text-gray-600 space-y-0.5">
