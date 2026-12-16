@@ -25,6 +25,12 @@ export interface DressingProtocol {
    * the dressing — bone will not take a graft and may be infected.
    */
   exposedBone: { present: boolean; pct: number | null; dressing: string[]; actions: string[] };
+  /**
+   * Foreign material in the wound bed. Loose debris comes out at the
+   * dressing change; anything embedded, or surgical (metalwork, mesh,
+   * implant), is for the surgeon and is never pulled out on the ward.
+   */
+  foreignBody: { present: boolean; pct: number | null; dressing: string[]; actions: string[] };
   odour: string[];
   cautions: string[];
 }
@@ -70,12 +76,20 @@ const PHASE: Record<WoundPhase, { label: string; aim: string; primaryDry: string
 
 const MAJOR_SIGNS = ['Purulent discharge', 'Increasing pain', 'Warmth', 'Swelling', 'Erythema'];
 
-/** Exposed bone as % of the bed, from its column or the saved trace; 0 when ticked without a %. */
-export function exposedBoneOf(a: Partial<WoundAssessment>): { present: boolean; pct: number | null } {
-  const raw = a.bone_pct ?? (a as WoundAssessment).trace_px?.composition?.bone ?? null;
+/** A finding as % of the bed, from its column or the saved trace; present with no % when only ticked. */
+function findingOf(a: Partial<WoundAssessment>, column: number | null | undefined, traced: number | undefined, chip: string) {
+  const raw = column ?? traced ?? null;
   const pct = raw == null || !Number.isFinite(Number(raw)) ? null : Number(raw);
-  const ticked = ((a.tissue_types || []) as string[]).includes('exposed bone');
+  const ticked = ((a.tissue_types || []) as string[]).includes(chip);
   return { present: (pct != null && pct > 0) || ticked, pct: pct != null && pct > 0 ? pct : null };
+}
+
+export function exposedBoneOf(a: Partial<WoundAssessment>): { present: boolean; pct: number | null } {
+  return findingOf(a, a.bone_pct, (a as WoundAssessment).trace_px?.composition?.bone, 'exposed bone');
+}
+
+export function foreignBodyOf(a: Partial<WoundAssessment>): { present: boolean; pct: number | null } {
+  return findingOf(a, a.foreign_body_pct, (a as WoundAssessment).trace_px?.composition?.foreign_body, 'foreign body');
 }
 
 export function dressingProtocol(a: Partial<WoundAssessment>): DressingProtocol {
@@ -110,6 +124,23 @@ export function dressingProtocol(a: Partial<WoundAssessment>): DressingProtocol 
   // After the antimicrobial line when infection is suspected; otherwise first.
   if (bone.present) primary.splice(suspected ? 1 : 0, 0, exposedBone.dressing[0]);
 
+  const fb = foreignBodyOf(a);
+  const foreignBody = {
+    ...fb,
+    dressing: fb.present ? [
+      `Foreign material: after cleansing, remove loose debris (dirt, grit, gauze or cotton fibres, old dressing, loose sutures) by irrigation with ${CLEANSER} and forceps before dressing`,
+      'Do not dress over retained foreign material: it keeps the wound open and infected until it is removed',
+    ] : [],
+    actions: fb.present ? [
+      'Anything embedded, deep, or not fully seen: senior review for exploration and removal (theatre if needed); X-ray for radio-opaque material, ultrasound for wood, thorn or plastic',
+      'Surgical material in the wound (exposed plate, screw, wire, mesh or implant): do not remove on the ward; inform the operating surgeon, as exposed hardware usually means deep infection',
+      'Check tetanus immunisation status for a traumatic or contaminated wound, and give prophylaxis per guideline',
+      'Expect healing to stall and infection to persist until the foreign body is out; record when it has been removed',
+    ] : [],
+  };
+  // After the antimicrobial and exposed-bone lines.
+  if (fb.present) primary.splice((suspected ? 1 : 0) + (bone.present ? 1 : 0), 0, foreignBody.dressing[0]);
+
   const frequency = exudate === 'heavy' || suspected ? 'Daily, or when strike-through occurs'
     : bone.present ? 'Daily, so the exposed bone never dries out'
     : exudate === 'moderate' ? 'Every 1–2 days'
@@ -132,6 +163,7 @@ export function dressingProtocol(a: Partial<WoundAssessment>): DressingProtocol 
   if (n(a.pain_score) >= 4) cautions.push(`Painful dressing changes: ${STOPAIN} or oral analgesia 30–60 min before.`);
   if (n(a.pain_score) >= 7) cautions.push('Severe pain: review the cause (infection, ischaemia).');
   if (bone.present) cautions.push('Exposed bone: do not let it dry out between dressings, and do not apply dry gauze directly to it.');
+  if (fb.present) cautions.push('Foreign body: never pull out embedded or surgical material (plates, screws, wires, mesh) at a dressing change.');
   if (phase === 'necrotic' || exudate === 'heavy') cautions.push(`Apply ${COBAN} without stretch over a limb with absent pulses or ABPI < 0.8.`);
 
   return {
@@ -148,7 +180,7 @@ export function dressingProtocol(a: Partial<WoundAssessment>): DressingProtocol 
         'Senior review of the wound',
       ] : [],
     },
-    exposedBone,
+    exposedBone, foreignBody,
     odour, cautions,
   };
 }

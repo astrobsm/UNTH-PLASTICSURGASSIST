@@ -85,3 +85,33 @@ describe('exposed bone', () => {
     expect(p.primary.join(' ')).not.toMatch(/bone/);
   });
 });
+
+describe('foreign body', () => {
+  it('remove loose debris before dressing; embedded or surgical material goes to the surgeon', () => {
+    const p = dressingProtocol({ granulation_pct: 90, foreign_body_pct: 5 });
+    expect(p.foreignBody.present).toBe(true);
+    expect(p.foreignBody.pct).toBe(5);
+    expect(p.primary[0]).toMatch(/remove loose debris/);
+    const actions = p.foreignBody.actions.join(' ');
+    expect(actions).toMatch(/X-ray/);
+    expect(actions).toMatch(/do not remove on the ward/);
+    expect(actions).toMatch(/tetanus/);
+    expect(p.cautions.join(' ')).toMatch(/never pull out embedded or surgical material/);
+  });
+  it('the chip alone counts; a trace saved before the column counts', () => {
+    expect(dressingProtocol({ tissue_types: ['foreign body'] }).foreignBody.present).toBe(true);
+    expect(dressingProtocol({ trace_px: { composition: { foreign_body: 3 } } as any }).foreignBody.pct).toBe(3);
+  });
+  it('order: antimicrobial, then exposed bone, then foreign body', () => {
+    const p = dressingProtocol({ bone_pct: 5, foreign_body_pct: 2, exudate_type: 'purulent' });
+    expect(p.primary[0]).toMatch(/Antimicrobial/);
+    expect(p.primary[1]).toMatch(/exposed bone/);
+    expect(p.primary[2]).toMatch(/Foreign material/);
+  });
+  it('nothing about a foreign body when there is none', () => {
+    const p = dressingProtocol({ granulation_pct: 100 });
+    expect(p.foreignBody.present).toBe(false);
+    expect(p.primary.join(' ')).not.toMatch(/Foreign/);
+    expect(p.cautions.join(' ')).not.toMatch(/Foreign/);
+  });
+});
