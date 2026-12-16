@@ -23,6 +23,16 @@ const data = (edited = false): WoundAiReviewData => {
 };
 
 describe('wound AI review — the note', () => {
+  it('prints the foreign body found, and an older draft without one prints none', () => {
+    const d = data();
+    d.review!.characteristics.foreign_body = 'Gravel embedded in the lower third';
+    d.review!.characteristics.tissue.foreign_body_pct = 5;
+    const t = reviewNarrative(d, { author: 'Dr Test' });
+    expect(t).toMatch(/Foreign body: Gravel embedded in the lower third/);
+    expect(t).toMatch(/Tissue: granulation 40%, slough 60%, foreign body 5%/);
+    expect(reviewNarrative(data(), { author: 'Dr Test' })).not.toMatch(/Foreign body/);
+  });
+
   it('the client’s plan domains match the templated reviews', () => { expect([...PLAN_DOMAINS]).toEqual([...TEMPLATE_DOMAINS]); });
 
   it('the note says Claude drafted it, keeps the clinician’s note, and prints the plan by domain in order', () => {

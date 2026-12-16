@@ -71,6 +71,9 @@ for (const canSign of [false, true]) {
     await dialog.getByRole('button', { name: 'Add a diagnosis' }).click();
     await expect(dialog.getByTestId('claude-review-ddx')).toHaveCount(3);
     await dialog.getByLabel('Diagnosis', { exact: true }).last().fill('Venous ulcer');
+    // The draft (an older-shape answer, no foreign body) still edits: record one by hand.
+    await dialog.getByLabel('Foreign body', { exact: true }).fill('Gravel in the lower third');
+    await dialog.getByLabel('Foreign body %').fill('5');
     await expect(dialog.getByText(/You have edited the draft/)).toBeVisible();
     if (process.env.SHOTS && !canSign) await page.screenshot({ path: `${process.env.SHOTS}/claude-review-draft.png` });
 
@@ -90,6 +93,8 @@ for (const canSign of [false, true]) {
     expect(saved.summary).toMatchObject({ title: 'Wound review from photographs (Claude)', edited: true });
     expect(saved.narrative).toMatch(/edited by the clinician; not valid until approved/);
     expect(saved.narrative).toMatch(/Sharp debridement at the bedside today/);
+    expect(saved.narrative).toMatch(/Foreign body: Gravel in the lower third/);
+    expect(saved.data.review.characteristics.tissue.foreign_body_pct).toBe(5);
     expect(calls.some(c => c.action === 'submit')).toBe(true);
     await expect(page.getByText(canSign ? 'Review approved and signed' : 'Sent to the consultant for approval')).toBeVisible();
   });

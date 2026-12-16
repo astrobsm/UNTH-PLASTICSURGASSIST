@@ -4,7 +4,7 @@
 // (D6 sign role) approves it as a clinical encounter of type wound_ai_review.
 // ============================================================================
 
-export const WOUND_AI_PROMPT_VERSION = 'wound-ai-review-v1';
+export const WOUND_AI_PROMPT_VERSION = 'wound-ai-review-v2';
 export const WOUND_AI_ENCOUNTER_TYPE = 'wound_ai_review';
 
 // The integrated plan domains used by every templated review (src/clinical/templates/types.ts).
@@ -36,7 +36,8 @@ Rules:
 - When there is more than one photograph, compare the earliest with the latest under progress (size, tissue, edges, exudate, periwound) and say whether the wound is improving, static or deteriorating.
 - Differential diagnosis: rank by likelihood, with the visible features for and against each. Consider conditions common in this setting when the picture supports them (for example sickle cell leg ulcer, diabetic foot, pressure injury, burns, venous or arterial ulcer, Buruli ulcer, tropical ulcer, Marjolin's ulcer or other malignancy, necrotising soft-tissue infection, mycetoma, Kaposi sarcoma, cutaneous tuberculosis, pyoderma gangrenosum, injury from traditional or herbal applications). Mark anything dangerous that must be excluded as "Must exclude".
 - The plan must be holistic: local wound care and dressings (choices available in a Nigerian teaching hospital), debridement or surgery, infection and antimicrobials, investigations, comorbidity and metabolic control, nutrition, VTE, pain, psychological and social care, rehabilitation and function, counselling and consent, and follow-up with safety-netting. Use each domain only where it adds something specific.
-- Red flags: anything needing action today (spreading cellulitis, crepitus, necrosis, exposed bone or tendon, ischaemia, suspected malignancy, sepsis).
+- Foreign body: look specifically for foreign material in or on the wound — dirt, grit, gravel, glass, wood splinters, thorns, gauze or cotton fibres, retained dressing, sutures, residue of traditional or herbal applications, or surgical material (exposed plate, screw, wire, mesh or implant). Describe what you see and where under characteristics.foreign_body, or write "None seen". Estimate foreign_body_pct only when material covers a visible part of the bed. A photograph cannot exclude a deep, embedded or radiolucent foreign body: when the history suggests one (penetrating or contaminated injury, a wound that will not heal), say so under cannot_assess and suggest imaging (X-ray for metal, glass and stone; ultrasound for wood, thorn and plastic). Plan removal of loose material at the dressing change, and senior exploration for anything embedded; surgical material is never removed on the ward. Mention tetanus status for a traumatic or contaminated wound.
+- Red flags: anything needing action today (spreading cellulitis, crepitus, necrosis, exposed bone or tendon, exposed surgical metalwork or implant, an embedded foreign body, ischaemia, suspected malignancy, sepsis).
 - Use British spelling and short, plain clinical sentences. Write no drug doses unless the context gives the weight and the indication is clear.
 
 Return one JSON object with exactly these keys:
@@ -45,7 +46,8 @@ Return one JSON object with exactly these keys:
   "summary": string,
   "characteristics": {
     "location": string, "size": string, "wound_bed": string,
-    "tissue": { "granulation_pct": number|null, "slough_pct": number|null, "necrotic_pct": number|null, "epithelial_pct": number|null },
+    "tissue": { "granulation_pct": number|null, "slough_pct": number|null, "necrotic_pct": number|null, "epithelial_pct": number|null, "foreign_body_pct": number|null },
+    "foreign_body": string,
     "edges": string, "exudate": string, "periwound": string, "infection_signs": string, "other": string
   },
   "classification": string,
@@ -89,7 +91,8 @@ export function normaliseWoundReview(raw) {
     summary: str(r.summary, 1500),
     characteristics: {
       location: str(c.location), size: str(c.size), wound_bed: str(c.wound_bed),
-      tissue: { granulation_pct: pct(t.granulation_pct), slough_pct: pct(t.slough_pct), necrotic_pct: pct(t.necrotic_pct), epithelial_pct: pct(t.epithelial_pct) },
+      tissue: { granulation_pct: pct(t.granulation_pct), slough_pct: pct(t.slough_pct), necrotic_pct: pct(t.necrotic_pct), epithelial_pct: pct(t.epithelial_pct), foreign_body_pct: pct(t.foreign_body_pct) },
+      foreign_body: str(c.foreign_body ?? c.foreign_bodies, 600),
       edges: str(c.edges), exudate: str(c.exudate), periwound: str(c.periwound), infection_signs: str(c.infection_signs), other: str(c.other),
     },
     classification: str(r.classification, 600),

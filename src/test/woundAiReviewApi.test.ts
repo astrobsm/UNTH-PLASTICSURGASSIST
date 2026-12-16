@@ -32,7 +32,7 @@ vi.mock('../../api/_lib/clinicalEncounters.js', () => ({
 }));
 
 import handler from '../../api/clinical-encounters.js';
-import { PLAN_DOMAINS, ageFrom, checkImages, normaliseWoundReview, MAX_IMAGES } from '../../api/_lib/woundAiReview.js';
+import { PLAN_DOMAINS, ageFrom, checkImages, normaliseWoundReview, MAX_IMAGES, WOUND_AI_SYSTEM_PROMPT } from '../../api/_lib/woundAiReview.js';
 import { PLAN_DOMAINS as TEMPLATE_DOMAINS } from '../clinical/templates/types';
 
 const IMG = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAEBAQ==';
@@ -60,20 +60,30 @@ describe('wound AI review — input and output', () => {
     const n = normaliseWoundReview('nonsense');
     expect(n.differential_diagnosis).toEqual([]);
     expect(n.plan).toEqual([]);
-    expect(n.characteristics.tissue).toEqual({ granulation_pct: null, slough_pct: null, necrotic_pct: null, epithelial_pct: null });
+    expect(n.characteristics.tissue).toEqual({ granulation_pct: null, slough_pct: null, necrotic_pct: null, epithelial_pct: null, foreign_body_pct: null });
+    expect(n.characteristics.foreign_body).toBe('');
     expect(n.progress).toBeNull();
     const m = normaliseWoundReview({
-      characteristics: { tissue: { granulation_pct: '140', slough_pct: -5, necrotic_pct: '', epithelial_pct: 12.6 } },
+      characteristics: { tissue: { granulation_pct: '140', slough_pct: -5, necrotic_pct: '', epithelial_pct: 12.6, foreign_body_pct: '4' }, foreign_body: 'Gravel in the lower third' },
       differential_diagnosis: [{ diagnosis: 'Sickle cell leg ulcer', likelihood: 'most likely' }, { diagnosis: 'Marjolin ulcer', likelihood: 'certain' }, { diagnosis: '' }],
       plan: [{ domain: 'nutrition', text: 'Dietitian' }, { domain: 'Dressings', text: 'Alginate' }, { domain: 'Nutrition', text: '' }],
       red_flags: 'Exposed tendon',
       image_quality: { adequate: false, issues: ['Blurred'] },
     });
-    expect(m.characteristics.tissue).toEqual({ granulation_pct: 100, slough_pct: 0, necrotic_pct: null, epithelial_pct: 13 });
+    expect(m.characteristics.tissue).toEqual({ granulation_pct: 100, slough_pct: 0, necrotic_pct: null, epithelial_pct: 13, foreign_body_pct: 4 });
+    expect(m.characteristics.foreign_body).toBe('Gravel in the lower third');
     expect(m.differential_diagnosis.map(d => d.likelihood)).toEqual(['Most likely', 'Possible']);
     expect(m.plan).toEqual([{ domain: 'Nutrition', text: 'Dietitian' }, { domain: 'Surgical / wound management', text: 'Alginate' }]);
     expect(m.red_flags).toEqual(['Exposed tendon']);
     expect(m.image_quality).toEqual({ adequate: false, issues: ['Blurred'] });
+  });
+
+  it('the prompt asks for foreign material, its limits and what to do about it', () => {
+    expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/"foreign_body": string/);
+    expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/"foreign_body_pct": number\|null/);
+    expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/cannot exclude a deep, embedded or radiolucent foreign body/);
+    expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/surgical material is never removed on the ward/);
+    expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/exposed surgical metalwork or implant, an embedded foreign body/);
   });
 
   it('age from the date of birth', () => {
@@ -101,7 +111,7 @@ describe('POST /clinical-encounters?action=wound_ai_review', () => {
     expect(r.statusCode).toBe(200);
     expect(r.body.review.summary).toBe('Sloughy ulcer');
     expect(r.body.review.plan).toEqual([{ domain: 'Nutrition', text: 'Dietitian review' }]);
-    expect(r.body.prompt_version).toBe('wound-ai-review-v1');
+    expect(r.body.prompt_version).toBe('wound-ai-review-v2');
     const user = sent[0].params.messages.find((m: any) => m.role === 'user');
     const images = user.content.filter((p: any) => p.type === 'image_url');
     const text = user.content.find((p: any) => p.type === 'text').text;
