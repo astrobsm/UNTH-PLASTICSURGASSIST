@@ -33,6 +33,7 @@ import { query } from './_lib/db.js';
 import { cors, authenticateRequest } from './_lib/auth.js';
 import { autoAdmitFromConsult } from './_lib/teamAssignment.js';
 import { onCallTeamAt } from './_lib/callRoster.js';
+import { REMINDER_ALTERS, findFirstOpenConsult, countReminder, linkReminder, reminderWording } from './_lib/consultReminder.js';
 import { notifyUsers } from './_lib/notify.js';
 import { whatsAppLink } from './_lib/messaging.js';
 import { chatJSON, getAIKey, AIError, AI_MODEL } from './_lib/claude.js';
@@ -176,6 +177,8 @@ async function ensureTables() {
     `ALTER TABLE received_consults ADD COLUMN IF NOT EXISTS oncall_team                JSONB`,
     `ALTER TABLE received_consults ADD COLUMN IF NOT EXISTS oncall_assigned_at         TIMESTAMPTZ`,
     `CREATE INDEX IF NOT EXISTS idx_received_consults_oncall_cons ON received_consults(oncall_consultant_id)`,
+    // Reminder consults: the same patient sent again while the first is open.
+    ...REMINDER_ALTERS,
   ];
   for (const s of alters) { try { await query(s); } catch (e) { console.warn('consults ensureTables alter skipped:', e.message); } }
 
@@ -248,6 +251,14 @@ async function recordHistory(kind, id, fromStatus, toStatus, notes, user) {
   );
 }
 
+/** The reminder's own note, and one on the first consult's timeline (status unchanged). */
+async function recordReminderHistory(consult, first, reminder, user) {
+  try {
+    await recordHistory('received', consult.id, consult.status, consult.status, reminder.reminderNote, user);
+    await recordHistory('received', first.id, first.status, first.status, reminder.firstNote(consult.consult_ref), user);
+  } catch (e) { console.error('reminder history failed:', e.message); }
+}
+
 // ── On-call routing ───────────────────────────────────────────────────────
 // Every received consult belongs to the team on call when it ARRIVED (call days
 // run 08:00 → 08:00, so a consult at 03:00 is the previous day's call). The
@@ -274,6 +285,35 @@ async function assignOnCallTeam(consult) {
   return (await writeOnCallTeam(consult.id, team)) || consult;
 }
 
+/**
+ * Route a newly created consult. If the same patient already has an open
+ * consult, this one is a reminder: it goes to the unit and consultant on call
+ * the day the FIRST consult was sent, and the first consult counts it.
+ * Otherwise it goes to the team on call now. Returns { consult, first, number }.
+ */
+async function routeConsult(row) {
+  let first = null;
+  try { first = await findFirstOpenConsult(query, row); }
+  catch (e) { console.error('reminder lookup failed:', e.message); }
+  if (!first) return { consult: await assignOnCallTeam(row), first: null, number: null };
+  // The first consult's team: as recorded, or from the roster of the day it was first sent.
+  if (!first.oncall_assigned_at) {
+    const team = await onCallTeamAt(first.created_at, { autoGenerate: false }).catch(() => null);
+    if (team) first = (await writeOnCallTeam(first.id, team)) || first;
+  }
+  const number = await countReminder(query, first.id);
+  let consult = (await linkReminder(query, row.id, first, number)) || row;
+  // No roster at all for the first day: today's on-call team, so it still reaches someone.
+  if (!consult.oncall_assigned_at) consult = await assignOnCallTeam(consult);
+  return { consult, first, number };
+}
+
+/** A reminder is admitted as the first consult's patient, even when sent without a number. */
+function admitAs(consult, first) {
+  if (!first || consult.hospital_number) return consult;
+  return { ...consult, hospital_number: first.hospital_number || `CONSULT-${first.consult_ref}` };
+}
+
 /** What the submitter is told: the responsible consultant and unit, no phones. */
 function responsibleSummary(consult) {
   const t = consult?.oncall_team;
@@ -286,13 +326,13 @@ function responsibleSummary(consult) {
   };
 }
 
-async function notifyOnCallTeam(consult) {
+async function notifyOnCallTeam(consult, reminder = null) {
   const ids = [consult.oncall_consultant_id, consult.oncall_senior_registrar_id,
     consult.oncall_registrar_id, consult.oncall_house_officer_id].filter(Boolean);
   if (!ids.length) return;
   const urgency = (consult.urgency || 'routine').toUpperCase();
   await notifyUsers(ids, {
-    title: `${urgency} consult — you are on call`,
+    title: reminder ? reminder.pushTitle(urgency) : `${urgency} consult — you are on call`,
     body: `${consult.patient_name} from ${consult.referring_unit}: ${String(consult.indication || '').slice(0, 120)}`,
     url: '/consults',
     tag: `consult-${consult.consult_ref}`,
@@ -514,18 +554,21 @@ async function submitPublicConsult(token, body, res) {
   );
   await query(`UPDATE consult_submission_links SET submission_count = submission_count + 1, last_used_at = CURRENT_TIMESTAMP WHERE id=$1`, [link.id]);
   await recordHistory('received', r.rows[0].id, null, 'received', `Submitted via public link (${link.unit_label})`, null);
-  const consult = await assignOnCallTeam(r.rows[0]);
-  // Auto-admit + assign a full team for every received consult, on receipt.
-  try { await autoAdmitFromConsult(consult, null); }
-  catch (e) { console.error('auto-admit (public submit) failed:', e.message); }
-  await notifyOnCallTeam(consult);
+  const { consult, first, number } = await routeConsult(r.rows[0]);
   const responsible = responsibleSummary(consult);
+  const reminder = first ? reminderWording(first, number, responsible) : null;
+  if (reminder) await recordReminderHistory(consult, first, reminder, null);
+  // Auto-admit + assign a full team for every received consult, on receipt.
+  try { await autoAdmitFromConsult(admitAs(consult, first), null); }
+  catch (e) { console.error('auto-admit (public submit) failed:', e.message); }
+  await notifyOnCallTeam(consult, reminder);
   return res.status(201).json({
     success: true,
     consult_ref: consult.consult_ref,
     created_at: consult.created_at,
     responsible,
-    message: responsible
+    reminder: first ? { number, first_consult_ref: first.consult_ref, first_sent_at: first.created_at } : null,
+    message: reminder ? reminder.submitter : responsible
       ? `Consult submitted to the plastic surgery unit. ${responsible.consultant_name}${responsible.unit_name ? ` (${responsible.unit_name})` : ''} is the consultant on call and responsible for this consult. You will receive feedback at the phone number provided.`
       : 'Consult submitted to plastic surgery unit. You will receive feedback at the phone number provided.',
   });
@@ -683,12 +726,18 @@ async function createReceivedByStaff(body, user, res) {
     vals
   );
   await recordHistory('received', r.rows[0].id, null, 'received', body.notes || (scanned ? 'Scanned from a handwritten consult (read by Claude, checked by staff)' : 'Created by staff'), user);
-  const consult = await assignOnCallTeam(r.rows[0]);
+  const { consult, first, number } = await routeConsult(r.rows[0]);
+  const responsible = responsibleSummary(consult);
+  const reminder = first ? reminderWording(first, number, responsible) : null;
+  if (reminder) await recordReminderHistory(consult, first, reminder, user);
   // Staff-entered consults are trusted → auto-admit + assign a full team immediately.
-  try { await autoAdmitFromConsult(consult, user); }
+  try { await autoAdmitFromConsult(admitAs(consult, first), user); }
   catch (e) { console.error('auto-admit (staff entry) failed:', e.message); }
-  await notifyOnCallTeam(consult);
-  return res.status(201).json({ ...consult, responsible: responsibleSummary(consult) });
+  await notifyOnCallTeam(consult, reminder);
+  return res.status(201).json({
+    ...consult, responsible,
+    reminder: first ? { number, first_consult_ref: first.consult_ref, first_sent_at: first.created_at, message: reminder.submitter } : null,
+  });
 }
 
 // ── Scan a handwritten consult (Claude vision) ───────────────────────────

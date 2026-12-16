@@ -15,6 +15,7 @@ import {
   getReceivedDetail, updateReceivedStatus, addAttachment, deleteAttachment, sendConsultFeedback,
   STATUS_META, URGENCY_META, nextStatus,
   type ReceivedConsultDetail, type ReceivedConsultStatus, type AttachmentKind, type ConsultAttachment,
+  reminderBadge,
 } from '../services/consultsModuleService';
 import { mdtService } from '../services/mdtService';
 import { markScanApplied, scanPageBlob, updateScanMeta, type ScanJob } from '../services/scanQueue';
@@ -93,6 +94,9 @@ export const ConsultDetailDrawer: React.FC<Props> = ({ consultId, onClose, onCha
               <span className="font-mono text-xs text-gray-500">{c.consult_ref}</span>
               <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${urgencyMeta.color}`}>{urgencyMeta.label}</span>
               <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${statusMeta.bg} ${statusMeta.color}`}>{statusMeta.label}</span>
+              {reminderBadge(c) && (
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-300">{reminderBadge(c)}</span>
+              )}
             </div>
             <h2 className="text-lg font-bold text-gray-900 mt-1 truncate">{c.patient_name}</h2>
             <p className="text-xs text-gray-500">

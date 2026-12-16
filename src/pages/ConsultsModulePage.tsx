@@ -17,8 +17,8 @@ import {
   listReceived, createReceivedByStaff, scanHandwrittenConsult,
   listDelivered, createDelivered, addAttachment,
   listStaff, REFERRING_DEPARTMENTS, REFERRING_UNITS,
-  STATUS_META, URGENCY_META, buildShareableUrl, responsibleFromConsult, responsibleLabel,
-  type ReceivedConsult, type ResponsibleConsultant, type DeliveredConsult, type SubmissionLink,
+  STATUS_META, URGENCY_META, buildShareableUrl, responsibleFromConsult, responsibleLabel, reminderBadge,
+  type ConsultReminder, type ReceivedConsult, type ResponsibleConsultant, type DeliveredConsult, type SubmissionLink,
   type ReceivedConsultStatus, type Urgency, type StaffOption, type ConsultScanResult,
 } from '../services/consultsModuleService';
 import { markScanApplied, scanPageBlob, type ScanJob } from '../services/scanQueue';
@@ -214,6 +214,7 @@ function ReceivedTab({ refreshKey, onOpen }: { refreshKey: number; onOpen: (id: 
                   const sm = STATUS_META[c.status] || STATUS_META.received;
                   const um = URGENCY_META[c.urgency] || URGENCY_META.routine;
                   const responsible = responsibleLabel(responsibleFromConsult(c));
+                  const reminder = reminderBadge(c);
                   return (
                     <li key={c.id} onClick={() => onOpen(c.id)}
                       className="bg-white border border-gray-200 rounded-lg p-3 cursor-pointer hover:border-green-400 hover:shadow-sm">
@@ -221,6 +222,8 @@ function ReceivedTab({ refreshKey, onOpen }: { refreshKey: number; onOpen: (id: 
                         <span className="font-mono text-xs text-gray-500">{c.consult_ref}</span>
                         <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${um.color}`}>{um.label}</span>
                         <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${sm.bg} ${sm.color}`}>{sm.label}</span>
+                        {reminder && <span title={c.reminder_number ? 'The same patient sent again while the first consult was open' : 'Times this patient was sent again while this consult was open'}
+                          className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-300">{reminder}</span>}
                         <span className="ml-auto text-xs text-gray-400">{new Date(c.created_at).toLocaleString()}</span>
                       {canChase && CONSULT_OPEN_STATUSES.includes(c.status) && c.oncall_team && (
                         <button onClick={(e) => { e.stopPropagation(); setChaseId(c.id); }}
@@ -327,7 +330,7 @@ function ManualReceivedConsultModal({ onClose, onCreated, scan = false }: { onCl
   const [staff, setStaff] = useState<StaffOption[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [created, setCreated] = useState<{ ref: string; responsible: ResponsibleConsultant | null } | null>(null);
+  const [created, setCreated] = useState<{ ref: string; responsible: ResponsibleConsultant | null; reminder: ConsultReminder | null } | null>(null);
 
   useEffect(() => { listStaff().then(setStaff).catch(() => setStaff([])); }, []);
 
@@ -386,7 +389,7 @@ function ManualReceivedConsultModal({ onClose, onCreated, scan = false }: { onCl
         if (saved.some(s => s.status === 'rejected')) setError('The consult was saved, but a scanned page could not be attached. Add it again from the consult.');
       }
       // Tell the person entering it who is now responsible before closing.
-      setCreated({ ref: c.consult_ref, responsible: c.responsible ?? responsibleFromConsult(c) });
+      setCreated({ ref: c.consult_ref, responsible: c.responsible ?? responsibleFromConsult(c), reminder: c.reminder ?? null });
     } catch (e: any) { setError(e.message || 'Failed to create'); }
     finally { setSaving(false); }
   }
@@ -399,11 +402,17 @@ function ManualReceivedConsultModal({ onClose, onCreated, scan = false }: { onCl
           <div className="text-sm text-gray-500">Reference</div>
           <div className="font-mono font-semibold text-green-700">{created.ref}</div>
         </div>
+        {created.reminder && (
+          <div data-testid="reminder-notice" className="bg-amber-50 border border-amber-300 rounded p-3 text-sm text-amber-900 mb-2">
+            <div className="font-semibold">Recorded as reminder {created.reminder.number} to {created.reminder.first_consult_ref}</div>
+            <div className="text-xs mt-0.5">This patient already has an open consult, first sent {new Date(created.reminder.first_sent_at).toLocaleDateString()}. It has gone to the unit and consultant who received it the first time.</div>
+          </div>
+        )}
         {created.responsible ? (
           <div className="bg-green-50 border border-green-200 rounded p-3 text-sm flex items-start gap-3">
             <Stethoscope className="w-5 h-5 text-green-700 flex-shrink-0 mt-0.5" />
             <div>
-              <div className="text-gray-500">Responsible consultant (on call)</div>
+              <div className="text-gray-500">{created.reminder ? 'Responsible consultant (received it first)' : 'Responsible consultant (on call)'}</div>
               <div className="font-semibold text-gray-900">{created.responsible.consultant_name}</div>
               {created.responsible.unit_name && <div className="text-gray-600">{created.responsible.unit_name}</div>}
               <div className="text-xs text-gray-500 mt-1">The on-call team has been notified and will see this consult on their dashboards.</div>

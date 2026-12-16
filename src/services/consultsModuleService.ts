@@ -96,6 +96,24 @@ export interface ReceivedConsult {
   oncall_assigned_at?: string | null;
   /** Returned on create only. */
   responsible?: ResponsibleConsultant | null;
+  /** A reminder: the same patient sent again while the first consult was open. */
+  first_consult_id?: number | null;
+  reminder_number?: number | null;
+  /** On a first consult: how many reminders followed it. */
+  reminder_count?: number | null;
+  last_reminder_at?: string | null;
+  /** Returned on create only, when the consult was recorded as a reminder. */
+  reminder?: ConsultReminder | null;
+}
+
+/** A consult recorded as a reminder to the unit that received the first one. */
+export interface ConsultReminder { number: number; first_consult_ref: string; first_sent_at: string; message?: string }
+
+/** "Reminder 2" on a reminder; "3 reminders" on a first consult that has them; else null. */
+export function reminderBadge(c: Pick<ReceivedConsult, 'reminder_number' | 'reminder_count'>): string | null {
+  if (c.reminder_number) return `Reminder ${c.reminder_number}`;
+  const n = Number(c.reminder_count) || 0;
+  return n > 0 ? `${n} reminder${n === 1 ? '' : 's'}` : null;
 }
 
 export interface OnCallMember { id: string | null; name: string | null; phone?: string }
@@ -472,7 +490,7 @@ export async function publicVerifyLink(token: string): Promise<{ token: string; 
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Link invalid');
   return r.json();
 }
-export async function publicSubmitConsult(token: string, payload: Record<string, any>): Promise<{ success: boolean; consult_ref: string; created_at: string; message: string; responsible?: ResponsibleConsultant | null }> {
+export async function publicSubmitConsult(token: string, payload: Record<string, any>): Promise<{ success: boolean; consult_ref: string; created_at: string; message: string; responsible?: ResponsibleConsultant | null; reminder?: ConsultReminder | null }> {
   const r = await fetch(`${apiBase}${BASE}/public/submit/${encodeURIComponent(token)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
