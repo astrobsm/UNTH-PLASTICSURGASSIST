@@ -86,7 +86,7 @@ describe('wound AI review — input and output', () => {
     expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/"foreign_body": string/);
     expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/"foreign_body_pct": number\|null/);
     expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/cannot exclude a deep, embedded or radiolucent foreign body/);
-    expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/surgical material is never removed on the ward/);
+    expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/surgical material \(plate, screw, wire, mesh, implant\) is never removed on the ward/);
     expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/exposed surgical metalwork or implant, an embedded foreign body/);
   });
 
@@ -123,6 +123,43 @@ describe('wound AI review — input and output', () => {
     }
   });
 
+  it('a foreign body with no plan for it gets the standard lines, marked as added by the app', () => {
+    const r = normaliseWoundReview({
+      characteristics: { foreign_body: 'Gravel in the lower third', tissue: { foreign_body_pct: 3 } },
+      plan: [{ domain: 'Nutrition', text: 'Dietitian review' }],
+    });
+    const text = r.plan.map(p => `${p.domain}: ${p.text}`).join('\n');
+    expect(text).toMatch(/Surgical \/ wound management: Foreign body: after cleansing, remove loose material/);
+    expect(text).toMatch(/never remove on the ward; inform the operating surgeon/);
+    expect(text).toMatch(/Infection control and antimicrobials: Check tetanus immunisation/);
+    expect(text).toMatch(/Investigations: Foreign body: X-ray for metal, glass or stone/);
+    expect(r.plan.filter(p => /a foreign body was reported/.test(p.text))).toHaveLength(4);
+  });
+
+  it('a plan that already covers the foreign body is left alone; "None seen" is not one', () => {
+    const covered = normaliseWoundReview({
+      characteristics: { foreign_body: 'Exposed plate over the tibia' },
+      plan: [{ domain: 'Surgical / wound management', text: 'Inform the orthopaedic surgeon about the exposed plate' }],
+    });
+    expect(covered.plan).toHaveLength(1);
+    for (const none of ['None seen', 'No foreign material', 'Nil', '']) {
+      expect(normaliseWoundReview({ characteristics: { foreign_body: none }, plan: [] }).plan).toEqual([]);
+    }
+  });
+
+  it('bone and a foreign body together get both sets, bone first', () => {
+    const r = normaliseWoundReview({ characteristics: { exposed_bone: 'Bare cortex', foreign_body: 'Wood splinter' }, plan: [] });
+    expect(r.plan).toHaveLength(8);
+    expect(r.plan[0].text).toMatch(/exposed bone was reported/);
+    expect(r.plan[7].text).toMatch(/a foreign body was reported/);
+  });
+
+  it('the prompt lists the foreign-body plan by domain', () => {
+    expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/When foreign material is present or suspected the plan must address it/);
+    expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/exposed surgical metalwork usually means deep infection/);
+    expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/record when the foreign body has been removed/);
+  });
+
   it('the prompt lists the exposed-bone plan by domain', () => {
     expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/When bone is exposed the plan must address it/);
     expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/Infection control and antimicrobials: treat as possible osteomyelitis/);
@@ -154,7 +191,7 @@ describe('POST /clinical-encounters?action=wound_ai_review', () => {
     expect(r.statusCode).toBe(200);
     expect(r.body.review.summary).toBe('Sloughy ulcer');
     expect(r.body.review.plan).toEqual([{ domain: 'Nutrition', text: 'Dietitian review' }]);
-    expect(r.body.prompt_version).toBe('wound-ai-review-v3');
+    expect(r.body.prompt_version).toBe('wound-ai-review-v4');
     const user = sent[0].params.messages.find((m: any) => m.role === 'user');
     const images = user.content.filter((p: any) => p.type === 'image_url');
     const text = user.content.find((p: any) => p.type === 'text').text;

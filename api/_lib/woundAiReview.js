@@ -4,7 +4,7 @@
 // (D6 sign role) approves it as a clinical encounter of type wound_ai_review.
 // ============================================================================
 
-export const WOUND_AI_PROMPT_VERSION = 'wound-ai-review-v3';
+export const WOUND_AI_PROMPT_VERSION = 'wound-ai-review-v4';
 export const WOUND_AI_ENCOUNTER_TYPE = 'wound_ai_review';
 
 // The integrated plan domains used by every templated review (src/clinical/templates/types.ts).
@@ -41,7 +41,11 @@ Rules:
   - Infection control and antimicrobials: treat as possible osteomyelitis; take bone for culture before antibiotics where possible, and give a prolonged course guided by microbiology if osteomyelitis is confirmed.
   - Investigations: probe to bone, plain X-ray, MRI if available, FBC, ESR and CRP, and bone biopsy for culture and histology.
   - Follow-up and safety-netting: daily review of the dressing over the bone, and the date of the cover decision.
-- Foreign body: look specifically for foreign material in or on the wound — dirt, grit, gravel, glass, wood splinters, thorns, gauze or cotton fibres, retained dressing, sutures, residue of traditional or herbal applications, or surgical material (exposed plate, screw, wire, mesh or implant). Describe what you see and where under characteristics.foreign_body, or write "None seen". Estimate foreign_body_pct only when material covers a visible part of the bed. A photograph cannot exclude a deep, embedded or radiolucent foreign body: when the history suggests one (penetrating or contaminated injury, a wound that will not heal), say so under cannot_assess and suggest imaging (X-ray for metal, glass and stone; ultrasound for wood, thorn and plastic). Plan removal of loose material at the dressing change, and senior exploration for anything embedded; surgical material is never removed on the ward. Mention tetanus status for a traumatic or contaminated wound.
+- Foreign body: look specifically for foreign material in or on the wound — dirt, grit, gravel, glass, wood splinters, thorns, gauze or cotton fibres, retained dressing, sutures, residue of traditional or herbal applications, or surgical material (exposed plate, screw, wire, mesh or implant). Describe what you see and where under characteristics.foreign_body, or write "None seen". Estimate foreign_body_pct only when material covers a visible part of the bed. A photograph cannot exclude a deep, embedded or radiolucent foreign body: when the history suggests one (penetrating or contaminated injury, a wound that will not heal), say so under cannot_assess and suggest imaging (X-ray for metal, glass and stone; ultrasound for wood, thorn and plastic). When foreign material is present or suspected the plan must address it in these domains:
+  - Surgical / wound management: after cleansing, remove loose material (dirt, grit, fibres, old dressing, loose sutures) by irrigation and forceps at each dressing change, and do not dress over retained material; anything embedded, deep or only partly seen goes to a senior for exploration and removal, in theatre if needed; surgical material (plate, screw, wire, mesh, implant) is never removed on the ward — inform the operating surgeon.
+  - Infection control and antimicrobials: retained material keeps the wound infected until it is out; exposed surgical metalwork usually means deep infection — swab or tissue culture and senior review; check tetanus immunisation for a traumatic or contaminated wound and give prophylaxis per guideline.
+  - Investigations: X-ray for metal, glass or stone, and ultrasound for wood, thorn or plastic, when material may be retained.
+  - Follow-up and safety-netting: record when the foreign body has been removed, and expect healing to stall until it is.
 - Red flags: anything needing action today (spreading cellulitis, crepitus, necrosis, exposed bone or tendon, exposed surgical metalwork or implant, an embedded foreign body, ischaemia, suspected malignancy, sepsis).
 - Use British spelling and short, plain clinical sentences. Write no drug doses unless the context gives the weight and the indication is clear.
 
@@ -82,8 +86,8 @@ export function checkImages(images) {
 
 const str = (v, max = 1200) => (v === null || v === undefined ? '' : String(v)).trim().slice(0, max);
 const strList = (v, n = 12, max = 400) => (Array.isArray(v) ? v : typeof v === 'string' && v ? [v] : []).map(x => str(typeof x === 'object' && x ? x.text ?? x.finding ?? JSON.stringify(x) : x, max)).filter(Boolean).slice(0, n);
-/** Text that reports bone in the bed, as opposed to "None seen" / "No exposed bone". */
-const reportsBone = (text) => {
+/** Text that reports a finding, as opposed to "None seen" / "No exposed bone" / "Not visible". */
+const reportsFinding = (text) => {
   const t = String(text || '').trim().toLowerCase();
   return !!t && !/^(none|no\b|not\s|nil\b|n\/a|absent)/.test(t);
 };
@@ -103,18 +107,40 @@ const BONE_ADDED_NOTE = ' (added by the app: exposed bone was reported)';
 
 export function withExposedBonePlan(review) {
   const c = review.characteristics;
-  const bone = (c.tissue.bone_pct ?? 0) > 0 || reportsBone(c.exposed_bone);
+  const bone = (c.tissue.bone_pct ?? 0) > 0 || reportsFinding(c.exposed_bone);
   if (!bone) return review;
   const mentions = review.plan.some(p => /\bbone|osteomyelitis/i.test(p.text));
   if (mentions) return review;
   return { ...review, plan: [...review.plan, ...EXPOSED_BONE_PLAN.map(p => ({ ...p, text: p.text + BONE_ADDED_NOTE }))] };
 }
 
+/**
+ * The plan lines a foreign body always needs. Added only when Claude reported
+ * one but its plan never mentions it.
+ */
+export const FOREIGN_BODY_PLAN = [
+  { domain: 'Surgical / wound management', text: 'Foreign body: after cleansing, remove loose material (dirt, grit, fibres, old dressing, loose sutures) by irrigation and forceps at each dressing change; do not dress over retained material.' },
+  { domain: 'Surgical / wound management', text: 'Embedded, deep or partly seen material: senior review for exploration and removal (theatre if needed). Surgical material (plate, screw, wire, mesh, implant): never remove on the ward; inform the operating surgeon.' },
+  { domain: 'Infection control and antimicrobials', text: 'Check tetanus immunisation for a traumatic or contaminated wound and give prophylaxis per guideline; exposed surgical metalwork usually means deep infection (culture and senior review).' },
+  { domain: 'Investigations', text: 'Foreign body: X-ray for metal, glass or stone; ultrasound for wood, thorn or plastic, when material may be retained.' },
+];
+const FOREIGN_BODY_ADDED_NOTE = ' (added by the app: a foreign body was reported)';
+const FOREIGN_BODY_WORDS = /foreign|debris|gravel|grit|glass|splinter|thorn|metalwork|implant|plate|screw|wire|mesh|tetanus/i;
+
+export function withForeignBodyPlan(review) {
+  const c = review.characteristics;
+  const present = (c.tissue.foreign_body_pct ?? 0) > 0 || reportsFinding(c.foreign_body);
+  if (!present) return review;
+  // App-added bone lines do not count as covering the foreign body.
+  if (review.plan.some(p => !p.text.endsWith(BONE_ADDED_NOTE) && FOREIGN_BODY_WORDS.test(p.text))) return review;
+  return { ...review, plan: [...review.plan, ...FOREIGN_BODY_PLAN.map(p => ({ ...p, text: p.text + FOREIGN_BODY_ADDED_NOTE }))] };
+}
+
 const pct = (v) => { const n = Number(v); return v === null || v === undefined || v === '' || !Number.isFinite(n) ? null : Math.max(0, Math.min(100, Math.round(n))); };
 
 /** Whatever Claude returned → the exact shape the UI edits. Never throws. */
 export function normaliseWoundReview(raw) {
-  return withExposedBonePlan(shapeWoundReview(raw));
+  return withForeignBodyPlan(withExposedBonePlan(shapeWoundReview(raw)));
 }
 
 function shapeWoundReview(raw) {
