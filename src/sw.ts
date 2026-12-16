@@ -267,6 +267,10 @@ const REALTIME_POST_PREFIXES = [
 const isRealtimeEndpoint = (pathname: string) =>
   REALTIME_POST_PREFIXES.some(prefix => pathname.startsWith(prefix));
 
+/** Sign-in and registration: fail fast so the offline login takes over. */
+const isAuthRealtime = (pathname: string) =>
+  pathname.startsWith('/api/auth') || pathname.startsWith('/api/students/');
+
 const mutationStrategy = new NetworkOnly({ plugins: [bgSyncPlugin] });
 const realtimeStrategy = new NetworkOnly(); // No bgSync — let errors propagate
 const mutationMethods: Array<'POST' | 'PUT' | 'PATCH' | 'DELETE'> = ['POST', 'PUT', 'PATCH', 'DELETE'];
@@ -279,11 +283,15 @@ mutationMethods.forEach(method => {
       request.method === method &&
       isRealtimeEndpoint(url.pathname),
     async (args) => {
-      // Aggressively bound network time on poor connections — the SW would
+      // Aggressively bound sign-in on poor connections — the SW would
       // otherwise hang for the browser default (30-90s) on a half-open TCP
       // socket, freezing the login button. The app layer enforces its own
       // 8s budget; we add 2s headroom here.
-      const REALTIME_TIMEOUT_MS = 10000;
+      // Everything else gets longer than the app's own longest budget (65 s):
+      // a Claude review takes 20-55 s, and a 10 s cap here cut every one off
+      // ("undefined is not valid JSON" on the wound review). The app's
+      // per-request timeout decides when to give up.
+      const REALTIME_TIMEOUT_MS = isAuthRealtime(args.url.pathname) ? 10000 : 70000;
       try {
         const networkPromise = realtimeStrategy.handle(args);
         const timeoutPromise = new Promise<Response>((_, reject) =>

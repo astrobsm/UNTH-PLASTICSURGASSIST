@@ -25,7 +25,7 @@ import {
 import { StoredWoundImage } from './StoredWoundImage';
 
 const errText = (e: any) => String(e?.message || e || 'Something went wrong').replace(/^\[HTTP \d+\]\s*/, '');
-const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
+const clone = <T,>(x: T): T => (x === undefined ? x : JSON.parse(JSON.stringify(x)));
 
 // ── button ────────────────────────────────────────────────────────────────
 
@@ -99,6 +99,8 @@ export function ClaudeWoundReviewDialog({ patientId, photos = [], context = {}, 
       const ctx: WoundReviewContext = { ...context, ...(notes.trim() ? { clinician_notes: notes.trim() } : {}) };
       const result = await woundAiReviewService.review(patientId,
         picks.map((p, i) => ({ data_url: images[i], captured_at: p.captured_at || null, label: p.label || null })), ctx);
+      // A reply with no review in it (a dropped connection) must not reach clone().
+      if (!result || typeof result !== 'object' || !result.review) throw new Error('No review came back from the server — the connection may have dropped. Try again.');
       setData({
         version: 1,
         photos: picks.map((p, i) => ({ src: persistableSrc(p.src), captured_at: p.captured_at || null, label: p.label || null, thumb: thumbs[i] })),

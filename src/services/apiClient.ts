@@ -363,7 +363,7 @@ class ApiClient {
               console.log(`📴 Offline, no cached data for ${endpoint}`);
               return [] as unknown as T;
             }
-          } else if (isOfflineResponse) {
+          } else if (isOfflineResponse && !isNonQueueable) {
             // MUTATION already captured by the service worker's background-sync
             // queue. The SW resolves with a synthetic 503 rather than throwing,
             // so this fell past the `isGet` branch and surfaced as a hard save
@@ -385,7 +385,11 @@ class ApiClient {
         }
 
         let errorMessage = `HTTP ${response.status}`;
-        if (typeof errorData.error === 'string') {
+        if (response.status === 503 && !isGet && isNonQueueable && response.headers.get('X-Offline') === 'true') {
+          // Not queued (an action that runs now or not at all): say so, rather
+          // than the placeholder "saved on this device" with no server reply in it.
+          errorMessage = 'The connection to the server dropped before it answered. Nothing was saved — try again.';
+        } else if (typeof errorData.error === 'string') {
           errorMessage = errorData.error;
         } else if (typeof errorData.message === 'string') {
           errorMessage = errorData.message;
