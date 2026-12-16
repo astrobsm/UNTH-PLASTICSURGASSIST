@@ -27,10 +27,15 @@ describe('wound AI review — the note', () => {
     const d = data();
     d.review!.characteristics.foreign_body = 'Gravel embedded in the lower third';
     d.review!.characteristics.tissue.foreign_body_pct = 5;
+    d.review!.characteristics.exposed_bone = 'Bare tibial cortex, no periosteum';
+    d.review!.characteristics.tissue.bone_pct = 10;
     const t = reviewNarrative(d, { author: 'Dr Test' });
     expect(t).toMatch(/Foreign body: Gravel embedded in the lower third/);
-    expect(t).toMatch(/Tissue: granulation 40%, slough 60%, foreign body 5%/);
-    expect(reviewNarrative(data(), { author: 'Dr Test' })).not.toMatch(/Foreign body/);
+    expect(t).toMatch(/Exposed bone: Bare tibial cortex, no periosteum/);
+    expect(t).toMatch(/Tissue: granulation 40%, slough 60%, exposed bone 10%, foreign body 5%/);
+    const old = reviewNarrative(data(), { author: 'Dr Test' });
+    expect(old).not.toMatch(/Foreign body/);
+    expect(old).not.toMatch(/Exposed bone/);
   });
 
   it('the client’s plan domains match the templated reviews', () => { expect([...PLAN_DOMAINS]).toEqual([...TEMPLATE_DOMAINS]); });

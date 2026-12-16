@@ -31,7 +31,9 @@ export interface WoundAiReview {
   summary: string;
   characteristics: {
     location: string; size: string; wound_bed: string;
-    tissue: { granulation_pct: number | null; slough_pct: number | null; necrotic_pct: number | null; epithelial_pct: number | null; foreign_body_pct?: number | null };
+    tissue: { granulation_pct: number | null; slough_pct: number | null; necrotic_pct: number | null; epithelial_pct: number | null; bone_pct?: number | null; foreign_body_pct?: number | null };
+    /** Bone seen in the wound bed, or "None seen". Absent on reviews drafted before v3. */
+    exposed_bone?: string;
     /** Foreign material seen in or on the wound, or "None seen". Absent on reviews drafted before v2. */
     foreign_body?: string;
     edges: string; exudate: string; periwound: string; infection_signs: string; other: string;
@@ -130,7 +132,7 @@ const clean = (s?: string | null) => String(s ?? '').trim();
 export function emptyReview(): WoundAiReview {
   return {
     image_quality: { adequate: true, issues: [] }, summary: '',
-    characteristics: { location: '', size: '', wound_bed: '', tissue: { granulation_pct: null, slough_pct: null, necrotic_pct: null, epithelial_pct: null, foreign_body_pct: null }, foreign_body: '', edges: '', exudate: '', periwound: '', infection_signs: '', other: '' },
+    characteristics: { location: '', size: '', wound_bed: '', tissue: { granulation_pct: null, slough_pct: null, necrotic_pct: null, epithelial_pct: null, bone_pct: null, foreign_body_pct: null }, exposed_bone: '', foreign_body: '', edges: '', exudate: '', periwound: '', infection_signs: '', other: '' },
     classification: '', progress: null, differential_diagnosis: [], red_flags: [], cannot_assess: [], investigations: [], plan: [], follow_up: '',
   };
 }
@@ -144,7 +146,7 @@ export function wasEdited(ai: WoundAiReview | null | undefined, edited: WoundAiR
 const tissueLine = (t: WoundAiReview['characteristics']['tissue']) => [
   t.granulation_pct != null ? `granulation ${t.granulation_pct}%` : '', t.slough_pct != null ? `slough ${t.slough_pct}%` : '',
   t.necrotic_pct != null ? `necrotic ${t.necrotic_pct}%` : '', t.epithelial_pct != null ? `epithelial ${t.epithelial_pct}%` : '',
-  t.foreign_body_pct != null ? `foreign body ${t.foreign_body_pct}%` : '',
+  t.bone_pct != null ? `exposed bone ${t.bone_pct}%` : '', t.foreign_body_pct != null ? `foreign body ${t.foreign_body_pct}%` : '',
 ].filter(Boolean).join(', ');
 
 /** The note saved with the encounter. */
@@ -158,7 +160,7 @@ export function reviewNarrative(d: WoundAiReviewData, opts: { author: string; wh
   if (!r.image_quality.adequate || r.image_quality.issues.length) L.push(`Image quality: ${r.image_quality.adequate ? 'adequate' : 'limited'}${r.image_quality.issues.length ? ` — ${r.image_quality.issues.join('; ')}` : ''}`);
   if (clean(r.summary)) L.push('', 'SUMMARY', `  ${r.summary}`);
   const chars = [
-    ['Location', c.location], ['Size', c.size], ['Wound bed', c.wound_bed], ['Tissue', tissueLine(c.tissue)], ['Foreign body', c.foreign_body], ['Edges', c.edges],
+    ['Location', c.location], ['Size', c.size], ['Wound bed', c.wound_bed], ['Tissue', tissueLine(c.tissue)], ['Exposed bone', c.exposed_bone], ['Foreign body', c.foreign_body], ['Edges', c.edges],
     ['Exudate', c.exudate], ['Periwound skin', c.periwound], ['Signs of infection', c.infection_signs], ['Other', c.other], ['Classification', r.classification],
   ].filter(([, v]) => clean(v));
   if (chars.length) L.push('', 'CHARACTERISTICS', ...chars.map(([k, v]) => `  ${k}: ${v}`));

@@ -60,20 +60,24 @@ describe('wound AI review — input and output', () => {
     const n = normaliseWoundReview('nonsense');
     expect(n.differential_diagnosis).toEqual([]);
     expect(n.plan).toEqual([]);
-    expect(n.characteristics.tissue).toEqual({ granulation_pct: null, slough_pct: null, necrotic_pct: null, epithelial_pct: null, foreign_body_pct: null });
+    expect(n.characteristics.tissue).toEqual({ granulation_pct: null, slough_pct: null, necrotic_pct: null, epithelial_pct: null, bone_pct: null, foreign_body_pct: null });
     expect(n.characteristics.foreign_body).toBe('');
+    expect(n.characteristics.exposed_bone).toBe('');
     expect(n.progress).toBeNull();
     const m = normaliseWoundReview({
-      characteristics: { tissue: { granulation_pct: '140', slough_pct: -5, necrotic_pct: '', epithelial_pct: 12.6, foreign_body_pct: '4' }, foreign_body: 'Gravel in the lower third' },
+      characteristics: { tissue: { granulation_pct: '140', slough_pct: -5, necrotic_pct: '', epithelial_pct: 12.6, bone_pct: 7, foreign_body_pct: '4' }, foreign_body: 'Gravel in the lower third', exposed_bone: 'Bare tibial cortex' },
       differential_diagnosis: [{ diagnosis: 'Sickle cell leg ulcer', likelihood: 'most likely' }, { diagnosis: 'Marjolin ulcer', likelihood: 'certain' }, { diagnosis: '' }],
       plan: [{ domain: 'nutrition', text: 'Dietitian' }, { domain: 'Dressings', text: 'Alginate' }, { domain: 'Nutrition', text: '' }],
       red_flags: 'Exposed tendon',
       image_quality: { adequate: false, issues: ['Blurred'] },
     });
-    expect(m.characteristics.tissue).toEqual({ granulation_pct: 100, slough_pct: 0, necrotic_pct: null, epithelial_pct: 13, foreign_body_pct: 4 });
+    expect(m.characteristics.tissue).toEqual({ granulation_pct: 100, slough_pct: 0, necrotic_pct: null, epithelial_pct: 13, bone_pct: 7, foreign_body_pct: 4 });
     expect(m.characteristics.foreign_body).toBe('Gravel in the lower third');
+    expect(m.characteristics.exposed_bone).toBe('Bare tibial cortex');
     expect(m.differential_diagnosis.map(d => d.likelihood)).toEqual(['Most likely', 'Possible']);
-    expect(m.plan).toEqual([{ domain: 'Nutrition', text: 'Dietitian' }, { domain: 'Surgical / wound management', text: 'Alginate' }]);
+    // Bone was reported with no plan for it, so the app's four lines follow Claude's.
+    expect(m.plan.slice(0, 2)).toEqual([{ domain: 'Nutrition', text: 'Dietitian' }, { domain: 'Surgical / wound management', text: 'Alginate' }]);
+    expect(m.plan.slice(2).every(p => /added by the app/.test(p.text))).toBe(true);
     expect(m.red_flags).toEqual(['Exposed tendon']);
     expect(m.image_quality).toEqual({ adequate: false, issues: ['Blurred'] });
   });
@@ -84,6 +88,45 @@ describe('wound AI review — input and output', () => {
     expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/cannot exclude a deep, embedded or radiolucent foreign body/);
     expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/surgical material is never removed on the ward/);
     expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/exposed surgical metalwork or implant, an embedded foreign body/);
+  });
+
+  it('the prompt asks for exposed bone, what a photograph cannot show, and what to do', () => {
+    expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/"exposed_bone": string/);
+    expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/"bone_pct": number\|null/);
+    expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/cannot reliably tell bone from tendon, fascia or slough/);
+    expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/possible osteomyelitis/i);
+    expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/will not take a skin graft/);
+  });
+
+  it('exposed bone with no plan for it gets the standard lines, marked as added by the app', () => {
+    const r = normaliseWoundReview({
+      characteristics: { exposed_bone: 'Bare tibial cortex at the base', tissue: { bone_pct: 10 } },
+      plan: [{ domain: 'Nutrition', text: 'Dietitian review' }],
+    });
+    const text = r.plan.map(p => `${p.domain}: ${p.text}`).join('\n');
+    expect(text).toMatch(/Surgical \/ wound management: Exposed bone: keep it moist/);
+    expect(text).toMatch(/will not take a skin graft/);
+    expect(text).toMatch(/Infection control and antimicrobials: Treat as possible osteomyelitis/);
+    expect(text).toMatch(/Investigations: Exposed bone: probe to bone/);
+    expect(r.plan.filter(p => /added by the app/.test(p.text))).toHaveLength(4);
+    expect(r.plan[0].text).toBe('Dietitian review');
+  });
+
+  it('a plan that already covers the bone is left alone; "None seen" is not bone', () => {
+    const covered = normaliseWoundReview({
+      characteristics: { exposed_bone: 'Exposed calcaneus' },
+      plan: [{ domain: 'Investigations', text: 'MRI for osteomyelitis' }],
+    });
+    expect(covered.plan).toHaveLength(1);
+    for (const none of ['None seen', 'No exposed bone', 'not visible', '']) {
+      expect(normaliseWoundReview({ characteristics: { exposed_bone: none }, plan: [] }).plan).toEqual([]);
+    }
+  });
+
+  it('the prompt lists the exposed-bone plan by domain', () => {
+    expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/When bone is exposed the plan must address it/);
+    expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/Infection control and antimicrobials: treat as possible osteomyelitis/);
+    expect(WOUND_AI_SYSTEM_PROMPT).toMatch(/Follow-up and safety-netting: daily review of the dressing over the bone/);
   });
 
   it('age from the date of birth', () => {
@@ -111,7 +154,7 @@ describe('POST /clinical-encounters?action=wound_ai_review', () => {
     expect(r.statusCode).toBe(200);
     expect(r.body.review.summary).toBe('Sloughy ulcer');
     expect(r.body.review.plan).toEqual([{ domain: 'Nutrition', text: 'Dietitian review' }]);
-    expect(r.body.prompt_version).toBe('wound-ai-review-v2');
+    expect(r.body.prompt_version).toBe('wound-ai-review-v3');
     const user = sent[0].params.messages.find((m: any) => m.role === 'user');
     const images = user.content.filter((p: any) => p.type === 'image_url');
     const text = user.content.find((p: any) => p.type === 'text').text;

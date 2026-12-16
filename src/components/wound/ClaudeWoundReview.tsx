@@ -284,7 +284,7 @@ function ReviewEditor({ data, r, readOnly, setReview, setNote, edited }: {
   const c = r.characteristics;
   const [newDomain, setNewDomain] = useState<string>(PLAN_DOMAINS[0]);
   const domains = [...PLAN_DOMAINS, ...new Set(r.plan.map(p => p.domain).filter(d => !(PLAN_DOMAINS as readonly string[]).includes(d)))];
-  const tissue: [keyof typeof c.tissue, string][] = [['granulation_pct', 'Granulation'], ['slough_pct', 'Slough'], ['necrotic_pct', 'Necrotic'], ['epithelial_pct', 'Epithelial'], ['foreign_body_pct', 'Foreign body']];
+  const tissue: [keyof typeof c.tissue, string][] = [['granulation_pct', 'Granulation'], ['slough_pct', 'Slough'], ['necrotic_pct', 'Necrotic'], ['epithelial_pct', 'Epithelial'], ['bone_pct', 'Exposed bone'], ['foreign_body_pct', 'Foreign body']];
 
   return (
     <div className="space-y-3" data-testid="claude-review-editor">
@@ -321,11 +321,11 @@ function ReviewEditor({ data, r, readOnly, setReview, setNote, edited }: {
 
       <Card title="Characteristics">
         <div className="grid sm:grid-cols-2 gap-2">
-          {([['location', 'Location'], ['size', 'Size'], ['wound_bed', 'Wound bed'], ['foreign_body', 'Foreign body'], ['edges', 'Edges'], ['exudate', 'Exudate'], ['periwound', 'Periwound skin'], ['infection_signs', 'Signs of infection'], ['other', 'Other']] as const).map(([k, l]) => (
+          {([['location', 'Location'], ['size', 'Size'], ['wound_bed', 'Wound bed'], ['exposed_bone', 'Exposed bone'], ['foreign_body', 'Foreign body'], ['edges', 'Edges'], ['exudate', 'Exudate'], ['periwound', 'Periwound skin'], ['infection_signs', 'Signs of infection'], ['other', 'Other']] as const).map(([k, l]) => (
             <TA key={k} label={l} value={c[k] ?? ''} readOnly={readOnly} onChange={v => setReview(x => { x.characteristics[k] = v; })} />
           ))}
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {tissue.map(([k, l]) => (
             <label key={k} className="block">
               <span className="text-xs font-medium text-gray-600">{l} %</span>

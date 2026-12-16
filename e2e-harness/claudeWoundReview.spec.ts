@@ -74,6 +74,8 @@ for (const canSign of [false, true]) {
     // The draft (an older-shape answer, no foreign body) still edits: record one by hand.
     await dialog.getByLabel('Foreign body', { exact: true }).fill('Gravel in the lower third');
     await dialog.getByLabel('Foreign body %').fill('5');
+    await dialog.getByLabel('Exposed bone', { exact: true }).fill('Bare cortex at the base');
+    await dialog.getByLabel('Exposed bone %').fill('10');
     await expect(dialog.getByText(/You have edited the draft/)).toBeVisible();
     if (process.env.SHOTS && !canSign) await page.screenshot({ path: `${process.env.SHOTS}/claude-review-draft.png` });
 
@@ -95,6 +97,8 @@ for (const canSign of [false, true]) {
     expect(saved.narrative).toMatch(/Sharp debridement at the bedside today/);
     expect(saved.narrative).toMatch(/Foreign body: Gravel in the lower third/);
     expect(saved.data.review.characteristics.tissue.foreign_body_pct).toBe(5);
+    expect(saved.narrative).toMatch(/Exposed bone: Bare cortex at the base/);
+    expect(saved.data.review.characteristics.tissue.bone_pct).toBe(10);
     expect(calls.some(c => c.action === 'submit')).toBe(true);
     await expect(page.getByText(canSign ? 'Review approved and signed' : 'Sent to the consultant for approval')).toBeVisible();
   });

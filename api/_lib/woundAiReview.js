@@ -4,7 +4,7 @@
 // (D6 sign role) approves it as a clinical encounter of type wound_ai_review.
 // ============================================================================
 
-export const WOUND_AI_PROMPT_VERSION = 'wound-ai-review-v2';
+export const WOUND_AI_PROMPT_VERSION = 'wound-ai-review-v3';
 export const WOUND_AI_ENCOUNTER_TYPE = 'wound_ai_review';
 
 // The integrated plan domains used by every templated review (src/clinical/templates/types.ts).
@@ -36,6 +36,11 @@ Rules:
 - When there is more than one photograph, compare the earliest with the latest under progress (size, tissue, edges, exudate, periwound) and say whether the wound is improving, static or deteriorating.
 - Differential diagnosis: rank by likelihood, with the visible features for and against each. Consider conditions common in this setting when the picture supports them (for example sickle cell leg ulcer, diabetic foot, pressure injury, burns, venous or arterial ulcer, Buruli ulcer, tropical ulcer, Marjolin's ulcer or other malignancy, necrotising soft-tissue infection, mycetoma, Kaposi sarcoma, cutaneous tuberculosis, pyoderma gangrenosum, injury from traditional or herbal applications). Mark anything dangerous that must be excluded as "Must exclude".
 - The plan must be holistic: local wound care and dressings (choices available in a Nigerian teaching hospital), debridement or surgery, infection and antimicrobials, investigations, comorbidity and metabolic control, nutrition, VTE, pain, psychological and social care, rehabilitation and function, counselling and consent, and follow-up with safety-netting. Use each domain only where it adds something specific.
+- Exposed bone: look specifically for bone visible in the wound bed — white, cream or yellow cortex, with or without periosteum; dry, grey, brown or black bone; a loose fragment (possible sequestrum); and say which bone and where if the site makes it clear. Describe it under characteristics.exposed_bone, or write "None seen". Estimate bone_pct only when bone is clearly visible. A photograph cannot reliably tell bone from tendon, fascia or slough, and cannot show whether the wound probes to bone: say so under cannot_assess. When bone is exposed the plan must address it in these domains:
+  - Surgical / wound management: keep the bone moist at all times (hydrogel or honey gauze under a non-adherent contact layer, changed daily; never dry gauze on bone); senior / plastic surgery review for cover — bone without periosteum will not take a skin graft, so a flap, or negative pressure wound therapy to granulate over it first once debrided and infection is controlled; debridement or burring of dead, non-granulating cortex to bleeding bone in theatre.
+  - Infection control and antimicrobials: treat as possible osteomyelitis; take bone for culture before antibiotics where possible, and give a prolonged course guided by microbiology if osteomyelitis is confirmed.
+  - Investigations: probe to bone, plain X-ray, MRI if available, FBC, ESR and CRP, and bone biopsy for culture and histology.
+  - Follow-up and safety-netting: daily review of the dressing over the bone, and the date of the cover decision.
 - Foreign body: look specifically for foreign material in or on the wound — dirt, grit, gravel, glass, wood splinters, thorns, gauze or cotton fibres, retained dressing, sutures, residue of traditional or herbal applications, or surgical material (exposed plate, screw, wire, mesh or implant). Describe what you see and where under characteristics.foreign_body, or write "None seen". Estimate foreign_body_pct only when material covers a visible part of the bed. A photograph cannot exclude a deep, embedded or radiolucent foreign body: when the history suggests one (penetrating or contaminated injury, a wound that will not heal), say so under cannot_assess and suggest imaging (X-ray for metal, glass and stone; ultrasound for wood, thorn and plastic). Plan removal of loose material at the dressing change, and senior exploration for anything embedded; surgical material is never removed on the ward. Mention tetanus status for a traumatic or contaminated wound.
 - Red flags: anything needing action today (spreading cellulitis, crepitus, necrosis, exposed bone or tendon, exposed surgical metalwork or implant, an embedded foreign body, ischaemia, suspected malignancy, sepsis).
 - Use British spelling and short, plain clinical sentences. Write no drug doses unless the context gives the weight and the indication is clear.
@@ -46,7 +51,8 @@ Return one JSON object with exactly these keys:
   "summary": string,
   "characteristics": {
     "location": string, "size": string, "wound_bed": string,
-    "tissue": { "granulation_pct": number|null, "slough_pct": number|null, "necrotic_pct": number|null, "epithelial_pct": number|null, "foreign_body_pct": number|null },
+    "tissue": { "granulation_pct": number|null, "slough_pct": number|null, "necrotic_pct": number|null, "epithelial_pct": number|null, "bone_pct": number|null, "foreign_body_pct": number|null },
+    "exposed_bone": string,
     "foreign_body": string,
     "edges": string, "exudate": string, "periwound": string, "infection_signs": string, "other": string
   },
@@ -76,10 +82,42 @@ export function checkImages(images) {
 
 const str = (v, max = 1200) => (v === null || v === undefined ? '' : String(v)).trim().slice(0, max);
 const strList = (v, n = 12, max = 400) => (Array.isArray(v) ? v : typeof v === 'string' && v ? [v] : []).map(x => str(typeof x === 'object' && x ? x.text ?? x.finding ?? JSON.stringify(x) : x, max)).filter(Boolean).slice(0, n);
+/** Text that reports bone in the bed, as opposed to "None seen" / "No exposed bone". */
+const reportsBone = (text) => {
+  const t = String(text || '').trim().toLowerCase();
+  return !!t && !/^(none|no\b|not\s|nil\b|n\/a|absent)/.test(t);
+};
+
+/**
+ * The plan lines exposed bone always needs. Added only when Claude reported
+ * bone but its plan never mentions it, so the draft cannot reach the
+ * clinician with exposed bone noted and no plan for it.
+ */
+export const EXPOSED_BONE_PLAN = [
+  { domain: 'Surgical / wound management', text: 'Exposed bone: keep it moist at all times (hydrogel or honey gauze under a non-adherent contact layer, changed daily); never dry gauze on bone.' },
+  { domain: 'Surgical / wound management', text: 'Senior / plastic surgery review for cover: bone without periosteum will not take a skin graft (flap, or negative pressure wound therapy to granulate first once debrided and infection is controlled).' },
+  { domain: 'Infection control and antimicrobials', text: 'Treat as possible osteomyelitis: bone for culture before antibiotics where possible; prolonged course guided by microbiology if confirmed.' },
+  { domain: 'Investigations', text: 'Exposed bone: probe to bone, plain X-ray, MRI if available, FBC, ESR and CRP, bone biopsy for culture and histology.' },
+];
+const BONE_ADDED_NOTE = ' (added by the app: exposed bone was reported)';
+
+export function withExposedBonePlan(review) {
+  const c = review.characteristics;
+  const bone = (c.tissue.bone_pct ?? 0) > 0 || reportsBone(c.exposed_bone);
+  if (!bone) return review;
+  const mentions = review.plan.some(p => /\bbone|osteomyelitis/i.test(p.text));
+  if (mentions) return review;
+  return { ...review, plan: [...review.plan, ...EXPOSED_BONE_PLAN.map(p => ({ ...p, text: p.text + BONE_ADDED_NOTE }))] };
+}
+
 const pct = (v) => { const n = Number(v); return v === null || v === undefined || v === '' || !Number.isFinite(n) ? null : Math.max(0, Math.min(100, Math.round(n))); };
 
 /** Whatever Claude returned → the exact shape the UI edits. Never throws. */
 export function normaliseWoundReview(raw) {
+  return withExposedBonePlan(shapeWoundReview(raw));
+}
+
+function shapeWoundReview(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
   const c = r.characteristics && typeof r.characteristics === 'object' ? r.characteristics : {};
   const t = c.tissue && typeof c.tissue === 'object' ? c.tissue : {};
@@ -91,7 +129,8 @@ export function normaliseWoundReview(raw) {
     summary: str(r.summary, 1500),
     characteristics: {
       location: str(c.location), size: str(c.size), wound_bed: str(c.wound_bed),
-      tissue: { granulation_pct: pct(t.granulation_pct), slough_pct: pct(t.slough_pct), necrotic_pct: pct(t.necrotic_pct), epithelial_pct: pct(t.epithelial_pct), foreign_body_pct: pct(t.foreign_body_pct) },
+      tissue: { granulation_pct: pct(t.granulation_pct), slough_pct: pct(t.slough_pct), necrotic_pct: pct(t.necrotic_pct), epithelial_pct: pct(t.epithelial_pct), bone_pct: pct(t.bone_pct), foreign_body_pct: pct(t.foreign_body_pct) },
+      exposed_bone: str(c.exposed_bone ?? c.bone, 600),
       foreign_body: str(c.foreign_body ?? c.foreign_bodies, 600),
       edges: str(c.edges), exudate: str(c.exudate), periwound: str(c.periwound), infection_signs: str(c.infection_signs), other: str(c.other),
     },
