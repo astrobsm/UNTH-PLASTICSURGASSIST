@@ -798,8 +798,15 @@ async function getReceivedDetail(id, res) {
 // ── Chase the on-call team ────────────────────────────────────────────────
 const appUrlOf = (req) => (req.headers?.host ? `https://${req.headers.host}` : '');
 
+// The reminder count of the whole chain (held on the first consult), for the chase.
+const CHAIN_COLS = `COALESCE(f.reminder_count, r.reminder_count, 0) AS reminders_total,
+       f.consult_ref AS first_consult_ref, COALESCE(f.last_reminder_at, r.last_reminder_at) AS chain_last_reminder_at`;
+
 async function loadChase(id, req, user) {
-  const c = (await query(`SELECT * FROM received_consults WHERE id=$1`, [id])).rows[0];
+  const c = (await query(
+    `SELECT r.*, ${CHAIN_COLS}
+       FROM received_consults r LEFT JOIN received_consults f ON f.id = r.first_consult_id
+      WHERE r.id=$1`, [id])).rows[0];
   if (!c) return null;
   const ids = [c.oncall_senior_registrar_id, c.oncall_registrar_id, c.oncall_house_officer_id, c.oncall_ho_ward_id]
     .filter(Boolean).map(String);
@@ -816,9 +823,11 @@ async function loadChase(id, req, user) {
 
 async function loadDigest(req, user) {
   const consults = (await query(
-    `SELECT id, consult_ref, status, urgency, patient_name, hospital_number, ward, bed_number, referring_unit, created_at,
-            oncall_senior_registrar_id, oncall_registrar_id, oncall_house_officer_id, oncall_ho_ward_id, oncall_team
-       FROM received_consults WHERE status = ANY($1::text[]) ORDER BY created_at ASC LIMIT 1000`, [OPEN_STATUSES])).rows;
+    `SELECT r.id, r.consult_ref, r.status, r.urgency, r.patient_name, r.hospital_number, r.ward, r.bed_number, r.referring_unit, r.created_at,
+            r.oncall_senior_registrar_id, r.oncall_registrar_id, r.oncall_house_officer_id, r.oncall_ho_ward_id, r.oncall_team,
+            r.first_consult_id, r.reminder_number, ${CHAIN_COLS}
+       FROM received_consults r LEFT JOIN received_consults f ON f.id = r.first_consult_id
+      WHERE r.status = ANY($1::text[]) ORDER BY r.created_at ASC LIMIT 1000`, [OPEN_STATUSES])).rows;
   const ids = [...new Set(consults.flatMap(c => [c.oncall_senior_registrar_id, c.oncall_registrar_id, c.oncall_house_officer_id, c.oncall_ho_ward_id])
     .filter(Boolean).map(String))];
   const users = ids.length ? (await query(`SELECT id, full_name, phone FROM users WHERE id::text = ANY($1::text[])`, [ids])).rows : [];

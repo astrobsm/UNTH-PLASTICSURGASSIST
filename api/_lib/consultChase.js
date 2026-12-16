@@ -76,6 +76,25 @@ export function chaseRecipients(consult, users = []) {
   return out;
 }
 
+/**
+ * Times the referring team has sent this patient's consult again (reminder
+ * consults, see consultReminder.js). Loaded as `reminders_total` — the first
+ * consult's count, whether the consult chased is the first or a reminder.
+ */
+export function reminderTotal(c) {
+  return Math.max(0, Number(c?.reminders_total ?? c?.reminder_count) || 0);
+}
+
+/** The chase line about reminders, or null when there have been none. */
+export function reminderChaseLine(c, now = new Date()) {
+  const n = reminderTotal(c);
+  if (!n) return null;
+  const last = elapsed(c.chain_last_reminder_at || c.last_reminder_at, now);
+  const which = c.reminder_number && c.first_consult_ref
+    ? ` This is reminder ${c.reminder_number} of ${c.first_consult_ref}.` : '';
+  return `Reminders: the referring team has sent this consult again ${n} time${n === 1 ? '' : 's'}${last ? `, most recently ${last} ago` : ''}.${which}`;
+}
+
 export function composeConsultChase(consult, recipient, { senderName = '', appUrl = '', now = new Date() } = {}) {
   const status = consult.status in NEXT_STEP ? consult.status : 'received';
   const urgency = String(consult.urgency || 'routine').toUpperCase();
@@ -87,6 +106,7 @@ export function composeConsultChase(consult, recipient, { senderName = '', appUr
     '',
     `Patient: ${patientLabel(consult)}`,
     consult.indication ? `Reason: ${String(consult.indication).trim().slice(0, 160)}` : null,
+    reminderChaseLine(consult, now),
     '',
     `${NEXT_STEP[status]}${since && status !== 'received' ? ` (at this stage for ${since}.)` : ''}`,
     'Kindly respond and update the consult in the app' + (appUrl ? `: ${appUrl}/consults` : '.'),
@@ -130,6 +150,9 @@ export function buildChaseDigest(consults, users = []) {
   }
   const out = [...people.values()];
   for (const p of out) {
+    // A consult and its reminders are one patient: one line, with the count.
+    const listed = new Set(p.consults.map(c => String(c.id)));
+    p.consults = p.consults.filter(c => !(c.first_consult_id && listed.has(String(c.first_consult_id))));
     p.consults.sort((a, b) => URGENCY_RANK[urgencyOf(a)] - URGENCY_RANK[urgencyOf(b)]
       || new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
     p.counts = { emergency: 0, urgent: 0, routine: 0 };
@@ -151,8 +174,9 @@ export function composeChaseDigest(person, { senderName = '', appUrl = '', now =
   const shown = person.consults.slice(0, DIGEST_MAX_LINES);
   const lines = shown.map((c, i) => {
     const waited = elapsed(c.created_at, now);
+    const r = reminderTotal(c);
     return `${i + 1}. ${urgencyOf(c).toUpperCase()} · ${c.consult_ref || ''} · ${patientLabel(c)} · from ${c.referring_unit || 'another unit'}` +
-      `${waited ? ` · ${waited} ago` : ''} — ${SHORT_STEP[c.status] || SHORT_STEP.received}`;
+      `${waited ? ` · ${waited} ago` : ''}${r ? ` · ${r} reminder${r === 1 ? '' : 's'}` : ''} — ${SHORT_STEP[c.status] || SHORT_STEP.received}`;
   });
   if (n > shown.length) lines.push(`…and ${n - shown.length} more in the app.`);
   const tail = [
