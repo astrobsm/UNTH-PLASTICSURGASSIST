@@ -40,7 +40,11 @@ export const TraceCapture: React.FC<{
   /** The trace from this assessment's last Done, to reopen. */
   saved: SavedTrace | null;
   onApplied: (a: TraceApplied) => void;
-}> = ({ woundId, patientId, guided, saved, onApplied }) => {
+  /** A photo taken earlier (clinic photos), opened straight away. */
+  initialFile?: File | null;
+  /** When that photo was taken. */
+  initialTakenAt?: string | null;
+}> = ({ woundId, patientId, guided, saved, onApplied, initialFile, initialTakenAt }) => {
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -51,7 +55,7 @@ export const TraceCapture: React.FC<{
   const [traceSaved, setTraceSaved] = useState<SavedTrace | null>(saved);
   useEffect(() => () => { try { loaded?.bitmap.close(); } catch { /* released */ } }, [loaded]);
 
-  const load = async (file: File) => {
+  const load = async (file: File, takenAt?: string | null) => {
     setBusy(true); setError('');
     try {
       const bitmap = await createImageBitmap(file);
@@ -76,7 +80,7 @@ export const TraceCapture: React.FC<{
       try {
         ref = await putLocalImage({ blob: file, kind: 'original', width: bitmap.width, height: bitmap.height, woundId, patientId });
       } catch (e) { console.warn('[wound] could not store photograph locally:', e); }
-      setLoaded({ bitmap, w: bitmap.width, h: bitmap.height, ref, takenAt: new Date().toISOString(), quality, detectedPxPerCm });
+      setLoaded({ bitmap, w: bitmap.width, h: bitmap.height, ref, takenAt: takenAt || new Date().toISOString(), quality, detectedPxPerCm });
       setTraceSaved(null);
       setTracing(true);
     } catch (e: any) {
@@ -127,6 +131,13 @@ export const TraceCapture: React.FC<{
       </div>
     </>
   );
+
+  // A clinic photo opens straight into the scale and tracing steps.
+  const openedInitial = useRef(false);
+  useEffect(() => {
+    if (initialFile && !openedInitial.current) { openedInitial.current = true; load(initialFile, initialTakenAt); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialFile]);
 
   return (
     <div className="space-y-3 mb-4">

@@ -1374,6 +1374,12 @@ export class PlasticSurgeonDB extends Dexie {
       capture_jobs: 'id, status, kind, patient_id, created_at'
     });
 
+    // v43: wound photographs taken in a busy clinic, waiting on this device
+    // to be identified and measured (services/clinicPhotoQueue.ts).
+    this.version(43).stores({
+      clinic_photos: 'id, status, session_id, created_at'
+    });
+
 
     // Add hooks to automatically track changes
     this.patients.hook('creating', (primKey, obj, _trans) => {

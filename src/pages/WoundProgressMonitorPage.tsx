@@ -66,6 +66,9 @@ const AssessmentTraceView = lazy(() => import('../components/wound/AssessmentTra
 import { StoredWoundImage } from '../components/wound/StoredWoundImage';
 import { ClaudeWoundReviewButton } from '../components/wound/ClaudeWoundReview';
 import { WoundCarePlan } from '../components/wound/WoundCarePlan';
+import { ClinicCamera, ClinicPhotosInbox, loadClinicState } from '../components/wound/ClinicPhotos';
+import { countWaitingPhotos, finishPhoto, photoFile, type ClinicPhoto } from '../services/clinicPhotoQueue';
+import type { PickedPatient } from '../components/patients/PatientQuickPicker';
 import { foreignBodyOf } from '../services/woundDressingProtocol';
 import { useAuthStore } from '../store/authStore';
 import { previewLegacyImport, runLegacyImport, type LegacyImportSummary } from '../services/woundMonitorService';
@@ -110,6 +113,15 @@ const fmtArea = (v: number | null | undefined) =>
 
 const WoundProgressMonitorPage: React.FC = () => {
   const [view, setView] = useState<View>({ kind: 'dashboard' });
+  // Clinic photos: camera, inbox, the photo being measured, a wound being registered.
+  const [clinicCamera, setClinicCamera] = useState(false);
+  const [clinicInbox, setClinicInbox] = useState(false);
+  const [waitingPhotos, setWaitingPhotos] = useState(0);
+  const [inboxKey, setInboxKey] = useState(0);
+  const [measuring, setMeasuring] = useState<{ photo: ClinicPhoto; wound: Wound } | null>(null);
+  const [newWoundFor, setNewWoundFor] = useState<{ patient: PickedPatient; resolve: (w: Wound | null) => void } | null>(null);
+  const recount = useCallback(() => { countWaitingPhotos().then(setWaitingPhotos); }, []);
+  useEffect(() => { recount(); }, [recount, clinicCamera, clinicInbox, inboxKey]);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -130,7 +142,44 @@ const WoundProgressMonitorPage: React.FC = () => {
           <DashboardView
             onOpenWound={(patient, wound) => setView({ kind: 'wound', patient, wound })}
             onPickPatient={patient => setView({ kind: 'patient', patient })}
+            onClinicCamera={() => setClinicCamera(true)}
+            onClinicInbox={() => setClinicInbox(true)}
+            waitingPhotos={waitingPhotos}
           />
+        )}
+        {clinicCamera && <ClinicCamera onClose={() => setClinicCamera(false)} />}
+        {clinicInbox && (
+          <ClinicPhotosInbox
+            refreshKey={inboxKey}
+            onClose={() => setClinicInbox(false)}
+            onMeasure={(photo, _patient, wound) => setMeasuring({ photo, wound })}
+            onNewWound={patient => new Promise(resolve => setNewWoundFor({ patient, resolve }))}
+          />
+        )}
+        {newWoundFor && (
+          <div className="relative z-[60]">
+            <NewWoundModal
+              patient={newWoundFor.patient}
+              onClose={() => { newWoundFor.resolve(null); setNewWoundFor(null); }}
+              onCreated={w => { newWoundFor.resolve(w); setNewWoundFor(null); }}
+            />
+          </div>
+        )}
+        {measuring && (
+          <div className="relative z-[60]">
+            <CaptureAssessmentModal
+              wound={measuring.wound}
+              initialPhoto={{ file: photoFile(measuring.photo), capturedAt: measuring.photo.captured_at }}
+              onClose={() => setMeasuring(null)}
+              onSaved={async () => {
+                // The assessment keeps its own copy of the photograph.
+                await finishPhoto(measuring.photo.id);
+                setMeasuring(null);
+                setInboxKey(k => k + 1);
+                toast.success('Measured and saved to the wound record');
+              }}
+            />
+          </div>
         )}
         {view.kind === 'patient' && (
           <PatientView
@@ -156,7 +205,11 @@ const WoundProgressMonitorPage: React.FC = () => {
 const DashboardView: React.FC<{
   onOpenWound: (patient: any, wound: Wound) => void;
   onPickPatient: (patient: any) => void;
-}> = ({ onOpenWound, onPickPatient }) => {
+  onClinicCamera: () => void;
+  onClinicInbox: () => void;
+  /** Clinic photos waiting on this device. */
+  waitingPhotos: number;
+}> = ({ onOpenWound, onPickPatient, onClinicCamera, onClinicInbox, waitingPhotos }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [data, setData] = useState<Awaited<ReturnType<typeof getMonitorDashboard>> | null>(null);
@@ -185,8 +238,22 @@ const DashboardView: React.FC<{
     { label: 'Worsening', value: data?.worsening ?? 0, tone: 'text-red-600', Icon: TrendingUp },
   ];
 
+  const resume = loadClinicState();
   return (
     <div className="space-y-6">
+      {/* Busy clinic: photograph now, identify and measure later. */}
+      <div className="bg-white rounded-xl border p-3 flex flex-wrap items-center gap-2" data-testid="clinic-bar">
+        <button onClick={onClinicCamera}
+          className="flex items-center gap-2 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-sm font-semibold">
+          <Camera className="w-4 h-4" /> {resume ? `Continue clinic — patient ${resume.group_no}` : 'Clinic camera'}
+        </button>
+        <button onClick={onClinicInbox}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium border ${waitingPhotos ? 'bg-amber-50 border-amber-300 text-amber-900' : 'text-gray-600'}`}>
+          Photos to identify and measure{waitingPhotos ? ` (${waitingPhotos})` : ''}
+        </button>
+        <span className="text-xs text-gray-500 basis-full sm:basis-auto">Photograph several wounds and patients quickly; identify and measure them later.</span>
+      </div>
+
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-semibold text-gray-800">Monitored wounds</h2>
         <div className="flex items-center gap-2">
@@ -845,7 +912,11 @@ const CAPTURE_MODES: { key: CaptureMode; label: string }[] = [
   { key: 'manual', label: 'Manual entry' },
 ];
 
-const CaptureAssessmentModal: React.FC<{ wound: Wound; onClose: () => void; onSaved: () => void }> = ({ wound, onClose, onSaved }) => {
+const CaptureAssessmentModal: React.FC<{
+  wound: Wound; onClose: () => void; onSaved: () => void;
+  /** A clinic photo to measure: opened straight away; the assessment keeps its time. */
+  initialPhoto?: { file: File; capturedAt: string } | null;
+}> = ({ wound, onClose, onSaved, initialPhoto }) => {
   // Trace the margin is the default and the most accurate.
   const [mode, setMode] = useState<CaptureMode>('trace');
   /** From "Trace the margin" / "Guided capture": the trace, its photographs and their scale. */
@@ -1151,7 +1222,7 @@ const CaptureAssessmentModal: React.FC<{ wound: Wound; onClose: () => void; onSa
         model_name: marginTrace ? 'clinician-trace' : 'on-device-cv',
         model_version: PIPELINE_VERSION,
         preprocessing_version: PIPELINE_VERSION,
-        assessed_at: new Date().toISOString(),
+        assessed_at: initialPhoto?.capturedAt || new Date().toISOString(),
       };
 
       // Kept on the device and sent step by step: the assessment, then the
@@ -1252,7 +1323,7 @@ const CaptureAssessmentModal: React.FC<{ wound: Wound; onClose: () => void; onSa
   const setField = (k: keyof WoundAssessment, v: string) => setM(prev => ({ ...prev, [k]: v === '' ? undefined : Number(v) }));
 
   return (
-    <Modal title="New assessment" onClose={onClose} wide>
+    <Modal title={initialPhoto ? `Measure clinic photo — taken ${new Date(initialPhoto.capturedAt).toLocaleString()}` : 'New assessment'} onClose={onClose} wide>
       <div className="flex flex-wrap gap-2 mb-4" role="tablist">
         {CAPTURE_MODES.map(t => (
           <button key={t.key} role="tab" aria-selected={mode === t.key} onClick={() => setMode(t.key)}
@@ -1267,7 +1338,8 @@ const CaptureAssessmentModal: React.FC<{ wound: Wound; onClose: () => void; onSa
           <TraceCapture key={mode} guided={mode === 'guided'} saved={marginTrace}
             woundId={wound.id != null ? Number(wound.id) : null}
             patientId={wound.patient_id != null ? Number(wound.patient_id) : null}
-            onApplied={applyMarginTrace} />
+            onApplied={applyMarginTrace}
+            initialFile={initialPhoto?.file ?? null} initialTakenAt={initialPhoto?.capturedAt ?? null} />
           {overlayUrl && marginTrace && (
             <figure className="mb-4">
               <img src={overlayUrl} alt="The photograph with the scale line, wound margin and tissue patches drawn on it" className="w-full rounded-lg border border-gray-200" />
@@ -1290,6 +1362,12 @@ const CaptureAssessmentModal: React.FC<{ wound: Wound; onClose: () => void; onSa
           <input ref={galleryRef} type="file" accept="image/*" className="hidden"
             onChange={e => { const f = e.target.files?.[0]; if (f) analyzePhoto(f); e.target.value = ''; }} />
 
+          {initialPhoto && (
+            <button onClick={() => analyzePhoto(initialPhoto.file)} disabled={analyzing}
+              className="w-full mb-2 py-3 rounded-xl bg-teal-600 text-white text-sm font-medium disabled:opacity-60">
+              {analyzing ? 'Analysing…' : 'Measure the clinic photo'}
+            </button>
+          )}
           <div className="grid grid-cols-2 gap-2">
             <button
               onClick={() => fileRef.current?.click()} disabled={analyzing}
