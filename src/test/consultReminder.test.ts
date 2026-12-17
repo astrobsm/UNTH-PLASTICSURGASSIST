@@ -29,17 +29,20 @@ describe('finding the first consult', () => {
     expect(calls[0].sql).toMatch(/ORDER BY created_at ASC/);
   });
 
-  it('falls back to name and referring unit, never across two different numbers', async () => {
+  it('falls back to name alone from any referring unit, never across two different numbers', async () => {
     const { q, calls } = fakeQuery([[], [{ id: 2 }]]);
     const f = await findFirstOpenConsult(q, { id: 9, hospital_number: 'PT-1', patient_name: 'Test  Patient-Two', referring_unit: 'General surgery' });
     expect(f.id).toBe(2);
-    expect(calls[1].params.slice(2)).toEqual(['test patient two', 'general surgery', 'PT1']);
-    expect(calls[1].sql).toMatch(/\$5::text = '' OR .* = '' OR .* = \$5/);
+    expect(calls[1].params.slice(2)).toEqual(['test patient two', 'PT1']);
+    expect(calls[1].sql).not.toMatch(/referring_unit/);
+    expect(calls[1].sql).toMatch(/\$4::text = '' OR .* = '' OR .* = \$4/);
   });
 
-  it('no name or unit: no match', async () => {
-    const { q } = fakeQuery([]);
+  it('no name, or a one-word name: no match by name', async () => {
+    const { q, calls } = fakeQuery([]);
     expect(await findFirstOpenConsult(q, { id: 9, patient_name: '', referring_unit: 'X' })).toBeNull();
+    expect(await findFirstOpenConsult(q, { id: 9, patient_name: 'Baby', referring_unit: 'X' })).toBeNull();
+    expect(calls).toHaveLength(0);
   });
 
   it('textKey ignores case, punctuation and spacing', () => {

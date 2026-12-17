@@ -27,9 +27,17 @@ describe('planning chains from the consults on record', () => {
     expect(planReminderChains([a, b])[0].reminders[0].consult.id).toBe(b.id);
   });
 
-  it('same name from a different referring unit and no numbers: not linked (owner\'s rule)', () => {
+  it('same name from a different referring unit and no numbers: linked (owner\'s change, 17 Dec)', () => {
     const a = c({ patient_name: 'Test Two', referring_unit: 'CTU 3', created_at: '2026-08-28T10:00:00Z' });
-    const b = c({ patient_name: 'Test Two', referring_unit: 'Cardiothoracic', created_at: '2026-09-03T15:00:00Z' });
+    const b = c({ patient_name: 'test  two', referring_unit: 'Cardiothoracic', created_at: '2026-09-03T15:00:00Z' });
+    const plan = planReminderChains([a, b]);
+    expect(plan[0].first.id).toBe(a.id);
+    expect(plan[0].reminders[0].consult.id).toBe(b.id);
+  });
+
+  it('a one-word name is never matched on its own', () => {
+    const a = c({ patient_name: 'Baby', created_at: '2026-08-28T10:00:00Z' });
+    const b = c({ patient_name: 'Baby', created_at: '2026-09-03T15:00:00Z' });
     expect(planReminderChains([a, b])).toEqual([]);
   });
 

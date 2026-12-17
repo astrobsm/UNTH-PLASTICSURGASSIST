@@ -9,7 +9,9 @@
 // Same patient (owner's choice, 16 Dec):
 //   - by hospital number, ignoring case and punctuation (PT-123 = pt 123);
 //   - when the new consult has no hospital number, or the earlier one had
-//     none, by the same patient name from the same referring unit.
+//     none, by the same patient name alone, from any referring unit
+//     (owner's change, 17 Dec: "CTU 3" and "Cardiothoracic" are one unit).
+//     A one-word name ("Baby", "Unknown") is too thin to match on.
 // A closed or cancelled first consult starts a fresh episode.
 // ============================================================================
 
@@ -31,6 +33,12 @@ export function textKey(s) {
 }
 const TEXT_KEY_SQL = (col) => `btrim(regexp_replace(lower(coalesce(${col}, '')), '[^a-z0-9]+', ' ', 'g'))`;
 
+/** The name as matched when there is no hospital number, or '' if too thin (one word). */
+export function nameKey(s) {
+  const k = textKey(s);
+  return k.includes(' ') ? k : '';
+}
+
 /**
  * The very first consult for this patient that is still open, or null.
  * Only first consults are candidates (a reminder is never the start of a
@@ -47,17 +55,16 @@ export async function findFirstOpenConsult(query, consult) {
       [OPEN_STATUSES, exclude, hn]);
     if (r.rows[0]) return r.rows[0];
   }
-  // Name and referring unit: only against consults that could be the same
-  // person — no number on one side, or the same number on both.
-  const name = textKey(consult?.patient_name);
-  const unit = textKey(consult?.referring_unit);
-  if (!name || !unit) return null;
+  // Name alone, from any referring unit: only against consults that could be
+  // the same person — no number on one side, or the same number on both.
+  const name = nameKey(consult?.patient_name);
+  if (!name) return null;
   const r = await query(
     `SELECT * FROM received_consults WHERE ${base}
-        AND ${TEXT_KEY_SQL('patient_name')} = $3 AND ${TEXT_KEY_SQL('referring_unit')} = $4
-        AND ($5::text = '' OR ${KEY_SQL()} = '' OR ${KEY_SQL()} = $5)
+        AND ${TEXT_KEY_SQL('patient_name')} = $3
+        AND ($4::text = '' OR ${KEY_SQL()} = '' OR ${KEY_SQL()} = $4)
       ORDER BY created_at ASC, id ASC LIMIT 1`,
-    [OPEN_STATUSES, exclude, name, unit, hn]);
+    [OPEN_STATUSES, exclude, name, hn]);
   return r.rows[0] || null;
 }
 
@@ -130,13 +137,13 @@ export function openAt(first, t) {
   return !!end && t < new Date(end).getTime();
 }
 
-/** The routing rule: same hospital number, else same name and referring unit, never across two numbers. */
+/** The routing rule: same hospital number, else the same (two-word or longer) name from any unit, never across two numbers. */
 export function samePatient(a, b) {
   const ha = hospitalNumberKey(a.hospital_number), hb = hospitalNumberKey(b.hospital_number);
   if (ha && hb && ha === hb) return true;
   if (ha && hb) return false;
-  const na = textKey(a.patient_name), ua = textKey(a.referring_unit);
-  return !!na && !!ua && na === textKey(b.patient_name) && ua === textKey(b.referring_unit);
+  const na = nameKey(a.patient_name);
+  return !!na && na === nameKey(b.patient_name);
 }
 
 /**
