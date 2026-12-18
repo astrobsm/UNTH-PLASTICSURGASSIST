@@ -51,6 +51,7 @@ export default function Labs() {
   const location = useLocation();
   const prefill = (location.state as any)?.prefill as { patientId: string; patientName: string; hospitalNumber: string; missingLabs: string[] } | undefined;
   const tabParam = new URLSearchParams(location.search).get('tab');
+  const [resultForOrder, setResultForOrder] = useState<string>('');
   const [activeTab, setActiveTab] = useState<LabTab>(prefill ? 'requests' : tabParam === 'chase' ? 'chase' : 'investigations');
   const [investigations, setInvestigations] = useState<LabInvestigation[]>([]);
   const [results, setResults] = useState<LabResult[]>([]);
@@ -272,7 +273,7 @@ export default function Labs() {
 
       {/* Content Area */}
       {activeTab === 'chase' && (
-        <PendingResultsChase onEnterResult={() => setActiveTab('upload')} />
+        <PendingResultsChase onEnterResult={(orderId) => { setResultForOrder(orderId); setActiveTab('upload'); }} />
       )}
 
       {activeTab === 'investigations' && (
@@ -296,6 +297,7 @@ export default function Labs() {
         <UploadSection 
           investigations={investigations}
           onRefresh={loadLabData}
+          initialInvestigationId={resultForOrder}
         />
       )}
 
@@ -1057,9 +1059,9 @@ const ResultsSection = ({ results, investigations, onRefresh, searchQuery }: any
 };
 
 // Upload Section Component
-const UploadSection = ({ investigations, onRefresh }: any) => {
+const UploadSection = ({ investigations, onRefresh, initialInvestigationId }: any) => {
   const [formData, setFormData] = useState({
-    investigation_id: '',
+    investigation_id: initialInvestigationId ? String(initialInvestigationId) : '',
     test_id: '',
     result_value: '',
     unit: '',
@@ -1103,7 +1105,7 @@ const UploadSection = ({ investigations, onRefresh }: any) => {
     try {
       const resultId = await labService.addLabResult({
         ...formData,
-        patient_id: investigations.find((inv: any) => inv.id === formData.investigation_id)?.patient_id || '',
+        patient_id: String(investigations.find((inv: any) => String(inv.id) === String(formData.investigation_id))?.patient_id ?? ''),
         result_date: new Date(),
         verified_by: undefined,
         verified_date: undefined,
@@ -1113,6 +1115,7 @@ const UploadSection = ({ investigations, onRefresh }: any) => {
       if (selectedFile) {
         await labService.uploadLabFile(selectedFile, resultId, formData.lab_technician);
       }
+      toast.success('Result saved; the order is marked completed');
 
       // Reset form
       setFormData({
@@ -1163,8 +1166,10 @@ const UploadSection = ({ investigations, onRefresh }: any) => {
             >
               <option value="">Select Investigation</option>
               {investigations.map((inv: LabInvestigation) => (
-                <option key={inv.id} value={inv.id}>
+                <option key={inv.id} value={String(inv.id)}>
                   {inv.patient_name} - {format(new Date(inv.request_date), 'MMM d, yyyy')}
+                  {inv.tests?.length ? ` - ${inv.tests.map((t: LabTest) => t.test_name).join(', ')}` : ''}
+                  {inv.status === 'completed' ? ' (completed)' : ''}
                 </option>
               ))}
             </select>

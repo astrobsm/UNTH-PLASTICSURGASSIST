@@ -471,6 +471,18 @@ class LabService {
     }
   }
 
+  /** The local copy of an order, keyed by the server's number or a local string. */
+  async markOrderCompletedLocally(investigationId: string | number): Promise<void> {
+    const keys = [investigationId, Number(investigationId), String(investigationId)]
+      .filter((k, i, all) => (typeof k === 'string' ? k !== '' : !isNaN(k as number)) && all.indexOf(k) === i);
+    for (const key of keys) {
+      try {
+        const n = await db.lab_investigations.update(key as any, { status: 'completed', updated_at: new Date() } as any);
+        if (n) return;
+      } catch { /* try the next key form */ }
+    }
+  }
+
   // Lab Results Management
   async addLabResult(result: Omit<LabResult, 'id' | 'created_at' | 'updated_at'>): Promise<string> {
     const id = `lab_result_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -484,6 +496,12 @@ class LabService {
     };
 
     await db.lab_results.add(newResult);
+
+    // Entering a result completes its order: here on the device at once (the
+    // Investigations list and the offline pending list read this copy), and on
+    // the server by the push below, which sends status 'completed' with the
+    // result (or by the sync queue when that push waits for a connection).
+    if (result.investigation_id) await this.markOrderCompletedLocally(result.investigation_id);
     
     // Push to cloud
     try {

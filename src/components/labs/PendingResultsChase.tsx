@@ -4,7 +4,8 @@
  * discharges. Overdue ones (longer than the expected turnaround for their
  * priority) come first. Each can be moved on: sample taken → at the lab →
  * result in. "Copy list" puts a plain-text list on the clipboard for the
- * team chat; the app never sends it.
+ * team chat; the app never sends it. Entering the result (Labs → Upload)
+ * completes the order, so it leaves this list by itself.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Clock, AlertTriangle, Copy, RefreshCw, Loader2, BedDouble, CheckCircle2, TestTube } from 'lucide-react';
@@ -88,7 +89,7 @@ const STEPS: { status: string; label: string }[] = [
   { status: 'completed', label: 'Result in' },
 ];
 
-export default function PendingResultsChase({ onEnterResult }: { onEnterResult?: () => void }) {
+export default function PendingResultsChase({ onEnterResult }: { onEnterResult?: (orderId: string) => void }) {
   const [items, setItems] = useState<PendingItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [fromDevice, setFromDevice] = useState(false);
@@ -202,7 +203,7 @@ export default function PendingResultsChase({ onEnterResult }: { onEnterResult?:
                     </button>
                   ))}
                   {onEnterResult && (
-                    <button type="button" onClick={onEnterResult} className="text-xs px-2.5 py-1 rounded-full border border-green-600 text-green-700 hover:bg-green-50">Enter the values</button>
+                    <button type="button" onClick={() => onEnterResult(i.id)} className="text-xs px-2.5 py-1 rounded-full border border-green-600 text-green-700 hover:bg-green-50">Enter the result</button>
                   )}
                 </div>
               </li>
