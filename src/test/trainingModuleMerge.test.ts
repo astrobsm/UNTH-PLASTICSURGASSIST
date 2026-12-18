@@ -83,16 +83,18 @@ describe('routing', () => {
   });
 });
 
-describe('the sidebar points at the merged screens', () => {
+describe('the menu points at the merged screens', () => {
   const layout = read('src/components/Layout.tsx');
+  const menu = read('src/config/menu.ts');
 
   it('has one training entry and one training-admin entry', () => {
-    expect(layout).toContain("href: '/training'");
-    expect(layout).toContain("href: '/training-admin'");
+    expect(menu.match(/href: '\/training'/g)).toHaveLength(1);
+    expect(menu.match(/href: '\/training-admin'/g)).toHaveLength(1);
   });
 
   it('no longer sends admins to a separate Students screen', () => {
     expect(layout).not.toContain("/admin?tab=students");
+    expect(menu).not.toContain("/admin?tab=students");
   });
 });
 

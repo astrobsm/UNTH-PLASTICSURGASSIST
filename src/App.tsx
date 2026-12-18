@@ -112,6 +112,7 @@ const SoftTissueInfectionPage = lazyWithRetry(() => import('./pages/SoftTissueIn
 const LymphedemaPage = lazyWithRetry(() => import('./pages/LymphedemaPage'));
 const PressureSorePage = lazyWithRetry(() => import('./pages/PressureSorePage'));
 const Settings = lazyWithRetry(() => import('./pages/Settings'));
+const MenuHubPage = lazyWithRetry(() => import('./pages/MenuHubPage'));
 const DepartmentalMeetingsPage = lazyWithRetry(() => import('./pages/DepartmentalMeetingsPage'));
 const PrescriptionsPage = lazyWithRetry(() => import('./pages/PrescriptionsPage'));
 const CallDutyPage = lazyWithRetry(() => import('./pages/CallDutyPage'));
@@ -475,6 +476,10 @@ function App() {
             <Routes>
               <Route path="/" element={<Dashboard />} />
               <Route path="/patients" element={<Patients />} />
+              {/* Menu groups with their own page (config/menu.ts). */}
+              <Route path="/ward" element={<MenuHubPage hubId="ward" />} />
+              <Route path="/clinic" element={<MenuHubPage hubId="clinic" />} />
+              <Route path="/training-presentations" element={<MenuHubPage hubId="training" />} />
               <Route path="/patients/:id" element={<PatientProfile />} />
               <Route path="/patient-action" element={<PatientActionRecords />} />
               <Route path="/patients/:id/plans/:planId" element={<TreatmentPlans />} />

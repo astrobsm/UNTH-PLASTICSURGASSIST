@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { db } from '../db/database';
 import { Patient } from '../db/database';
 import { PatientRegistrationForm } from '../components/PatientRegistrationForm';
@@ -14,6 +14,7 @@ import {
   type PatientView, type InpatientInfo, inpatientMap, inView, groupByWard, sortByName,
 } from '../utils/patientGroups';
 import { patientActions } from '../components/Layout';
+import { HubShortcuts } from '../components/MenuHub';
 import {
   ChevronDown,
   Clock,
@@ -50,6 +51,14 @@ export const Patients: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [showRegistrationForm, setShowRegistrationForm] = useState(false);
+  // ?register=1 (the menu's "Register a patient") opens the registration form,
+  // where the admission risk screening (Caprini, Braden, MUST) is taken.
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    if (searchParams.get('register') !== '1') return;
+    setShowRegistrationForm(true);
+    const next = new URLSearchParams(searchParams); next.delete('register'); setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
   const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'discharged'>('all');
   // In-patients / out-patients / each unit's in-patients (by ward).
   const [view, setView] = useState<PatientView>('all');
@@ -1106,6 +1115,9 @@ export const Patients: React.FC = () => {
           + Register New Patient
         </button>
       </div>
+
+      {/* The Patients group's screens (registering, plans and results, care pathways). */}
+      <div className="mb-4"><HubShortcuts hubId="patients" title="Patient tools" /></div>
 
       {/* In-patients, out-patients, and each unit's in-patients */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4" data-testid="patient-view-cards">

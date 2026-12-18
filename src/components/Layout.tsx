@@ -2,54 +2,39 @@ import { ReactNode, useState, useEffect, useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { HistoryNav } from './HistoryNav';
 import {
-  Users,
   FlaskConical,
-  GraduationCap,
-  Settings as SettingsIcon,
-  ClipboardList,
   ClipboardCheck,
   Scissors,
   User,
   LogOut,
   Bell,
-  BookOpen,
   Activity,
   FileText,
   FolderOpen,
   UserCog,
   BedDouble,
-  UserPlus,
   Droplet,
   BookOpenCheck,
-  ShoppingCart,
-  MessageSquare,
-  Video,
   Footprints,
   Flame,
   HeartPulse,
   ChevronLeft,
-  ChevronRight,
-  Menu,
+  ChevronRight,
   X,
   Syringe,
   Bug,
   Armchair,
   Presentation,
   Pill,
-  Shield,
-  PhoneCall,
-  Megaphone,
   Brain,
-  CalendarCheck,
-  Stethoscope,
   Wine,
   Waves,
   Search,
-  BarChart3,
-  Apple
+  BarChart3
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { canAccess } from '../config/routeAccess';
+import { MENU_FOOTER, visibleHubs, hubForPath, type HubId, type MenuItem, type VisibleHub } from '../config/menu';
 import SyncStatusIndicator from './SyncStatusIndicator';
 import ScansTray from './scans/ScansTray';
 import { HeaderCheckForUpdates } from './SWUpdateBanner';
@@ -59,65 +44,10 @@ interface LayoutProps {
   children: ReactNode;
 }
 
-type NavEntry = { name: string; subtitle?: string };
-const navTitle = (item: NavEntry) => (item.subtitle ? `${item.name} / ${item.subtitle}` : item.name);
-
-/** A menu label; an item with a subtitle shows it as a second line of equal weight. */
-const NavLabel = ({ item, truncate = false }: { item: NavEntry; truncate?: boolean }) =>
-  item.subtitle ? (
-    <span className="flex flex-col leading-tight min-w-0">
-      <span className={truncate ? 'truncate' : ''}>{item.name}</span>
-      <span className={truncate ? 'truncate' : ''}>{item.subtitle}</span>
-    </span>
-  ) : (
-    <span className={truncate ? 'truncate' : ''}>{item.name}</span>
-  );
-
-// Every navigation destination. What each role actually sees is filtered
-// through config/routeAccess, the same table the router gates on — so the menu
-// never offers a screen that would bounce the user straight back.
-const navigation = [
-  { name: 'Dashboard', href: '/', icon: ClipboardList },
-  { name: 'Patients', href: '/patients', icon: Users },
-  { name: 'Bulk Register/Admit', href: '/bulk-admit', icon: UserPlus },
-  { name: 'Ward Census', href: '/ward-census', icon: ClipboardCheck },
-  { name: 'Ward Round List', href: '/ward-list', icon: ClipboardCheck },
-  { name: 'Dept. Meetings', href: '/departmental-meetings', icon: Presentation },
-  { name: 'Academic Meeting', href: '/academic-meetings', icon: GraduationCap },
-  { name: 'Training', href: '/training', icon: BookOpen },
-  { name: 'Call Duty Roster', href: '/call-duty', icon: PhoneCall },
-  { name: 'Clinic Duties', href: '/clinic-duties', icon: Shield },
-  { name: 'Clinic Day Log', href: '/clinic-day-log', icon: ClipboardCheck },
-  // Two lines in the menu, so surgery booking is visible at a glance.
-  { name: 'Clinic Appointments', subtitle: 'Surgery Booking', href: '/clinic-appointments', icon: CalendarCheck },
-  { name: 'Consults', href: '/consults', icon: Stethoscope },
-  { name: 'WoundProgress Monitor', href: '/wound-monitor', icon: Activity },
-  { name: 'Skin Graft Monitoring', href: '/skin-grafts', icon: Activity },
-  { name: 'Scar & Keloid Monitor', href: '/scar-monitor', icon: Activity },
-  { name: 'Tumour Board', href: '/tumor-board', icon: Stethoscope },
-  // The surgical pathway, in the order it happens: establish the patient is
-  // fit, brief the room. Booking the case lives under Clinic Appointments /
-  // Surgery Booking above (the separate Booking Register was the same data).
-  { name: 'Pre-Op Workup', href: '/preoperative-workup', icon: ClipboardCheck },
-  { name: 'Pre-Surgical Conference', href: '/pre-surgical-conference', icon: Presentation },
-  { name: 'Procedures', href: '/procedures', icon: Scissors },
-  { name: 'Clinician Assistant', href: '/clinician-assistant', icon: Activity },
-  { name: 'Clinical Nutrition', subtitle: 'Worklist & food database', href: '/nutrition', icon: Apple },
-  { name: 'Critical Care Review', subtitle: 'ICU decision support', href: '/critical-care', icon: HeartPulse },
-  { name: 'Clinical Governance', href: '/clinical-governance', icon: Shield },
-  { name: 'Research & Analytics', href: '/research', icon: FlaskConical },
-  { name: 'Notice Board', href: '/notice-board', icon: Megaphone },
-  { name: 'Shopping List', href: '/shopping-list', icon: ShoppingCart },
-  { name: 'Lymphedema', href: '/lymphedema', icon: Waves },
-  { name: 'Substance Detox', href: '/substance-detox', icon: Wine },
-  { name: 'Chat', href: '/chat', icon: MessageSquare },
-  { name: 'Video Conference', href: '/conference', icon: Video },
-  { name: 'Notifications', href: '/notifications', icon: Bell },
-  { name: 'Settings', href: '/settings', icon: SettingsIcon },
-  { name: 'HO Tracking', href: '/ho-tracking', icon: ClipboardCheck },
-  { name: 'Training Admin', href: '/training-admin', icon: GraduationCap },
-  { name: 'Admin', href: '/admin', icon: SettingsIcon },
-];
+// The menu: five groups (Today, Patients, Ward Rounds, Clinic, Training &
+// Presentations) and the screens inside each — see config/menu.ts. What each
+// role sees is filtered through config/routeAccess, the same table the router
+// gates on, so the menu never offers a screen that would bounce the user back.
 
 // Patient-specific actions — shown as dropdown when a patient is selected
 export const patientActions = [
@@ -152,11 +82,18 @@ export const patientActions = [
 export default function Layout({ children }: LayoutProps) {
   const location = useLocation();
   const { user, logout } = useAuthStore();
-  // Recomputed only when the role changes, not on every render.
-  const visibleNavigation = useMemo(
-    () => navigation.filter((item) => canAccess(item.href, user?.role)),
-    [user?.role],
-  );
+  // Recomputed only when the role changes, not on every render. canAccess
+  // filters every screen inside each group (visibleSections).
+  const visibleNavigation = useMemo(() => visibleHubs(user?.role), [user?.role]);
+  const visibleFooter = useMemo(() => MENU_FOOTER.filter((item) => canAccess(item.href, user?.role)), [user?.role]);
+  // The group the user is working in: the one they last opened that holds
+  // this page, so a screen listed in two groups keeps its group.
+  const [lastHub, setLastHub] = useState<HubId | null>(() => (sessionStorage.getItem('menu.lastHub') as HubId) || null);
+  const activeHub = hubForPath(location.pathname, lastHub, user?.role);
+  useEffect(() => { if (activeHub) sessionStorage.setItem('menu.lastHub', activeHub); }, [activeHub]);
+  // Groups opened by hand (the active group is always open).
+  const [openHubs, setOpenHubs] = useState<Set<HubId>>(new Set());
+  const toggleHub = (id: HubId) => setOpenHubs((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   // Mobile menu state
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -202,13 +139,13 @@ export default function Layout({ children }: LayoutProps) {
           <div className="flex justify-between items-center h-14 sm:h-16">
             {/* Left side - Logo and hamburger */}
             <div className="flex items-center">
-              {/* Mobile hamburger menu */}
+              {/* The menu button says MENU (owner's request): plainer than a hamburger icon. */}
               <button
                 onClick={toggleMobileMenu}
-                className="lg:hidden p-2 -ml-2 mr-2 rounded-md text-sky-200 hover:text-white hover:bg-navy-700 focus:outline-none focus:ring-2 focus:ring-sky-400"
+                className="lg:hidden px-2.5 py-1.5 -ml-1 mr-2 rounded-md border border-sky-400/60 text-xs font-bold tracking-wider text-sky-100 hover:text-white hover:bg-navy-700 focus:outline-none focus:ring-2 focus:ring-sky-400"
                 aria-label="Open menu"
               >
-                <Menu className="h-6 w-6" />
+                MENU
               </button>
 
               {/* Back and Forward — on every page */}
@@ -337,26 +274,8 @@ export default function Layout({ children }: LayoutProps) {
 
           {/* Mobile navigation links */}
           <div className="overflow-y-auto h-[calc(100vh-140px)] py-2 overscroll-contain">
-            {visibleNavigation.map((item) => {
-              const isActive = location.pathname === item.href;
-              return (
-                <Link
-                  key={item.name}
-                  to={item.href}
-                  className={`
-                    flex items-center px-4 py-3 text-sm font-medium transition-colors
-                    active:bg-navy-600
-                    ${isActive
-                      ? 'bg-sky-600/20 text-sky-300 border-l-4 border-sky-400'
-                      : 'text-gray-300 hover:bg-navy-700 hover:text-white border-l-4 border-transparent'
-                    }
-                  `}
-                >
-                  <item.icon className="mr-3 h-5 w-5 flex-shrink-0" />
-                  <NavLabel item={item} />
-                </Link>
-              );
-            })}
+            <MenuTree hubs={visibleNavigation} footer={visibleFooter} activeHub={activeHub} openHubs={openHubs}
+              onToggle={toggleHub} onPickHub={setLastHub} pathname={location.pathname} variant="mobile" />
           </div>
         </nav>
 
@@ -376,26 +295,8 @@ export default function Layout({ children }: LayoutProps) {
           </button>
 
           <div className={`${isCollapsed ? 'px-2' : 'px-3'} py-6 space-y-1 overflow-y-auto max-h-[calc(100vh-100px)]`}>
-            {visibleNavigation.map((item) => {
-              const isActive = location.pathname === item.href;
-              return (
-                <Link
-                  key={item.name}
-                  to={item.href}
-                  title={isCollapsed ? navTitle(item) : undefined}
-                  className={`
-                    flex items-center ${isCollapsed ? 'justify-center px-2' : 'px-3'} py-2.5 rounded-lg text-sm font-medium transition-all duration-200
-                    ${isActive
-                      ? 'bg-sky-600/20 text-sky-300 shadow-sm border border-sky-500/30'
-                      : 'text-gray-400 hover:bg-navy-700 hover:text-white'
-                    }
-                  `}
-                >
-                  <item.icon className={`${isCollapsed ? '' : 'mr-3'} h-5 w-5 flex-shrink-0`} />
-                  {!isCollapsed && <NavLabel item={item} truncate />}
-                </Link>
-              );
-            })}
+            <MenuTree hubs={visibleNavigation} footer={visibleFooter} activeHub={activeHub} openHubs={openHubs}
+              onToggle={toggleHub} onPickHub={setLastHub} pathname={location.pathname} variant={isCollapsed ? 'collapsed' : 'desktop'} />
           </div>
         </nav>
 
@@ -425,6 +326,87 @@ export default function Layout({ children }: LayoutProps) {
 
       {/* Global Offline Search Modal */}
       <OfflineSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
+    </div>
+  );
+}
+
+const isAt = (href: string, pathname: string) => pathname === href || (href !== '/' && pathname.startsWith(`${href}/`));
+
+/** The grouped menu: each group a link to its page; its screens listed beneath when open. */
+function MenuTree({ hubs, footer, activeHub, openHubs, onToggle, onPickHub, pathname, variant }: {
+  hubs: VisibleHub[]; footer: MenuItem[]; activeHub: HubId | null; openHubs: Set<HubId>;
+  onToggle: (id: HubId) => void; onPickHub: (id: HubId) => void; pathname: string;
+  variant: 'mobile' | 'desktop' | 'collapsed';
+}) {
+  const collapsed = variant === 'collapsed';
+  const mobile = variant === 'mobile';
+  return (
+    <div className={mobile ? '' : 'space-y-1'}>
+      {hubs.map(({ hub, sections }) => {
+        const Icon = hub.icon;
+        const active = activeHub === hub.id;
+        const open = !collapsed && (active || openHubs.has(hub.id));
+        const onHubPage = pathname === hub.href;
+        return (
+          <div key={hub.id} data-testid={`menu-hub-${hub.id}`}>
+            <div className="flex items-stretch">
+              <Link
+                to={hub.href}
+                onClick={() => onPickHub(hub.id)}
+                title={collapsed ? hub.name : undefined}
+                aria-current={onHubPage ? 'page' : undefined}
+                className={`flex-1 flex items-center ${collapsed ? 'justify-center px-2' : mobile ? 'px-4' : 'px-3'} ${mobile ? 'py-3' : 'py-2.5'} ${mobile ? '' : 'rounded-lg'} text-sm font-semibold transition-colors
+                  ${active ? 'bg-sky-600/20 text-sky-200' : 'text-gray-300 hover:bg-navy-700 hover:text-white'}
+                  ${mobile ? `border-l-4 ${active ? 'border-sky-400' : 'border-transparent'}` : ''}`}
+              >
+                <Icon className={`${collapsed ? '' : 'mr-3'} h-5 w-5 flex-shrink-0`} />
+                {!collapsed && <span className="truncate">{hub.name}</span>}
+              </Link>
+              {!collapsed && sections.length > 0 && (
+                <button type="button" onClick={() => onToggle(hub.id)} aria-expanded={open}
+                  aria-label={`${open ? 'Hide' : 'Show'} ${hub.name} screens`} disabled={active}
+                  className="px-2 text-gray-400 hover:text-white disabled:opacity-40">
+                  <ChevronRight className={`h-4 w-4 transition-transform ${open ? 'rotate-90' : ''}`} />
+                </button>
+              )}
+            </div>
+            {open && (
+              <div className={`${mobile ? 'pl-9 pr-3 pb-2' : 'pl-8 pr-1 pb-1'} space-y-0.5`}>
+                {sections.map((section) => (
+                  <div key={section.title}>
+                    <p className="pt-1.5 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-sky-500/80 truncate">{section.title}</p>
+                    {section.items.map((item) => {
+                      const here = isAt(item.href, pathname) && active;
+                      return (
+                        <Link key={`${section.title}-${item.href}`} to={item.href} onClick={() => onPickHub(hub.id)}
+                          aria-current={here ? 'page' : undefined}
+                          className={`block truncate rounded px-2 ${mobile ? 'py-2' : 'py-1'} text-[13px] ${here ? 'bg-sky-600/25 text-white' : 'text-gray-400 hover:bg-navy-700 hover:text-white'}`}>
+                          {item.name}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {footer.length > 0 && (
+        <div className={`${mobile ? 'mt-2 pt-2' : 'mt-4 pt-3'} border-t border-navy-700`}>
+          {footer.map((item) => {
+            const Icon = item.icon;
+            const here = isAt(item.href, pathname);
+            return (
+              <Link key={item.href} to={item.href} title={collapsed ? item.name : undefined}
+                className={`flex items-center ${collapsed ? 'justify-center px-2' : mobile ? 'px-4' : 'px-3'} py-2 ${mobile ? '' : 'rounded-lg'} text-xs font-medium ${here ? 'text-sky-200' : 'text-gray-400 hover:bg-navy-700 hover:text-white'}`}>
+                <Icon className={`${collapsed ? '' : 'mr-3'} h-4 w-4 flex-shrink-0`} />
+                {!collapsed && item.name}
+              </Link>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

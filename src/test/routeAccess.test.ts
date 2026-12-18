@@ -82,16 +82,18 @@ describe('the router and the sidebar read the same table', () => {
   });
 
   it('the sidebar filters rather than listing everything', () => {
-    expect(layout).toContain('canAccess');
+    const menu = read('src/config/menu.ts');
     expect(layout).toContain('visibleNavigation');
+    expect(layout).toContain('visibleHubs');
+    expect(menu).toContain('canAccess(routeOf(i.href), role)');
     expect(layout).not.toMatch(/\{navigation\.map\(/);
   });
 });
 
 describe('nothing is advertised that cannot be opened', () => {
-  const layout = read('src/components/Layout.tsx');
-  // The hrefs the sidebar can render.
-  const hrefs = [...layout.matchAll(/href: '([^']+)'/g)].map((m) => m[1]);
+  const layout = read('src/components/Layout.tsx') + read('src/config/menu.ts');
+  // The hrefs the menu can render (the route part; a ?query does not change who may open it).
+  const hrefs = [...layout.matchAll(/href: '([^']+)'/g)].map((m) => m[1].split('?')[0]);
 
   it('finds the navigation list', () => {
     expect(hrefs.length).toBeGreaterThan(10);

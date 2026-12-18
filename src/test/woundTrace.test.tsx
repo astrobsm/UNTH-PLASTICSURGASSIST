@@ -116,11 +116,10 @@ describe('clinic appointments on small phones', () => {
 
 describe('clinic appointments and surgery booking are one module', () => {
   const read = (p: string) => fs.readFileSync(path.resolve(__dirname, '..', p), 'utf8');
-  it('the sidebar has no separate Booking Register', () => {
-    const layout = read('components/Layout.tsx');
-    const nav = layout.slice(layout.indexOf('const navigation = ['), layout.indexOf('export const patientActions'));
-    expect(nav).not.toMatch(/name: 'Booking Register'/);
-    expect(nav).toMatch(/name: 'Clinic Appointments', subtitle: 'Surgery Booking'/);
+  it('the menu has no separate Booking Register', () => {
+    const menu = read('config/menu.ts');
+    expect(menu).not.toMatch(/name: 'Booking Register'/);
+    expect(menu).toMatch(/name: 'Clinic Appointments', subtitle: 'Surgery Booking'/);
   });
   it('old addresses land on the Surgery Booking tab with their query', () => {
     const app = read('App.tsx');

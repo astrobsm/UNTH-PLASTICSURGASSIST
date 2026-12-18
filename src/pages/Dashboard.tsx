@@ -38,6 +38,7 @@ import UnitRosterWidget from '../components/UnitRosterWidget';
 import OnCallTeamCard from '../components/OnCallTeamCard';
 import MyOnCallConsultsCard from '../components/MyOnCallConsultsCard';
 import ConsultantCommentsCard from '../components/ConsultantCommentsCard';
+import { HubShortcuts } from '../components/MenuHub';
 import ConsultsButton from '../components/ConsultsButton';
 import { callDutyService, unitsForUser, currentUnits, admittingUnitIndex, admittingUnitOptions, type UnitCallConfig } from '../services/callDutyService';
 import UnitsTodayCard from '../components/UnitsTodayCard';
@@ -1351,6 +1352,9 @@ export default function Dashboard() {
 
       {/* Consultant comments for my action, replies to mine — first, so none goes unnoticed. */}
       <ConsultantCommentsCard />
+
+      {/* Today's group: on-call work, the team, and the department (config/menu.ts). */}
+      <HubShortcuts hubId="today" title="Today — quick links" />
 
       {/* Consults, prominent on every dashboard; amber and blinking when new ones arrive. */}
       <ConsultsButton />
