@@ -1222,6 +1222,7 @@ export const WardRoundForm: React.FC<WardRoundFormProps> = ({
                     ref={cameraInputRef}
                     accept="image/*"
                     capture="environment"
+                    multiple
                     className="hidden"
                     onChange={(e) => handleImageUpload(e, 'wound_photo')}
                   />

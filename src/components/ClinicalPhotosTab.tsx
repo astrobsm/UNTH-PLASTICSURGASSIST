@@ -151,7 +151,7 @@ export const ClinicalPhotosTab: React.FC<{ patientId: string; hospitalNumber: st
             </button>
           </div>
           <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={e => handleFiles(e.target.files)} aria-label="Upload photos" />
-          <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={e => handleFiles(e.target.files)} aria-label="Capture photo" />
+          <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={e => handleFiles(e.target.files)} aria-label="Capture photo" />
         </div>
 
         {waiting > 0 && (

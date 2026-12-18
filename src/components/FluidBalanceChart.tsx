@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Droplets, Plus, Trash2, Camera, RefreshCw, ChevronDown, ChevronUp } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiClient } from '../services/apiClient';
-import { markScanApplied, type ScanJob } from '../services/scanQueue';
+import { markScanApplied, scanSources, type ScanJob } from '../services/scanQueue';
 import { useQueuedScan } from '../hooks/useQueuedScan';
 import ReadyScansBanner from './scans/ReadyScansBanner';
 
@@ -127,9 +127,12 @@ const FluidBalanceChart: React.FC<FluidBalanceChartProps> = ({ patientId, hospit
     setReview({ job, date: job.meta?.chartDate || chartDate, rows: parsed.map(p => ({ ...p, keep: true })) });
   };
 
-  const handleOCRScan = async (file: File) => {
+  const handleOCRScan = async (files: FileList | null) => {
+    // Several pages of the same chart: read in order, as one text.
+    const picked = scanSources(files, 'text');
+    if (!picked) return;
     const r = await queueScan({
-      source: file, mode: 'text', target: 'fluid_chart', label: `Fluid chart ${chartDate}`,
+      ...picked, mode: 'text', target: 'fluid_chart', label: `Fluid chart ${chartDate}`,
       documentType: 'fluid_chart', patientContext: { hospitalNumber }, meta: { chartDate },
     });
     setShowOCR(false);
@@ -622,7 +625,8 @@ const FluidBalanceChart: React.FC<FluidBalanceChartProps> = ({ patientId, hospit
               type="file"
               accept="image/*"
               capture="environment"
-              onChange={e => { if (e.target.files?.[0]) handleOCRScan(e.target.files[0]); }}
+              multiple
+              onChange={e => { void handleOCRScan(e.target.files); }}
               className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-purple-50 file:text-purple-700 hover:file:bg-purple-100"
               aria-label="Upload fluid chart image"
             />

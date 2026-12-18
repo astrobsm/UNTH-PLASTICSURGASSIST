@@ -29,7 +29,7 @@ import type jsPDF from 'jspdf';
 import { sanitizePdfDocument } from '../utils/pdfSafeText';
 import { useAuthStore } from '../store/authStore';
 import { ocrService } from '../services/ocrService';
-import { markScanApplied, type ScanJob } from '../services/scanQueue';
+import { markScanApplied, scanSources, type ScanJob } from '../services/scanQueue';
 import { useQueuedScan } from '../hooks/useQueuedScan';
 import ReadyScansBanner from '../components/scans/ReadyScansBanner';
 import { getUnitTeam, UnitRosterConfig, PS_UNITS } from '../config/psUnits';
@@ -820,24 +820,27 @@ export default function BookingRegisterPage({ embedded = false }: { embedded?: b
   // OCR scan for investigation results — extracts lab values and auto-fills parameters.
   // A new page is saved on the device first and read when the network allows;
   // a page read later comes back here from the banner (input = the scan job).
-  const handleOCRInvestigationScan = useCallback(async (input: File | ScanJob) => {
+  const handleOCRInvestigationScan = useCallback(async (input: File[] | ScanJob) => {
     if (!planData) return;
+    // Several reports: each is read, and the results are joined into one fill.
+    const picked = Array.isArray(input) ? scanSources(input) : null;
+    if (Array.isArray(input) && !picked) return;
     setOcrScanning(true);
     setOcrProgress(0);
     setOcrProgressText('Saving the scan on this device...');
 
     try {
       let job: ScanJob;
-      if (input instanceof Blob) {
-        setOcrProgressText('Reading the report...');
+      if (picked) {
+        setOcrProgressText(picked.sources ? `Reading ${picked.sources.length} reports...` : 'Reading the report...');
         const r = await queueScan({
-          source: input, target: 'booking_investigation', label: 'Lab report (booking register)', documentType: 'lab_report',
+          ...picked, target: 'booking_investigation', label: picked.sources ? `${picked.sources.length} lab reports (booking register)` : 'Lab report (booking register)', documentType: 'lab_report',
           patientContext: { name: selectedPatient?.full_name, hospitalNumber: selectedPatient?.hospital_number },
         });
         if (!r?.ready) return;
         job = r.job;
       } else {
-        job = input;
+        job = input as ScanJob;
       }
       const aiResult = { text: job.result?.text || '', structuredData: job.result?.structuredData };
       void markScanApplied(job.id, user?.full_name ?? null);
@@ -957,20 +960,22 @@ export default function BookingRegisterPage({ embedded = false }: { embedded?: b
     reader.readAsDataURL(file);
   }, [updatePlan]);
 
-  const handleInvDocUpload = useCallback((file: File) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (!planData) return;
-      updatePlan({
-        investigation_docs: [...planData.investigation_docs, {
-          name: file.name,
-          dataUrl: reader.result as string,
-          uploadedAt: new Date().toISOString(),
-        }],
-      });
-      toast.success('Investigation document uploaded');
-    };
-    reader.readAsDataURL(file);
+  const handleInvDocUpload = useCallback(async (files: File[]) => {
+    if (!planData || files.length === 0) return;
+    const read = (file: File) => new Promise<string>((res, rej) => {
+      const reader = new FileReader();
+      reader.onload = () => res(reader.result as string);
+      reader.onerror = () => rej(reader.error);
+      reader.readAsDataURL(file);
+    });
+    try {
+      const added = [];
+      for (const file of files) added.push({ name: file.name, dataUrl: await read(file), uploadedAt: new Date().toISOString() });
+      updatePlan({ investigation_docs: [...planData.investigation_docs, ...added] });
+      toast.success(added.length > 1 ? `${added.length} investigation documents uploaded` : 'Investigation document uploaded');
+    } catch {
+      toast.error('A document could not be read — try again');
+    }
   }, [planData, updatePlan]);
 
   // ECG AI Interpretation placeholder
@@ -2382,10 +2387,12 @@ export default function BookingRegisterPage({ embedded = false }: { embedded?: b
                                 type="file"
                                 ref={ocrFileRef}
                                 accept="image/*,.pdf"
+                                multiple
                                 className="hidden"
                                 onChange={e => {
-                                  if (e.target.files?.[0]) handleOCRInvestigationScan(e.target.files[0]);
+                                  const fs = Array.from(e.target.files || []);
                                   e.target.value = '';
+                                  if (fs.length) handleOCRInvestigationScan(fs);
                                 }}
                               />
                               <span className="text-xs text-gray-500">
@@ -2431,7 +2438,7 @@ export default function BookingRegisterPage({ embedded = false }: { embedded?: b
                       <div className="border-t pt-4">
                         <h4 className="text-sm font-medium mb-2">Upload Result Documents</h4>
                         <div className="flex flex-wrap gap-2 mb-2">
-                          <input type="file" ref={fileInputRef} accept="image/*,.pdf" onChange={e => { if (e.target.files?.[0]) handleInvDocUpload(e.target.files[0]); }} className="hidden" />
+                          <input type="file" ref={fileInputRef} accept="image/*,.pdf" multiple onChange={e => { const fs = Array.from(e.target.files || []); e.target.value = ''; void handleInvDocUpload(fs); }} className="hidden" />
                           <button onClick={() => fileInputRef.current?.click()} className="flex items-center gap-1 px-3 py-1.5 border rounded-lg text-sm hover:bg-gray-50">
                             <FileImage size={14} /> Upload Document
                           </button>
@@ -2440,8 +2447,10 @@ export default function BookingRegisterPage({ embedded = false }: { embedded?: b
                               const inp = document.createElement('input');
                               inp.type = 'file';
                               inp.accept = 'image/*,.pdf';
+                              inp.multiple = true;
                               inp.onchange = () => {
-                                if (inp.files?.[0]) handleOCRInvestigationScan(inp.files[0]);
+                                const fs = Array.from(inp.files || []);
+                                if (fs.length) handleOCRInvestigationScan(fs);
                               };
                               inp.click();
                             }}

@@ -20,7 +20,7 @@ import {
 import { speechToTextService, SpeechRecognitionResult } from '../services/speechToTextService';
 import { aiTextEnhancementService, TextContext } from '../services/aiTextEnhancementService';
 import { ocrService, DocumentType } from '../services/ocrService';
-import { markScanApplied, type ScanJob } from '../services/scanQueue';
+import { markScanApplied, scanSources, type ScanJob } from '../services/scanQueue';
 import { useQueuedScan } from '../hooks/useQueuedScan';
 import ReadyScansBanner from './scans/ReadyScansBanner';
 import { medicalDictionary } from '../services/medicalDictionaryService';
@@ -228,13 +228,15 @@ export const MedicalTextInput: React.FC<MedicalTextInputProps> = ({
   // read it now it waits, is read when the connection returns, and is offered
   // back in this field (banner below) to add.
   const handleFileSelect = useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+    // Copy the list first: clearing the input empties it.
+    const files = Array.from(event.target.files || []);
     if (fileInputRef.current) fileInputRef.current.value = '';
     if (cameraInputRef.current) cameraInputRef.current.value = '';
-    if (!file) return;
+    const picked = scanSources(files, 'text');
+    if (!picked) return;
 
-    if (file.size > 10 * 1024 * 1024) {
-      setInputError('File too large. Maximum size is 10MB.');
+    if (files.some(f => f.size > 10 * 1024 * 1024)) {
+      setInputError('File too large. Maximum size is 10MB per page.');
       return;
     }
 
@@ -242,7 +244,7 @@ export const MedicalTextInput: React.FC<MedicalTextInputProps> = ({
     setInputError(null);
     try {
       const r = await queueScan({
-        source: file, mode: 'text', target,
+        ...picked, mode: 'text', target,
         label: label ? `${label} (scanned)` : 'Scanned text',
         documentType,
         patientContext: patientKnown ? scanPatient : undefined,
@@ -531,6 +533,7 @@ export const MedicalTextInput: React.FC<MedicalTextInputProps> = ({
           ref={fileInputRef}
           type="file"
           accept="image/png,image/jpeg,image/jpg,image/webp"
+          multiple
           onChange={handleFileSelect}
           className="hidden"
         />
@@ -539,6 +542,7 @@ export const MedicalTextInput: React.FC<MedicalTextInputProps> = ({
           type="file"
           accept="image/*"
           capture="environment"
+          multiple
           onChange={handleFileSelect}
           className="hidden"
         />

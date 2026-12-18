@@ -2462,10 +2462,10 @@ const InvestigationsTab: React.FC<{ patientId: string; hospitalNumber: string; p
   return (
     <div className="space-y-4">
       {/* Hidden file inputs */}
-      <input type="file" ref={formFileRef} className="hidden" accept="image/*,.pdf" capture="environment"
-        onChange={e => { const f = e.target.files?.[0]; if (f) handleFileUpload(f, 'form'); e.target.value = ''; }} aria-label="Upload investigation form" />
-      <input type="file" ref={resultFileRef} className="hidden" accept="image/*,.pdf" capture="environment"
-        onChange={e => { const f = e.target.files?.[0]; if (f) handleFileUpload(f, 'result'); e.target.value = ''; }} aria-label="Upload investigation result" />
+      <input type="file" ref={formFileRef} className="hidden" accept="image/*,.pdf" capture="environment" multiple
+        onChange={e => { const fs = Array.from(e.target.files || []); e.target.value = ''; void (async () => { for (const f of fs) await handleFileUpload(f, 'form'); })(); }} aria-label="Upload investigation form" />
+      <input type="file" ref={resultFileRef} className="hidden" accept="image/*,.pdf" capture="environment" multiple
+        onChange={e => { const fs = Array.from(e.target.files || []); e.target.value = ''; void (async () => { for (const f of fs) await handleFileUpload(f, 'result'); })(); }} aria-label="Upload investigation result" />
 
       <ReadyScansBanner target="lab_upload" patient={{ name: patientName, hospitalNumber }} onReview={setConfirmLab} />
       {confirmLab && (

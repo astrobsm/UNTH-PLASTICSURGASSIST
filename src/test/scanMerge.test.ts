@@ -7,7 +7,7 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { db } from '../db/database';
 import { ocrService, ScanDeferredError } from '../services/ocrService';
 import { apiClient } from '../services/apiClient';
-import { enqueueScan, readScan } from '../services/scanQueue';
+import { enqueueScan, readScan, scanSources } from '../services/scanQueue';
 import { mergeScannedFields } from '../services/scanMerge';
 
 vi.mock('../services/woundImageSync', () => ({ syncPendingWoundImages: async () => ({ uploaded: 0, failed: 0 }) }));
@@ -97,5 +97,22 @@ describe("scan queue 'merge' mode", () => {
     expect(ai).toHaveBeenCalledTimes(3); // the first document was not read again
     expect(second.status).toBe('ready');
     expect(second.result?.structuredData).toEqual({ subjective: 'Itching', plan: 'Pressure garment' });
+  });
+});
+
+describe('scanSources (what each scan button passes on)', () => {
+  const f = (n: string) => new File([new Uint8Array(4)], n, { type: 'image/jpeg' });
+  it('nothing picked: nothing to scan', () => {
+    expect(scanSources(null)).toBeNull();
+    expect(scanSources([])).toBeNull();
+  });
+  it('one file is read the ordinary way', () => {
+    const a = f('a.jpg');
+    expect(scanSources([a])).toEqual({ source: a });
+  });
+  it('several files: aligned form fields by default, or one text', () => {
+    const a = f('a.jpg'); const b = f('b.jpg');
+    expect(scanSources([a, b])).toEqual({ sources: [a, b], mode: 'merge' });
+    expect(scanSources([a, b], 'text')).toEqual({ sources: [a, b], mode: 'text' });
   });
 });

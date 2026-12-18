@@ -18,7 +18,7 @@
 import React, { useEffect, useRef, useState, lazy, Suspense } from 'react';
 const TransfusionVitalsChart = lazy(() => import('./TransfusionVitalsChart'));
 import { Droplet, Plus, ScanLine, Mic, MicOff, Save, AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
-import { markScanApplied, type ScanJob } from '../services/scanQueue';
+import { markScanApplied, scanSources, type ScanJob } from '../services/scanQueue';
 import { useQueuedScan } from '../hooks/useQueuedScan';
 import ReadyScansBanner from './scans/ReadyScansBanner';
 import { speechToTextService } from '../services/speechToTextService';
@@ -158,9 +158,9 @@ const BloodTransfusionTab: React.FC<Props> = ({ patientId, hospitalNumber, patie
   // Saved on the device first, then read. A scan the network cannot read now
   // waits, and is offered back in the form (banners below) once read.
   const onFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const picked = scanSources(e.target.files);
     e.target.value = ''; // reset so same file can be selected again
+    if (!picked) return;
     const target = scanTargetRef.current;
     setScanning(target);
     try {
@@ -169,7 +169,7 @@ const BloodTransfusionTab: React.FC<Props> = ({ patientId, hospitalNumber, patie
         target === 'order'  ? 'prescription' :
                               'general';
       const r = await queueScan({
-        source: file, target: SCAN_TARGET[target], label: SCAN_LABEL[target],
+        ...picked, target: SCAN_TARGET[target], label: SCAN_LABEL[target],
         documentType, handwriting: true, patientContext: { hospitalNumber, name: patientName },
       });
       if (r?.ready) applyJob(target, r.job);
@@ -425,7 +425,7 @@ const BloodTransfusionTab: React.FC<Props> = ({ patientId, hospitalNumber, patie
       </div>
 
       {/* Hidden file input shared by all OCR triggers */}
-      <input ref={fileInputRef} type="file" accept="image/*,.pdf" capture="environment" hidden onChange={onFileSelected} />
+      <input ref={fileInputRef} type="file" accept="image/*,.pdf" capture="environment" multiple hidden onChange={onFileSelected} />
 
       {/* New record form */}
       {showForm && (

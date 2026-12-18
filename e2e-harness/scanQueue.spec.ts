@@ -25,6 +25,9 @@ test('a scan that cannot be read now waits on the device, is read when the netwo
 
   await page.getByRole('button', { name: 'Open scanner' }).click();
   await page.locator('input[type="file"][accept="image/*,.pdf"]').setInputFiles({ name: 'note.png', mimeType: 'image/png', buffer: PNG });
+  // Documents wait in the tray until the user asks for them to be read.
+  await expect(page.getByTestId('scan-tray-page')).toHaveCount(1);
+  await page.getByRole('button', { name: /^Read 1 document$/ }).click();
 
   // Saved first; the read could not complete.
   await expect(page.getByTestId('scan-queued')).toContainText('Saved on this device', { timeout: 45_000 });

@@ -329,14 +329,15 @@ export function ConsultReviewForm({ consult, nextStatus, busy, onSubmit }: {
 
 /** Camera (capture) + upload (gallery/PDF) pickers. */
 function ScanButtons({ label, compact, disabled, onPick }: {
-  label?: string; compact?: boolean; disabled?: boolean; onPick: (f: File) => void;
+  label?: string; compact?: boolean; disabled?: boolean; onPick: (f: File) => void | Promise<void>;
 }) {
   const cameraRef = useRef<HTMLInputElement>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
   const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
+    // Several pages at once: each is added and read in turn.
+    const fs = Array.from(e.target.files || []);
     e.target.value = '';
-    if (f) onPick(f);
+    void (async () => { for (const f of fs) await onPick(f); })();
   };
   const base = 'inline-flex items-center gap-1 rounded border disabled:opacity-40 disabled:cursor-not-allowed';
   return (
@@ -364,8 +365,8 @@ function ScanButtons({ label, compact, disabled, onPick }: {
           </button>
         </>
       )}
-      <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={pick} />
-      <input ref={uploadRef} type="file" accept="image/*,application/pdf" hidden onChange={pick} />
+      <input ref={cameraRef} type="file" accept="image/*" capture="environment" multiple hidden onChange={pick} />
+      <input ref={uploadRef} type="file" accept="image/*,application/pdf" multiple hidden onChange={pick} />
     </span>
   );
 }

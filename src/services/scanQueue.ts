@@ -194,6 +194,21 @@ export interface EnqueueInput {
   createdBy?: string | null;
 }
 
+/**
+ * The files a user picked, as enqueue input: one file is read the ordinary
+ * way; several become one job read page by page — 'merge' (each read into
+ * fields, then aligned) for form fills, or 'text' for plain text.
+ */
+export function scanSources(
+  files: FileList | (Blob | string)[] | null | undefined,
+  several: 'merge' | 'text' = 'merge',
+): Pick<EnqueueInput, 'source' | 'sources' | 'mode'> | null {
+  const list = Array.from((files || []) as ArrayLike<Blob | string>).filter(Boolean);
+  if (list.length === 0) return null;
+  if (list.length === 1) return { source: list[0] };
+  return { sources: list, mode: several };
+}
+
 /** Save the page on this device and create its job. No network is used. */
 export async function enqueueScan(input: EnqueueInput): Promise<ScanJob> {
   const sources = input.sources?.length ? input.sources : input.source != null ? [input.source] : [];

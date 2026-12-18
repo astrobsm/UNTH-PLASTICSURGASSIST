@@ -21,7 +21,7 @@ import {
   type ConsultReminder, type ReceivedConsult, type ResponsibleConsultant, type DeliveredConsult, type SubmissionLink,
   type ReceivedConsultStatus, type Urgency, type StaffOption, type ConsultScanResult,
 } from '../services/consultsModuleService';
-import { markScanApplied, scanPageBlob, type ScanJob } from '../services/scanQueue';
+import { markScanApplied, scanPageBlob, scanSources, type ScanJob } from '../services/scanQueue';
 import { useQueuedScan } from '../hooks/useQueuedScan';
 import { useScanJobs } from '../hooks/useScanJobs';
 import ConsultDetailDrawer from '../components/ConsultDetailDrawer';
@@ -458,7 +458,7 @@ function ManualReceivedConsultModal({ onClose, onCreated, scan = false }: { onCl
               ))}
             </div>
           )}
-          {pages.length < 3 && <FilePicker label={pages.length ? 'Add another page' : 'Take photo / upload the consult'} onPick={addPage} />}
+          {pages.length < 3 && <FilePicker label={pages.length ? 'Add another page' : 'Take photo / upload the consult'} onPick={async (fs) => { for (const f of fs) await addPage(f); }} />}
           <button type="button" onClick={readWithClaude} disabled={!pages.length || reading}
             className="w-full px-3 py-2 bg-violet-600 text-white rounded text-sm hover:bg-violet-700 disabled:bg-gray-300 flex items-center justify-center gap-1">
             {reading ? <><Loader2 className="w-4 h-4 animate-spin" /> Claude is reading the consult… (up to 30 s)</>
@@ -627,7 +627,7 @@ function DeliveredConsultCreator({ onClose, onCreated }: { onClose: () => void; 
   const [scanning, setScanning] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   const [ocrText, setOcrText] = useState('');
-  const [imageDataUrl, setImageDataUrl] = useState<string | null>(null);
+  const [imageDataUrls, setImageDataUrls] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -642,17 +642,25 @@ function DeliveredConsultCreator({ onClose, onCreated }: { onClose: () => void; 
   async function takeScanJob(job: ScanJob) {
     setOcrText(job.result?.text || '');
     setScanJobId(job.id);
-    if (!imageDataUrl) {
-      const blob = await scanPageBlob(job.page_refs[0]);
-      if (blob) setImageDataUrl(await new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsDataURL(blob); }));
+    if (imageDataUrls.length === 0) {
+      const urls: string[] = [];
+      for (const ref of job.page_refs) {
+        const blob = await scanPageBlob(ref);
+        if (blob) urls.push(await new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsDataURL(blob); }));
+      }
+      setImageDataUrls(urls);
     }
   }
 
-  async function handleScan(file: File) {
+  async function handleScan(files: File[]) {
+    const picked = scanSources(files, 'text');
+    if (!picked) return;
     setScanning(true); setError(null);
     try {
-      setImageDataUrl(await downscale(file, 1800, 0.82));
-      const r = await queueScan({ source: file, mode: 'text', target: 'delivered_consult', label: 'Handwritten consult (delivered)', documentType: 'handwritten_note' });
+      const urls: string[] = [];
+      for (const f of files) urls.push(await downscale(f, 1800, 0.82));
+      setImageDataUrls(urls);
+      const r = await queueScan({ ...picked, mode: 'text', target: 'delivered_consult', label: 'Handwritten consult (delivered)', documentType: 'handwritten_note' });
       if (r) setScanJobId(r.job.id);
       if (r?.ready) setOcrText(r.job.result?.text || '');
     } catch (e: any) { setError(e.message || 'Could not save the scan'); }
@@ -673,13 +681,14 @@ function DeliveredConsultCreator({ onClose, onCreated }: { onClose: () => void; 
       } as any);
       // Attach the image as the handwritten scan
       if (scanJobId) void markScanApplied(scanJobId);
-      if (imageDataUrl) {
+      for (let i = 0; i < imageDataUrls.length; i++) {
         await addAttachment('delivered', created.id, {
           kind: 'document',
-          file_name: 'handwritten_consult.jpg',
+          file_name: imageDataUrls.length > 1 ? `handwritten_consult_page_${i + 1}.jpg` : 'handwritten_consult.jpg',
           mime_type: 'image/jpeg',
-          data_url: imageDataUrl,
-          ocr_text: ocrText || undefined,
+          data_url: imageDataUrls[i],
+          // The text covers every page; kept once, on the first.
+          ocr_text: i === 0 ? ocrText || undefined : undefined,
         });
       }
       onCreated();
@@ -706,9 +715,13 @@ function DeliveredConsultCreator({ onClose, onCreated }: { onClose: () => void; 
             ))}
           </div>
         )}
-        {imageDataUrl && (
+        {imageDataUrls.length > 0 && (
           <div className="flex gap-3">
-            <img src={imageDataUrl} alt="handwritten consult" className="w-32 h-32 object-cover rounded border" />
+            <div className="flex flex-col gap-1 shrink-0">
+              {imageDataUrls.map((u, i) => (
+                <img key={i} src={u} alt={`handwritten consult page ${i + 1}`} className="w-32 h-32 object-cover rounded border" />
+              ))}
+            </div>
             <textarea value={ocrText} onChange={(e) => setOcrText(e.target.value)} rows={6}
               className="flex-1 px-2 py-1.5 border border-gray-300 rounded text-xs font-mono"
               placeholder="OCR text — edit as needed" />
@@ -892,7 +905,7 @@ function Inp({ label, value, onChange, type = 'text', placeholder, list, options
     </label>
   );
 }
-function FilePicker({ label, onPick }: { label: string; onPick: (f: File) => void }) {
+function FilePicker({ label, onPick }: { label: string; onPick: (files: File[]) => void }) {
   const ref = React.useRef<HTMLInputElement>(null);
   return (
     <>
@@ -900,8 +913,8 @@ function FilePicker({ label, onPick }: { label: string; onPick: (f: File) => voi
         className="w-full px-3 py-2 border border-dashed border-gray-300 rounded text-sm text-gray-600 hover:bg-gray-50 hover:border-green-400 flex items-center justify-center gap-1">
         <Camera className="w-4 h-4" /> {label}
       </button>
-      <input ref={ref} type="file" accept="image/*" capture="environment" hidden
-        onChange={(e) => { const f = e.target.files?.[0]; if (f) onPick(f); e.target.value = ''; }} />
+      <input ref={ref} type="file" accept="image/*" capture="environment" multiple hidden
+        onChange={(e) => { const fs = Array.from(e.target.files || []); e.target.value = ''; if (fs.length) onPick(fs); }} />
     </>
   );
 }

@@ -58,7 +58,7 @@ export default function TransfusionChartUpload({ transfusionId, hospitalNumber, 
 
   return (
     <div className="space-y-3" data-testid="transfusion-chart-upload">
-      <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden"
+      <input ref={cameraRef} type="file" accept="image/*" capture="environment" multiple className="hidden"
         onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
       <input ref={uploadRef} type="file" accept="image/*,application/pdf" multiple className="hidden"
         onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />

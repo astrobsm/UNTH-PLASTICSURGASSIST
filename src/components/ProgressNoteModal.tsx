@@ -526,6 +526,7 @@ export const ProgressNoteModal: React.FC<ProgressNoteModalProps> = ({
                   type="file"
                   accept="image/*"
                   capture="environment"
+                  multiple
                   onChange={handleImageCapture}
                   className="hidden"
                 />

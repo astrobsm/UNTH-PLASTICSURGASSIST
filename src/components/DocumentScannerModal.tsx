@@ -65,7 +65,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
   documentType = 'general',
   patientContext,
   targetForm = 'ward_round',
-  multiDocument = false,
+  multiDocument = true,
 }) => {
   const [step, setStep] = useState<ScanStep>('capture');
   const [pages, setPages] = useState<PendingPage[]>([]);

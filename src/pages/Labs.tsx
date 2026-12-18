@@ -1101,7 +1101,7 @@ const UploadSection = ({ investigations, onRefresh, initialInvestigationId }: an
     lab_technician: '',
     comments: ''
   });
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
   const [showOCRModal, setShowOCRModal] = useState(false);
 
@@ -1143,8 +1143,8 @@ const UploadSection = ({ investigations, onRefresh, initialInvestigationId }: an
         abnormal_flag: formData.abnormal_flag as 'normal' | 'high' | 'low' | 'critical_high' | 'critical_low' | 'abnormal'
       });
 
-      if (selectedFile) {
-        await labService.uploadLabFile(selectedFile, resultId, formData.lab_technician);
+      for (const file of selectedFiles) {
+        await labService.uploadLabFile(file, resultId, formData.lab_technician);
       }
       toast.success('Result saved; the order is marked completed');
 
@@ -1159,7 +1159,7 @@ const UploadSection = ({ investigations, onRefresh, initialInvestigationId }: an
         lab_technician: '',
         comments: ''
       });
-      setSelectedFile(null);
+      setSelectedFiles([]);
       onRefresh();
     } catch (error) {
       console.error('Error uploading result:', error);
@@ -1281,10 +1281,11 @@ const UploadSection = ({ investigations, onRefresh, initialInvestigationId }: an
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Attach File (Optional)</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Attach Files (Optional — you can pick several)</label>
             <input
               type="file"
-              onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+              multiple
+              onChange={(e) => setSelectedFiles(Array.from(e.target.files || []))}
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
               accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
             />
@@ -1316,7 +1317,7 @@ const UploadSection = ({ investigations, onRefresh, initialInvestigationId }: an
                 lab_technician: '',
                 comments: ''
               });
-              setSelectedFile(null);
+              setSelectedFiles([]);
             }}
             className="px-4 py-2 text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300 transition-colors"
           >

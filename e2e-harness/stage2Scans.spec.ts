@@ -44,7 +44,7 @@ test('several pages: the network drops after page 1; page 2 is read later and th
 test('transfusion chart: saved and read for real (no invented observations), then confirmed', async ({ page }) => {
   await mockApi(page, async () => ({ ok: true, text: 'Pre: T 36.9 P 92 BP 110/70' }));
   await page.goto('/e2e-harness/stage2-scans.html?view=transfusion');
-  await page.locator('input[type="file"][multiple]').setInputFiles({ name: 'chart.png', mimeType: 'image/png', buffer: PNG });
+  await page.locator('input[type="file"][accept="image/*,application/pdf"]').setInputFiles({ name: 'chart.png', mimeType: 'image/png', buffer: PNG });
   const row = page.getByTestId('transfusion-chart');
   await expect(row).toContainText('Ready to confirm', { timeout: 45_000 });
   await row.getByRole('button', { name: 'View' }).click();

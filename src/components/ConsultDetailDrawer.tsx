@@ -526,7 +526,7 @@ function AttachmentManager({ consultId, patient, attachments, onChanged, onRecre
   );
 }
 
-function UploadButton({ label, icon, onPick }: { label: string; icon: React.ReactNode; onPick: (file: File) => void }) {
+function UploadButton({ label, icon, onPick }: { label: string; icon: React.ReactNode; onPick: (file: File) => void | Promise<void> }) {
   const inputRef = React.useRef<HTMLInputElement>(null);
   return (
     <>
@@ -534,8 +534,9 @@ function UploadButton({ label, icon, onPick }: { label: string; icon: React.Reac
         className="flex items-center justify-center gap-1 px-2 py-2 border border-dashed border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-50 hover:border-green-400">
         {icon}<span>{label}</span>
       </button>
-      <input ref={inputRef} type="file" accept="image/*" capture="environment" hidden
-        onChange={(e) => { const f = e.target.files?.[0]; if (f) onPick(f); e.target.value = ''; }} />
+      {/* Several files at once: each becomes its own attachment, one after another. */}
+      <input ref={inputRef} type="file" accept="image/*" capture="environment" multiple hidden
+        onChange={(e) => { const fs = Array.from(e.target.files || []); e.target.value = ''; void (async () => { for (const f of fs) await onPick(f); })(); }} />
     </>
   );
 }

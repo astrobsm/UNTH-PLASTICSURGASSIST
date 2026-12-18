@@ -7,7 +7,7 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { Mic, MicOff, Loader2, Wand2, RotateCcw, Volume2, Check, AlertCircle, Camera, Upload, ScanLine } from 'lucide-react';
 import { speechToTextService, SpeechRecognitionResult } from '../services/speechToTextService';
 import { aiTextEnhancementService, TextContext } from '../services/aiTextEnhancementService';
-import { markScanApplied, type ScanJob } from '../services/scanQueue';
+import { markScanApplied, scanSources, type ScanJob } from '../services/scanQueue';
 import { useQueuedScan } from '../hooks/useQueuedScan';
 import ReadyScansBanner from './scans/ReadyScansBanner';
 
@@ -224,16 +224,18 @@ export const SpeechToTextInput: React.FC<SpeechToTextInputProps> = ({
   // The page is saved on this device first, then read. If the network cannot
   // read it now it waits, is read when the connection returns, and is offered
   // back in this field (banner below) to add.
-  const handleScanFile = useCallback(async (file: File | null) => {
+  const handleScanFile = useCallback(async (files: File[]) => {
     // Reset inputs so picking the same file again still fires onChange
     if (cameraInputRef.current) cameraInputRef.current.value = '';
     if (fileInputRef.current) fileInputRef.current.value = '';
-    if (!file) return;
+    // Several pages: read in order and added as one text.
+    const picked = scanSources(files, 'text');
+    if (!picked) return;
     setIsScanning(true);
     setSpeechError(null);
     try {
       const r = await queueScan({
-        source: file, mode: 'text', target: scanTarget,
+        ...picked, mode: 'text', target: scanTarget,
         label: label ? `${label} (scanned)` : 'Scanned text',
         documentType: scanDocumentType as any,
         patientContext: patientKnown ? scanPatient : undefined,
@@ -402,14 +404,16 @@ export const SpeechToTextInput: React.FC<SpeechToTextInputProps> = ({
                 accept="image/*"
                 capture="environment"
                 className="hidden"
-                onChange={(e) => handleScanFile(e.target.files?.[0] || null)}
+                multiple
+                onChange={(e) => handleScanFile(Array.from(e.target.files || []))}
               />
               <input
                 ref={fileInputRef}
                 type="file"
                 accept="image/*,application/pdf"
                 className="hidden"
-                onChange={(e) => handleScanFile(e.target.files?.[0] || null)}
+                multiple
+                onChange={(e) => handleScanFile(Array.from(e.target.files || []))}
               />
             </>
           )}
