@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto';
 /**
  * Ward Rounds page: choose a ward, see its patients, open one, or discharge.
  */
@@ -9,6 +10,12 @@ const { getActiveAdmissions } = vi.hoisted(() => ({ getActiveAdmissions: vi.fn()
 vi.mock('../services/admissionDischargeService', () => ({
   admissionDischargeService: { getActiveAdmissions, clearCache: () => {} },
 }));
+const { auth, moveWard, expressDischarge } = vi.hoisted(() => ({
+  auth: { user: { role: 'registrar', full_name: 'Dr Test' } as any },
+  moveWard: vi.fn(), expressDischarge: vi.fn(),
+}));
+vi.mock('../store/authStore', () => ({ useAuthStore: (sel: any) => sel(auth) }));
+vi.mock('../services/wardMoves', async (orig) => ({ ...(await orig<any>()), moveWard, expressDischarge }));
 
 import WardPatientsPanel, { wardsOf, dayOfStay, ALL_WARDS, consultantKey, unitsOf, consultantsOf } from '../components/ward/WardPatientsPanel';
 
@@ -19,6 +26,9 @@ const adm = (id: number, ward: string, bed: string, name: string, extra: any = {
 
 beforeEach(() => {
   localStorage.clear();
+  auth.user = { role: 'registrar', full_name: 'Dr Test' };
+  moveWard.mockReset().mockResolvedValue({ queued: false });
+  expressDischarge.mockReset().mockResolvedValue({ queued: false });
   getActiveAdmissions.mockReset().mockResolvedValue([
     adm(1, 'Ward 5', '10', 'Test Patient A', { assigned_unit: 'PS-UNIT-1', team_consultant_name: 'Dr Test One' }),
     adm(2, 'ward 5 ', '2', 'Test Patient B', { assigned_unit: 'PS-UNIT-2', admitting_consultant: 'Dr. Test Two' }),
@@ -114,5 +124,51 @@ describe('by unit and consultant', () => {
     await screen.findByText('Test Patient A');
     expect(screen.getByRole('option', { name: 'PS-UNIT 1 (1)' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'PS-UNIT 2 (1)' })).toBeInTheDocument();
+  });
+});
+
+describe('change ward and express discharge from the list', () => {
+  it('students see the list but not the actions', async () => {
+    auth.user = { role: 'student' };
+    localStorage.setItem('ward_panel_ward', 'burns unit');
+    open();
+    await screen.findByText('Test Patient C');
+    expect(screen.queryByRole('button', { name: /Change ward/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Express discharge/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Discharge/ })).toBeNull();
+  });
+
+  it('change ward moves the patient to the new ward in the list', async () => {
+    localStorage.setItem('ward_panel_ward', 'burns unit');
+    open();
+    await screen.findByText('Test Patient C');
+    fireEvent.click(screen.getByRole('button', { name: /Change ward/ }));
+    fireEvent.change(await screen.findByLabelText('New ward'), { target: { value: 'Ward 9' } });
+    fireEvent.change(screen.getByLabelText('New bed'), { target: { value: 'W9-2' } });
+    fireEvent.click(within(screen.getByTestId('change-ward-dialog')).getByRole('button', { name: 'Change ward' }));
+    await vi.waitFor(() => expect(moveWard).toHaveBeenCalledTimes(1));
+    expect(moveWard.mock.calls[0][1]).toEqual({ ward: 'Ward 9', bed: 'W9-2', reason: '' });
+    expect(moveWard.mock.calls[0][2]).toBe('Dr Test');
+    // Gone from Burns Unit; Ward 9 is now offered with this patient.
+    await vi.waitFor(() => expect(screen.queryByText('Test Patient C')).toBeNull());
+    expect(screen.getByRole('option', { name: 'Ward 9 (1)' })).toBeInTheDocument();
+  });
+
+  it('express discharge needs a reason and the confirmation, then removes the patient', async () => {
+    localStorage.setItem('ward_panel_ward', 'burns unit');
+    open();
+    await screen.findByText('Test Patient C');
+    fireEvent.click(screen.getByRole('button', { name: /Express discharge/ }));
+    const dialog = await screen.findByTestId('express-discharge-dialog');
+    const save = within(dialog).getByRole('button', { name: 'Discharge' });
+    expect(save).toBeDisabled();
+    fireEvent.click(within(dialog).getByLabelText('Absconded'));
+    expect(save).toBeDisabled();
+    fireEvent.click(within(dialog).getByRole('checkbox'));
+    expect(save).not.toBeDisabled();
+    fireEvent.click(save);
+    await vi.waitFor(() => expect(expressDischarge).toHaveBeenCalledTimes(1));
+    expect(expressDischarge.mock.calls[0][1]).toMatchObject({ reason: 'absconded', note: '' });
+    await vi.waitFor(() => expect(screen.queryByText('Test Patient C')).toBeNull());
   });
 });

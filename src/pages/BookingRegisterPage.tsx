@@ -38,6 +38,7 @@ import { NUTRITION_CONFIG } from '../clinical/nutrition/config';
 import { bmiCalc, lossPct3to6m, muacBmiBand, weightOf } from '../clinical/nutrition/anthropometry';
 import { mustOf } from '../clinical/nutrition/screening';
 import { NutritionSummaryCard } from '../components/nutrition/NutritionSummaryCard';
+import WardSelect from '../components/WardSelect';
 // ============================
 // TYPES & INTERFACES
 // ============================
@@ -2145,12 +2146,11 @@ export default function BookingRegisterPage({ embedded = false }: { embedded?: b
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                           <label className="block text-sm font-medium text-gray-700 mb-1">Proposed Ward</label>
-                          <input
-                            type="text"
+                          <WardSelect
                             value={planData.proposed_ward}
-                            onChange={e => updatePlan({ proposed_ward: e.target.value })}
-                            className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500"
-                            placeholder="e.g., Ward 3"
+                            onChange={w => updatePlan({ proposed_ward: w })}
+                            className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 bg-white"
+                            aria-label="Proposed Ward"
                           />
                         </div>
                         <div>

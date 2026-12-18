@@ -8,6 +8,7 @@
  */
 
 import { apiClient } from './apiClient';
+import { SPECIALTY_NAMES } from '../config/specialties';
 
 // ── Types ───────────────────────────────────────────────────────────────
 export type ReceivedConsultStatus =
@@ -309,10 +310,7 @@ export interface ReferralAnalytics {
 const BASE = '/consults-module';
 
 // Suggested values for the referring-team datalists (Addendum v2.1 §1).
-export const REFERRING_DEPARTMENTS = [
-  'General Surgery', 'Orthopaedics', 'Neurosurgery', 'Paediatrics',
-  'Obstetrics & Gynaecology', 'Internal Medicine', 'ENT', 'Urology',
-];
+export const REFERRING_DEPARTMENTS = SPECIALTY_NAMES;
 export const REFERRING_UNITS = [
   'Trauma Unit', 'Burns Unit', 'Spine Unit', 'ICU',
   'Accident & Emergency', 'Surgical Ward', 'Medical Ward',

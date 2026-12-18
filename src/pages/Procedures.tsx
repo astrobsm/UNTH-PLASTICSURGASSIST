@@ -11,6 +11,7 @@ import { applyProcedureUpdate, missingProcedureFields } from '../services/proced
 import { PS_UNITS } from '../config/psUnits';
 
 import { NutritionSummaryCard } from '../components/nutrition/NutritionSummaryCard';
+import WardSelect from '../components/WardSelect';
 export const Procedures: React.FC = () => {
   const navigate = useNavigate();
   const [activeModule, setActiveModule] = useState('overview');
@@ -2763,15 +2764,14 @@ const PostoperativeNoteModal: React.FC<{ procedure: any; onClose: () => void }> 
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Ward</label>
-                  <input
-                    type="text"
+                  <WardSelect
                     required
                     value={formData.patient_details.ward}
-                    onChange={(e) => setFormData({
+                    onChange={(w) => setFormData({
                       ...formData,
-                      patient_details: { ...formData.patient_details, ward: e.target.value }
+                      patient_details: { ...formData.patient_details, ward: w }
                     })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md bg-white"
                   />
                 </div>
               </div>

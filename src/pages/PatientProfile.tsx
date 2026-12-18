@@ -35,6 +35,8 @@ import type { PrescriptionItem } from '../services/prescriptionPrintService';
 import { PatientGraftEpisodes } from '../components/graft/PatientGraftEpisodes';
 import { ScarMonitoringPanel } from '../components/scar/ScarMonitoringPanel';
 import { PatientNutritionPanel } from '../components/nutrition/PatientNutritionPanel';
+import UnitSelect from '../components/UnitSelect';
+import { SPECIALTY_NAMES } from '../config/specialties';
 import { LimbSalvageSection, LymphedemaSection, TumorBoardSection, ShoppingListSection, type ModulePatientRef } from '../components/patient/ModuleRecordSections';
 import {
   Activity, Camera, Calendar, FileText, Plus, 
@@ -3428,17 +3430,6 @@ const MDTCareTab: React.FC<{
   const [isRecording, setIsRecording] = useState(false);
   const [showOCRScanner, setShowOCRScanner] = useState(false);
 
-  const CONSULTING_UNITS = [
-    'Cardiology', 'Endocrinology', 'Respiratory', 'Nephrology',
-    'Dermatology and Rheumatology', 'Haematology', 'Neurology', 'Psychiatry',
-    'Pediatrics', 'Ophthalmology', 'ENT', 'Maxillofacial', 'General Surgery',
-    'Urology', 'Cardiothoracic', 'Gastroenterology', 'Radio-Oncology',
-    'Obstetrics and Gynaecology', 'ICU', 'Orthopaedic',
-    'Pain and Palliative Unit', 'Burns, Plastic and Reconstructive Surgery',
-    'Anaesthesia', 'Neurosurgery', 'Emergency Medicine', 'Infectious Disease',
-    'Internal Medicine', 'Oncology', 'Physiotherapy', 'Dietetics',
-  ];
-
   useEffect(() => {
     if (mdtInfo) {
       setPatientType(mdtInfo.patient_type || 'primary');
@@ -3618,11 +3609,8 @@ const MDTCareTab: React.FC<{
             {patientType === 'consult' && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Primary Managing Unit</label>
-                <select value={consultingUnit} onChange={e => setConsultingUnit(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-green-500 focus:border-green-500" aria-label="Primary managing unit">
-                  <option value="">Select Unit...</option>
-                  {CONSULTING_UNITS.map(u => <option key={u} value={u}>{u}</option>)}
-                </select>
+                <UnitSelect value={consultingUnit} onChange={setConsultingUnit}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm bg-white focus:ring-green-500 focus:border-green-500" aria-label="Primary managing unit" />
               </div>
             )}
           </div>
@@ -3647,11 +3635,10 @@ const MDTCareTab: React.FC<{
                   {specialties.length === 0 && <span className="text-xs text-gray-400">No co-managing teams added yet</span>}
                 </div>
                 <div className="flex gap-2">
-                  <select value={newSpecialty} onChange={e => setNewSpecialty(e.target.value)}
-                    className="flex-1 px-3 py-2 border border-gray-300 rounded-md text-sm" aria-label="Co-managing unit">
-                    <option value="">Add a co-managing unit...</option>
-                    {CONSULTING_UNITS.filter(u => !specialties.includes(u)).map(u => <option key={u} value={u}>{u}</option>)}
-                  </select>
+                  <UnitSelect value={newSpecialty} onChange={setNewSpecialty}
+                    exclude={[...specialties, consultingUnit].filter(Boolean)}
+                    placeholder="Add a co-managing unit…"
+                    className="flex-1 px-3 py-2 border border-gray-300 rounded-md text-sm bg-white" aria-label="Co-managing unit" />
                   <button onClick={addSpecialty} disabled={!newSpecialty}
                     className="px-3 py-2 bg-purple-600 text-white text-sm rounded-md hover:bg-purple-700 disabled:opacity-50"
                     aria-label="Add specialty">
@@ -3701,11 +3688,8 @@ const MDTCareTab: React.FC<{
                 <select value={docTeam} onChange={e => setDocTeam(e.target.value)}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm" aria-label="Team">
                   <option value="">Select team...</option>
-                  {[...specialties, consultingUnit, 'Burns, Plastic and Reconstructive Surgery'].filter(Boolean).map((s, i) =>
-                    <option key={i} value={s}>{s}</option>
-                  )}
-                  {CONSULTING_UNITS.filter(u => ![...specialties, consultingUnit].includes(u)).map(u =>
-                    <option key={u} value={u}>{u}</option>
+                  {[...new Set([...specialties, consultingUnit, 'Burns, Plastic and Reconstructive Surgery', ...SPECIALTY_NAMES].filter(Boolean))].map(s =>
+                    <option key={s} value={s}>{s}</option>
                   )}
                 </select>
               </div>

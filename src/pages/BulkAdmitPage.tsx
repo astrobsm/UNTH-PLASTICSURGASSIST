@@ -7,6 +7,8 @@ import { apiClient } from '../services/apiClient';
 import { useAuthStore } from '../store/authStore';
 import { callDutyService } from '../services/callDutyService';
 import { unitChoices, unitIdFrom } from '../utils/psUnitChoice';
+import WardSelect from '../components/WardSelect';
+import { canonicalWard } from '../config/wards';
 
 interface Row {
   first_name: string;
@@ -151,6 +153,8 @@ export default function BulkAdmitPage() {
           const val = (cells[idx] ?? '').trim();
           if (key === 'admit') r.admit = !/^(false|no|0|n)$/i.test(val);
           else if (key === 'unit') r.unit = unitIdFrom(val, unitCfg) || '';
+          // The list's spelling of the ward; one not on the list is shown for correcting.
+          else if (key === 'ward') r.ward = canonicalWard(val) ?? val;
           else (r as any)[key] = val;
         });
         return r;
@@ -322,7 +326,7 @@ export default function BulkAdmitPage() {
                     </select>
                   </td>
                   <td className="px-1 py-1"><input value={r.phone} onChange={e => updateRow(i, { phone: e.target.value })} className="w-28 px-2 py-1.5 border border-gray-200 rounded" /></td>
-                  <td className="px-1 py-1"><input value={r.ward} onChange={e => updateRow(i, { ward: e.target.value })} className="w-24 px-2 py-1.5 border border-gray-200 rounded" /></td>
+                  <td className="px-1 py-1"><WardSelect value={r.ward} onChange={w => updateRow(i, { ward: w })} placeholder="—" aria-label={`Ward, row ${i + 1}`} className="w-36 px-1 py-1.5 border border-gray-200 rounded bg-white" /></td>
                   <td className="px-1 py-1"><input value={r.bed_number} onChange={e => updateRow(i, { bed_number: e.target.value })} className="w-16 px-2 py-1.5 border border-gray-200 rounded" /></td>
                   <td className="px-1 py-1"><input value={r.admitting_diagnosis} onChange={e => updateRow(i, { admitting_diagnosis: e.target.value })} className="w-44 px-2 py-1.5 border border-gray-200 rounded" /></td>
                   <td className="px-1 py-1"><input value={r.consultant} onChange={e => updateRow(i, { consultant: e.target.value })} className="w-28 px-2 py-1.5 border border-gray-200 rounded" /></td>

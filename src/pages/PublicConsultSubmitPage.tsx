@@ -11,6 +11,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { ClipboardCheck, AlertTriangle, CheckCircle2, Phone, Loader2, Stethoscope } from 'lucide-react';
 import { publicVerifyLink, publicSubmitConsult, REFERRING_DEPARTMENTS, REFERRING_UNITS, type Urgency, type ResponsibleConsultant } from '../services/consultsModuleService';
+import WardSelect from '../components/WardSelect';
 
 interface FormState {
   patient_name: string;
@@ -208,7 +209,11 @@ export default function PublicConsultSubmitPage() {
             <Field label="Hospital number"     value={form.hospital_number}  onChange={v => update('hospital_number', v)} />
             <Field label="Age"                 value={form.age}              onChange={v => update('age', v)} type="number" />
             <Select label="Sex"                value={form.sex}              onChange={v => update('sex', v)} options={['', 'Male', 'Female']} />
-            <Field label="Ward"                value={form.ward}             onChange={v => update('ward', v)} />
+            <label className="block sm:col-span-1">
+              <span className="text-xs text-gray-600">Ward</span>
+              <WardSelect value={form.ward} onChange={v => update('ward', v)}
+                className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-green-500 focus:border-green-500 text-sm bg-white" />
+            </label>
             <Field label="Bed number"          value={form.bed_number}       onChange={v => update('bed_number', v)} />
           </Section>
 

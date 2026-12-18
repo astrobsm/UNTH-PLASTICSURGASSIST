@@ -57,6 +57,7 @@ import UnitAISummary from '../components/UnitAISummary';
 import AcademicMeetingReminder from '../components/AcademicMeetingReminder';
 import { RegistrarDutiesCard } from '../components/RegistrarDuties';
 import { REGISTRAR_ROLES } from '../data/registrarDuties';
+import WardSelect from '../components/WardSelect';
 
 interface DashboardPatient {
   id: number | string;
@@ -2302,20 +2303,12 @@ export default function Dashboard() {
               {/* Ward */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Ward *</label>
-                <select
+                <WardSelect
                   value={faWard}
-                  onChange={(e) => setFaWard(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500"
-                >
-                  <option value="">Select Ward</option>
-                  <option value="Plastic Surgery Ward">Plastic Surgery Ward</option>
-                  <option value="Burns Ward">Burns Ward</option>
-                  <option value="Male Surgical Ward">Male Surgical Ward</option>
-                  <option value="Female Surgical Ward">Female Surgical Ward</option>
-                  <option value="Paediatric Ward">Paediatric Ward</option>
-                  <option value="ICU">ICU</option>
-                  <option value="Emergency Ward">Emergency Ward</option>
-                </select>
+                  onChange={setFaWard}
+                  placeholder="Select Ward"
+                  className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500 bg-white"
+                />
               </div>
 
               {/* Bed */}

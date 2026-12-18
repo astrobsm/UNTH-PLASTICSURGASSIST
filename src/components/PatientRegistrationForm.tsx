@@ -26,6 +26,8 @@ import { recordRegistrationScreen } from '../services/nutritionRegistration';
 import { DobOrAgeInput } from './DobOrAgeInput';
 import { callDutyService } from '../services/callDutyService';
 import { unitChoices, onCallUnitId, type UnitChoice } from '../utils/psUnitChoice';
+import WardSelect from './WardSelect';
+import { canonicalWard } from '../config/wards';
 interface PatientRegistrationFormProps {
   onSuccess?: (patientId: string) => void;
   onCancel?: () => void;
@@ -2289,7 +2291,7 @@ export const PatientRegistrationForm: React.FC<PatientRegistrationFormProps> = (
       if (patientId && formData.patient_type === 'inpatient') {
         try {
           const wardObj = availableWards.find(w => w.id === formData.ward_id);
-          const wardLabel = wardObj?.name || formData.ward_id || 'Ward';
+          const wardLabel = canonicalWard(formData.ward_id) || wardObj?.name || formData.ward_id || 'Ward';
           // Via apiClient, not raw fetch: offline it queues the admission for
           // replay instead of throwing it away. A patient registered on the ward
           // with no signal used to arrive at the server with no admission
@@ -2639,22 +2641,14 @@ export const PatientRegistrationForm: React.FC<PatientRegistrationFormProps> = (
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Ward *
               </label>
-              <select
+              {/* The ward's name is saved (it used to save an internal id such as 'ward_2'). */}
+              <WardSelect
                 required={formData.patient_type === 'inpatient'}
                 value={formData.ward_id || ''}
-                onChange={(e) => handleInputChange('ward_id', e.target.value)}
-                className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-green-500 focus:border-green-500"
-              >
-                <option value="">Select ward...</option>
-                {availableWards.map(ward => (
-                  <option key={ward.id} value={ward.id}>
-                    {ward.name} ({ward.currentOccupancy}/{ward.capacity} beds occupied)
-                  </option>
-                ))}
-              </select>
-              {availableWards.length === 0 && (
-                <p className="mt-1 text-xs text-amber-600">No wards with available beds.</p>
-              )}
+                onChange={(w) => handleInputChange('ward_id', w)}
+                placeholder="Select ward..."
+                className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white"
+              />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">

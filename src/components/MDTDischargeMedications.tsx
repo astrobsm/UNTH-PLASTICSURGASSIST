@@ -1,4 +1,5 @@
 ﻿import React, { useState, useEffect } from 'react';
+import UnitSelect from './UnitSelect';
 import { 
   Admission, 
   DischargeMedication, 
@@ -31,20 +32,6 @@ const COMMON_MEDICATIONS = [
   { name: 'Zinc', dosages: ['20mg', '50mg'], frequencies: ['Once daily'] },
   { name: 'Ferrous Sulphate', dosages: ['200mg'], frequencies: ['Once daily', '12 hourly'] },
   { name: 'Folic Acid', dosages: ['5mg'], frequencies: ['Once daily'] },
-];
-
-const SPECIALTIES = [
-  'Plastic Surgery',
-  'Internal Medicine',
-  'Cardiology',
-  'Endocrinology',
-  'Nephrology',
-  'Neurology',
-  'Orthopedics',
-  'General Surgery',
-  'Infectious Disease',
-  'Pain Management',
-  'Pharmacy'
 ];
 
 const DURATIONS = ['3 days', '5 days', '7 days', '10 days', '14 days', '21 days', '1 month', '2 months', '3 months', 'Continuous'];
@@ -192,15 +179,13 @@ export default function MDTDischargeMedications({ admission, onComplete, onBack 
               {/* Prescribing Specialty */}
               <div className="md:col-span-2">
                 <label className="block text-sm font-medium text-gray-700 mb-1">Prescribing Specialty</label>
-                <select
+                <UnitSelect
                   value={newMed.prescribing_specialty}
-                  onChange={(e) => setNewMed({ ...newMed, prescribing_specialty: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md"
-                >
-                  {SPECIALTIES.map(s => (
-                    <option key={s} value={s}>{s}</option>
-                  ))}
-                </select>
+                  onChange={(v) => setNewMed({ ...newMed, prescribing_specialty: v })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md bg-white"
+                  placeholder="Select specialty…"
+                  aria-label="Prescribing specialty"
+                />
               </div>
 
               {/* Medication */}

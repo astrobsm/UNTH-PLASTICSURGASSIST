@@ -39,45 +39,13 @@ import { logClinicalAction } from '../services/clinicalAuditService';
 import { ConsultantCommentSection } from '../components/ClinicalInteractionComponents';
 import { dischargeSnapshot, dischargeSubmitter } from '../utils/commentSnapshot';
 import { dischargeService } from '../services/dischargeService';
+import { UNTH_WARDS, bedsFor } from '../config/wards';
+import UnitSelect from '../components/UnitSelect';
 
 // ============= CONSTANTS =============
 
-const WARDS = [
-  { name: 'Ward 1', beds: Array.from({ length: 20 }, (_, i) => `W1-${i + 1}`) },
-  { name: 'Ward 2', beds: Array.from({ length: 20 }, (_, i) => `W2-${i + 1}`) },
-  { name: 'Ward 3', beds: Array.from({ length: 20 }, (_, i) => `W3-${i + 1}`) },
-  { name: 'Ward 4', beds: Array.from({ length: 20 }, (_, i) => `W4-${i + 1}`) },
-  { name: 'Ward 6A', beds: Array.from({ length: 20 }, (_, i) => `W6A-${i + 1}`) },
-  { name: 'Ward 6B', beds: Array.from({ length: 20 }, (_, i) => `W6B-${i + 1}`) },
-  { name: 'Ward 8', beds: Array.from({ length: 20 }, (_, i) => `W8-${i + 1}`) },
-  { name: 'Ward 9', beds: Array.from({ length: 20 }, (_, i) => `W9-${i + 1}`) },
-  { name: 'Ward 10', beds: Array.from({ length: 20 }, (_, i) => `W10-${i + 1}`) },
-  { name: 'Oncology Ward', beds: Array.from({ length: 15 }, (_, i) => `ONCO-${i + 1}`) },
-  { name: 'Male Medical Extension', beds: Array.from({ length: 15 }, (_, i) => `MMWE-${i + 1}`) },
-  { name: 'Psychiatric Ward', beds: Array.from({ length: 15 }, (_, i) => `PSYCH-${i + 1}`) },
-  { name: 'Male Medical Ward', beds: Array.from({ length: 20 }, (_, i) => `MMW-${i + 1}`) },
-  { name: 'Female Medical Ward', beds: Array.from({ length: 20 }, (_, i) => `FMW-${i + 1}`) },
-  { name: 'Private Suite - Pink Room', beds: Array.from({ length: 5 }, (_, i) => `PS-PK-${i + 1}`) },
-  { name: 'Private Suite - White Room', beds: Array.from({ length: 5 }, (_, i) => `PS-WH-${i + 1}`) },
-  { name: 'Private Suite - Purple Room', beds: Array.from({ length: 5 }, (_, i) => `PS-PR-${i + 1}`) },
-  { name: 'Private Suite - Blue Room', beds: Array.from({ length: 5 }, (_, i) => `PS-BL-${i + 1}`) },
-  { name: 'CHER', beds: Array.from({ length: 20 }, (_, i) => `CHER-${i + 1}`) },
-  { name: 'New Born', beds: Array.from({ length: 15 }, (_, i) => `NB-${i + 1}`) },
-  { name: 'Medical Emergency', beds: Array.from({ length: 15 }, (_, i) => `MED-EM-${i + 1}`) },
-  { name: 'Surgical Emergency', beds: Array.from({ length: 15 }, (_, i) => `SURG-EM-${i + 1}`) },
-  { name: 'Labour Ward', beds: Array.from({ length: 15 }, (_, i) => `LW-${i + 1}`) },
-  { name: 'PICU', beds: Array.from({ length: 10 }, (_, i) => `PICU-${i + 1}`) },
-  { name: 'ICU', beds: Array.from({ length: 12 }, (_, i) => `ICU-${i + 1}`) },
-  { name: 'Postnatal Ward', beds: Array.from({ length: 20 }, (_, i) => `PNW-${i + 1}`) },
-  { name: 'A&E', beds: Array.from({ length: 20 }, (_, i) => `AE-${i + 1}`) },
-  { name: 'Special Care Ward', beds: Array.from({ length: 15 }, (_, i) => `SCW-${i + 1}`) },
-];
-
-const SPECIALTIES = [
-  'General Surgery', 'Internal Medicine', 'Orthopedics', 'Pediatrics',
-  'Neurosurgery', 'Cardiothoracic Surgery', 'Burns Unit', 'Emergency Medicine',
-  'Endocrinology', 'Nephrology', 'Cardiology', 'Oncology', 'Other'
-];
+// The hospital's wards, shared with every ward field (config/wards.ts).
+const WARDS = UNTH_WARDS.map((w) => ({ name: w.name, beds: bedsFor(w.name) }));
 
 const CONSULTANTS = ['Dr Okwesili', 'Dr Nnadi', 'Dr Eze C. B'];
 
@@ -1392,17 +1360,15 @@ function NewAdmissionTab({ patients, onSuccess }: NewAdmissionTabProps) {
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Referring Specialty <span className="text-red-500">*</span>
               </label>
-              <select
+              <UnitSelect
                 value={referringSpecialty}
-                onChange={(e) => setReferringSpecialty(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                onChange={setReferringSpecialty}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md bg-white"
                 required={routeOfAdmission === 'consult_transfer'}
-              >
-                <option value="">-- Select Specialty --</option>
-                {SPECIALTIES.map((s) => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
+                includeOther
+                placeholder="-- Select Specialty --"
+                aria-label="Referring specialty"
+              />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Referring Doctor</label>
@@ -1842,6 +1808,9 @@ export function DischargeHistoryTab({ discharges, onRefresh }: DischargeHistoryT
                     }`}>
                       {String(discharge.discharge_type || 'normal').replace('_', ' ')}
                     </span>
+                    {(discharge as any).status === 'express' && (
+                      <span className="ml-1 px-2 py-1 text-xs rounded-full bg-amber-100 text-amber-800" title={(discharge as any).notes || ''}>Express, no summary</span>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-sm">{discharge.length_of_stay_days}d</td>
                   <td className="px-4 py-3 text-sm whitespace-nowrap">

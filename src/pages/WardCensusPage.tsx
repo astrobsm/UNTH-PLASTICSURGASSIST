@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, ClipboardCheck, Copy, Link2, Loader2, LogOut, RefreshCw, Share2, XCircle, MessageCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { wardCensusService, reasonLabel, type CensusReport, type CensusRound } from '../services/wardCensusService';
+import WardSelect from '../components/WardSelect';
 
 const clean = (e: any) => String(e?.message || 'Something went wrong').replace(/^\[HTTP \d+\]\s*/, '');
 
@@ -59,7 +60,7 @@ export default function WardCensusPage() {
         <p className="font-semibold text-gray-900">New census link</p>
         <div className="grid gap-2 sm:grid-cols-4">
           <input value={title} onChange={e => setTitle(e.target.value)} className="border rounded-lg px-3 py-2 text-sm sm:col-span-2" placeholder="Title" />
-          <input value={ward} onChange={e => setWard(e.target.value)} className="border rounded-lg px-3 py-2 text-sm" placeholder="One ward only (optional)" />
+          <WardSelect value={ward} onChange={setWard} placeholder="All wards (or choose one)" aria-label="One ward only (optional)" className="border rounded-lg px-3 py-2 text-sm bg-white" />
           <select value={days} onChange={e => setDays(Number(e.target.value))} className="border rounded-lg px-3 py-2 text-sm">
             {[1, 2, 3, 7, 14].map(d => <option key={d} value={d}>Open for {d} day{d > 1 ? 's' : ''}</option>)}
           </select>

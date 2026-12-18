@@ -30,6 +30,7 @@ import ConsultExportModal from '../components/ConsultExportModal';
 import { markConsultsSeen } from '../services/newConsultsWatch';
 import { useAuthStore } from '../store/authStore';
 import { CONSULT_CHASE_ROLES, CONSULT_OPEN_STATUSES } from '../services/consultsModuleService';
+import WardSelect from '../components/WardSelect';
 
 type Tab = 'received' | 'delivered' | 'links';
 
@@ -485,7 +486,9 @@ function ManualReceivedConsultModal({ onClose, onCreated, scan = false }: { onCl
         <Inp label="Hospital number"           value={form.hospital_number}         onChange={(v) => up('hospital_number', v)} />
         <Inp label="Age"                       value={form.age}                     onChange={(v) => up('age', v)} type="number" />
         <Inp label="Sex"                       value={form.sex}                     onChange={(v) => up('sex', v)} />
-        <Inp label="Ward *"                    value={form.ward}                    onChange={(v) => up('ward', v)} />
+        <label className="text-xs text-gray-600 block">Ward *
+          <WardSelect value={form.ward} onChange={(v) => up('ward', v)} className="mt-1 w-full px-2 py-1.5 border border-gray-300 rounded text-sm bg-white" />
+        </label>
         <Inp label="Bed"                       value={form.bed_number}              onChange={(v) => up('bed_number', v)} />
       </div>
 

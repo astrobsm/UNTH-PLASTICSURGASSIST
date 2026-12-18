@@ -19,6 +19,7 @@ import toast from 'react-hot-toast';
 import { apiClient } from '../services/apiClient';
 import { patientService } from '../services/patientService';
 import { newJsPDF } from '../utils/pdfUtils';
+import WardSelect from './WardSelect';
 
 // ─── Types ─────────────────────────────────────────────────────
 interface Patient {
@@ -649,10 +650,10 @@ export const SurgeryScheduler: React.FC = () => {
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-gray-700 mb-1">Ward</label>
-                      <input
+                      <WardSelect
                         value={form.ward}
-                        onChange={e => setForm({ ...form, ward: e.target.value })}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                        onChange={w => setForm({ ...form, ward: w })}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
                       />
                     </div>
                     <div>

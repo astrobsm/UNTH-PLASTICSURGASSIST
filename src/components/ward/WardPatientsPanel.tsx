@@ -1,13 +1,17 @@
 /**
  * Ward Rounds page: choose a ward, a unit and/or a consultant, see the
  * admitted patients that match, and go straight to a patient's record,
- * today's ward round note, or discharge.
+ * today's ward round note, or discharge; move a patient to another ward, or
+ * express-discharge one who has already left.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BedDouble, ClipboardList, LogOut, RefreshCw, Search, User } from 'lucide-react';
+import { ArrowRightLeft, BedDouble, ClipboardList, DoorOpen, LogOut, RefreshCw, Search, User } from 'lucide-react';
 import { admissionDischargeService } from '../../services/admissionDischargeService';
 import { PS_UNIT_MAP } from '../../config/psUnits';
+import { canonicalWard } from '../../config/wards';
+import { useAuthStore } from '../../store/authStore';
+import { ChangeWardDialog, ExpressDischargeDialog } from './WardPatientDialogs';
 
 const WARD_KEY = 'ward_panel_ward';
 const UNIT_KEY = 'ward_panel_unit';
@@ -66,7 +70,8 @@ export const consultantsOf = (list: WardAdmission[]) =>
 
 /** The ward as typed at admission, tidied so "ward 5 " and "Ward 5" are one ward. */
 export function wardKey(w?: string | null): string {
-  return (w || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  // The list's spelling when it is a known ward ('ward_2', 'ward 2 ' -> 'ward 2').
+  return (canonicalWard(w) ?? (w || '')).replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
 /** Wards with at least one patient, by name, with their counts. */
@@ -74,7 +79,7 @@ export function wardsOf(admissions: WardAdmission[]): { key: string; name: strin
   const m = new Map<string, { key: string; name: string; count: number }>();
   for (const a of admissions) {
     const key = wardKey(a.ward_location) || 'unassigned';
-    const name = (a.ward_location || '').replace(/\s+/g, ' ').trim() || 'No ward recorded';
+    const name = canonicalWard(a.ward_location) || (a.ward_location || '').replace(/\s+/g, ' ').trim() || 'No ward recorded';
     const e = m.get(key);
     if (e) e.count++; else m.set(key, { key, name, count: 1 });
   }
@@ -104,6 +109,11 @@ export default function WardPatientsPanel() {
   const [unit, setUnit] = useState<string>(() => saved(UNIT_KEY));
   const [consultant, setConsultant] = useState<string>(() => saved(CONSULTANT_KEY));
   const [q, setQ] = useState('');
+  const user = useAuthStore((st: any) => st.user);
+  const by = user?.full_name || user?.name || '';
+  // Students see the list but do not move or discharge patients.
+  const canAct = !!user && user.role !== 'student';
+  const [dialog, setDialog] = useState<{ kind: 'ward' | 'express'; a: WardAdmission } | null>(null);
 
   const load = async (fresh = false) => {
     setLoading(true); setFailed(false);
@@ -237,12 +247,27 @@ export default function WardPatientsPanel() {
                             <ClipboardList className="w-4 h-4" /> Ward round note
                           </Link>
                         )}
-                        {a.id != null && (
+                        {canAct && a.id != null && (
                           <Link to={`/admission-discharge?tab=discharge&admission=${a.id}`}
                             className="px-3 py-1.5 rounded-lg border border-amber-300 text-sm text-amber-800 bg-amber-50 hover:bg-amber-100 inline-flex items-center gap-1">
                             <LogOut className="w-4 h-4" /> Discharge
                           </Link>
                         )}
+                        {canAct && a.id != null && (() => {
+                          // An admission saved offline has no server record yet: nothing to move or close.
+                          const local = (a as any).synced === false;
+                          const why = local ? 'This admission has not reached the server yet; sync first' : undefined;
+                          return (<>
+                            <button type="button" disabled={local} title={why} onClick={() => setDialog({ kind: 'ward', a })}
+                              className="px-3 py-1.5 rounded-lg border border-blue-300 text-sm text-blue-800 bg-blue-50 hover:bg-blue-100 inline-flex items-center gap-1 disabled:opacity-50">
+                              <ArrowRightLeft className="w-4 h-4" /> Change ward
+                            </button>
+                            <button type="button" disabled={local} title={why ?? 'The patient has already left the ward'} onClick={() => setDialog({ kind: 'express', a })}
+                              className="px-3 py-1.5 rounded-lg border border-gray-300 text-sm text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1 disabled:opacity-50">
+                              <DoorOpen className="w-4 h-4" /> Express discharge
+                            </button>
+                          </>);
+                        })()}
                       </div>
                     </li>
                   );
@@ -252,6 +277,14 @@ export default function WardPatientsPanel() {
           </>
         )}
       </div>
+      {dialog?.kind === 'ward' && (
+        <ChangeWardDialog admission={dialog.a} by={by} onClose={() => setDialog(null)}
+          onDone={(ward, bed) => setAdmissions((list) => list.map((x) => (x.id === dialog.a.id ? { ...x, ward_location: ward, bed_number: bed ?? undefined } : x)))} />
+      )}
+      {dialog?.kind === 'express' && (
+        <ExpressDischargeDialog admission={dialog.a} by={by} onClose={() => setDialog(null)}
+          onDone={() => setAdmissions((list) => list.filter((x) => x.id !== dialog.a.id))} />
+      )}
     </section>
   );
 }
