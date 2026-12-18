@@ -81,7 +81,7 @@ export function openWhatsAppForPatient(
 
 export interface ConsultantComment {
   id: string;
-  entity_type: 'encounter' | 'investigation' | 'clinical_image' | 'vital_signs' | 'ward_round' | 'discharge';
+  entity_type: 'encounter' | 'investigation' | 'clinical_image' | 'vital_signs' | 'ward_round' | 'discharge' | 'treatment_plan';
   entity_id: string;
   comment: string;
   author_name: string;

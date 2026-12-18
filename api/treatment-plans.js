@@ -56,9 +56,10 @@ async function getAllPlans(searchParams, res) {
   }
 
   let queryStr = `
-    SELECT tp.*, p.first_name, p.last_name, p.hospital_number
+    SELECT tp.*, p.first_name, p.last_name, p.hospital_number, u.full_name AS created_by_name
     FROM treatment_plans tp
     LEFT JOIN patients p ON tp.patient_id = p.id
+    LEFT JOIN users u ON u.id::text = tp.created_by::text
     WHERE tp.patient_id = $1
   `;
   const params = [patientId];
@@ -79,9 +80,10 @@ async function getAllPlans(searchParams, res) {
 
 async function getPlan(id, res) {
   const result = await query(
-    `SELECT tp.*, p.first_name, p.last_name, p.hospital_number
+    `SELECT tp.*, p.first_name, p.last_name, p.hospital_number, u.full_name AS created_by_name
      FROM treatment_plans tp
      LEFT JOIN patients p ON tp.patient_id = p.id
+     LEFT JOIN users u ON u.id::text = tp.created_by::text
      WHERE tp.id = $1`,
     [id]
   );

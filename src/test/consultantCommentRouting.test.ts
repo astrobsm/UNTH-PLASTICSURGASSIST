@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { personKey, findUserByName, routeComment, inboxSections, permissions, cleanSnapshot } from '../../api/_lib/commentRouting.js';
 import { fromServerFormat } from '../services/wardRoundsService';
-import { encounterSnapshot, encounterSubmitter, investigationSnapshot, investigationSubmitter, photoSnapshot, vitalsSnapshot, vitalsSubmitter, wardRoundSnapshot, wardRoundSubmitter, dischargeSnapshot, dischargeSubmitter } from '../utils/commentSnapshot';
+import { encounterSnapshot, encounterSubmitter, investigationSnapshot, investigationSubmitter, photoSnapshot, vitalsSnapshot, vitalsSubmitter, wardRoundSnapshot, wardRoundSubmitter, dischargeSnapshot, dischargeSubmitter, treatmentPlanSnapshot, treatmentPlanSubmitter } from '../utils/commentSnapshot';
 
 const USERS = [
   { id: 2, full_name: 'Dr Test Houseofficer' }, { id: 5, full_name: 'Dr Same Name' }, { id: 6, full_name: 'Same Name' },
@@ -143,5 +143,22 @@ describe('copies of the submitted item', () => {
     expect(s.fields).toEqual([['Admitted', '1 Dec 2026'], ['Discharged', '18 Dec 2026'], ['Length of stay', '17 days'], ['Status', 'improved'], ['Destination', 'home']]);
     expect(dischargeSubmitter(d)).toEqual({ submitterId: '12', submitterName: 'Dr Test HO' });
     expect(dischargeSubmitter({ created_by: 'Dr Local Only' })).toEqual({ submitterId: null, submitterName: 'Dr Local Only' });
+  });
+
+  it('treatment plan: lists as text (stored as JSON or arrays), the creating account first', () => {
+    const plan = {
+      id: 3, diagnosis: 'Post-burn contracture right elbow', status: 'active', treatment_type: 'surgical', created_by: 12, created_by_name: 'Dr Test Registrar',
+      objectives: JSON.stringify(['Full extension']), procedures: [{ name: 'Z-plasty', notes: 'GA' }],
+      medications: JSON.stringify([{ name: 'Ceftriaxone', dose: '1 g', route: 'IV', frequency: 'daily' }]), investigations: '[]',
+      follow_up_schedule: [{ description: 'Clinic in 2 weeks' }],
+    };
+    const s = treatmentPlanSnapshot(plan);
+    expect(s.kind).toBe('Treatment plan');
+    expect(s.by).toBe('Dr Test Registrar');
+    expect(s.text).toBe('Diagnosis: Post-burn contracture right elbow\nObjectives: Full extension\nProcedures: Z-plasty — GA\nMedications: Ceftriaxone 1 g IV daily\nFollow-up: Clinic in 2 weeks');
+    expect(s.fields).toEqual([['Status', 'active'], ['Type', 'surgical']]);
+    expect(treatmentPlanSubmitter(plan)).toEqual({ submitterId: '12', submitterName: 'Dr Test Registrar' });
+    expect(treatmentPlanSubmitter({ created_by: 'Dr Local Only' })).toEqual({ submitterId: null, submitterName: 'Dr Local Only' });
+    expect(treatmentPlanSnapshot({ created_by: 12 }).by).toBeNull();
   });
 });

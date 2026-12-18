@@ -28,7 +28,7 @@ const PatientWoundMonitor = lazy(() => import('../pages/WoundProgressMonitorPage
 import BloodTransfusionTab from '../components/BloodTransfusionTab';
 import BloodGlucoseTab from '../components/BloodGlucoseTab';
 import { DocumenterLink, ConsultantCommentSection, RecommendationsPanel } from '../components/ClinicalInteractionComponents';
-import { encounterSnapshot, encounterSubmitter, investigationSnapshot, investigationSubmitter, vitalsSnapshot, vitalsSubmitter } from '../utils/commentSnapshot';
+import { encounterSnapshot, encounterSubmitter, investigationSnapshot, investigationSubmitter, vitalsSnapshot, vitalsSubmitter, treatmentPlanSnapshot, treatmentPlanSubmitter } from '../utils/commentSnapshot';
 import { generateVitalSignRecommendations, generateLabRecommendations } from '../utils/clinicalUtils';
 import { PrescriptionBuilder } from '../components/prescriptions/PrescriptionBuilder';
 import type { PrescriptionItem } from '../services/prescriptionPrintService';
@@ -3282,7 +3282,7 @@ const TreatmentPlansTab: React.FC<{ patientId: string; patientName: string; navi
                       <div className="flex items-center gap-3 text-xs text-gray-400">
                         <span>Created: {plan.created_at ? new Date(plan.created_at).toLocaleDateString() : 'N/A'}</span>
                         {plan.treatment_type && <span>Type: {plan.treatment_type}</span>}
-                        <span>By: {plan.created_by || 'Unknown'}</span>
+                        <span>By: {plan.created_by_name || plan.created_by || 'Unknown'}</span>
                       </div>
                     </div>
                     {/* Expanded Plan Details */}
@@ -3369,6 +3369,14 @@ const TreatmentPlansTab: React.FC<{ patientId: string; patientName: string; navi
                             <FileText className="w-3.5 h-3.5" /> View Plan
                           </button>
                         </div>
+                        {plan.id != null && (
+                          <ConsultantCommentSection
+                            entityType="treatment_plan"
+                            entityId={String(plan.id)}
+                            patientName={patientName}
+                            context={{ patientId, ...treatmentPlanSubmitter(plan), snapshot: treatmentPlanSnapshot(plan) }}
+                          />
+                        )}
                       </div>
                     )}
                   </div>

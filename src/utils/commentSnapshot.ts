@@ -186,3 +186,42 @@ export function dischargeSubmitter(d: any): { submitterId: string | null; submit
   const name = [d?.prepared_by_name, d?.discharging_doctor, d?.created_by].map(str).find((v) => v && !/^\d+$/.test(v));
   return { submitterId: /^\d+$/.test(id) ? id : null, submitterName: name || null };
 }
+
+const asList = (v: unknown): any[] => {
+  if (Array.isArray(v)) return v;
+  if (typeof v === 'string' && v.trim().startsWith('[')) { try { const x = JSON.parse(v); return Array.isArray(x) ? x : []; } catch { return []; } }
+  return [];
+};
+const itemName = (x: any, keys: string[]) => (typeof x === 'string' ? x : str(keys.map((k) => x?.[k]).find((v) => str(v))));
+
+/** A treatment plan as the plan tab shows it. */
+export function treatmentPlanSnapshot(plan: any): CommentItemSnapshot {
+  const p = plan || {};
+  const objectives = asList(p.objectives).map((o) => itemName(o, ['description', 'objective'])).filter(Boolean);
+  const procedures = asList(p.procedures).map((x) => [itemName(x, ['name', 'procedure_name', 'description']), str(x?.notes)].filter(Boolean).join(' — ')).filter(Boolean);
+  const medications = asList(p.medications).map((m) => [itemName(m, ['name', 'medication_name', 'drug']), str(m?.dose || m?.dosage), str(m?.route), str(m?.frequency), m?.duration ? `for ${str(m.duration)}` : ''].filter(Boolean).join(' ')).filter(Boolean);
+  const investigations = asList(p.investigations).map((x) => itemName(x, ['investigation_name', 'name', 'test'])).filter(Boolean);
+  const followUp = asList(p.follow_up_schedule).map((f) => itemName(f, ['description', 'schedule'])).filter(Boolean);
+  const lines: [string, string][] = [
+    ['Diagnosis', str(p.diagnosis || p.title)], ['Description', str(p.description)], ['Objectives', objectives.join('; ')],
+    ['Procedures', procedures.join('; ')], ['Medications', medications.join('; ')], ['Investigations', investigations.join(', ')],
+    ['Follow-up', followUp.join('; ')], ['Notes', str(p.notes)],
+  ];
+  const fields: [string, string][] = [
+    ['Status', str(p.status)], ['Type', str(p.treatment_type)], ['Target date', day(p.target_date)],
+  ];
+  return {
+    kind: 'Treatment plan',
+    at: when(p.created_at),
+    by: str(p.created_by_name || (/^\d+$/.test(str(p.created_by)) ? '' : p.created_by)) || null,
+    text: lines.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('\n') || null,
+    fields: fields.filter(([, v]) => v),
+  };
+}
+
+/** Who wrote a treatment plan: server rows hold the account id in created_by; local ones a name. */
+export function treatmentPlanSubmitter(plan: any): { submitterId: string | null; submitterName: string | null } {
+  const by = str(plan?.created_by);
+  const isId = /^\d+$/.test(by);
+  return { submitterId: isId ? by : null, submitterName: str(plan?.created_by_name) || (isId ? '' : by) || null };
+}
