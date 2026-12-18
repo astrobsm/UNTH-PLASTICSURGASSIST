@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { personKey, findUserByName, routeComment, inboxSections, permissions, cleanSnapshot } from '../../api/_lib/commentRouting.js';
 import { fromServerFormat } from '../services/wardRoundsService';
-import { encounterSnapshot, encounterSubmitter, investigationSnapshot, investigationSubmitter, photoSnapshot, vitalsSnapshot, vitalsSubmitter, wardRoundSnapshot, wardRoundSubmitter } from '../utils/commentSnapshot';
+import { encounterSnapshot, encounterSubmitter, investigationSnapshot, investigationSubmitter, photoSnapshot, vitalsSnapshot, vitalsSubmitter, wardRoundSnapshot, wardRoundSubmitter, dischargeSnapshot, dischargeSubmitter } from '../utils/commentSnapshot';
 
 const USERS = [
   { id: 2, full_name: 'Dr Test Houseofficer' }, { id: 5, full_name: 'Dr Same Name' }, { id: 6, full_name: 'Same Name' },
@@ -127,5 +127,21 @@ describe('copies of the submitted item', () => {
   it('a ward round read from the server keeps the account that documented it', () => {
     expect(fromServerFormat({ id: 7, patient_id: 412, round_date: '2026-12-18', user_id: 12, findings: '{}' }).user_id).toBe('12');
     expect(fromServerFormat({ id: 7, patient_id: 412, round_date: '2026-12-18', findings: '{}' }).user_id).toBeUndefined();
+  });
+
+  it('discharge: summary and instructions as text, key facts as fields, the preparing account first', () => {
+    const d = {
+      id: 4, prepared_by: 12, prepared_by_name: 'Dr Test HO', discharging_doctor: 'Dr Test HO', patient_name: 'Test Patient',
+      admission_date: '2026-12-01', discharge_date: '2026-12-18', length_of_stay_days: 17, discharge_status: 'improved',
+      discharge_destination: 'home', final_diagnosis: 'Healed STSG left leg', wound_care_instructions: 'Moisturise twice daily',
+      medications_on_discharge: [{ medication: 'Paracetamol', dosage: '1 g', frequency: 'tds', duration: '5 days' }],
+    };
+    const s = dischargeSnapshot(d);
+    expect(s.kind).toBe('Discharge');
+    expect(s.by).toBe('Dr Test HO');
+    expect(s.text).toBe('Final diagnosis: Healed STSG left leg\nMedications: Paracetamol 1 g tds for 5 days\nWound care: Moisturise twice daily');
+    expect(s.fields).toEqual([['Admitted', '1 Dec 2026'], ['Discharged', '18 Dec 2026'], ['Length of stay', '17 days'], ['Status', 'improved'], ['Destination', 'home']]);
+    expect(dischargeSubmitter(d)).toEqual({ submitterId: '12', submitterName: 'Dr Test HO' });
+    expect(dischargeSubmitter({ created_by: 'Dr Local Only' })).toEqual({ submitterId: null, submitterName: 'Dr Local Only' });
   });
 });

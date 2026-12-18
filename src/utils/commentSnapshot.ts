@@ -146,3 +146,43 @@ export function wardRoundSubmitter(round: any): { submitterId: string | null; su
   const id = str(round?.user_id);
   return { submitterId: /^\d+$/.test(id) ? id : null, submitterName: str(round?.reviewing_doctor || round?.reviewed_by) || null };
 }
+
+const day = (v: unknown) => {
+  const d = v ? new Date(v as any) : null;
+  return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+};
+
+/** A discharge: the summary and instructions as text, the key facts as fields. */
+export function dischargeSnapshot(d: any): CommentItemSnapshot {
+  const x = d || {};
+  const meds = (Array.isArray(x.medications_on_discharge) && x.medications_on_discharge.length ? x.medications_on_discharge : x.medications) || [];
+  const medText = Array.isArray(meds)
+    ? meds.map((m: any) => [m?.medication || m?.name, m?.dosage || m?.dose, m?.frequency, m?.duration && `for ${m.duration}`].map(str).filter(Boolean).join(' ')).filter(Boolean).join('; ')
+    : '';
+  const lines: [string, unknown][] = [
+    ['Admitting diagnosis', x.admitting_diagnosis], ['Final diagnosis', x.final_diagnosis], ['Discharge plan', x.discharge_plans],
+    ['Medications', medText], ['Instructions', x.discharge_instructions || x.ai_generated_instructions],
+    ['Wound care', x.wound_care_instructions], ['Activity', x.activity_restrictions], ['Diet', x.dietary_recommendations],
+    ['Warning signs', x.warning_signs], ['Follow-up', [x.follow_up_clinic, x.follow_up_instructions].map(str).filter(Boolean).join(' — ')],
+  ];
+  const fields: [string, unknown][] = [
+    ['Admitted', day(x.admission_date)], ['Discharged', [day(x.discharge_date), str(x.discharge_time)].filter(Boolean).join(' ')],
+    ['Length of stay', x.length_of_stay_days != null && x.length_of_stay_days !== '' ? `${x.length_of_stay_days} days` : ''],
+    ['Status', str(x.discharge_status).replace(/_/g, ' ')], ['Destination', str(x.discharge_destination).replace(/_/g, ' ')],
+    ['Follow-up date', day(x.follow_up_date)], ['Consultant', x.discharging_consultant],
+  ];
+  return {
+    kind: 'Discharge',
+    at: when(x.discharge_date instanceof Date ? x.discharge_date.toISOString() : x.discharge_date, x.created_at),
+    by: str(x.discharging_doctor || x.prepared_by_name || x.created_by) || null,
+    text: lines.map(([k, v]) => [k, str(v)]).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('\n') || null,
+    fields: fields.map(([k, v]) => [k, str(v)] as [string, string]).filter(([, v]) => v),
+  };
+}
+
+/** Who prepared a discharge: the account on server rows, else the written name. */
+export function dischargeSubmitter(d: any): { submitterId: string | null; submitterName: string | null } {
+  const id = str(d?.prepared_by);
+  const name = [d?.prepared_by_name, d?.discharging_doctor, d?.created_by].map(str).find((v) => v && !/^\d+$/.test(v));
+  return { submitterId: /^\d+$/.test(id) ? id : null, submitterName: name || null };
+}

@@ -5,6 +5,8 @@ import { admissionService, Admission } from '../services/admissionService';
 import { dischargeService, Discharge, DischargeInstructionsData, DischargeMedication } from '../services/dischargeService';
 import { calculateAge } from '../utils/dateUtils';
 import { getCurrentUserName } from '../utils/getCurrentUser';
+import { ConsultantCommentSection } from '../components/ClinicalInteractionComponents';
+import { dischargeSnapshot, dischargeSubmitter } from '../utils/commentSnapshot';
 
 const DISCHARGE_STATUSES = [
   { value: 'improved', label: 'Improved' },
@@ -45,6 +47,8 @@ export default function DischargesPage() {
 
   // Form state
   const [selectedAdmission, setSelectedAdmission] = useState<Admission | null>(null);
+  // Discharge history: the discharge opened under its row (details + consultant comments).
+  const [viewingDischargeId, setViewingDischargeId] = useState<number | string | null>(null);
   const [finalDiagnosis, setFinalDiagnosis] = useState('');
   const [dischargeStatus, setDischargeStatus] = useState<'improved' | 'recovered' | 'transferred' | 'against_medical_advice' | 'deceased'>('improved');
   const [dischargeDestination, setDischargeDestination] = useState<'home' | 'another_facility' | 'mortuary' | 'other'>('home');
@@ -739,7 +743,8 @@ export default function DischargesPage() {
                       </tr>
                     ) : (
                       discharges.map((discharge) => (
-                        <tr key={discharge.id} className="hover:bg-gray-50">
+                        <React.Fragment key={discharge.id}>
+                        <tr className="hover:bg-gray-50">
                           <td className="px-2 sm:px-4 py-2 sm:py-4 whitespace-nowrap">
                             <div className="font-medium text-gray-900">{discharge.patient_name}</div>
                             <div className="text-sm text-gray-500">{discharge.hospital_number}</div>
@@ -770,7 +775,13 @@ export default function DischargesPage() {
                             {discharge.length_of_stay_days} days
                           </td>
                           <td className="px-2 sm:px-4 py-2 sm:py-4 whitespace-nowrap text-sm font-medium">
-                            <button className="text-green-600 hover:text-green-900 mr-3">View</button>
+                            <button
+                              onClick={() => setViewingDischargeId(viewingDischargeId === discharge.id ? null : discharge.id ?? null)}
+                              className="text-green-600 hover:text-green-900 mr-3"
+                              aria-expanded={viewingDischargeId === discharge.id}
+                            >
+                              {viewingDischargeId === discharge.id ? 'Hide' : 'View'}
+                            </button>
                             <button
                               onClick={() => handleRegeneratePDF(discharge, false)}
                               disabled={generatingPDF}
@@ -788,6 +799,36 @@ export default function DischargesPage() {
                             </button>
                           </td>
                         </tr>
+                        {viewingDischargeId === discharge.id && (() => {
+                          const snap = dischargeSnapshot(discharge);
+                          return (
+                            <tr className="bg-gray-50">
+                              <td colSpan={7} className="px-3 sm:px-4 py-3" data-testid="discharge-detail">
+                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs mb-2">
+                                  {(snap.fields || []).map(([k, v]) => (
+                                    <div key={k}><span className="text-gray-500">{k}:</span> <span className="font-medium text-gray-900">{v}</span></div>
+                                  ))}
+                                </div>
+                                {snap.text && <p className="text-sm text-gray-800 whitespace-pre-wrap">{snap.text}</p>}
+                                {snap.by && <p className="text-xs text-gray-500 mt-1">Discharged by {snap.by}</p>}
+                                {discharge.id != null && (
+                                  <ConsultantCommentSection
+                                    entityType="discharge"
+                                    entityId={String(discharge.id)}
+                                    patientName={discharge.patient_name}
+                                    context={{
+                                      patientId: discharge.patient_id != null ? String(discharge.patient_id) : undefined,
+                                      hospitalNumber: discharge.hospital_number,
+                                      ...dischargeSubmitter(discharge),
+                                      snapshot: snap,
+                                    }}
+                                  />
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })()}
+                        </React.Fragment>
                       ))
                     )}
                   </tbody>
