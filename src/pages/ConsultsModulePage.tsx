@@ -10,7 +10,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Inbox, Send, Link as LinkIcon, Plus, Copy, Check, Loader2, AlertTriangle,
-  Search, Camera, X, Stethoscope, UserCheck, CheckCircle2, BellRing, ScanText, Sparkles, Trash2,
+  Search, Camera, X, Stethoscope, UserCheck, CheckCircle2, BellRing, ScanText, Sparkles, Trash2, FileDown,
 } from 'lucide-react';
 import {
   listLinks, createLink, setLinkActive,
@@ -26,6 +26,7 @@ import { useQueuedScan } from '../hooks/useQueuedScan';
 import { useScanJobs } from '../hooks/useScanJobs';
 import ConsultDetailDrawer from '../components/ConsultDetailDrawer';
 import ConsultChaseModal from '../components/ConsultChaseModal';
+import ConsultExportModal from '../components/ConsultExportModal';
 import { markConsultsSeen } from '../services/newConsultsWatch';
 import { useAuthStore } from '../store/authStore';
 import { CONSULT_CHASE_ROLES, CONSULT_OPEN_STATUSES } from '../services/consultsModuleService';
@@ -82,6 +83,7 @@ function TabBtn({ active, onClick, icon, label }: { active: boolean; onClick: ()
 function ReceivedTab({ refreshKey, onOpen }: { refreshKey: number; onOpen: (id: number) => void }) {
   const canChase = CONSULT_CHASE_ROLES.includes(useAuthStore(st => st.user?.role) || '');
   const [chaseId, setChaseId] = useState<number | null>(null);
+  const [showExport, setShowExport] = useState(false);
   // One section per urgency, each newest first with its own paging, so a busy
   // emergency list never pushes urgent and routine consults off the first page.
   const [sections, setSections] = useState<Record<Urgency, { items: ReceivedConsult[]; total: number }>>(
@@ -161,6 +163,11 @@ function ReceivedTab({ refreshKey, onOpen }: { refreshKey: number; onOpen: (id: 
             <BellRing className="w-4 h-4" /> Chase team
           </button>
         )}
+        <button onClick={() => setShowExport(true)}
+          title="Choose consults by unit and consultant and make a PDF of the patients' details for the doctors reviewing them"
+          className="px-3 py-2 bg-sky-700 text-white rounded text-sm hover:bg-sky-800 flex items-center gap-1">
+          <FileDown className="w-4 h-4" /> Export PDF
+        </button>
         <button onClick={() => setShowManual('scan')}
           title="Photograph a handwritten consult; Claude reads it into the form for you to check and save"
           className="px-3 py-2 bg-violet-600 text-white rounded text-sm hover:bg-violet-700 flex items-center gap-1">
@@ -259,6 +266,7 @@ function ReceivedTab({ refreshKey, onOpen }: { refreshKey: number; onOpen: (id: 
       )}
 
       {chaseId !== null && <ConsultChaseModal focusConsultId={chaseId || undefined} onClose={() => setChaseId(null)} />}
+      {showExport && <ConsultExportModal onClose={() => setShowExport(false)} />}
 
       {showManual && (
         <ManualReceivedConsultModal
