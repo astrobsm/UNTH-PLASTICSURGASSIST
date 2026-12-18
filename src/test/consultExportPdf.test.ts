@@ -5,6 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   filterConsults, groupForExport, unitOptions, consultantOptions, consultLines, pdfSafe, buildConsultListPdf, exportFileName, NO_TEAM,
+  lagosDay, inDateRange, presetRange, dateRangeLabel,
 } from '../services/consultExportPdf';
 
 const team = (id: string, name: string, unit: string) => ({
@@ -45,6 +46,42 @@ describe('choosing consults to export', () => {
   it('groups by consultant and unit, with no-team consults last', () => {
     expect(groupForExport(filterConsults(ALL, every)).map(g => [g.title, g.consults.length]))
       .toEqual([['Dr Cons A (PS-UNIT 1)', 2], ['Dr Cons B (PS-UNIT 2)', 2], ['No consultant recorded', 1]]);
+  });
+});
+
+describe('date range', () => {
+  it('days are Lagos days: 23:30 UTC is already the next day on the ward', () => {
+    expect(lagosDay('2026-12-17T23:30:00Z')).toBe('2026-12-18');
+    expect(lagosDay('2026-12-18T22:59:00Z')).toBe('2026-12-18');
+  });
+
+  it('both ends are included; either end may be open', () => {
+    const at = (iso: string) => ({ created_at: iso });
+    expect(inDateRange(at('2026-12-01T08:00:00Z'), '2026-12-01', '2026-12-18')).toBe(true);
+    expect(inDateRange(at('2026-12-18T20:00:00Z'), '2026-12-01', '2026-12-18')).toBe(true);
+    expect(inDateRange(at('2026-12-18T23:30:00Z'), '2026-12-01', '2026-12-18')).toBe(false);
+    expect(inDateRange(at('2026-11-30T12:00:00Z'), '2026-12-01', '')).toBe(false);
+    expect(inDateRange(at('2026-11-30T12:00:00Z'), '', '2026-12-01')).toBe(true);
+    expect(inDateRange(at('2026-11-30T12:00:00Z'), '', '')).toBe(true);
+  });
+
+  it('filters the export by the days received', () => {
+    // A received 11 Dec, B 12 Dec, Cc 13 Dec, D 14 Dec, E 15 Dec (09:00 UTC)
+    expect(filterConsults(ALL, { ...every, from: '2026-12-12', to: '2026-12-13' }).map(x => x.id).sort()).toEqual([B.id, Cc.id].sort());
+  });
+
+  it('quick ranges end today', () => {
+    const now = new Date('2026-12-18T10:00:00Z');
+    expect(presetRange('today', now)).toEqual({ from: '2026-12-18', to: '2026-12-18' });
+    expect(presetRange('week', now)).toEqual({ from: '2026-12-12', to: '2026-12-18' });
+    expect(presetRange('month', now)).toEqual({ from: '2026-11-19', to: '2026-12-18' });
+  });
+
+  it('the range is written on the PDF heading', () => {
+    expect(dateRangeLabel('2026-12-01', '2026-12-18')).toBe('received 1 Dec 2026 to 18 Dec 2026');
+    expect(dateRangeLabel('2026-12-18', '2026-12-18')).toBe('received 18 Dec 2026');
+    expect(dateRangeLabel('2026-12-01', '')).toBe('received from 1 Dec 2026');
+    expect(dateRangeLabel('', '')).toBe('');
   });
 });
 

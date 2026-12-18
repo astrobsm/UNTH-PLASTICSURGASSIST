@@ -5,7 +5,7 @@ import { Sheet } from './motion';
 import { listReceived, URGENCY_META, STATUS_META, type ReceivedConsult, type Urgency } from '../services/consultsModuleService';
 import {
   buildConsultListPdf, consultantOf, consultantOptions, exportFileName, filterConsults, unitOf, unitOptions,
-  NO_TEAM, type ExportFilter,
+  inDateRange, presetRange, dateRangeLabel, NO_TEAM, type ExportFilter, type RangePreset,
 } from '../services/consultExportPdf';
 import { useAuthStore } from '../store/authStore';
 
@@ -31,7 +31,7 @@ const ConsultExportModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const user = useAuthStore(s => s.user);
   const [all, setAll] = useState<ReceivedConsult[] | null>(null);
   const [error, setError] = useState('');
-  const [filter, setFilter] = useState<ExportFilter>({ unit: '', consultant: '', urgencies: [...URGENCIES], openOnly: true });
+  const [filter, setFilter] = useState<ExportFilter>({ unit: '', consultant: '', urgencies: [...URGENCIES], openOnly: true, from: '', to: '' });
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState<'' | 'download' | 'share'>('');
 
@@ -43,8 +43,10 @@ const ConsultExportModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     return () => { live = false; };
   }, [filter.openOnly]);
 
-  const units = useMemo(() => unitOptions(all || []), [all]);
-  const consultants = useMemo(() => consultantOptions(all || [], filter.unit), [all, filter.unit]);
+  // Unit and consultant counts follow the chosen dates.
+  const inRange = useMemo(() => (all || []).filter(c => inDateRange(c, filter.from, filter.to)), [all, filter.from, filter.to]);
+  const units = useMemo(() => unitOptions(inRange), [inRange]);
+  const consultants = useMemo(() => consultantOptions(inRange, filter.unit), [inRange, filter.unit]);
   const shown = useMemo(() => filterConsults(all || [], filter), [all, filter]);
   // A new choice of unit / consultant / urgency ticks everything it shows.
   useEffect(() => { setPicked(new Set(shown.map(c => c.id))); }, [shown]);
@@ -53,14 +55,17 @@ const ConsultExportModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const unitLabel = filter.unit === NO_TEAM ? 'No unit recorded' : filter.unit || 'All units';
   const consLabel = consultants.find(o => o.value === filter.consultant)?.label || 'all consultants';
   const filterLabel = `${unitLabel} - ${consLabel} - ${filter.urgencies.length === 3 ? 'all urgencies' : filter.urgencies.map(u => URGENCY_META[u].label).join(', ')}`
-    + ` - ${filter.openOnly ? 'open consults' : 'all consults'}`;
+    + ` - ${filter.openOnly ? 'open consults' : 'all consults'}`
+    + (dateRangeLabel(filter.from, filter.to) ? ` - ${dateRangeLabel(filter.from, filter.to)}` : '');
+  const rangeWrong = !!(filter.from && filter.to && filter.from > filter.to);
+  const preset = (p: RangePreset) => setFilter(f => ({ ...f, ...presetRange(p) }));
 
   const make = async (how: 'download' | 'share') => {
     if (!chosen.length) return;
     setBusy(how);
     try {
       const blob = await buildConsultListPdf(chosen, { filterLabel, preparedBy: user?.full_name || user?.name });
-      const name = exportFileName(`${unitLabel} ${filter.consultant ? consLabel : ''}`);
+      const name = exportFileName(`${unitLabel} ${filter.consultant ? consLabel : ''} ${filter.from || ''} ${filter.to && filter.to !== filter.from ? filter.to : ''}`);
       const file = new File([blob], name, { type: 'application/pdf' });
       const nav = navigator as any;
       if (how === 'share' && nav.canShare?.({ files: [file] })) {
@@ -101,6 +106,27 @@ const ConsultExportModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
               </select>
             </label>
           </div>
+          <div className="flex flex-wrap items-end gap-2 text-sm">
+            <label>
+              <span className="block text-xs font-medium text-gray-600 mb-1">Received from</span>
+              <input type="date" aria-label="Received from" value={filter.from || ''} max={filter.to || undefined}
+                onChange={e => setFilter(f => ({ ...f, from: e.target.value }))} className="px-2 py-1.5 border border-gray-300 rounded bg-white" />
+            </label>
+            <label>
+              <span className="block text-xs font-medium text-gray-600 mb-1">to</span>
+              <input type="date" aria-label="Received to" value={filter.to || ''} min={filter.from || undefined}
+                onChange={e => setFilter(f => ({ ...f, to: e.target.value }))} className="px-2 py-1.5 border border-gray-300 rounded bg-white" />
+            </label>
+            <div className="flex flex-wrap gap-1 pb-0.5">
+              {([['today', 'Today'], ['week', 'Last 7 days'], ['month', 'Last 30 days']] as [RangePreset, string][]).map(([p, label]) => (
+                <button key={p} type="button" onClick={() => preset(p)} className="px-2 py-1 text-xs rounded border border-gray-300 hover:bg-gray-50">{label}</button>
+              ))}
+              {(filter.from || filter.to) && (
+                <button type="button" onClick={() => setFilter(f => ({ ...f, from: '', to: '' }))} className="px-2 py-1 text-xs rounded text-gray-600 hover:underline">Any date</button>
+              )}
+            </div>
+          </div>
+          {rangeWrong && <p className="text-xs text-red-700">The start date is after the end date.</p>}
           <div className="flex flex-wrap items-center gap-3 text-sm">
             {URGENCIES.map(u => (
               <label key={u} className="flex items-center gap-1">

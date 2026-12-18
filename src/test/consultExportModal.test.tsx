@@ -48,4 +48,25 @@ describe('ConsultExportModal', () => {
     expect(chosen.map((c: any) => c.id)).toEqual([2]);
     expect(meta).toEqual({ filterLabel: 'PS-UNIT 1 - Dr Cons A - all urgencies - open consults', preparedBy: 'Dr Test Consultant' });
   });
+
+  it('narrows by the days received, and the range goes on the PDF', async () => {
+    build.mockClear();
+    render(<ConsultExportModal onClose={() => {}} />);
+    await waitFor(() => expect(screen.getByText('4 of 4 selected')).toBeTruthy());
+    // received 11, 12, 13, 14 Dec 09:00 UTC
+    fireEvent.change(screen.getByLabelText('Received from'), { target: { value: '2026-12-12' } });
+    fireEvent.change(screen.getByLabelText('Received to'), { target: { value: '2026-12-13' } });
+    expect(screen.getByText('2 of 2 selected')).toBeTruthy();
+    expect([...(screen.getByLabelText('Unit') as HTMLSelectElement).options].map(o => o.text))
+      .toEqual(['All units', 'PS-UNIT 1 (1)', 'PS-UNIT 2 (1)']);
+    fireEvent.click(screen.getByText(/Download PDF \(2\)/));
+    await waitFor(() => expect(build).toHaveBeenCalled());
+    const [chosen, meta] = build.mock.calls[0];
+    expect(chosen.map((c: any) => c.id).sort()).toEqual([2, 3]);
+    expect(meta.filterLabel).toBe('All units - all consultants - all urgencies - open consults - received 12 Dec 2026 to 13 Dec 2026');
+    fireEvent.change(screen.getByLabelText('Received from'), { target: { value: '2026-12-14' } });
+    expect(screen.getByText('The start date is after the end date.')).toBeTruthy();
+    fireEvent.click(screen.getByText('Any date'));
+    expect(screen.getByText('4 of 4 selected')).toBeTruthy();
+  });
 });

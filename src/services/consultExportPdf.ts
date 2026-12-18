@@ -28,6 +28,41 @@ export interface ExportFilter {
   consultant: string;
   urgencies: Urgency[];
   openOnly: boolean;
+  /** Received on or after this day (YYYY-MM-DD, Lagos time); '' = no limit. */
+  from?: string;
+  /** Received on or before this day (YYYY-MM-DD, Lagos time); '' = no limit. */
+  to?: string;
+}
+
+/** The day (YYYY-MM-DD) a moment falls on in Lagos — the wards' calendar, whatever the device clock. */
+export function lagosDay(d: string | Date): string {
+  const t = d instanceof Date ? d : new Date(d);
+  return Number.isNaN(t.getTime()) ? '' : t.toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
+}
+
+/** Was the consult received within the chosen days (both ends included)? */
+export function inDateRange(c: Pick<ReceivedConsult, 'created_at'>, from?: string, to?: string): boolean {
+  if (!from && !to) return true;
+  const day = lagosDay(c.created_at);
+  if (!day) return false;
+  return (!from || day >= from) && (!to || day <= to);
+}
+
+export type RangePreset = 'today' | 'week' | 'month';
+/** Quick ranges ending today: today, the last 7 days, the last 30 days. */
+export function presetRange(p: RangePreset, now = new Date()): { from: string; to: string } {
+  const to = lagosDay(now);
+  const back = p === 'today' ? 0 : p === 'week' ? 6 : 29;
+  return { from: lagosDay(new Date(now.getTime() - back * 86400000)), to };
+}
+
+const dayLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+/** "received 1 Dec 2026 to 18 Dec 2026", or '' when there is no range. */
+export function dateRangeLabel(from?: string, to?: string): string {
+  if (from && to) return from === to ? `received ${dayLabel(from)}` : `received ${dayLabel(from)} to ${dayLabel(to)}`;
+  if (from) return `received from ${dayLabel(from)}`;
+  if (to) return `received up to ${dayLabel(to)}`;
+  return '';
 }
 
 export function unitOptions(list: ReceivedConsult[]): { value: string; label: string; count: number }[] {
@@ -57,6 +92,7 @@ export function filterConsults(list: ReceivedConsult[], f: ExportFilter): Receiv
     (!f.unit || (unitOf(c) || NO_TEAM) === f.unit)
     && (!f.consultant || consultantOf(c).key === f.consultant)
     && f.urgencies.includes(c.urgency)
+    && inDateRange(c, f.from, f.to)
     && (!f.openOnly || (CONSULT_OPEN_STATUSES as readonly string[]).includes(c.status)))
     .sort((a, b) => URGENCY_ORDER.indexOf(a.urgency) - URGENCY_ORDER.indexOf(b.urgency)
       || new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
