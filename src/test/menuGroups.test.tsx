@@ -12,6 +12,8 @@ import { MENU_HUBS, MENU_FOOTER, hubById, visibleSections, hubForPath, routeOf }
 
 let role = 'house_officer';
 vi.mock('../store/authStore', () => ({ useAuthStore: (sel: any) => sel({ user: { role } }) }));
+// The ward page's patient list loads admissions; it has its own test.
+vi.mock('../components/ward/WardPatientsPanel', () => ({ default: () => <div data-testid="ward-patients" /> }));
 
 import MenuHubPage from '../pages/MenuHubPage';
 import { HubShortcuts } from '../components/MenuHub';

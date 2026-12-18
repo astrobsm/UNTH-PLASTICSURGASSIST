@@ -2,6 +2,7 @@ import React from 'react';
 import { useAuthStore } from '../store/authStore';
 import { hubById, visibleSections, type HubId } from '../config/menu';
 import { HubTile } from '../components/MenuHub';
+import WardPatientsPanel from '../components/ward/WardPatientsPanel';
 
 /**
  * A menu group's own page (Ward Rounds, Clinic, Training & Presentations):
@@ -20,6 +21,7 @@ export default function MenuHubPage({ hubId }: { hubId: HubId }) {
         <h1 className="page-title flex items-center gap-2"><Icon className="w-7 h-7 text-primary-600" /> {hub.name}</h1>
         <p className="page-subtitle">{hub.purpose}</p>
       </div>
+      {hub.id === 'ward' && <WardPatientsPanel />}
       {sections.map((section, i) => (
         <section key={section.title} aria-labelledby={`hub-sec-${i}`}>
           <div className="mb-2">

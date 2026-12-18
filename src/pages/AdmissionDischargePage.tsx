@@ -110,6 +110,9 @@ export default function AdmissionDischargePage() {
     return t === 'admit' || t === 'discharge' || t === 'history' || t === 'stats' ? t : 'active';
   });
   useOnSelectedPatient(() => setActiveTab('admit'));
+  // ?admission=<id> (from the ward list or Active Patients): discharge opens with that patient chosen.
+  const [dischargeAdmissionId, setDischargeAdmissionId] = useState<string | null>(
+    () => new URLSearchParams(window.location.search).get('admission'));
   const [patients, setPatients] = useState<any[]>([]);
   const [activeAdmissions, setActiveAdmissions] = useState<Admission[]>([]);
   const [discharges, setDischarges] = useState<Discharge[]>([]);
@@ -224,9 +227,9 @@ export default function AdmissionDischargePage() {
                   admissions={filteredAdmissions} 
                   searchTerm={searchTerm}
                   setSearchTerm={setSearchTerm}
-                  onDischarge={(_admission) => {
+                  onDischarge={(admission) => {
+                    setDischargeAdmissionId(admission?.id != null ? String(admission.id) : null);
                     setActiveTab('discharge');
-                    // Pass selected admission to discharge tab
                   }}
                   onRefresh={loadData}
                   navigate={navigate}
@@ -246,6 +249,7 @@ export default function AdmissionDischargePage() {
               {activeTab === 'discharge' && (
                 <DischargeTab 
                   activeAdmissions={activeAdmissions}
+                  initialAdmissionId={dischargeAdmissionId}
                   onSuccess={() => {
                     loadData();
                     setActiveTab('history');
@@ -1549,10 +1553,18 @@ function NewAdmissionTab({ patients, onSuccess }: NewAdmissionTabProps) {
 interface DischargeTabProps {
   activeAdmissions: Admission[];
   onSuccess: () => void;
+  /** Start with this admission chosen (from the ward list / Active Patients). */
+  initialAdmissionId?: string | null;
 }
 
-function DischargeTab({ activeAdmissions, onSuccess }: DischargeTabProps) {
+function DischargeTab({ activeAdmissions, onSuccess, initialAdmissionId }: DischargeTabProps) {
   const [selectedAdmission, setSelectedAdmission] = useState<Admission | null>(null);
+  const preselected = React.useRef(false);
+  useEffect(() => {
+    if (preselected.current || !initialAdmissionId) return;
+    const match = activeAdmissions.find(a => String(a.id) === String(initialAdmissionId));
+    if (match) { preselected.current = true; setSelectedAdmission(match); }
+  }, [activeAdmissions, initialAdmissionId]);
   const [currentStep, setCurrentStep] = useState(1);
   
   // State to pass between steps
