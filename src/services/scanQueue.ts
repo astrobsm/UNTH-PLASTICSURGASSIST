@@ -21,6 +21,7 @@ import { apiClient } from './apiClient';
 import { ocrService, ScanDeferredError, type AIEnhancedOCRResult, type DocumentType, type OCRProgress } from './ocrService';
 import { putLocalImage } from './woundImageStore';
 import { syncPendingWoundImages } from './woundImageSync';
+import { mergeScannedFields } from './scanMerge';
 
 export type ScanStatus = 'queued' | 'reading' | 'ready' | 'applied' | 'discarded' | 'failed';
 
@@ -57,10 +58,15 @@ export interface ScanJob {
    * 'structured' (default): the AI reads the first page into form fields.
    * 'text': every page is read as plain text, page by page; pages already
    * read are kept when the network drops part-way.
+   * 'merge': every page is a separate document read into form fields; the
+   * fields are then aligned into one set for a single review. Pages already
+   * read are kept when the network drops part-way.
    */
-  mode?: 'structured' | 'text';
+  mode?: 'structured' | 'text' | 'merge';
   /** Text read so far, one entry per page ('text' mode). */
   page_texts?: (string | null)[];
+  /** Each page's own reading so far ('merge' mode). */
+  page_results?: (ScanResult | null)[];
   /** What the form that took the scan needs to apply it later (e.g. which field). */
   meta?: Record<string, any>;
   created_by?: string | null;
@@ -177,7 +183,7 @@ export interface EnqueueInput {
   source?: Blob | string;
   /** …or several, in order. */
   sources?: (Blob | string)[];
-  mode?: 'structured' | 'text';
+  mode?: 'structured' | 'text' | 'merge';
   meta?: Record<string, any>;
   target: string;
   label: string;
@@ -221,6 +227,7 @@ export async function enqueueScan(input: EnqueueInput): Promise<ScanJob> {
     mime,
     mode,
     page_texts: mode === 'text' ? refs.map(() => null) : undefined,
+    page_results: mode === 'merge' ? refs.map(() => null) : undefined,
     meta: input.meta,
     created_by: input.createdBy ?? null,
     attempts: 0,
@@ -257,7 +264,7 @@ export function readScan(id: string, onProgress?: (p: OCRProgress) => void, opts
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return job;
 
     const blobs: Blob[] = [];
-    for (const ref of (job.mode === 'text' ? job.page_refs : job.page_refs.slice(0, 1))) {
+    for (const ref of (job.mode === 'text' || job.mode === 'merge' ? job.page_refs : job.page_refs.slice(0, 1))) {
       const b = await scanPageBlob(ref);
       if (!b) {
         job.status = 'failed';
@@ -295,6 +302,38 @@ export function readScan(id: string, onProgress?: (p: OCRProgress) => void, opts
           aiProcessed: false,
           documentType: job.document_type,
         };
+      } else if (job.mode === 'merge') {
+        const results = job.page_results?.length === blobs.length ? [...job.page_results] : blobs.map(() => null);
+        for (let i = 0; i < blobs.length; i++) {
+          if (results[i] != null) continue; // read on an earlier attempt
+          const n = i;
+          const r: AIEnhancedOCRResult = await ocrService.processDocumentWithAI(
+            blobs[i], job.document_type, job.patient_context, onProgress && ((p) => onProgress({
+              ...p, status: `Document ${n + 1} of ${blobs.length}: ${p.status}`,
+              progress: (n + p.progress) / blobs.length,
+            })),
+            { handwritingMode: job.handwriting, requireCloud: true },
+          );
+          results[i] = {
+            text: r.text, structuredData: r.structuredData ?? null, confidence: r.confidence,
+            aiConfidence: r.aiConfidence, aiProcessed: r.aiProcessed, documentType: r.documentType,
+          };
+          // Keep each document as it is read: a dropped network costs only the one in hand.
+          job.page_results = [...results];
+          await table().put({ ...job, updated_at: new Date().toISOString() });
+        }
+        const done = results as ScanResult[];
+        const avg = (f: (x: ScanResult) => number) => done.reduce((a, x) => a + f(x), 0) / Math.max(1, done.length);
+        job.status = 'ready';
+        job.last_error = null;
+        job.result = {
+          text: combinePages(done.map((x) => x.text || '')).replace(/--- Page (\d+) ---/g, '--- Document $1 ---'),
+          structuredData: mergeScannedFields(done.map((x) => x.structuredData)),
+          confidence: avg((x) => x.confidence || 0),
+          aiConfidence: avg((x) => x.aiConfidence || 0),
+          aiProcessed: done.every((x) => x.aiProcessed),
+          documentType: job.document_type,
+        };
       } else {
         const r: AIEnhancedOCRResult = await ocrService.processDocumentWithAI(
           blobs[0], job.document_type, job.patient_context, onProgress,
@@ -310,6 +349,7 @@ export function readScan(id: string, onProgress?: (p: OCRProgress) => void, opts
     } catch (err: any) {
       // The text mode saved pages as it went; keep them.
       if (job.mode === 'text') job.page_texts = (await getScanJob(job.id))?.page_texts ?? job.page_texts;
+      if (job.mode === 'merge') job.page_results = (await getScanJob(job.id))?.page_results ?? job.page_results;
       job.attempts += 1;
       job.last_error = String(err?.message || err).slice(0, 300);
       job.status = err instanceof ScanDeferredError || job.attempts < MAX_ATTEMPTS ? 'queued' : 'failed';

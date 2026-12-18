@@ -1382,6 +1382,7 @@ const EncountersTab: React.FC<{ patientId: string; hospitalNumber: string; patie
           documentType="clinical_note"
           patientContext={{ name: patientName, hospitalNumber }}
           targetForm="progress_note"
+          multiDocument
         />
       )}
     </div>

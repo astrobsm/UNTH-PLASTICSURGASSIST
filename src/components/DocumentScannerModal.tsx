@@ -46,7 +46,15 @@ interface DocumentScannerModalProps {
   };
   /** Target form field mapping context */
   targetForm?: 'ward_round' | 'review_note' | 'progress_note' | 'prescription' | 'lab_entry' | 'transfusion_chart';
+  /**
+   * Collect several documents (camera shots and/or uploads) before reading.
+   * Each is read on its own and the fields are aligned into one review.
+   */
+  multiDocument?: boolean;
 }
+
+/** A document added to the tray, not yet read. */
+interface PendingPage { id: string; source: File | string; preview: string | null; name: string }
 
 type ScanStep = 'capture' | 'processing' | 'queued' | 'review' | 'error';
 
@@ -57,8 +65,13 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
   documentType = 'general',
   patientContext,
   targetForm = 'ward_round',
+  multiDocument = false,
 }) => {
   const [step, setStep] = useState<ScanStep>('capture');
+  const [pages, setPages] = useState<PendingPage[]>([]);
+  const [docCount, setDocCount] = useState(1);
+  const addPage = (source: File | string, preview: string | null, name: string) =>
+    setPages(prev => [...prev, { id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, source, preview, name }]);
   const [selectedDocType, setSelectedDocType] = useState<DocumentType>(documentType);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
@@ -100,6 +113,8 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
     setShowRawText(false);
     setJobId(null);
     currentJob.current = null;
+    setPages([]);
+    setDocCount(1);
     // Keep handwriting mode ON by default — most clinical scans in this app are
     // handwritten notes/charts, and this routes them to the GPT-4o Vision engine
     // which is far more accurate for handwriting than printed-text OCR.
@@ -153,12 +168,45 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
     if (!ctx) return;
     ctx.drawImage(video, 0, 0);
     const dataUrl = canvas.toDataURL('image/jpeg', 0.95);
-    setImagePreview(dataUrl);
     stopCamera();
+    if (multiDocument) {
+      addPage(dataUrl, dataUrl, 'Camera photo');
+      return;
+    }
+    setImagePreview(dataUrl);
     processImage(dataUrl);
   };
 
+  /** Multi-document mode: every chosen file goes into the tray, nothing is read yet. */
+  const addFilesToTray = (files: File[]) => {
+    let refused = 0;
+    for (const file of files) {
+      const isImage = file.type.startsWith('image/') || /\.(jpe?g|png|gif|bmp|webp|tiff?)$/i.test(file.name);
+      const isPDF = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+      if (!isImage && !isPDF) { refused++; continue; }
+      if (isPDF) { addPage(file, null, file.name); continue; }
+      const reader = new FileReader();
+      reader.onload = (ev) => addPage(file, (ev.target?.result as string) || null, file.name);
+      reader.onerror = () => addPage(file, null, file.name);
+      reader.readAsDataURL(file);
+    }
+    setError(refused ? `${refused} file(s) skipped — only images (JPEG, PNG) and PDFs can be read.` : null);
+  };
+
+  const readTray = () => {
+    if (pages.length === 0) return;
+    const first = pages[0];
+    setImagePreview(first.preview);
+    processImage(pages.length === 1 ? first.source : pages.map(p => p.source));
+  };
+
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (multiDocument) {
+      const files = Array.from(e.target.files || []);
+      e.target.value = '';
+      if (files.length) addFilesToTray(files);
+      return;
+    }
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -215,6 +263,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
     }
     setJobId(job.id);
     currentJob.current = job.id;
+    setDocCount(job.mode === 'merge' ? job.page_refs.length : 1);
     setStep('review');
   };
 
@@ -223,18 +272,21 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
    * not allow reading, the scan waits and is read automatically later; the
    * clinician is told when it is ready to confirm.
    */
-  const processImage = async (imageSource: File | Blob | string) => {
+  const processImage = async (imageSource: File | Blob | string | (File | Blob | string)[]) => {
+    const several = Array.isArray(imageSource) && imageSource.length > 1;
     setStep('processing');
     setProgress(0);
-    setProgressText('Saving the scan on this device...');
+    setProgressText(several ? `Saving ${(imageSource as any[]).length} documents on this device...` : 'Saving the scan on this device...');
     setError(null);
 
     let job: ScanJob;
     try {
       job = await enqueueScan({
-        source: imageSource,
+        ...(Array.isArray(imageSource)
+          ? { sources: imageSource, mode: several ? 'merge' as const : 'structured' as const }
+          : { source: imageSource }),
         target: targetForm,
-        label: `${DOC_LABEL[selectedDocType] || 'Document'} (for ${TARGET_LABEL[targetForm] || targetForm})`,
+        label: `${several ? `${(imageSource as any[]).length} documents` : DOC_LABEL[selectedDocType] || 'Document'} (for ${TARGET_LABEL[targetForm] || targetForm})`,
         documentType: selectedDocType,
         handwriting: handwritingMode,
         patientContext,
@@ -254,7 +306,8 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
     const out = await readScan(job.id, (p) => {
       if (currentJob.current !== job.id) return;
       setProgress(Math.round(p.progress * 100));
-      if (p.progress < 0.3) setProgressText(handwritingMode ? 'Sending to AI Vision for handwriting recognition...' : 'Sending to the AI reader...');
+      if (several) setProgressText(p.status?.startsWith('Document') ? p.status : 'Reading the documents...');
+      else if (p.progress < 0.3) setProgressText(handwritingMode ? 'Sending to AI Vision for handwriting recognition...' : 'Sending to the AI reader...');
       else if (p.progress < 0.7) setProgressText('AI reading the document...');
       else if (p.progress < 0.9) setProgressText('Structuring clinical data...');
       else setProgressText('Almost done...');
@@ -618,7 +671,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
               </p>
             </div>
           </div>
-          <button onClick={close} className="p-2 hover:bg-gray-100 rounded-lg">
+          <button onClick={() => { if (step === 'capture' && pages.length > 0 && !window.confirm(`Close and drop the ${pages.length} document(s) not yet read?`)) return; close(); }} className="p-2 hover:bg-gray-100 rounded-lg">
             <X className="h-5 w-5 text-gray-500" />
           </button>
         </div>
@@ -681,7 +734,47 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
                       </ul>
                     </div>
                   )}
-                  {imagePreview ? (
+                  {multiDocument && pages.length > 0 ? (
+                    <div className="border border-green-200 bg-green-50 rounded-xl p-3 space-y-3" data-testid="scan-tray">
+                      <div className="flex items-center justify-between">
+                        <h4 className="text-sm font-semibold text-gray-900">
+                          {pages.length} document{pages.length !== 1 ? 's' : ''} ready to read
+                        </h4>
+                        <span className="text-xs text-gray-600">Add every page first, then read them together</span>
+                      </div>
+                      <ul className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                        {pages.map((p, i) => (
+                          <li key={p.id} className="relative bg-white rounded-lg border border-gray-200 overflow-hidden" data-testid="scan-tray-page">
+                            {p.preview
+                              ? <img src={p.preview} alt={`Document ${i + 1}`} className="w-full h-24 object-cover" />
+                              : <div className="w-full h-24 flex items-center justify-center text-xs text-gray-500 px-1 text-center break-all">{p.name}</div>}
+                            <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/60 text-white text-[11px]">{i + 1}</span>
+                            <button
+                              type="button"
+                              onClick={() => setPages(prev => prev.filter(x => x.id !== p.id))}
+                              className="absolute top-1 right-1 p-1 bg-white rounded-full shadow"
+                              aria-label={`Remove document ${i + 1}`}
+                            >
+                              <X className="h-3.5 w-3.5 text-gray-600" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" onClick={startCamera} className="px-3 py-2 bg-white border border-green-300 text-green-700 rounded-lg text-sm flex items-center gap-1.5">
+                          <Camera className="h-4 w-4" /> Take another photo
+                        </button>
+                        <button type="button" onClick={() => fileInputRef.current?.click()} className="px-3 py-2 bg-white border border-blue-300 text-blue-700 rounded-lg text-sm flex items-center gap-1.5">
+                          <Upload className="h-4 w-4" /> Upload more
+                        </button>
+                        <button type="button" onClick={readTray} className="ml-auto px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-medium flex items-center gap-1.5 hover:bg-green-700">
+                          <Brain className="h-4 w-4" /> Read {pages.length} document{pages.length !== 1 ? 's' : ''}{pages.length > 1 ? ' and align' : ''}
+                        </button>
+                      </div>
+                      {error && <p className="text-xs text-red-700">{error}</p>}
+                      <input ref={fileInputRef} type="file" accept="image/*,.pdf" multiple onChange={handleFileSelect} className="hidden" data-testid="scan-file-input" />
+                    </div>
+                  ) : imagePreview ? (
                     <div className="relative">
                       <img src={imagePreview} alt="Document preview" className="w-full rounded-lg border border-gray-200" />
                       <button
@@ -704,6 +797,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
                       <h3 className="text-lg font-medium text-gray-900 mb-1">Scan Clinical Document</h3>
                       <p className="text-sm text-gray-500 mb-6">
                         Capture with camera or upload an image/PDF of ward round notes, lab reports, prescriptions, or referral letters
+                        {multiDocument && '. You can add several documents; they are read together and aligned into one note.'}
                       </p>
                       <div className="flex justify-center space-x-3">
                         <button
@@ -725,9 +819,12 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
                         ref={fileInputRef}
                         type="file"
                         accept="image/*,.pdf"
+                        multiple={multiDocument}
                         onChange={handleFileSelect}
                         className="hidden"
+                        data-testid="scan-file-input"
                       />
+                      {multiDocument && error && <p className="text-xs text-red-700 mt-3">{error}</p>}
                       <input
                         ref={cameraInputRef}
                         type="file"
@@ -846,6 +943,12 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
           {/* ─── STEP: Review ─── */}
           {step === 'review' && result && (
             <div className="space-y-4">
+              {docCount > 1 && (
+                <div className="px-3 py-2 rounded-lg bg-blue-50 border border-blue-200 text-sm text-blue-900" data-testid="aligned-banner">
+                  Read from {docCount} documents and aligned into one note. Repeated entries are kept once; where vitals
+                  differ between documents, each document's reading is listed under the vital signs chart. Check before applying.
+                </div>
+              )}
               {/* Confidence badge */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-2">
@@ -935,7 +1038,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
           </div>
           <div className="flex space-x-3">
             <button
-              onClick={close}
+              onClick={() => { if (step === 'capture' && pages.length > 0 && !window.confirm(`Close and drop the ${pages.length} document(s) not yet read?`)) return; close(); }}
               className="px-4 py-2 text-sm text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300 transition"
             >
               {step === 'queued' ? 'Close' : 'Cancel'}
