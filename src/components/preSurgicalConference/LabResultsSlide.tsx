@@ -69,6 +69,14 @@ function LabResultRow({ result }: { result: LabResult }) {
   const formatResults = () => {
     if (!result.results) return 'Pending';
     if (typeof result.results === 'string') return result.results;
+    // An order's results are a list (one per result entered); older orders hold one.
+    const list = Array.isArray(result.results) ? result.results : [result.results];
+    if (list.some((r: any) => r && typeof r === 'object' && ('result_value' in r || 'test_id' in r))) {
+      return list
+        .filter((r: any) => r && typeof r === 'object')
+        .map((r: any) => `${r.test_name || r.test_id || 'Result'}: ${r.result_value ?? ''}${r.unit ? ` ${r.unit}` : ''}${r.abnormal_flag && r.abnormal_flag !== 'normal' ? ` (${String(r.abnormal_flag).replace('_', ' ')})` : ''}`)
+        .join(' | ');
+    }
     if (typeof result.results === 'object') {
       return Object.entries(result.results)
         .map(([key, value]) => `${key}: ${value}`)

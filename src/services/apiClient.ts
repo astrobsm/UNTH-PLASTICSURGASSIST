@@ -1267,18 +1267,19 @@ class ApiClient {
     return data.labOrder || data;
   }
 
-  async getLabResults(investigationId?: string, since?: string) {
-    // Fetch completed lab orders and extract results
-    let query = '?status=completed';
-    if (investigationId) query = `?investigationId=${investigationId}`;
-    if (since) query += `&since=${since}`;
+  /**
+   * Results entered on any device: one patient's, or (no patient) every
+   * patient's from the last 180 days. One item per result. This used to ask
+   * /lab-orders with no patient, which the server always refused, so results
+   * never reached another device.
+   */
+  async getLabResults(patientId?: string, since?: string) {
+    const params = new URLSearchParams();
+    if (patientId) params.set('patientId', patientId); else params.set('recent', '1');
+    if (since) params.set('since', since);
     try {
-      const data = await this.request(`/lab-orders${query}`);
-      const orders = data.labOrders || data.investigations || [];
-      // Extract results from completed orders that have them
-      return orders
-        .filter((o: any) => o.results)
-        .map((o: any) => (typeof o.results === 'string' ? JSON.parse(o.results) : o.results));
+      const data = await this.request(`/lab-results?${params.toString()}`);
+      return Array.isArray(data?.labResults) ? data.labResults : [];
     } catch {
       return [];
     }

@@ -1746,7 +1746,8 @@ const RequestSection = ({ onRefresh, prefill, defaultRequestedBy }: { onRefresh:
             status: inv.status || 'pending',
             urgency: inv.urgency || 'routine',
             clinical_indication: inv.clinical_indication,
-            results: (resultsByInv.get(String(inv.id)) || []).flatMap((r: any) => (r.results || r.values || []).map((v: any) => ({
+            results: (resultsByInv.get(String(inv.id)) || []).flatMap((r: any) => (r.results || r.values || (r.result_value != null
+              ? [{ test_name: r.test_name || r.test_id, value: r.result_value, unit: r.unit, flag: r.abnormal_flag }] : [])).map((v: any) => ({
               name: v.test_name || v.name || '',
               value: String(v.value ?? v.result ?? ''),
               unit: v.unit,

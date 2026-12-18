@@ -2,6 +2,7 @@
 import { query } from './_lib/db.js';
 import { cors, authenticateRequest } from './_lib/auth.js';
 import { idempotent, rememberResponse } from './_lib/idempotency.js';
+import { toResultList, appendResultsSql } from './_lib/labResults.js';
 
 export default async function handler(req, res) {
   if (cors(req, res)) return;
@@ -183,19 +184,30 @@ async function updateLabOrder(id, data, res) {
     priority: 'priority',
     clinicalNotes: 'clinical_notes',
     status: 'status',
-    results: 'results',
-    completedAt: 'completed_at'
   };
 
   for (const [key, dbField] of Object.entries(fieldMap)) {
     if (data[key] !== undefined) {
       fields.push(`${dbField} = $${paramCount}`);
-      values.push(key === 'results' ? JSON.stringify(data[key]) : data[key]);
+      values.push(data[key]);
       paramCount++;
     }
   }
-  // A result marked in stamps when, unless the caller already said.
-  if (data.status === 'completed' && data.completedAt === undefined) {
+  // Results are ADDED to the order's list, never written over it (see
+  // _lib/labResults.js): each result entered for a request is kept.
+  if (data.results !== undefined) {
+    const incoming = toResultList(data.results);
+    const ids = incoming.map((r) => r.id).filter((x) => x != null).map(String);
+    fields.push(appendResultsSql(`$${paramCount}`, `$${paramCount + 1}`));
+    values.push(JSON.stringify(incoming), ids);
+    paramCount += 2;
+  }
+  // Completed when the first result came in; a later result does not move it.
+  if (data.completedAt !== undefined) {
+    fields.push(`completed_at = COALESCE(completed_at, $${paramCount})`);
+    values.push(data.completedAt);
+    paramCount++;
+  } else if (data.status === 'completed') {
     fields.push('completed_at = COALESCE(completed_at, NOW())');
   }
 

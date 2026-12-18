@@ -521,17 +521,16 @@ class LabService {
   async getLabResults(patientId?: string, testName?: string): Promise<LabResult[]> {
     // Fetch from cloud first and merge into local DB
     try {
-      const cloudResults = await apiClient.getLabResults();
+      const cloudResults = await apiClient.getLabResults(patientId);
       if (cloudResults && cloudResults.length > 0) {
-        for (const r of cloudResults) {
-          await db.lab_results.put({
-            ...r,
-            created_at: r.created_at ? new Date(r.created_at) : new Date(),
-            updated_at: r.updated_at ? new Date(r.updated_at) : new Date(),
-            result_date: r.result_date ? new Date(r.result_date) : new Date(),
-            synced: true
-          });
-        }
+        // One write for the lot: the all-patients view brings up to 1000 orders' results.
+        await db.lab_results.bulkPut(cloudResults.map((r: any) => ({
+          ...r,
+          created_at: r.created_at ? new Date(r.created_at) : new Date(),
+          updated_at: r.updated_at ? new Date(r.updated_at) : new Date(),
+          result_date: r.result_date ? new Date(r.result_date) : new Date(),
+          synced: true
+        })));
       }
     } catch (err) {
       console.warn('Could not fetch lab results from cloud:', err);
