@@ -910,6 +910,25 @@ const InvestigationDetailModal = ({ investigation, onClose }: { investigation: L
 // Results Section Component
 const ResultsSection = ({ results, investigations, onRefresh, searchQuery }: any) => {
   const [selectedResult, setSelectedResult] = useState<LabResult | null>(null);
+  const [resending, setResending] = useState(false);
+
+  // Puts back on the server any result a later one overwrote there (before
+  // 18 Dec), and shares results typed on this phone with every other device.
+  const resend = async () => {
+    if (!navigator.onLine) { toast.error('You are offline. Re-send when the connection is back.'); return; }
+    if (!window.confirm("Send every lab result saved on this device to the server? Results already there are not doubled, and nothing on the server is removed.")) return;
+    setResending(true);
+    try {
+      const r = await labService.resendDeviceResults();
+      const parts = [`${r.sent} result${r.sent === 1 ? '' : 's'} sent for ${r.orders} order${r.orders === 1 ? '' : 's'}`];
+      if (r.skipped) parts.push(`${r.skipped} skipped (already from the server, or the request never reached it)`);
+      if (r.failed) parts.push(`${r.failed} failed — try again`);
+      (r.failed ? toast.error : toast.success)(parts.join('; '), { duration: 8000 });
+      onRefresh();
+    } finally {
+      setResending(false);
+    }
+  };
 
   const filteredResults = results.filter((result: LabResult) =>
     result.test_id.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -949,7 +968,19 @@ const ResultsSection = ({ results, investigations, onRefresh, searchQuery }: any
     <div className="bg-white rounded-lg shadow-md p-6">
       <div className="flex items-center justify-between mb-6">
         <h2 className="text-xl font-semibold text-gray-900">Lab Results</h2>
-        <span className="text-sm text-gray-600">{filteredResults.length} results</span>
+        <div className="flex items-center gap-3">
+          <span className="text-sm text-gray-600">{filteredResults.length} results</span>
+          <button
+            type="button"
+            onClick={resend}
+            disabled={resending}
+            className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-blue-600 text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+            title="Send the results saved on this device to the server, so every device has them"
+          >
+            {resending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+            Re-send this device's results
+          </button>
+        </div>
       </div>
 
       <div className="space-y-4">

@@ -471,6 +471,52 @@ class LabService {
     }
   }
 
+  /**
+   * Re-send every result held on this device to its order on the server.
+   *
+   * Until 18 Dec 2026 the server kept one result per order, so a second result
+   * replaced the first there; the replaced ones survive only on the device
+   * where they were typed. The server now adds results to the order and a
+   * result it already has (same id) replaces itself, so sending everything
+   * again is safe: nothing is doubled, nothing on the server is removed.
+   *
+   * Skipped: copies that came FROM the server without an id of their own
+   * (order_<id>_<n>), and results whose order never reached the server (a
+   * local, non-numeric order id) — those go up with the order's own sync.
+   */
+  async resendDeviceResults(): Promise<{ sent: number; orders: number; skipped: number; failed: number }> {
+    const all: any[] = await db.lab_results.toArray();
+    const byOrder = new Map<string, any[]>();
+    let skipped = 0;
+    for (const r of all) {
+      const order = String(r.investigation_id ?? '');
+      if (!/^\d+$/.test(order) || String(r.id ?? '').startsWith('order_')) { skipped++; continue; }
+      // The shape first pushed: the result itself, without device-only fields.
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { synced, file_attachments, ...result } = r;
+      if (!byOrder.has(order)) byOrder.set(order, []);
+      byOrder.get(order)!.push({ ...result, id: String(result.id) });
+    }
+    let sent = 0, orders = 0, failed = 0;
+    for (const [order, list] of byOrder) {
+      const first = list.map(r => new Date(r.result_date || r.created_at || Date.now()).getTime()).filter(n => !isNaN(n)).sort((a, b) => a - b)[0];
+      try {
+        // NON-queued: a re-send that waits offline and replays later is pointless.
+        await apiClient.request(`/lab-orders/${order}`, {
+          method: 'PUT',
+          noQueue: true,
+          body: JSON.stringify({ results: list, status: 'completed', completedAt: new Date(first ?? Date.now()).toISOString() }),
+        } as any);
+        sent += list.length;
+        orders++;
+        await this.markOrderCompletedLocally(order);
+      } catch {
+        failed += list.length;
+      }
+    }
+    return { sent, orders, skipped, failed };
+  }
+
   /** The local copy of an order, keyed by the server's number or a local string. */
   async markOrderCompletedLocally(investigationId: string | number): Promise<void> {
     const keys = [investigationId, Number(investigationId), String(investigationId)]
