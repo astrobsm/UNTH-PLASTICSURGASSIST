@@ -7,6 +7,7 @@ import {
   type ClinicalPhoto,
 } from '../services/clinicalPhotoService';
 import { ClaudeWoundReviewButton } from './wound/ClaudeWoundReview';
+import { photoSnapshot } from '../utils/commentSnapshot';
 import type { ReviewPhoto } from '../services/woundAiReviewService';
 
 /** Clinical photographs live in the wound-image store, so the review reads them by the same ref. */
@@ -213,7 +214,8 @@ export const ClinicalPhotosTab: React.FC<{ patientId: string; hospitalNumber: st
                     <ClaudeWoundReviewButton patientId={patientId} label="Claude review this photograph" photos={[reviewPhoto(photo)]} context={{ caption: photo.caption || null }} />
                   </div>
                   <div className="mt-2">
-                    <ConsultantCommentSection entityType="clinical_image" entityId={photo.ref} patientName={patientName} />
+                    <ConsultantCommentSection entityType="clinical_image" entityId={photo.ref} patientName={patientName}
+                      context={{ patientId, hospitalNumber, submitterName: photo.takenBy || null, snapshot: photoSnapshot(photo) }} />
                   </div>
                 </div>
               ) : null;

@@ -105,6 +105,8 @@ const NON_QUEUEABLE_PREFIXES = [
   // clearance or a tumour-board plan replayed hours later is wrong, and the
   // offline stand-in response (no id) crashed the screens that used it.
   '/chat', '/conference-attendance', '/pre-surgical-brief', '/tumor-board',
+  // Answering or closing a consultant's comment is a decision made now (a new comment still queues).
+  '/consultant-comments?action=',
   // Writing a paper section or planning the academic rota happens now, or not at all.
   '/research', '/academic-meetings',
   // A conference section written by Claude is wanted now; replayed later it has no caller.

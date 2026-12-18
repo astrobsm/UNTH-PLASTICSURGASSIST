@@ -37,6 +37,7 @@ import toast from 'react-hot-toast';
 import UnitRosterWidget from '../components/UnitRosterWidget';
 import OnCallTeamCard from '../components/OnCallTeamCard';
 import MyOnCallConsultsCard from '../components/MyOnCallConsultsCard';
+import ConsultantCommentsCard from '../components/ConsultantCommentsCard';
 import ConsultsButton from '../components/ConsultsButton';
 import { callDutyService, unitsForUser, currentUnits, admittingUnitIndex, admittingUnitOptions, type UnitCallConfig } from '../services/callDutyService';
 import UnitsTodayCard from '../components/UnitsTodayCard';
@@ -1347,6 +1348,9 @@ export default function Dashboard() {
             : "Here's what's happening with your assigned patients today."}
         </p>
       </div>
+
+      {/* Consultant comments for my action, replies to mine — first, so none goes unnoticed. */}
+      <ConsultantCommentsCard />
 
       {/* Consults, prominent on every dashboard; amber and blinking when new ones arrive. */}
       <ConsultsButton />

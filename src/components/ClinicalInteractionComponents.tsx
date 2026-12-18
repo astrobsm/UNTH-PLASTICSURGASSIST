@@ -13,9 +13,11 @@ import {
   saveConsultantComment,
   loadConsultantComments,
   type ConsultantComment,
+  type CommentItemContext,
   type ClinicalRecommendation,
   getRecommendationSeverityColor,
 } from '../utils/clinicalUtils';
+import { commentStatus, sentToLabel } from '../services/commentInboxService';
 
 // ─── DocumenterLink ──────────────────────────────────────────────────────────
 
@@ -80,12 +82,19 @@ interface ConsultantCommentSectionProps {
   entityType: ConsultantComment['entity_type'];
   entityId: string;
   patientName?: string;
+  /**
+   * The patient, the submitter and a copy of the item: with it the comment
+   * goes to the submitter's dashboard (or the patient's team) and the
+   * commenting consultant's dashboard until it is answered and closed.
+   */
+  context?: CommentItemContext;
 }
 
 export const ConsultantCommentSection: React.FC<ConsultantCommentSectionProps> = ({
   entityType,
   entityId,
   patientName,
+  context,
 }) => {
   const { user } = useAuthStore();
   const [expanded, setExpanded] = useState(false);
@@ -123,7 +132,7 @@ export const ConsultantCommentSection: React.FC<ConsultantCommentSectionProps> =
         comment: newComment.trim(),
         author_name: user.name || user.full_name || 'Unknown',
         author_role: user.role || 'consultant',
-      });
+      }, context ? { patientName, ...context } : undefined);
       setComments(prev => [comment, ...prev]);
       setNewComment('');
     } catch {
@@ -155,14 +164,26 @@ export const ConsultantCommentSection: React.FC<ConsultantCommentSectionProps> =
           {comments.map(c => (
             <div key={c.id} className="bg-purple-50 border border-purple-100 rounded-lg p-2">
               <p className="text-sm text-gray-800">{c.comment}</p>
-              <div className="flex items-center gap-2 mt-1 text-[10px]">
+              <div className="flex items-center gap-2 mt-1 text-[10px] flex-wrap">
                 <span className={`px-1.5 py-0.5 rounded-full font-medium ${roleColor(c.author_role)}`}>
-                  {c.author_name} ({c.author_role.replace('_', ' ')})
+                  {c.author_name} ({String(c.author_role || '').replace('_', ' ')})
                 </span>
                 <span className="text-gray-400">
                   {new Date(c.created_at).toLocaleDateString()} {new Date(c.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 </span>
+                {c.recipients_source && (
+                  <span className={`px-1.5 py-0.5 rounded-full ${commentStatus(c).tone}`}>{commentStatus(c).label}</span>
+                )}
               </div>
+              {c.recipients_source && <p className="text-[10px] text-gray-500 mt-0.5">{sentToLabel(c)}</p>}
+              {c.reply && (
+                <div className="mt-1.5 ml-3 pl-2 border-l-2 border-emerald-300">
+                  <p className="text-sm text-gray-800">{c.reply}</p>
+                  <p className="text-[10px] text-gray-500">
+                    Reply — {c.replied_by_name}{c.replied_at ? `, ${new Date(c.replied_at).toLocaleString()}` : ''}
+                  </p>
+                </div>
+              )}
             </div>
           ))}
 

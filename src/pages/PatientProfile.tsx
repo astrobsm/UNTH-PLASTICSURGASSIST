@@ -28,6 +28,7 @@ const PatientWoundMonitor = lazy(() => import('../pages/WoundProgressMonitorPage
 import BloodTransfusionTab from '../components/BloodTransfusionTab';
 import BloodGlucoseTab from '../components/BloodGlucoseTab';
 import { DocumenterLink, ConsultantCommentSection, RecommendationsPanel } from '../components/ClinicalInteractionComponents';
+import { encounterSnapshot, encounterSubmitter, investigationSnapshot, investigationSubmitter, vitalsSnapshot, vitalsSubmitter } from '../utils/commentSnapshot';
 import { generateVitalSignRecommendations, generateLabRecommendations } from '../utils/clinicalUtils';
 import { PrescriptionBuilder } from '../components/prescriptions/PrescriptionBuilder';
 import type { PrescriptionItem } from '../services/prescriptionPrintService';
@@ -1363,6 +1364,7 @@ const EncountersTab: React.FC<{ patientId: string; hospitalNumber: string; patie
                     entityType="encounter"
                     entityId={String(enc.id || i)}
                     patientName={patientName}
+                    context={{ patientId, hospitalNumber, ...encounterSubmitter(enc), snapshot: encounterSnapshot(enc) }}
                   />
                 </div>
               ))}
@@ -2106,11 +2108,17 @@ const VitalSignsTab: React.FC<{ patientId: string; hospitalNumber: string; patie
       })()}
 
       {/* Consultant Comments on Vital Signs */}
-      <ConsultantCommentSection
-        entityType="vital_signs"
-        entityId={`vitals_${patientId}`}
-        patientName={patientName}
-      />
+      {(() => {
+        const latest = vitals.length ? [...vitals].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0] : null;
+        return (
+          <ConsultantCommentSection
+            entityType="vital_signs"
+            entityId={`vitals_${patientId}`}
+            patientName={patientName}
+            context={{ patientId, hospitalNumber, submitterName: vitalsSubmitter(latest), snapshot: vitalsSnapshot(latest) }}
+          />
+        );
+      })()}
 
       {/* OCR Vitals Review Modal — editable before saving */}
       {showOCRReview && ocrVitalsEntries.length > 0 && (
@@ -2578,7 +2586,8 @@ const InvestigationsTab: React.FC<{ patientId: string; hospitalNumber: string; p
                       /></p>
                     )}
                     {inv.test_type && <p className="text-[10px] text-gray-400 mt-0.5">Category: {inv.test_type}</p>}
-                    <ConsultantCommentSection entityType="investigation" entityId={String(inv.id || i)} patientName={patientName} />
+                    <ConsultantCommentSection entityType="investigation" entityId={String(inv.id || i)} patientName={patientName}
+                      context={{ patientId, hospitalNumber, ...investigationSubmitter(inv), snapshot: investigationSnapshot(inv) }} />
                   </div>
                 ))}
               </div>
@@ -2671,7 +2680,8 @@ const InvestigationsTab: React.FC<{ patientId: string; hospitalNumber: string; p
                       const recs = generateLabRecommendations(labResults);
                       return recs.length > 0 ? <RecommendationsPanel recommendations={recs} title="Auto-Recommendations (Lab Results)" /> : null;
                     })()}
-                    <ConsultantCommentSection entityType="investigation" entityId={String(inv.id || i)} patientName={patientName} />
+                    <ConsultantCommentSection entityType="investigation" entityId={String(inv.id || i)} patientName={patientName}
+                      context={{ patientId, hospitalNumber, ...investigationSubmitter(inv), snapshot: investigationSnapshot(inv) }} />
                   </div>
                 ))}
               </div>

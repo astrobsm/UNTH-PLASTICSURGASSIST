@@ -1,0 +1,111 @@
+/**
+ * Consultant comments reach someone: the submitter (by id, or by a name that
+ * is exactly one staff account), else the patient's assigned team; the author
+ * and the patient's consultant follow it up. Owner's choices, 18 Dec.
+ */
+import { describe, it, expect } from 'vitest';
+import { personKey, findUserByName, routeComment, inboxSections, permissions, cleanSnapshot } from '../../api/_lib/commentRouting.js';
+import { encounterSnapshot, encounterSubmitter, investigationSnapshot, investigationSubmitter, photoSnapshot, vitalsSnapshot, vitalsSubmitter } from '../utils/commentSnapshot';
+
+const USERS = [
+  { id: 2, full_name: 'Dr Test Houseofficer' }, { id: 5, full_name: 'Dr Same Name' }, { id: 6, full_name: 'Same Name' },
+];
+const TEAM = { consultant_id: '7', senior_registrar_id: '4', registrar_id: '3', house_officer_id: '2' };
+function fakeQuery({ team = TEAM as any } = {}) {
+  return async (sql: string, params: any[]) => {
+    if (/FROM users/.test(sql)) {
+      const needle = String(params[0]).replace(/%/g, '').toLowerCase();
+      return { rows: USERS.filter(u => u.full_name.toLowerCase().includes(needle)) };
+    }
+    if (/FROM patient_assignments/.test(sql)) return { rows: team ? [team] : [] };
+    throw new Error('unexpected ' + sql);
+  };
+}
+
+describe('who a comment goes to', () => {
+  it('names compare without titles, case or punctuation', () => {
+    expect(personKey('Dr. TEST  houseofficer')).toBe('test houseofficer');
+    expect(personKey('Prof. Dr Ada Obi-Eze')).toBe('ada obi eze');
+  });
+
+  it('a name matches only when exactly one active account has it, and never a one-word name', async () => {
+    expect((await findUserByName(fakeQuery(), 'test houseofficer'))?.id).toBe(2);
+    expect(await findUserByName(fakeQuery(), 'Same Name')).toBeNull();
+    expect(await findUserByName(fakeQuery(), 'Houseofficer')).toBeNull();
+  });
+
+  it('goes to the submitter; the author and the patient consultant follow it', async () => {
+    const r = await routeComment(fakeQuery(), { authorId: '1', submitterName: 'Test Houseofficer', patientId: 'p1' });
+    expect(r).toEqual({ recipients: ['2'], source: 'submitter', watchers: ['1', '7'], submitterId: '2' });
+  });
+
+  it("falls back to the patient's house officer, registrar and senior registrar", async () => {
+    const r = await routeComment(fakeQuery(), { authorId: '1', submitterName: 'Same Name', patientId: 'p1' });
+    expect(r.source).toBe('team');
+    expect(r.recipients).toEqual(['2', '3', '4']);
+  });
+
+  it("a consultant's comment on their own entry goes to the team, never to themself", async () => {
+    const r = await routeComment(fakeQuery(), { authorId: '3', submitterId: '3', patientId: 'p1' });
+    expect(r.source).toBe('team');
+    expect(r.recipients).toEqual(['2', '4']);
+  });
+
+  it('nobody to send it to: it stays on the author card', async () => {
+    const r = await routeComment(fakeQuery({ team: null }), { authorId: '1', patientId: 'p1' });
+    expect(r).toMatchObject({ recipients: [], source: 'none', watchers: ['1'] });
+  });
+});
+
+describe('dashboard sections and permissions', () => {
+  const base = { author_id: '1', recipient_ids: ['2'], watcher_ids: ['1', '7'], closed_at: null };
+  it('splits into for-action, replies and waiting; closed ones drop out', () => {
+    const rows = [
+      { ...base, id: 'a', replied_at: null },
+      { ...base, id: 'b', replied_at: '2026-12-18' },
+      { ...base, id: 'c', closed_at: '2026-12-18' },
+    ];
+    expect(Object.fromEntries(Object.entries(inboxSections(rows, '2')).map(([k, v]: any) => [k, v.map((x: any) => x.id)])))
+      .toEqual({ toAct: ['a'], replies: [], awaiting: [] });
+    expect(Object.fromEntries(Object.entries(inboxSections(rows, '7')).map(([k, v]: any) => [k, v.map((x: any) => x.id)])))
+      .toEqual({ toAct: [], replies: ['b'], awaiting: ['a'] });
+  });
+
+  it('only the recipient replies; only the author or a watcher closes; admins may do both', () => {
+    expect(permissions(base, { id: 2 })).toMatchObject({ canReply: true, canClose: false });
+    expect(permissions(base, { id: 1 })).toMatchObject({ canReply: false, canClose: true });
+    expect(permissions(base, { id: 9, role: 'registrar' })).toMatchObject({ canReply: false, canClose: false });
+    expect(permissions(base, { id: 9, role: 'admin' })).toMatchObject({ canReply: true, canClose: true });
+    expect(permissions({ ...base, closed_at: 'x' }, { id: 2 }).canReply).toBe(false);
+  });
+
+  it('keeps the copy of the item small', () => {
+    const s = cleanSnapshot({ kind: 'Progress note', text: 'x'.repeat(9000), fields: Array.from({ length: 60 }, (_, i) => [`k${i}`, i]) });
+    expect(s.text.length).toBe(6000);
+    expect(s.fields.length).toBe(40);
+    expect(cleanSnapshot({})).toBeNull();
+  });
+});
+
+describe('copies of the submitted item', () => {
+  it('encounter: text from the SOAP note, double-stringified or not', () => {
+    const s = encounterSnapshot({ _type: 'ward_round', soap: JSON.stringify(JSON.stringify({ note: 'Wound clean' })), author: 'Dr A B', created_at: '2026-12-18' });
+    expect(s).toMatchObject({ kind: 'Ward round', text: 'Wound clean', by: 'Dr A B' });
+    expect(encounterSubmitter({ created_by: 12, author: 'Dr A B' })).toEqual({ submitterId: '12', submitterName: 'Dr A B' });
+  });
+
+  it('investigation: results as fields, submitter id only from a lab order', () => {
+    const s = investigationSnapshot({ test_name: 'FBC', results: [{ test_name: 'Hb', result_value: 9.1, unit: 'g/dL', flag: 'L' }], completed_at: '2026-12-18' });
+    expect(s.kind).toBe('Investigation result');
+    expect(s.fields).toEqual([['Hb', '9.1 g/dL (L)']]);
+    expect(investigationSubmitter({ ordered_by: 3, ordered_by_name: 'Dr R' })).toEqual({ submitterId: '3', submitterName: 'Dr R' });
+    expect(investigationSubmitter({ _type: 'upload', uploaded_by: 'Dr U V' })).toEqual({ submitterId: null, submitterName: 'Dr U V' });
+  });
+
+  it('photograph keeps its ref; vitals list what was recorded', () => {
+    expect(photoSnapshot({ ref: 'r1', caption: 'Sacral sore', takenBy: 'Dr P Q' })).toMatchObject({ photo_ref: 'r1', text: 'Sacral sore' });
+    const v = vitalsSnapshot({ temperature: 38.1, bp_systolic: 100, bp_diastolic: 60, date: '2026-12-18', recorded_by: 'Dr N M (OCR)' });
+    expect(v.fields).toEqual([['Temperature', '38.1 °C'], ['Blood pressure', '100/60 mmHg']]);
+    expect(vitalsSubmitter({ recorded_by: 'Dr N M (OCR)' })).toBe('Dr N M');
+  });
+});

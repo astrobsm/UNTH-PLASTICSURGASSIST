@@ -87,19 +87,66 @@ export interface ConsultantComment {
   author_name: string;
   author_role: string;
   created_at: string;
+  // Routing and follow-up (since 18 Dec) — absent on older comments.
+  author_id?: string | null;
+  patient_id?: string | null;
+  patient_name?: string | null;
+  hospital_number?: string | null;
+  submitter_name?: string | null;
+  item_label?: string | null;
+  recipients_source?: 'submitter' | 'team' | 'none' | null;
+  seen_at?: string | null;
+  seen_by_name?: string | null;
+  reply?: string | null;
+  replied_at?: string | null;
+  replied_by_name?: string | null;
+  closed_at?: string | null;
+  closed_by_name?: string | null;
+}
+
+/** A copy of what was commented on, shown on the dashboard card. */
+export interface CommentItemSnapshot {
+  kind: string;
+  at?: string | null;
+  by?: string | null;
+  text?: string | null;
+  fields?: [string, string][];
+  photo_ref?: string | null;
+}
+
+/** Who submitted the item and which patient it belongs to — routes the comment to a dashboard. */
+export interface CommentItemContext {
+  patientId?: string;
+  patientName?: string;
+  hospitalNumber?: string;
+  submitterId?: string | number | null;
+  submitterName?: string | null;
+  snapshot?: CommentItemSnapshot | null;
 }
 
 /** Save a consultant comment (tries server, falls back to localStorage) */
-export async function saveConsultantComment(comment: Omit<ConsultantComment, 'id' | 'created_at'>): Promise<ConsultantComment> {
+export async function saveConsultantComment(
+  comment: Omit<ConsultantComment, 'id' | 'created_at'>,
+  context?: CommentItemContext,
+): Promise<ConsultantComment> {
   const newComment: ConsultantComment = {
     ...comment,
     id: `cc_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`,
     created_at: new Date().toISOString(),
+    patient_id: context?.patientId ?? null,
+    patient_name: context?.patientName ?? null,
+    hospital_number: context?.hospitalNumber ?? null,
+    submitter_name: context?.submitterName ?? null,
+    item_label: context?.snapshot?.kind ?? null,
   };
 
   try {
-    const resp = await apiClient.post<any>('/consultant-comments', newComment);
-    if (resp?.id) newComment.id = resp.id;
+    const resp = await apiClient.post<any>('/consultant-comments', {
+      ...newComment,
+      submitter_id: context?.submitterId != null && context.submitterId !== '' ? String(context.submitterId) : null,
+      item_snapshot: context?.snapshot ?? null,
+    });
+    if (resp?.id) Object.assign(newComment, resp);
   } catch {
     // Offline — save locally
   }
