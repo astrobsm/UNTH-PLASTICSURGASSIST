@@ -41,6 +41,7 @@ import { dischargeSnapshot, dischargeSubmitter } from '../utils/commentSnapshot'
 import { dischargeService } from '../services/dischargeService';
 import { UNTH_WARDS, bedsFor } from '../config/wards';
 import UnitSelect from '../components/UnitSelect';
+import { HOME_UNIT, managingUnitsBody, saveManagingUnits } from '../services/managingUnits';
 
 // ============= CONSTANTS =============
 
@@ -890,6 +891,9 @@ function NewAdmissionTab({ patients, onSuccess }: NewAdmissionTabProps) {
   const [provisionalDiagnosis, setProvisionalDiagnosis] = useState('');
   const [admittingConsultant, setAdmittingConsultant] = useState('');
   const [admittingUnit, setAdmittingUnit] = useState('');
+  // Managing specialty (the hospital-wide unit list), saved like the profile's MDT setup.
+  const [managingUnit, setManagingUnit] = useState(HOME_UNIT);
+  const [coManagingUnits, setCoManagingUnits] = useState<string[]>([]);
   const [additionalNotes, setAdditionalNotes] = useState('');
   
   // Medical Team Assignment
@@ -1087,6 +1091,18 @@ function NewAdmissionTab({ patients, onSuccess }: NewAdmissionTabProps) {
         }
       );
 
+      // Managing / co-managing units → the profile's MDT setup (queues offline).
+      let unitsWarning = '';
+      try {
+        await saveManagingUnits(managingUnitsBody(
+          { id: selectedPatient.id, name: `${selectedPatient.first_name} ${selectedPatient.last_name}`, hospitalNumber: selectedPatient.hospital_number },
+          managingUnit, coManagingUnits,
+        ));
+      } catch (unitErr: any) {
+        console.warn('Managing units not saved:', unitErr);
+        unitsWarning = '\n\n⚠ The managing unit could not be saved. Set it on the patient profile (Patient Classification & MDT Setup).';
+      }
+
       // Geo-stamped audit trail (non-blocking on failure — queues offline)
       try {
         await logClinicalAction({
@@ -1099,6 +1115,8 @@ function NewAdmissionTab({ patients, onSuccess }: NewAdmissionTabProps) {
             bed_number: bedNumber,
             route: routeOfAdmission,
             unit: admittingUnit,
+            managing_unit: managingUnit,
+            co_managing_units: coManagingUnits,
             consultant: admittingConsultant,
             assigned_house_officer: assignedHoName,
             provisional_diagnosis: provisionalDiagnosis,
@@ -1112,7 +1130,7 @@ function NewAdmissionTab({ patients, onSuccess }: NewAdmissionTabProps) {
       const insideMsg = geo?.isInsideGeofence === false
         ? '\n\n⚠ Geo-stamp recorded outside hospital geofence — please verify location.'
         : '';
-      alert(`Patient admitted successfully with medical team assigned!${insideMsg}`);
+      alert(`Patient admitted successfully with medical team assigned!${insideMsg}${unitsWarning}`);
       onSuccess();
     } catch (error) {
       console.error('Error admitting patient:', error);
@@ -1228,6 +1246,46 @@ function NewAdmissionTab({ patients, onSuccess }: NewAdmissionTabProps) {
                 <option key={c} value={c}>{c}</option>
               ))}
             </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="admit-managing-unit">
+              Managing Unit (specialty) <span className="text-red-500">*</span>
+            </label>
+            <UnitSelect
+              id="admit-managing-unit"
+              value={managingUnit}
+              onChange={(u) => { setManagingUnit(u); setCoManagingUnits((list) => list.filter((x) => x !== u)); }}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md bg-white focus:ring-green-500 focus:border-green-500"
+              required
+              aria-label="Managing unit"
+              data-testid="admit-managing-unit"
+            />
+          </div>
+          <div className="md:col-span-3">
+            <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="admit-co-managing">
+              Co-managing Units <span className="text-xs text-gray-500 font-normal">(optional, pick as many as needed)</span>
+            </label>
+            {coManagingUnits.length > 0 && (
+              <div className="flex flex-wrap gap-2 mb-2" data-testid="admit-co-managing-list">
+                {coManagingUnits.map((u) => (
+                  <span key={u} className="inline-flex items-center gap-1 px-2 py-1 bg-purple-100 text-purple-800 text-xs rounded-full">
+                    {u}
+                    <button type="button" onClick={() => setCoManagingUnits((list) => list.filter((x) => x !== u))}
+                      className="text-purple-500 hover:text-purple-700" aria-label={`Remove ${u}`}>×</button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <UnitSelect
+              id="admit-co-managing"
+              value=""
+              onChange={(u) => { if (u) setCoManagingUnits((list) => (list.includes(u) ? list : [...list, u])); }}
+              exclude={[...coManagingUnits, managingUnit].filter(Boolean)}
+              placeholder="Add a co-managing unit…"
+              className="w-full px-3 py-2 border border-gray-300 rounded-md bg-white"
+              aria-label="Co-managing unit"
+              data-testid="admit-co-managing"
+            />
           </div>
         </div>
       </div>
