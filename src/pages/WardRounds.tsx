@@ -8,6 +8,8 @@ import { useOnSelectedPatient } from '../hooks/useSelectedPatient';
 import { format, startOfDay, endOfDay } from 'date-fns';
 import { safeFormatDate } from '../utils/dateUtils';
 import { useSearchParams } from 'react-router-dom';
+import { ConsultantCommentSection } from '../components/ClinicalInteractionComponents';
+import { wardRoundSnapshot, wardRoundSubmitter } from '../utils/commentSnapshot';
 
 interface Patient {
   id: string;
@@ -608,6 +610,19 @@ export default function WardRounds() {
                           </div>
                         )}
                       </div>
+                      {round.id && (
+                        <ConsultantCommentSection
+                          entityType="ward_round"
+                          entityId={String(round.id)}
+                          patientName={selectedPatient?.name || round.patient_name}
+                          context={{
+                            patientId: String(round.patient_id),
+                            hospitalNumber: selectedPatient?.hospital_number || (round as any).hospital_number,
+                            ...wardRoundSubmitter(round),
+                            snapshot: wardRoundSnapshot(round),
+                          }}
+                        />
+                      )}
                     </div>
                   )}
                 </div>

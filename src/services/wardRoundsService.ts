@@ -23,6 +23,8 @@ export interface WardRound {
   round_type: RoundType;
   reviewing_doctor: string;
   reviewed_by?: string;
+  /** The account that documented the round (server rows only). */
+  user_id?: string;
   doctor_role: 'consultant' | 'senior_registrar' | 'registrar' | 'house_officer';
   accompanying_team?: string[];
   
@@ -176,6 +178,7 @@ export function fromServerFormat(row: any): WardRound {
     round_type: findingsObj.round_type || row.round_type || 'house_officers_round',
     reviewing_doctor: reviewingDoctor,
     reviewed_by: reviewingDoctor,
+    user_id: row.user_id != null ? String(row.user_id) : row.created_by != null ? String(row.created_by) : undefined,
     doctor_role: findingsObj.doctor_role || 'house_officer',
     accompanying_team: findingsObj.accompanying_team || [],
     chief_complaint: typeof row.findings === 'string' && !row.findings.trim().startsWith('{')

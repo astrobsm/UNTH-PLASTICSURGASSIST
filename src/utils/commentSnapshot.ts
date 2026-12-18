@@ -111,3 +111,38 @@ export function encounterSubmitter(enc: any): { submitterId: string | null; subm
   const name = [enc?.author, enc?.created_by_name, enc?.created_by, enc?.admitting_doctor].map(str).find((v) => v && !/^\d+$/.test(v));
   return { submitterId: ids[0] || null, submitterName: name || null };
 }
+
+/** A ward round as the ward rounds page shows it: the documentation as text, the vitals as fields. */
+export function wardRoundSnapshot(round: any): CommentItemSnapshot {
+  const r = round || {};
+  const list = (v: unknown) => (Array.isArray(v) ? v.map((x: any) => (typeof x === 'object' ? [x?.name, x?.dose, x?.frequency].map(str).filter(Boolean).join(' ') : str(x))).filter(Boolean).join(', ') : str(v));
+  const lines: [string, unknown][] = [
+    ['Complaint', r.chief_complaint], ['Subjective', r.subjective_complaints], ['Notes', r.clinical_notes],
+    ['Examination', r.examination_findings], ['Impression', r.clinical_impression],
+    ['Assessment', r.assessment_notes !== r.clinical_notes ? r.assessment_notes : ''],
+    ['Wound', [r.wound_status, r.wound_notes].map(str).filter(Boolean).join(' — ')], ['Drain output', r.drain_output],
+    ['Complications', r.complications], ['Medication changes', r.medication_changes], ['New medications', list(r.new_medications)],
+    ['Stopped', list(r.stop_medications)], ['Labs', r.lab_notes], ['Investigations ordered', list(r.investigations_ordered)],
+    ['Follow-up', r.follow_up_plan], ['Plan changes', list(r.plan_changes)], ['Treatment plan', r.treatment_plan_changes],
+    ['Discharge plan', r.discharge_planning],
+  ];
+  const vitals: [string, unknown][] = [
+    ['Status', r.progress_status], ['Temperature', r.temperature && `${r.temperature} °C`], ['Pulse', r.pulse && `${r.pulse}/min`],
+    ['Blood pressure', r.bp_systolic ? `${r.bp_systolic}/${str(r.bp_diastolic) || '?'} mmHg` : r.blood_pressure],
+    ['Respiratory rate', r.respiratory_rate && `${r.respiratory_rate}/min`], ['SpO2', r.spo2 && `${r.spo2}%`],
+    ['Pain', r.pain_score ? `${r.pain_score}/10` : ''],
+  ];
+  return {
+    kind: 'Ward round',
+    at: when(r.round_date instanceof Date ? r.round_date.toISOString() : r.round_date),
+    by: str(r.reviewing_doctor || r.reviewed_by) || null,
+    text: lines.map(([k, v]) => [k, str(v)]).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('\n') || null,
+    fields: vitals.map(([k, v]) => [k, str(v)] as [string, string]).filter(([, v]) => v),
+  };
+}
+
+/** Who documented a ward round: the account when the server row has it, else the reviewing doctor's name. */
+export function wardRoundSubmitter(round: any): { submitterId: string | null; submitterName: string | null } {
+  const id = str(round?.user_id);
+  return { submitterId: /^\d+$/.test(id) ? id : null, submitterName: str(round?.reviewing_doctor || round?.reviewed_by) || null };
+}

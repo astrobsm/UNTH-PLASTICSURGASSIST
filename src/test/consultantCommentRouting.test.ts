@@ -5,7 +5,8 @@
  */
 import { describe, it, expect } from 'vitest';
 import { personKey, findUserByName, routeComment, inboxSections, permissions, cleanSnapshot } from '../../api/_lib/commentRouting.js';
-import { encounterSnapshot, encounterSubmitter, investigationSnapshot, investigationSubmitter, photoSnapshot, vitalsSnapshot, vitalsSubmitter } from '../utils/commentSnapshot';
+import { fromServerFormat } from '../services/wardRoundsService';
+import { encounterSnapshot, encounterSubmitter, investigationSnapshot, investigationSubmitter, photoSnapshot, vitalsSnapshot, vitalsSubmitter, wardRoundSnapshot, wardRoundSubmitter } from '../utils/commentSnapshot';
 
 const USERS = [
   { id: 2, full_name: 'Dr Test Houseofficer' }, { id: 5, full_name: 'Dr Same Name' }, { id: 6, full_name: 'Same Name' },
@@ -107,5 +108,24 @@ describe('copies of the submitted item', () => {
     const v = vitalsSnapshot({ temperature: 38.1, bp_systolic: 100, bp_diastolic: 60, date: '2026-12-18', recorded_by: 'Dr N M (OCR)' });
     expect(v.fields).toEqual([['Temperature', '38.1 °C'], ['Blood pressure', '100/60 mmHg']]);
     expect(vitalsSubmitter({ recorded_by: 'Dr N M (OCR)' })).toBe('Dr N M');
+  });
+
+  it('ward round: documentation as text, vitals as fields, the documenting account first', () => {
+    const s = wardRoundSnapshot({
+      round_date: new Date('2026-12-18T08:00:00Z'), reviewing_doctor: 'Dr Test HO', chief_complaint: 'Pain at graft site',
+      clinical_notes: 'Graft 90% take', assessment_notes: 'Graft 90% take', follow_up_plan: 'Dress on day 5',
+      new_medications: [{ name: 'Paracetamol', dose: '1 g', frequency: 'tds' }], progress_status: 'improved', temperature: 37.4, bp_systolic: 120, bp_diastolic: 80,
+    });
+    expect(s.kind).toBe('Ward round');
+    expect(s.at).toBe('2026-12-18T08:00:00.000Z');
+    expect(s.text).toBe('Complaint: Pain at graft site\nNotes: Graft 90% take\nNew medications: Paracetamol 1 g tds\nFollow-up: Dress on day 5');
+    expect(s.fields).toEqual([['Status', 'improved'], ['Temperature', '37.4 °C'], ['Blood pressure', '120/80 mmHg']]);
+    expect(wardRoundSubmitter({ user_id: '12', reviewing_doctor: 'Dr Test HO' })).toEqual({ submitterId: '12', submitterName: 'Dr Test HO' });
+    expect(wardRoundSubmitter({ reviewing_doctor: 'Dr Test HO' })).toEqual({ submitterId: null, submitterName: 'Dr Test HO' });
+  });
+
+  it('a ward round read from the server keeps the account that documented it', () => {
+    expect(fromServerFormat({ id: 7, patient_id: 412, round_date: '2026-12-18', user_id: 12, findings: '{}' }).user_id).toBe('12');
+    expect(fromServerFormat({ id: 7, patient_id: 412, round_date: '2026-12-18', findings: '{}' }).user_id).toBeUndefined();
   });
 });
