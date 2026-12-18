@@ -1,6 +1,10 @@
 import { db } from '../db/database';
 import { aiService } from './aiService';
 import { apiClient } from './apiClient';
+import {
+  attachmentRefs, isPendingAttachment, prepareLabAttachment, uploadLabAttachment, uploadPendingForResults,
+  type StoredLabAttachment,
+} from './labAttachments';
 import { syncService } from '../db/syncService';
 import { ckdEpi2021, cockcroftGault } from './clinicianAssistant/engine/modules/renal';
 import { schwartz } from '../clinical/critical/calculations';
@@ -56,15 +60,8 @@ export interface LabResult {
   updated_at: Date;
 }
 
-export interface LabAttachment {
-  id: string;
-  file_name: string;
-  file_type: string;
-  file_size: number;
-  file_url: string;
-  uploaded_by: string;
-  uploaded_at: Date;
-}
+/** A file attached to a result; see services/labAttachments.ts. */
+export type LabAttachment = StoredLabAttachment;
 
 export interface LabAIInterpretation {
   id: string;
@@ -484,18 +481,22 @@ class LabService {
    * (order_<id>_<n>), and results whose order never reached the server (a
    * local, non-numeric order id) — those go up with the order's own sync.
    */
-  async resendDeviceResults(): Promise<{ sent: number; orders: number; skipped: number; failed: number }> {
+  async resendDeviceResults(): Promise<{ sent: number; orders: number; skipped: number; failed: number; filesUploaded: number; filesWaiting: number }> {
+    const before: any[] = await db.lab_results.toArray();
+    const files = await uploadPendingForResults(before);
     const all: any[] = await db.lab_results.toArray();
     const byOrder = new Map<string, any[]>();
     let skipped = 0;
     for (const r of all) {
       const order = String(r.investigation_id ?? '');
       if (!/^\d+$/.test(order) || String(r.id ?? '').startsWith('order_')) { skipped++; continue; }
-      // The shape first pushed: the result itself, without device-only fields.
+      // The shape first pushed: the result, without device-only fields; its
+      // attachments as references only (the files are stored separately).
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { synced, file_attachments, ...result } = r;
+      const refs = attachmentRefs(file_attachments);
       if (!byOrder.has(order)) byOrder.set(order, []);
-      byOrder.get(order)!.push({ ...result, id: String(result.id) });
+      byOrder.get(order)!.push({ ...result, id: String(result.id), ...(refs.length ? { file_attachments: refs } : {}) });
     }
     let sent = 0, orders = 0, failed = 0;
     for (const [order, list] of byOrder) {
@@ -514,7 +515,57 @@ class LabService {
         failed += list.length;
       }
     }
-    return { sent, orders, skipped, failed };
+    return { sent, orders, skipped, failed, filesUploaded: files.uploaded, filesWaiting: files.failed };
+  }
+
+  /**
+   * Files attached while offline: upload them, then re-send their results so
+   * the references reach other devices. Safe to call often; quiet on failure.
+   */
+  async uploadPendingAttachments(): Promise<number> {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return 0;
+    const all: any[] = await db.lab_results.toArray();
+    if (!all.some(r => (r.file_attachments || []).some(isPendingAttachment))) return 0;
+    const { uploaded, changed } = await uploadPendingForResults(all);
+    for (const r of changed) {
+      const order = String(r.investigation_id ?? '');
+      if (!/^\d+$/.test(order)) continue;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { synced, file_attachments, ...result } = r;
+      try {
+        // The server replaces the result with the same id; nothing is doubled.
+        await apiClient.request(`/lab-orders/${order}`, {
+          method: 'PUT', noQueue: true,
+          body: JSON.stringify({ results: [{ ...result, id: String(result.id), file_attachments: attachmentRefs(file_attachments) }] }),
+        } as any);
+      } catch { /* the reference reaches the server with the next re-send */ }
+    }
+    return uploaded;
+  }
+
+  /**
+   * Read the picked files, and upload each now if the network allows. A file
+   * that cannot be uploaded now is kept on this device and uploaded later.
+   * Throws AttachmentTooLargeError before anything is saved.
+   */
+  async prepareAttachments(
+    files: File[], uploadedBy: string,
+    ctx: { patient_id?: string | number | null; hospital_number?: string | null; test_name?: string | null },
+  ): Promise<{ attachments: StoredLabAttachment[]; waiting: number }> {
+    const prepared: StoredLabAttachment[] = [];
+    for (const f of files) prepared.push(await prepareLabAttachment(f, uploadedBy));
+    let waiting = 0;
+    const attachments: StoredLabAttachment[] = [];
+    for (const a of prepared) {
+      try {
+        const upload_id = await uploadLabAttachment(a, ctx);
+        attachments.push({ ...a, upload_id, data_url: null });
+      } catch {
+        attachments.push(a);
+        waiting++;
+      }
+    }
+    return { attachments, waiting };
   }
 
   /** The local copy of an order, keyed by the server's number or a local string. */
@@ -551,7 +602,10 @@ class LabService {
     
     // Push to cloud
     try {
-      await apiClient.createLabResult({ ...newResult, created_at: now.toISOString(), updated_at: now.toISOString() });
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { file_attachments, ...pushed } = newResult;
+      const refs = attachmentRefs(file_attachments);
+      await apiClient.createLabResult({ ...pushed, ...(refs.length ? { file_attachments: refs } : {}), created_at: now.toISOString(), updated_at: now.toISOString() });
     } catch (err) {
       console.warn('Could not push lab result to cloud:', err);
     }
@@ -570,8 +624,10 @@ class LabService {
       const cloudResults = await apiClient.getLabResults(patientId);
       if (cloudResults && cloudResults.length > 0) {
         // One write for the lot: the all-patients view brings up to 1000 orders' results.
-        await db.lab_results.bulkPut(cloudResults.map((r: any) => ({
+        const local = await db.lab_results.bulkGet(cloudResults.map((r: any) => r.id)).catch(() => [] as any[]);
+        await db.lab_results.bulkPut(cloudResults.map((r: any, i: number) => ({
           ...r,
+          file_attachments: mergeAttachments((local as any[])[i]?.file_attachments, r.file_attachments),
           created_at: r.created_at ? new Date(r.created_at) : new Date(),
           updated_at: r.updated_at ? new Date(r.updated_at) : new Date(),
           result_date: r.result_date ? new Date(r.result_date) : new Date(),
@@ -667,36 +723,6 @@ class LabService {
     } catch (error) {
       console.error('Error generating AI interpretation:', error);
     }
-  }
-
-  // File Upload Management
-  async uploadLabFile(file: File, resultId: string, uploadedBy: string): Promise<string> {
-    const attachmentId = `lab_file_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    
-    // In a real app, you would upload to a file storage service
-    // For now, we'll simulate with a local URL
-    const fileUrl = URL.createObjectURL(file);
-    
-    const attachment: LabAttachment = {
-      id: attachmentId,
-      file_name: file.name,
-      file_type: file.type,
-      file_size: file.size,
-      file_url: fileUrl,
-      uploaded_by: uploadedBy,
-      uploaded_at: new Date()
-    };
-
-    const result = await db.lab_results.get(resultId);
-    if (result) {
-      const updatedAttachments = [...(result.file_attachments || []), attachment];
-      await db.lab_results.update(resultId, {
-        file_attachments: updatedAttachments,
-        updated_at: new Date()
-      });
-    }
-
-    return attachmentId;
   }
 
   // Lab Trends and Serial Tracking
@@ -1482,3 +1508,17 @@ class LabService {
   }
 }
 export const labService = new LabService();
+
+/**
+ * The server's attachment references, plus any file still waiting on this
+ * device (not yet uploaded, so the server cannot know of it).
+ */
+export function mergeAttachments(local: StoredLabAttachment[] | undefined, cloud: StoredLabAttachment[] | undefined): StoredLabAttachment[] | undefined {
+  const out: StoredLabAttachment[] = Array.isArray(cloud) ? [...cloud] : [];
+  for (const a of Array.isArray(local) ? local : []) {
+    const i = out.findIndex(c => c.id === a.id);
+    if (i === -1) out.push(a);
+    else if (a.data_url && out[i].upload_id == null) out[i] = a;
+  }
+  return out.length ? out : undefined;
+}

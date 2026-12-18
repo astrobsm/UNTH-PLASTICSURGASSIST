@@ -36,7 +36,7 @@ describe('re-send this device\'s results', () => {
     orders.set(7, { status: 'pending' });
     request.mockResolvedValue({ labOrder: {} });
     const r = await labService.resendDeviceResults();
-    expect(r).toEqual({ sent: 3, orders: 2, skipped: 0, failed: 0 });
+    expect(r).toEqual({ sent: 3, orders: 2, skipped: 0, failed: 0, filesUploaded: 0, filesWaiting: 0 });
     const [url, opts] = request.mock.calls[0];
     expect(url).toBe('/lab-orders/7');
     expect(opts).toMatchObject({ method: 'PUT', noQueue: true });
@@ -52,13 +52,13 @@ describe('re-send this device\'s results', () => {
   it('skips server copies without an id of their own, and orders that never reached the server', async () => {
     stored.push(res('order_7_0', '7'), res('lab_result_9', 'lab_inv_123_abc'), res('lab_result_10', ''));
     const r = await labService.resendDeviceResults();
-    expect(r).toEqual({ sent: 0, orders: 0, skipped: 3, failed: 0 });
+    expect(r).toMatchObject({ sent: 0, orders: 0, skipped: 3, failed: 0 });
     expect(request).not.toHaveBeenCalled();
   });
 
   it('a failed order is counted and the others still go', async () => {
     stored.push(res('a', '7'), res('b', '8'), res('c', '8'));
     request.mockImplementation(async (url: string) => { if (url.endsWith('/7')) throw new Error('404'); return {}; });
-    expect(await labService.resendDeviceResults()).toEqual({ sent: 2, orders: 1, skipped: 0, failed: 1 });
+    expect(await labService.resendDeviceResults()).toMatchObject({ sent: 2, orders: 1, skipped: 0, failed: 1 });
   });
 });

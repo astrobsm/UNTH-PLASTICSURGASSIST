@@ -43,6 +43,7 @@ import toast from 'react-hot-toast';
 import { DocumentScannerModal } from '../components/DocumentScannerModal';
 import { newJsPDF } from '../utils/pdfUtils';
 import PendingResultsChase from '../components/labs/PendingResultsChase';
+import { openLabAttachment, isPendingAttachment, AttachmentTooLargeError } from '../services/labAttachments';
 
 type LabTab = 'chase' | 'investigations' | 'results' | 'upload' | 'trends' | 'requests' | 'gfr';
 
@@ -68,6 +69,18 @@ export default function Labs() {
     loadPatients();
     // Trigger sync on component mount
     handleSync();
+  }, []);
+
+  // Lab report files attached with no connection: uploaded when it returns.
+  useEffect(() => {
+    const upload = () => {
+      void labService.uploadPendingAttachments()
+        .then((n) => { if (n > 0) { toast.success(`${n} lab report file${n === 1 ? '' : 's'} uploaded`); loadLabData(); } })
+        .catch(() => {});
+    };
+    upload();
+    window.addEventListener('online', upload);
+    return () => window.removeEventListener('online', upload);
   }, []);
 
   useEffect(() => {
@@ -923,7 +936,9 @@ const ResultsSection = ({ results, investigations, onRefresh, searchQuery }: any
       const parts = [`${r.sent} result${r.sent === 1 ? '' : 's'} sent for ${r.orders} order${r.orders === 1 ? '' : 's'}`];
       if (r.skipped) parts.push(`${r.skipped} skipped (already from the server, or the request never reached it)`);
       if (r.failed) parts.push(`${r.failed} failed — try again`);
-      (r.failed ? toast.error : toast.success)(parts.join('; '), { duration: 8000 });
+      if (r.filesUploaded) parts.push(`${r.filesUploaded} attached file${r.filesUploaded === 1 ? '' : 's'} uploaded`);
+      if (r.filesWaiting) parts.push(`${r.filesWaiting} attached file${r.filesWaiting === 1 ? '' : 's'} could not upload — try again`);
+      (r.failed || r.filesWaiting ? toast.error : toast.success)(parts.join('; '), { duration: 8000 });
       onRefresh();
     } finally {
       setResending(false);
@@ -1059,18 +1074,23 @@ const ResultsSection = ({ results, investigations, onRefresh, searchQuery }: any
               <div className="border-t pt-3 mt-3">
                 <span className="text-sm font-medium text-gray-500">Attachments:</span>
                 <div className="flex flex-wrap gap-2 mt-1">
-                  {result.file_attachments.map((file) => (
-                    <a
-                      key={file.id}
-                      href={file.file_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center space-x-1 px-2 py-1 bg-blue-100 text-blue-700 text-xs rounded hover:bg-blue-200 transition-colors"
-                    >
-                      <FileText className="h-3 w-3" />
-                      <span>{file.file_name}</span>
-                    </a>
-                  ))}
+                  {result.file_attachments.map((file) => {
+                    const pending = isPendingAttachment(file);
+                    const lost = file.upload_id == null && !file.data_url;
+                    return (
+                      <button
+                        type="button"
+                        key={file.id}
+                        onClick={() => { openLabAttachment(file).catch((e) => toast.error(e?.message || 'The file could not be opened')); }}
+                        title={pending ? 'Saved on this device; uploads when the connection returns' : lost ? 'Attached before 18 Dec, when files were not saved — no longer available' : 'Open'}
+                        className={`flex items-center space-x-1 px-2 py-1 text-xs rounded transition-colors ${lost ? 'bg-gray-100 text-gray-500 line-through' : pending ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-blue-100 text-blue-700 hover:bg-blue-200'}`}
+                      >
+                        <FileText className="h-3 w-3" />
+                        <span>{file.file_name}</span>
+                        {pending && <span className="no-underline">(waiting to upload)</span>}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -1134,19 +1154,32 @@ const UploadSection = ({ investigations, onRefresh, initialInvestigationId }: an
     setUploading(true);
     
     try {
-      const resultId = await labService.addLabResult({
+      const order: any = investigations.find((inv: any) => String(inv.id) === String(formData.investigation_id));
+      let attachments: any[] = [];
+      let waiting = 0;
+      if (selectedFiles.length) {
+        try {
+          ({ attachments, waiting } = await labService.prepareAttachments(selectedFiles, formData.lab_technician || useAuthStore.getState().user?.name || '', {
+            patient_id: order?.patient_id, hospital_number: order?.hospital_number, test_name: formData.test_id,
+          }));
+        } catch (err) {
+          toast.error(err instanceof AttachmentTooLargeError ? err.message : 'An attached file could not be read. Remove it and try again.', { duration: 8000 });
+          return;
+        }
+      }
+      await labService.addLabResult({
         ...formData,
-        patient_id: String(investigations.find((inv: any) => String(inv.id) === String(formData.investigation_id))?.patient_id ?? ''),
+        ...(attachments.length ? { file_attachments: attachments } : {}),
+        patient_id: String(order?.patient_id ?? ''),
         result_date: new Date(),
         verified_by: undefined,
         verified_date: undefined,
         abnormal_flag: formData.abnormal_flag as 'normal' | 'high' | 'low' | 'critical_high' | 'critical_low' | 'abnormal'
       });
 
-      for (const file of selectedFiles) {
-        await labService.uploadLabFile(file, resultId, formData.lab_technician);
-      }
-      toast.success('Result saved; the order is marked completed');
+      toast.success(waiting
+        ? `Result saved; the order is marked completed. ${waiting} attached file${waiting === 1 ? ' is' : 's are'} saved on this device and will upload when the connection returns.`
+        : 'Result saved; the order is marked completed', { duration: waiting ? 8000 : 4000 });
 
       // Reset form
       setFormData({
