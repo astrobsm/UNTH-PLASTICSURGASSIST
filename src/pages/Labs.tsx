@@ -42,14 +42,16 @@ import { sanitizePdfDocument } from '../utils/pdfSafeText';
 import toast from 'react-hot-toast';
 import { DocumentScannerModal } from '../components/DocumentScannerModal';
 import { newJsPDF } from '../utils/pdfUtils';
+import PendingResultsChase from '../components/labs/PendingResultsChase';
 
-type LabTab = 'investigations' | 'results' | 'upload' | 'trends' | 'requests' | 'gfr';
+type LabTab = 'chase' | 'investigations' | 'results' | 'upload' | 'trends' | 'requests' | 'gfr';
 
 export default function Labs() {
   const { user } = useAuthStore();
   const location = useLocation();
   const prefill = (location.state as any)?.prefill as { patientId: string; patientName: string; hospitalNumber: string; missingLabs: string[] } | undefined;
-  const [activeTab, setActiveTab] = useState<LabTab>(prefill ? 'requests' : 'investigations');
+  const tabParam = new URLSearchParams(location.search).get('tab');
+  const [activeTab, setActiveTab] = useState<LabTab>(prefill ? 'requests' : tabParam === 'chase' ? 'chase' : 'investigations');
   const [investigations, setInvestigations] = useState<LabInvestigation[]>([]);
   const [results, setResults] = useState<LabResult[]>([]);
   const [gfrCalculations, setGfrCalculations] = useState<GFRCalculation[]>([]);
@@ -258,6 +260,7 @@ export default function Labs() {
 
         {/* Tab Navigation */}
         <div className="flex space-x-2 sm:space-x-4 overflow-x-auto scrollbar-hide -mx-4 px-4 sm:mx-0 sm:px-0 pb-2">
+          <TabButton tab="chase" label="Pending results" icon={Clock} />
           <TabButton tab="investigations" label="Investigations" icon={TestTube} />
           <TabButton tab="results" label="Results" icon={FileText} />
           <TabButton tab="upload" label="Upload" icon={Upload} />
@@ -268,6 +271,10 @@ export default function Labs() {
       </div>
 
       {/* Content Area */}
+      {activeTab === 'chase' && (
+        <PendingResultsChase onEnterResult={() => setActiveTab('upload')} />
+      )}
+
       {activeTab === 'investigations' && (
         <InvestigationsSection 
           investigations={investigations}

@@ -22,6 +22,9 @@ export default async function handler(req, res) {
         if (orderId) {
           return await getLabOrder(orderId, res);
         }
+        if (url.searchParams.get('open') === '1' && !url.searchParams.get('patientId')) {
+          return await getOpenLabOrders(auth.user, res);
+        }
         return await getAllLabOrders(url.searchParams, res);
       case 'POST':
         if (await idempotent(req, res, auth.user)) return;
@@ -44,6 +47,37 @@ export default async function handler(req, res) {
     console.error('Lab Orders API error:', error);
     res.status(500).json({ error: 'Internal server error', message: error.message });
   }
+}
+
+/**
+ * Investigations still waiting for a result, for every patient: the ward's
+ * chase list. Each is shown with the patient's ward and bed when admitted, so
+ * the team can see what is holding up a discharge. Read-only; students are
+ * not given the department-wide list.
+ */
+async function getOpenLabOrders(user, res) {
+  if (!user || user.role === 'student') {
+    return res.status(403).json({ error: 'Not available for this role' });
+  }
+  const result = await query(`
+    SELECT lo.*, p.first_name, p.last_name, p.hospital_number,
+           u.full_name AS ordered_by_name,
+           adm.ward AS ward, adm.bed_number AS bed_number
+    FROM lab_orders lo
+    LEFT JOIN patients p ON lo.patient_id = p.id
+    LEFT JOIN users u ON lo.ordered_by::text = u.id::text
+    LEFT JOIN LATERAL (
+      SELECT a.ward, a.bed_number FROM admissions a
+      WHERE a.patient_id = lo.patient_id
+        AND COALESCE(a.status, 'admitted') NOT IN ('discharged', 'deceased', 'transferred')
+      ORDER BY a.created_at DESC LIMIT 1
+    ) adm ON TRUE
+    WHERE COALESCE(lo.status, 'pending') NOT IN ('completed', 'cancelled')
+      AND lo.ordered_at > NOW() - INTERVAL '90 days'
+    ORDER BY lo.ordered_at ASC
+    LIMIT 500
+  `, []);
+  return res.status(200).json({ labOrders: result.rows });
 }
 
 async function getAllLabOrders(searchParams, res) {
@@ -159,6 +193,10 @@ async function updateLabOrder(id, data, res) {
       values.push(key === 'results' ? JSON.stringify(data[key]) : data[key]);
       paramCount++;
     }
+  }
+  // A result marked in stamps when, unless the caller already said.
+  if (data.status === 'completed' && data.completedAt === undefined) {
+    fields.push('completed_at = COALESCE(completed_at, NOW())');
   }
 
   if (fields.length === 0) {

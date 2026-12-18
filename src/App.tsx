@@ -82,8 +82,7 @@ const TreatmentPlanningPage = lazyWithRetry(() => import('./pages/TreatmentPlann
 const PatientSummariesPage = lazyWithRetry(() => import('./pages/PatientSummariesPage'));
 const PaperworkPage = lazyWithRetry(() => import('./pages/PaperworkPage'));
 const MDTPage = lazyWithRetry(() => import('./pages/MDTPage'));
-const AdmissionsPage = lazyWithRetry(() => import('./pages/AdmissionsPage'));
-const DischargesPage = lazyWithRetry(() => import('./pages/DischargesPage'));
+const RiskScoresPage = lazyWithRetry(() => import('./pages/RiskScoresPage'));
 const AdmissionDischargePage = lazyWithRetry(() => import('./pages/AdmissionDischargePage'));
 const BloodTransfusionPage = lazyWithRetry(() => import('./pages/BloodTransfusion'));
 const WardRoundsPage = lazyWithRetry(() => import('./pages/WardRounds'));
@@ -489,8 +488,10 @@ function App() {
               <Route path="/treatment-planning" element={<TreatmentPlanningPage />} />
               <Route path="/patient-summaries" element={<PatientSummariesPage />} />
               <Route path="/paperwork" element={<PaperworkPage />} />
-              <Route path="/admissions" element={<AdmissionsPage />} />
-              <Route path="/discharges" element={<DischargesPage />} />
+              {/* The separate Admissions and Discharges screens repeated Admission & Discharge; old links land there. */}
+              <Route path="/admissions" element={<Navigate to="/admission-discharge?tab=admit" replace />} />
+              <Route path="/discharges" element={<Navigate to="/admission-discharge?tab=discharge" replace />} />
+              <Route path="/risk-scores" element={<RiskScoresPage />} />
               <Route path="/admission-discharge" element={<AdmissionDischargePage />} />
               <Route path="/mdt" element={<MDTPage />} />
               <Route path="/blood-transfusion" element={<BloodTransfusionPage />} />

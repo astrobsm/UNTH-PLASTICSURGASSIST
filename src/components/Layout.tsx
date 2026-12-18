@@ -30,7 +30,8 @@ import {
   Wine,
   Waves,
   Search,
-  BarChart3
+  BarChart3,
+  ShieldAlert
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { canAccess } from '../config/routeAccess';
@@ -75,6 +76,7 @@ export const patientActions = [
   { name: 'Lymphedema', href: '/lymphedema', icon: Waves },
   { name: 'Substance Detox', href: '/substance-detox', icon: Wine },
   { name: 'Labs', href: '/labs', icon: FlaskConical },
+  { name: 'Risk Scores', href: '/risk-scores', icon: ShieldAlert },
   { name: 'Prescriptions', href: '/prescriptions', icon: Pill },
   { name: 'Patient Education', href: '/patient-education', icon: BookOpenCheck },
 ];

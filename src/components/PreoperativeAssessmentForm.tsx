@@ -11,7 +11,8 @@ import {
   Pill,
   Download,
   
-  Eye
+  Eye,
+  Wind
 } from 'lucide-react';
 import { db } from '../db/database';
 import { syncService } from '../db/syncService';
@@ -28,6 +29,7 @@ import {
   ComorbidityMedication
 } from '../services/preoperativeService';
 import { getCurrentUserName } from '../utils/getCurrentUser';
+import RiskScoresPanel from './riskScores/RiskScoresPanel';
 
 interface PreoperativeAssessmentFormProps {
   patientId: string;
@@ -46,7 +48,7 @@ export default function PreoperativeAssessmentForm({
   const [surgery, setSurgery] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
-  const [activeTab, setActiveTab] = useState<'medications' | 'bleeding' | 'dvt' | 'cardiac' | 'pressure' | 'comorbidities' | 'documents' | 'summary'>('medications');
+  const [activeTab, setActiveTab] = useState<'medications' | 'bleeding' | 'dvt' | 'cardiac' | 'airway' | 'pressure' | 'comorbidities' | 'documents' | 'summary'>('medications');
   
   // Medications
   const [medications, setMedications] = useState<Medication[]>([]);
@@ -361,6 +363,7 @@ export default function PreoperativeAssessmentForm({
     { id: 'bleeding', label: 'Bleeding Risk', icon: Droplet },
     { id: 'dvt', label: 'DVT Risk (Caprini)', icon: Activity },
     { id: 'cardiac', label: 'Cardiac Risk', icon: Heart },
+    { id: 'airway', label: 'Airway, OSA & Frailty', icon: Wind },
     { id: 'pressure', label: 'Pressure Sore Risk', icon: AlertTriangle },
     { id: 'comorbidities', label: 'Comorbidities', icon: FileText },
     { id: 'documents', label: 'Documents', icon: FileCheck },
@@ -1167,6 +1170,14 @@ export default function PreoperativeAssessmentForm({
                   )}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* AIRWAY, SLEEP APNOEA AND FRAILTY TAB: saved as their own scores (risk_assessments), each with its history */}
+          {activeTab === 'airway' && (
+            <div className="space-y-3">
+              <p className="text-sm text-gray-600">Each score saves on its own when you press its Save button, and opens with the last answers next time.</p>
+              <RiskScoresPanel patient={patient || { id: patientId }} types={['stop_bang', 'airway', 'frailty_cfs']} startOpen />
             </div>
           )}
 

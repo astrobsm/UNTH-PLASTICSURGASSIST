@@ -64,7 +64,21 @@ describe('the five groups', () => {
     const wardSections = hubById('ward').sections;
     const last = wardSections[wardSections.length - 1];
     expect(last.title).toBe('Toward discharge');
-    expect(last.items.map(i => i.href)).toEqual(['/treatment-plan-manager', '/treatment-planning', '/admission-discharge', '/paperwork', '/patient-education']);
+    expect(last.items.map(i => i.href)).toEqual(['/labs?tab=chase', '/treatment-plan-manager', '/treatment-planning', '/admission-discharge', '/paperwork', '/patient-education']);
+  });
+
+  it('the new risk scores sit where they are taken: pre-op in clinic, falls and pressure on admission and the ward', () => {
+    const items = (id: any, title: string) => hubById(id).sections.find(s => s.title === title)!.items.map(i => i.href);
+    expect(items('clinic', 'Before surgery: risk assessment')).toContain('/risk-scores?set=preop');
+    expect(items('clinic', 'Before admission: risk assessment')).toContain('/risk-scores?set=admission');
+    expect(items('ward', 'Inpatient care & safety')).toContain('/risk-scores?set=admission');
+    expect(items('patients', 'Plans, investigations & medicines')).toContain('/labs?tab=chase');
+  });
+
+  it('the old Admissions and Discharges addresses land on Admission & Discharge', () => {
+    const app = readFileSync('src/App.tsx', 'utf8');
+    expect(app).toContain('<Route path="/admissions" element={<Navigate to="/admission-discharge?tab=admit" replace />} />');
+    expect(app).toContain('<Route path="/discharges" element={<Navigate to="/admission-discharge?tab=discharge" replace />} />');
   });
 });
 

@@ -36,6 +36,9 @@ import {
 import { getCurrentUserName } from '../utils/getCurrentUser';
 import { captureLocation } from '../services/geolocationService';
 import { logClinicalAction } from '../services/clinicalAuditService';
+import { ConsultantCommentSection } from '../components/ClinicalInteractionComponents';
+import { dischargeSnapshot, dischargeSubmitter } from '../utils/commentSnapshot';
+import { dischargeService } from '../services/dischargeService';
 
 // ============= CONSTANTS =============
 
@@ -102,7 +105,10 @@ function calculateAge(dob: string | null | undefined): number | null {
 
 export default function AdmissionDischargePage() {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<'active' | 'admit' | 'discharge' | 'history' | 'stats'>('active');
+  const [activeTab, setActiveTab] = useState<'active' | 'admit' | 'discharge' | 'history' | 'stats'>(() => {
+    const t = new URLSearchParams(window.location.search).get('tab');
+    return t === 'admit' || t === 'discharge' || t === 'history' || t === 'stats' ? t : 'active';
+  });
   useOnSelectedPatient(() => setActiveTab('admit'));
   const [patients, setPatients] = useState<any[]>([]);
   const [activeAdmissions, setActiveAdmissions] = useState<Admission[]>([]);
@@ -1752,8 +1758,23 @@ interface DischargeHistoryTabProps {
   onRefresh: () => void;
 }
 
-function DischargeHistoryTab({ discharges, onRefresh }: DischargeHistoryTabProps) {
+export function DischargeHistoryTab({ discharges, onRefresh }: DischargeHistoryTabProps) {
   const [searchTerm, setSearchTerm] = useState('');
+  // View opens the discharge under its row with the consultant comments box
+  // (moved here from the old /discharges screen, which now redirects here).
+  const [viewingId, setViewingId] = useState<number | null>(null);
+  const [generating, setGenerating] = useState(false);
+  const regenerate = async (discharge: Discharge, share: boolean) => {
+    setGenerating(true);
+    try {
+      await dischargeService.generateDischargePDF(discharge as any, undefined, share);
+    } catch (error) {
+      console.error('Error regenerating discharge PDF:', error);
+      alert('Could not make the discharge PDF');
+    } finally {
+      setGenerating(false);
+    }
+  };
 
   const filteredDischarges = discharges.filter(d =>
     (d.patient_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -1792,7 +1813,8 @@ function DischargeHistoryTab({ discharges, onRefresh }: DischargeHistoryTabProps
               </tr>
             ) : (
               filteredDischarges.map((discharge) => (
-                <tr key={discharge.id} className="hover:bg-gray-50">
+                <React.Fragment key={discharge.id}>
+                <tr className="hover:bg-gray-50">
                   <td className="px-4 py-3">
                     <div className="font-medium">{discharge.patient_name}</div>
                     <div className="text-xs text-gray-500">{discharge.hospital_number}</div>
@@ -1810,11 +1832,48 @@ function DischargeHistoryTab({ discharges, onRefresh }: DischargeHistoryTabProps
                     </span>
                   </td>
                   <td className="px-4 py-3 text-sm">{discharge.length_of_stay_days}d</td>
-                  <td className="px-4 py-3 text-sm">
-                    <button className="text-blue-600 hover:text-blue-800 mr-2">View</button>
-                    <button className="text-green-600 hover:text-green-800">PDF</button>
+                  <td className="px-4 py-3 text-sm whitespace-nowrap">
+                    <button
+                      onClick={() => setViewingId(viewingId === discharge.id ? null : discharge.id ?? null)}
+                      className="text-blue-600 hover:text-blue-800 mr-2"
+                      aria-expanded={viewingId === discharge.id}
+                    >
+                      {viewingId === discharge.id ? 'Hide' : 'View'}
+                    </button>
+                    <button onClick={() => regenerate(discharge, false)} disabled={generating} className="text-green-600 hover:text-green-800 mr-2">PDF</button>
+                    <button onClick={() => regenerate(discharge, true)} disabled={generating} className="text-green-500 hover:text-green-700" title="Share the PDF (you choose where)">Share</button>
                   </td>
                 </tr>
+                {viewingId === discharge.id && (() => {
+                  const snap = dischargeSnapshot(discharge);
+                  return (
+                    <tr className="bg-gray-50">
+                      <td colSpan={6} className="px-3 sm:px-4 py-3" data-testid="discharge-detail">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs mb-2">
+                          {(snap.fields || []).map(([k, v]) => (
+                            <div key={k}><span className="text-gray-500">{k}:</span> <span className="font-medium text-gray-900">{v}</span></div>
+                          ))}
+                        </div>
+                        {snap.text && <p className="text-sm text-gray-800 whitespace-pre-wrap">{snap.text}</p>}
+                        {snap.by && <p className="text-xs text-gray-500 mt-1">Discharged by {snap.by}</p>}
+                        {discharge.id != null && (
+                          <ConsultantCommentSection
+                            entityType="discharge"
+                            entityId={String(discharge.id)}
+                            patientName={discharge.patient_name}
+                            context={{
+                              patientId: discharge.patient_id != null ? String(discharge.patient_id) : undefined,
+                              hospitalNumber: discharge.hospital_number,
+                              ...dischargeSubmitter(discharge),
+                              snapshot: snap,
+                            }}
+                          />
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })()}
+                </React.Fragment>
               ))
             )}
           </tbody>

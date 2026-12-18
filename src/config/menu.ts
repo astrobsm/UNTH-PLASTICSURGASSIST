@@ -20,7 +20,7 @@ import {
   ClipboardCheck, ClipboardList, Droplet, FileText, FlaskConical, Flame, FolderOpen, Footprints, GraduationCap,
   HeartPulse, ListChecks, Megaphone, MessageSquare, PhoneCall, Pill, Presentation, Scissors, ScrollText, Settings,
   Shield, ShieldCheck, ShoppingCart, Stethoscope, Syringe, UserCog, UserPlus, Users, Video, Waves, Wine, BookOpenCheck,
-  CalendarClock, Camera, Layers,
+  CalendarClock, Camera, Layers, Clock, ShieldAlert,
 } from 'lucide-react';
 import { canAccess } from './routeAccess';
 
@@ -60,6 +60,9 @@ const S = {
   plans: { name: 'Treatment Plans', href: '/treatment-plan-manager', icon: ListChecks, description: 'Each plan, compliance, and the discharge-readiness checklist' },
   planTimeline: { name: 'Plan Timeline', href: '/treatment-planning', icon: CalendarClock, description: 'Overdue reviews, procedures, medicines and lab work across active plans' },
   labs: { name: 'Labs & Investigations', href: '/labs', icon: FlaskConical, description: 'Requests, results and trends (eGFR); follow up what is pending' },
+  pendingResults: { name: 'Pending Results', href: '/labs?tab=chase', icon: Clock, description: 'Every investigation still waiting for a result, overdue first, with ward and bed: chase them before discharge' },
+  preopScores: { name: 'Airway, OSA & Frailty', subtitle: 'STOP-BANG, airway, CFS', href: '/risk-scores?set=preop', icon: ShieldAlert, description: 'Sleep apnoea, difficult-airway red flags (incl. burn contracture, microstomia) and frailty, for the anaesthetist' },
+  admissionScores: { name: 'Falls & Pressure Risk', subtitle: 'Morse, Waterlow, CFS', href: '/risk-scores?set=admission', icon: ShieldAlert, description: 'Falls, pressure injury and frailty on admission; reassess after surgery or a change' },
   prescriptions: { name: 'Prescriptions', href: '/prescriptions', icon: Pill, description: 'WHO/BNF-checked prescribing with renal dosing' },
   summaries: { name: 'Patient Summaries', href: '/patient-summaries', icon: FileText, description: "One patient's full care timeline, registration to today" },
   paperwork: { name: 'Paperwork', href: '/paperwork', icon: FolderOpen, description: 'Consult requests, discharge summaries and medical reports' },
@@ -126,7 +129,7 @@ export const MENU_HUBS: MenuHub[] = [
     purpose: 'Find, register and admit patients; follow their plans, investigations and care pathways.',
     sections: [
       { title: 'Register & admit', hint: 'Admission risk screening (Caprini, Braden, MUST) is part of registration', items: [S.register, S.bulkAdmit, S.admitDischarge] },
-      { title: 'Plans, investigations & medicines', items: [S.plans, S.planTimeline, S.labs, S.prescriptions, S.summaries, S.paperwork, S.mdt] },
+      { title: 'Plans, investigations & medicines', items: [S.plans, S.planTimeline, S.labs, S.pendingResults, S.prescriptions, S.summaries, S.paperwork, S.mdt] },
       { title: 'Care pathways', items: [S.woundCare, S.burnCare, S.limbSalvage, S.pressureSore, S.softTissue, S.sickleUlcer, S.keloidCare, S.sjs, S.lymphedema, S.detox] },
     ],
   },
@@ -136,8 +139,8 @@ export const MENU_HUBS: MenuHub[] = [
     sections: [
       { title: 'The round', items: [S.wardRounds, S.scribe, S.consults, S.wardCensus, S.wardList] },
       { title: 'Wounds, grafts & scars', items: [S.woundMonitor, S.skinGrafts, S.scarMonitor] },
-      { title: 'Inpatient care & safety', hint: 'Results, nutrition, the deteriorating patient', items: [S.labs, S.nutrition, S.criticalCare, S.transfusion, S.prescriptions, S.mdt, S.assistant] },
-      { title: 'Toward discharge', hint: 'Plans, readiness checklist, the discharge itself and its documents', items: [S.plans, S.planTimeline, S.admitDischarge, S.paperwork, S.education] },
+      { title: 'Inpatient care & safety', hint: 'Results, nutrition, the deteriorating patient', items: [S.labs, S.admissionScores, S.nutrition, S.criticalCare, S.transfusion, S.prescriptions, S.mdt, S.assistant] },
+      { title: 'Toward discharge', hint: 'Plans, readiness checklist, the discharge itself and its documents', items: [S.pendingResults, S.plans, S.planTimeline, S.admitDischarge, S.paperwork, S.education] },
     ],
   },
   {
@@ -145,9 +148,9 @@ export const MENU_HUBS: MenuHub[] = [
     purpose: 'A busy clinic in order: see the patient, assess risk before booking surgery or admitting, and keep every plan and follow-up on track.',
     sections: [
       { title: 'Clinic day', items: [S.appointments, S.clinicCamera, S.scribe, S.clinicDuties, S.clinicLog] },
-      { title: 'Before surgery: risk assessment', hint: 'Every patient booked for theatre', items: [S.preopRisk, S.preopWorkup, S.preSurgical, S.procedures, S.shopping] },
-      { title: 'Before admission: risk assessment', hint: 'Caprini, Braden and MUST are taken at registration', items: [S.register, S.admitDischarge] },
-      { title: 'Plans & follow-up', items: [S.plans, S.planTimeline, S.labs, S.prescriptions, S.tumourBoard, S.education, S.assistant] },
+      { title: 'Before surgery: risk assessment', hint: 'Every patient booked for theatre', items: [S.preopRisk, S.preopScores, S.preopWorkup, S.preSurgical, S.procedures, S.shopping] },
+      { title: 'Before admission: risk assessment', hint: 'Caprini, Braden and MUST at registration; falls and pressure risk on admission', items: [S.register, S.admissionScores, S.admitDischarge] },
+      { title: 'Plans & follow-up', items: [S.plans, S.planTimeline, S.labs, S.pendingResults, S.prescriptions, S.tumourBoard, S.education, S.assistant] },
     ],
   },
   {
