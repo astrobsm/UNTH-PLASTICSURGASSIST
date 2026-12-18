@@ -1,14 +1,19 @@
 /**
- * Ward Rounds page: choose a ward, see everyone admitted there, and go
- * straight to a patient's record, today's ward round note, or discharge.
+ * Ward Rounds page: choose a ward, a unit and/or a consultant, see the
+ * admitted patients that match, and go straight to a patient's record,
+ * today's ward round note, or discharge.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BedDouble, ClipboardList, LogOut, RefreshCw, Search, User } from 'lucide-react';
 import { admissionDischargeService } from '../../services/admissionDischargeService';
+import { PS_UNIT_MAP } from '../../config/psUnits';
 
 const WARD_KEY = 'ward_panel_ward';
+const UNIT_KEY = 'ward_panel_unit';
+const CONSULTANT_KEY = 'ward_panel_consultant';
 export const ALL_WARDS = '__all__';
+const NONE = 'unassigned';
 
 export interface WardAdmission {
   id?: number | string;
@@ -21,7 +26,43 @@ export interface WardAdmission {
   final_diagnosis?: string;
   admission_date?: string | Date;
   status?: string;
+  /** 'PS-UNIT-1' / 'PS-UNIT-2' */
+  assigned_unit?: string | null;
+  /** The consultant on the patient's team (server), else the admitting consultant typed at admission. */
+  team_consultant_name?: string | null;
+  admitting_consultant?: string | null;
 }
+
+export function unitKeyOf(a: WardAdmission): string {
+  return (a.assigned_unit || '').trim().toUpperCase() || NONE;
+}
+export function unitName(key: string): string {
+  if (key === NONE) return 'No unit recorded';
+  return PS_UNIT_MAP[key]?.name || key;
+}
+
+export function consultantOf(a: WardAdmission): string {
+  return (a.team_consultant_name || a.admitting_consultant || '').replace(/\s+/g, ' ').trim();
+}
+/** "Dr. Eze C. B" and "dr eze c b" are one consultant. */
+export function consultantKey(name: string): string {
+  return name.toLowerCase().replace(/^(dr|prof|mr|mrs|ms)(\.\s*|\s+)/, '').replace(/[.\s]+/g, ' ').trim() || NONE;
+}
+
+type Option = { key: string; name: string; count: number };
+function countBy(admissions: WardAdmission[], keyOf: (a: WardAdmission) => string, nameOf: (a: WardAdmission, key: string) => string): Option[] {
+  const m = new Map<string, Option>();
+  for (const a of admissions) {
+    const key = keyOf(a);
+    const e = m.get(key);
+    if (e) e.count++; else m.set(key, { key, name: nameOf(a, key), count: 1 });
+  }
+  // "Not recorded" last.
+  return [...m.values()].sort((x, y) => Number(x.key === NONE) - Number(y.key === NONE) || x.name.localeCompare(y.name, undefined, { numeric: true }));
+}
+export const unitsOf = (list: WardAdmission[]) => countBy(list, unitKeyOf, (_a, k) => unitName(k));
+export const consultantsOf = (list: WardAdmission[]) =>
+  countBy(list, (a) => consultantKey(consultantOf(a)), (a, k) => (k === NONE ? 'No consultant recorded' : consultantOf(a)));
 
 /** The ward as typed at admission, tidied so "ward 5 " and "Ward 5" are one ward. */
 export function wardKey(w?: string | null): string {
@@ -58,9 +99,10 @@ export default function WardPatientsPanel() {
   const [admissions, setAdmissions] = useState<WardAdmission[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  const [ward, setWard] = useState<string>(() => {
-    try { return localStorage.getItem(WARD_KEY) || ''; } catch { return ''; }
-  });
+  const saved = (k: string) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+  const [ward, setWard] = useState<string>(() => saved(WARD_KEY));
+  const [unit, setUnit] = useState<string>(() => saved(UNIT_KEY));
+  const [consultant, setConsultant] = useState<string>(() => saved(CONSULTANT_KEY));
   const [q, setQ] = useState('');
 
   const load = async (fresh = false) => {
@@ -77,22 +119,33 @@ export default function WardPatientsPanel() {
   };
   useEffect(() => { void load(); }, []);
 
-  const wards = useMemo(() => wardsOf(admissions), [admissions]);
-  const choose = (w: string) => {
-    setWard(w);
-    try { localStorage.setItem(WARD_KEY, w); } catch { /* private mode */ }
+  const keep = (k: string, set: (v: string) => void) => (v: string) => {
+    set(v);
+    try { localStorage.setItem(k, v); } catch { /* private mode */ }
   };
+  const choose = keep(WARD_KEY, setWard);
+  const chooseUnit = keep(UNIT_KEY, setUnit);
+  const chooseConsultant = keep(CONSULTANT_KEY, setConsultant);
 
+  // Each list narrows the next: ward -> unit -> consultant. No choice = all.
+  const inWard = useMemo(() => admissions.filter((a) => !ward || ward === ALL_WARDS || (wardKey(a.ward_location) || NONE) === ward), [admissions, ward]);
+  const inUnit = useMemo(() => inWard.filter((a) => !unit || unitKeyOf(a) === unit), [inWard, unit]);
+  const wards = useMemo(() => wardsOf(admissions), [admissions]);
+  const units = useMemo(() => unitsOf(inWard), [inWard]);
+  const consultants = useMemo(() => consultantsOf(inUnit), [inUnit]);
+
+  const chosen = !!(ward || unit || consultant);
   const shown = useMemo(() => {
-    if (!ward) return [];
+    if (!chosen) return [];
     const needle = q.trim().toLowerCase();
-    return admissions
-      .filter((a) => ward === ALL_WARDS || (wardKey(a.ward_location) || 'unassigned') === ward)
+    return inUnit
+      .filter((a) => !consultant || consultantKey(consultantOf(a)) === consultant)
       .filter((a) => !needle || `${a.patient_name} ${a.hospital_number} ${a.bed_number}`.toLowerCase().includes(needle))
       .sort(byBed);
-  }, [admissions, ward, q]);
+  }, [inUnit, consultant, q, chosen]);
 
   const wardKnown = !ward || ward === ALL_WARDS || wards.some((w) => w.key === ward);
+  const showWardColumn = !ward || ward === ALL_WARDS;
 
   return (
     <section className="bg-white rounded-xl border border-gray-200 shadow-sm" aria-labelledby="ward-patients-title" data-testid="ward-patients">
@@ -103,12 +156,30 @@ export default function WardPatientsPanel() {
         <select
           value={ward}
           onChange={(e) => choose(e.target.value)}
-          className="px-3 py-2 border border-gray-300 rounded-lg text-sm min-w-[12rem]"
+          className="px-3 py-2 border border-gray-300 rounded-lg text-sm min-w-[10rem]"
           aria-label="Choose a ward"
         >
-          <option value="">Choose a ward…</option>
+          <option value="">{unit || consultant ? 'Any ward' : 'Choose a ward…'}</option>
           {wards.map((w) => <option key={w.key} value={w.key}>{w.name} ({w.count})</option>)}
           {admissions.length > 0 && <option value={ALL_WARDS}>All wards ({admissions.length})</option>}
+        </select>
+        <select
+          value={unit}
+          onChange={(e) => { chooseUnit(e.target.value); chooseConsultant(''); }}
+          className="px-3 py-2 border border-gray-300 rounded-lg text-sm min-w-[9rem]"
+          aria-label="Choose a unit"
+        >
+          <option value="">All units</option>
+          {units.map((u) => <option key={u.key} value={u.key}>{u.name} ({u.count})</option>)}
+        </select>
+        <select
+          value={consultant}
+          onChange={(e) => chooseConsultant(e.target.value)}
+          className="px-3 py-2 border border-gray-300 rounded-lg text-sm min-w-[11rem]"
+          aria-label="Choose a consultant"
+        >
+          <option value="">All consultants</option>
+          {consultants.map((c) => <option key={c.key} value={c.key}>{c.name} ({c.count})</option>)}
         </select>
         <button type="button" onClick={() => void load(true)} disabled={loading}
           className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 disabled:opacity-50" title="Refresh the list" aria-label="Refresh the list">
@@ -119,16 +190,16 @@ export default function WardPatientsPanel() {
       <div className="p-4">
         {failed && <p className="text-sm text-red-700">The admissions could not be loaded. Check the connection and refresh.</p>}
         {!failed && !loading && admissions.length === 0 && <p className="text-sm text-gray-500">No patient is admitted at the moment.</p>}
-        {!failed && admissions.length > 0 && !ward && <p className="text-sm text-gray-500">Choose a ward to see the patients admitted there.</p>}
+        {!failed && admissions.length > 0 && !chosen && <p className="text-sm text-gray-500">Choose a ward, a unit or a consultant to see the patients admitted.</p>}
         {!wardKnown && <p className="text-sm text-gray-500">No patient is on that ward now. Choose another ward.</p>}
 
-        {ward && wardKnown && (
+        {chosen && wardKnown && (
           <>
             {shown.length > 6 || q ? (
               <label className="relative block mb-3">
                 <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find by name, hospital number or bed"
-                  className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm" aria-label="Find a patient on this ward" />
+                  className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm" aria-label="Find a patient in this list" />
               </label>
             ) : null}
             {shown.length === 0 ? (
@@ -150,7 +221,9 @@ export default function WardPatientsPanel() {
                         <div className="text-xs text-gray-600 mt-0.5 flex flex-wrap gap-x-3">
                           {a.hospital_number && <span>{a.hospital_number}</span>}
                           {a.bed_number && <span>Bed {a.bed_number}</span>}
-                          {ward === ALL_WARDS && a.ward_location && <span>{a.ward_location}</span>}
+                          {showWardColumn && a.ward_location && <span>{a.ward_location}</span>}
+                          {!unit && unitKeyOf(a) !== NONE && <span>{unitName(unitKeyOf(a))}</span>}
+                          {!consultant && consultantOf(a) && <span>{consultantOf(a)}</span>}
                           {day != null && <span>Day {day}</span>}
                         </div>
                         {(a.final_diagnosis || a.provisional_diagnosis) && (

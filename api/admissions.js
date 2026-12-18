@@ -38,6 +38,7 @@ function transformAdmission(row) {
     provisional_diagnosis: row.provisional_diagnosis || row.admitting_diagnosis,
     admitting_doctor: row.admitting_doctor,
     admitting_consultant: row.admitting_consultant,
+    team_consultant_name: row.team_consultant_name || null,
     vital_signs: parseJson(row.vital_signs),
     allergies: row.allergies,
     current_medications: row.current_medications,
@@ -126,14 +127,25 @@ async function getAllAdmissions(searchParams, res) {
 
   // care_start_date is the day the unit became responsible: the consult referral
   // date for a referred patient, otherwise the admission date.
-  let queryStr = `
+  // The patient's team consultant (Ward Rounds lists patients by consultant).
+  // Read-only join; if it ever fails the list is served without it.
+  const teamCols = `, tc.full_name AS team_consultant_name`;
+  const teamJoin = `
+    LEFT JOIN LATERAL (
+      SELECT u.full_name FROM patient_assignments pa
+        JOIN users u ON u.id::text = pa.consultant_id::text
+       WHERE pa.patient_id::text = a.patient_id::text AND pa.is_active = TRUE
+       ORDER BY pa.id DESC LIMIT 1
+    ) tc ON TRUE`;
+  const base = (withTeam) => `
     SELECT a.*, p.first_name, p.last_name, p.hospital_number AS p_hospital_number,
-           ${careStartColumns('a')}
+           ${careStartColumns('a')}${withTeam ? teamCols : ''}
     FROM admissions a
     LEFT JOIN patients p ON a.patient_id = p.id
-    ${consultStartJoin('p', 'a')}
+    ${consultStartJoin('p', 'a')}${withTeam ? teamJoin : ''}
     WHERE 1=1
   `;
+  let queryStr = '';
   const params = [];
   let paramCount = 1;
 
@@ -151,7 +163,13 @@ async function getAllAdmissions(searchParams, res) {
 
   queryStr += ` ORDER BY a.admission_date DESC`;
 
-  const result = await query(queryStr, params);
+  let result;
+  try {
+    result = await query(base(true) + queryStr, params);
+  } catch (e) {
+    console.warn('admissions: team consultant join failed, listing without it:', e.message);
+    result = await query(base(false) + queryStr, params);
+  }
 
   // Transform all rows to frontend format, filtering out ghost admissions with no patient data
   const transformedAdmissions = result.rows

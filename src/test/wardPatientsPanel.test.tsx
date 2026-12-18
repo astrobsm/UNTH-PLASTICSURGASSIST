@@ -10,7 +10,7 @@ vi.mock('../services/admissionDischargeService', () => ({
   admissionDischargeService: { getActiveAdmissions, clearCache: () => {} },
 }));
 
-import WardPatientsPanel, { wardsOf, dayOfStay, ALL_WARDS } from '../components/ward/WardPatientsPanel';
+import WardPatientsPanel, { wardsOf, dayOfStay, ALL_WARDS, consultantKey, unitsOf, consultantsOf } from '../components/ward/WardPatientsPanel';
 
 const adm = (id: number, ward: string, bed: string, name: string, extra: any = {}) => ({
   id, patient_id: 100 + id, patient_name: name, hospital_number: `TST/${id}`, ward_location: ward, bed_number: bed,
@@ -20,9 +20,9 @@ const adm = (id: number, ward: string, bed: string, name: string, extra: any = {
 beforeEach(() => {
   localStorage.clear();
   getActiveAdmissions.mockReset().mockResolvedValue([
-    adm(1, 'Ward 5', '10', 'Test Patient A'),
-    adm(2, 'ward 5 ', '2', 'Test Patient B'),
-    adm(3, 'Burns Unit', '1', 'Test Patient C'),
+    adm(1, 'Ward 5', '10', 'Test Patient A', { assigned_unit: 'PS-UNIT-1', team_consultant_name: 'Dr Test One' }),
+    adm(2, 'ward 5 ', '2', 'Test Patient B', { assigned_unit: 'PS-UNIT-2', admitting_consultant: 'Dr. Test Two' }),
+    adm(3, 'Burns Unit', '1', 'Test Patient C', { assigned_unit: 'PS-UNIT-1', team_consultant_name: 'dr test one' }),
     adm(4, 'Ward 5', '3', 'Test Patient D', { status: 'discharged' }),
   ]);
 });
@@ -73,5 +73,46 @@ describe('patients on the ward', () => {
     open();
     await screen.findByText('Test Patient C');
     expect(screen.getAllByTestId('ward-patient')).toHaveLength(3);
+  });
+});
+
+describe('by unit and consultant', () => {
+  it('consultant names typed differently are one consultant', () => {
+    expect(consultantKey('Dr. Test  One')).toBe(consultantKey('dr test one'));
+    expect(consultantKey('Dr.Test One')).toBe('test one');
+    expect(consultantKey('Drew Test')).toBe('drew test');
+  });
+
+  it('unit and consultant lists come with counts; not recorded goes last', () => {
+    const list = [adm(1, 'W', '', '', { assigned_unit: 'PS-UNIT-2' }), adm(2, 'W', '', ''), adm(3, 'W', '', '', { assigned_unit: 'PS-UNIT-1', team_consultant_name: 'Dr Test One' })];
+    expect(unitsOf(list).map(u => `${u.name}:${u.count}`)).toEqual(['PS-UNIT 1:1', 'PS-UNIT 2:1', 'No unit recorded:1']);
+    expect(consultantsOf(list).map(c => `${c.name}:${c.count}`)).toEqual(['Dr Test One:1', 'No consultant recorded:2']);
+  });
+
+  it('a unit alone lists its patients on every ward; a consultant narrows it further', async () => {
+    open();
+    const unit = await screen.findByLabelText('Choose a unit');
+    await screen.findByRole('option', { name: 'PS-UNIT 1 (2)' });
+    fireEvent.change(unit, { target: { value: 'PS-UNIT-1' } });
+    let rows = screen.getAllByTestId('ward-patient');
+    expect(rows.map(r => within(r).getAllByRole('link')[0].textContent?.trim())).toEqual(['Test Patient C', 'Test Patient A']);
+    expect(rows[1]).toHaveTextContent('Ward 5'); // the ward is shown when no ward is chosen
+    expect(rows[1]).toHaveTextContent('Dr Test One');
+
+    fireEvent.change(screen.getByLabelText('Choose a unit'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Choose a consultant'), { target: { value: 'test two' } });
+    rows = screen.getAllByTestId('ward-patient');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent('Test Patient B');
+    expect(rows[0]).toHaveTextContent('PS-UNIT 2');
+    expect(localStorage.getItem('ward_panel_consultant')).toBe('test two');
+  });
+
+  it('the unit list counts only the chosen ward', async () => {
+    localStorage.setItem('ward_panel_ward', 'ward 5');
+    open();
+    await screen.findByText('Test Patient A');
+    expect(screen.getByRole('option', { name: 'PS-UNIT 1 (1)' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'PS-UNIT 2 (1)' })).toBeInTheDocument();
   });
 });
