@@ -73,6 +73,7 @@ const Dashboard = lazyWithRetry(() => import('./pages/Dashboard'));
 const Login = lazyWithRetry(() => import('./pages/Login'));
 const Patients = lazyWithRetry(() => import('./pages/Patients'));
 const PatientProfile = lazyWithRetry(() => import('./pages/PatientProfile'));
+const BriefingPage = lazyWithRetry(() => import('./pages/BriefingPage'));
 const TreatmentPlans = lazyWithRetry(() => import('./pages/TreatmentPlans'));
 const Labs = lazyWithRetry(() => import('./pages/Labs'));
 const TopicManagement = lazyWithRetry(() => import('./pages/TopicManagement'));
@@ -480,6 +481,7 @@ function App() {
               <Route path="/clinic" element={<MenuHubPage hubId="clinic" />} />
               <Route path="/training-presentations" element={<MenuHubPage hubId="training" />} />
               <Route path="/patients/:id" element={<PatientProfile />} />
+              <Route path="/briefing/:patientId" element={<BriefingPage />} />
               <Route path="/patient-action" element={<PatientActionRecords />} />
               <Route path="/patients/:id/plans/:planId" element={<TreatmentPlans />} />
               <Route path="/treatment-plan-builder" element={<TreatmentPlanBuilder />} />

@@ -42,7 +42,7 @@ import {
   Activity, Camera, Calendar, FileText, Plus, 
   Scissors, ClipboardCheck, Pill, Heart, Image,
   ChevronRight, X, Save, Loader2, 
-  Eye, Trash2, Upload, Mic, MicOff, ScanLine, RefreshCw, Download
+  Eye, Trash2, Upload, Mic, MicOff, ScanLine, RefreshCw, Download, Presentation
 } from 'lucide-react';
 
 /**
@@ -660,6 +660,14 @@ export const PatientProfile: React.FC = () => {
                 <span className="px-2 sm:px-3 py-1 bg-green-100 text-green-800 rounded-full text-xs sm:text-sm font-medium">
                   Active
                 </span>
+                <button
+                  type="button"
+                  onClick={() => navigate(`/briefing/${id}`)}
+                  data-testid="team-briefing-button"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 px-3 sm:px-4 rounded-md bg-slate-800 text-sm font-medium text-white hover:bg-slate-700"
+                >
+                  <Presentation className="w-4 h-4" /> Team briefing
+                </button>
                 <button 
                   onClick={() => {
                     setEditFormData({ ...patient });
