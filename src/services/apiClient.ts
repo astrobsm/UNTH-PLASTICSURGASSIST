@@ -111,6 +111,8 @@ const NON_QUEUEABLE_PREFIXES = [
   '/research', '/academic-meetings',
   // A conference section written by Claude is wanted now; replayed later it has no caller.
   '/clinical-conference',
+  // Team briefing links: a link made later has nobody to see its one-time PIN; a stale copy is wrong.
+  '/briefing-links',
 ];
 
 class ApiClient {

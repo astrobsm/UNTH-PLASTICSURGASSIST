@@ -4,20 +4,18 @@
  * - withoutPhotos: photographs are for signed-in staff only; a shared copy
  *   keeps a line saying how many there are.
  * - withoutSensitive: removes every line, row, chart and photo that mentions a
- *   sensitive condition. WHICH conditions count is the consultant's decision:
- *   SENSITIVE_TERMS below is a DRAFT (HIV only, as in the sister app) until
- *   they confirm it.
+ *   sensitive condition (a block whose heading mentions one goes whole). WHICH
+ *   conditions count is the consultant's decision: SENSITIVE_TERMS in
+ *   api/_lib/briefingSensitive.js is a DRAFT (HIV only, as in the sister app)
+ *   until they confirm it.
  */
 import type { Briefing, Slide, SlideBlock } from './types';
+import { SENSITIVE_TERMS, mentionsSensitive as sharedMentions } from '../../../api/_lib/briefingSensitive.js';
 
-/** DRAFT: awaiting the consultant's list of conditions this unit treats as sensitive. */
-export const SENSITIVE_TERMS: RegExp[] = [
-  /\bhiv\b/i, /\baids\b/i, /\bretroviral\b/i, /\bretro-?viral\b/i, /\bart\b(?= regimen| therapy| clinic)/i,
-  /\b(tenofovir|lamivudine|dolutegravir|efavirenz|zidovudine|nevirapine|lopinavir|atazanavir|abacavir|emtricitabine|tld)\b/i,
-  /\bcd4\b/i, /\bviral load\b/i,
-];
-
-export const mentionsSensitive = (text: string, terms: RegExp[] = SENSITIVE_TERMS) => terms.some((r) => r.test(text));
+// The list lives with the server so the device's filter and the server's check
+// can never disagree (DRAFT until the consultant confirms it).
+export { SENSITIVE_TERMS };
+export const mentionsSensitive = (text: string, terms: RegExp[] = SENSITIVE_TERMS) => sharedMentions(text, terms);
 
 export function withoutPhotos(b: Briefing): Briefing {
   if (!b.slides.some((s) => s.blocks.some((x) => x.kind === 'photos'))) return b;
@@ -37,6 +35,8 @@ export function withoutSensitive(b: Briefing, terms: RegExp[] = SENSITIVE_TERMS)
   const slides: Slide[] = [];
   for (const s of b.slides) {
     const blocks = s.blocks.map((x): SlideBlock | null => {
+      if ('heading' in x && x.heading && !keep(x.heading)) return null;
+      if (x.kind === 'table' && !keep(x.head.join(' '))) return null;
       switch (x.kind) {
         case 'bullets': case 'steps': { const items = x.items.filter(keep); return items.length ? { ...x, items } : null; }
         case 'kv': { const rows = x.rows.filter((r) => keep(r.join(' '))); return rows.length ? { ...x, rows } : null; }

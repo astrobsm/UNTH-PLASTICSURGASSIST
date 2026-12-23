@@ -7,6 +7,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { BriefingDeck, DECK_BUTTON } from '../components/briefing/BriefingDeck';
 import { PptxButton } from '../components/briefing/PptxButton';
+import { TeamLinkButton } from '../components/briefing/TeamLinkButton';
 import { useLiveBriefing } from '../components/briefing/useLiveBriefing';
 import { loadBriefingData } from '../services/briefing/load';
 
@@ -43,5 +44,8 @@ export default function BriefingPage() {
   ].filter(Boolean).join(' ');
 
   return <BriefingDeck briefing={briefing} onClose={close} onRefresh={refresh} refreshing={refreshing} warning={warning || undefined}
-    actions={<PptxButton briefing={briefing} className={DECK_BUTTON} />} />;
+    actions={<>
+      <TeamLinkButton patientId={patientId!} briefing={briefing} className={DECK_BUTTON} />
+      <PptxButton briefing={briefing} className={DECK_BUTTON} />
+    </>} />;
 }

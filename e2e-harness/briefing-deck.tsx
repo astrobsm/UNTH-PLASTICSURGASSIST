@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client';
 import '../src/index.css';
 import { BriefingDeck, DECK_BUTTON } from '../src/components/briefing/BriefingDeck';
 import { PptxButton } from '../src/components/briefing/PptxButton';
+import { TeamLinkButton } from '../src/components/briefing/TeamLinkButton';
 import { useLiveBriefing } from '../src/components/briefing/useLiveBriefing';
 import { drugFacts, woundHealing } from '../src/services/briefing/sources';
 import type { BriefingData } from '../src/services/briefing/data';
@@ -62,7 +63,10 @@ function Harness() {
   const live = useLiveBriefing('7', async () => { window.__loads++; return { data: window.__record, missing: [] }; }, 400);
   if (!live.briefing) return <div>Loading</div>;
   return <BriefingDeck briefing={live.briefing} onClose={() => { document.body.dataset.closed = '1'; }} onRefresh={live.refresh} refreshing={live.refreshing}
-    actions={<PptxButton briefing={live.briefing} className={DECK_BUTTON} />} />;
+    actions={<>
+      <TeamLinkButton patientId="7" briefing={live.briefing} className={DECK_BUTTON} />
+      <PptxButton briefing={live.briefing} className={DECK_BUTTON} />
+    </>} />;
 }
 
 createRoot(document.getElementById('root')!).render(<React.StrictMode><Harness /></React.StrictMode>);

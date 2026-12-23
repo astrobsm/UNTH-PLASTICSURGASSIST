@@ -74,6 +74,8 @@ const Login = lazyWithRetry(() => import('./pages/Login'));
 const Patients = lazyWithRetry(() => import('./pages/Patients'));
 const PatientProfile = lazyWithRetry(() => import('./pages/PatientProfile'));
 const BriefingPage = lazyWithRetry(() => import('./pages/BriefingPage'));
+// A read-only team link: works signed in or not (PIN-gated on the server).
+const TeamBriefingPage = lazyWithRetry(() => import('./pages/TeamBriefingPage'));
 const TreatmentPlans = lazyWithRetry(() => import('./pages/TreatmentPlans'));
 const Labs = lazyWithRetry(() => import('./pages/Labs'));
 const TopicManagement = lazyWithRetry(() => import('./pages/TopicManagement'));
@@ -362,6 +364,7 @@ function App() {
           <Route path="/student-register" element={<Navigate to="/join" replace />} />
           <Route path="/student-login" element={<StudentLogin />} />
           <Route path="/submit-consult/:token" element={<PublicConsultSubmitPage />} />
+          <Route path="/team-briefing/:token" element={<TeamBriefingPage />} />
           <Route path="*" element={<Login />} />
         </Routes>
       </Suspense>
@@ -464,6 +467,8 @@ function App() {
         <Route path="/join" element={<JoinPage />} />
         <Route path="/student-register" element={<Navigate to="/join" replace />} />
         <Route path="/student-login" element={<StudentLogin />} />
+        {/* A read-only team briefing link, full screen, same as for someone signed out. */}
+        <Route path="/team-briefing/:token" element={<TeamBriefingPage />} />
         
         {/* All other routes with Layout */}
         <Route path="/*" element={

@@ -262,6 +262,8 @@ const REALTIME_POST_PREFIXES = [
   '/api/clinical-conference', // Claude writing a deck section — now or not at all
   '/api/posting-onboarding',
   '/api/users/reset-password',
+  // Team briefing links: a link made, or a PIN tried, hours later is wrong.
+  '/api/briefing-links',
 ];
 
 const isRealtimeEndpoint = (pathname: string) =>
