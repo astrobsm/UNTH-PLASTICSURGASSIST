@@ -83,8 +83,10 @@ describe('clinic photo queue', () => {
 describe('the monitor wiring', () => {
   const page = fs.readFileSync('src/pages/WoundProgressMonitorPage.tsx', 'utf8');
   it('the assessment keeps the clinic photo\'s time, and the photo opens in the tracer', () => {
-    expect(page).toMatch(/assessed_at: initialPhoto\?\.capturedAt \|\| new Date\(\)\.toISOString\(\)/);
-    expect(page).toMatch(/initialFile=\{initialPhoto\?\.file \?\? null\}/);
+    // A clinic photo wins over a photo picked from the patient's photos.
+    expect(page).toMatch(/const photo = initialPhoto \?\?/);
+    expect(page).toMatch(/assessed_at: photo\?\.capturedAt \|\| new Date\(\)\.toISOString\(\)/);
+    expect(page).toMatch(/initialFile=\{photo\?\.file \?\? null\}/);
     expect(page).toMatch(/await finishPhoto\(measuring\.photo\.id\)/);
   });
   it('clinic photos never go through the auto-uploading wound image store', () => {

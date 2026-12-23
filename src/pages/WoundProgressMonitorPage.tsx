@@ -18,13 +18,14 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity, AlertTriangle, ArrowLeft, Camera, ChevronRight, LineChart, Plus,
-  RefreshCw, Ruler, Search, TrendingDown, TrendingUp, Minus, Loader2, X, Upload, Pencil,
+  RefreshCw, Ruler, Search, TrendingDown, TrendingUp, Minus, Loader2, X, Upload, Pencil, Image as ImageIcon,
   FileText, Printer, ClipboardList, Download,
 } from 'lucide-react';
 import { apiClient } from '../services/apiClient';
 import { aiWoundMeasurement, type WoundProgressEntry } from '../services/aiWoundMeasurement';
 import type { ImageQualityReport } from '../services/woundImageQuality';
 import { putLocalImage } from '../services/woundImageStore';
+import { refFromImageUrl } from '../services/woundImageSync';
 import { submitCapture } from '../services/captureQueue';
 import { CAPTURE_WAITING_MESSAGE, PendingCapturesBanner } from '../components/captures/PendingCapturesBanner';
 import toast from 'react-hot-toast';
@@ -32,6 +33,7 @@ import { renderContourOverlay } from '../services/woundOverlayRenderer';
 import { correctionMagnitude } from '../services/woundContourGeometry';
 import type { TraceOutput } from '../components/wound/WoundTracer';
 import { PatientQuickPicker } from '../components/patients/PatientQuickPicker';
+import { PatientPhotoPicker, type PickedPhoto } from '../components/wound/PatientPhotoPicker';
 import CalibrationEvidenceBadge from '../components/wound/CalibrationEvidenceBadge';
 import type { CalibrationEvidence } from '../services/aiWoundMeasurement';
 import { TaxonomySelect } from '../components/wound/TaxonomySelect';
@@ -738,6 +740,7 @@ const WoundDetailView: React.FC<{ patient: any; wound: Wound; onBack: () => void
       {capturing && (
         <CaptureAssessmentModal
           wound={wound}
+          measuredRefs={assessments.map(a => refFromImageUrl(a.image_url)).filter((r): r is string => !!r)}
           onClose={() => setCapturing(false)}
           onSaved={() => { setCapturing(false); load(); }}
         />
@@ -912,13 +915,20 @@ const CAPTURE_MODES: { key: CaptureMode; label: string }[] = [
   { key: 'manual', label: 'Manual entry' },
 ];
 
-const CaptureAssessmentModal: React.FC<{
+export const CaptureAssessmentModal: React.FC<{
   wound: Wound; onClose: () => void; onSaved: () => void;
   /** A clinic photo to measure: opened straight away; the assessment keeps its time. */
   initialPhoto?: { file: File; capturedAt: string } | null;
-}> = ({ wound, onClose, onSaved, initialPhoto }) => {
+  /** Photographs already measured for this wound (not offered again from the patient's photos). */
+  measuredRefs?: string[];
+}> = ({ wound, onClose, onSaved, initialPhoto, measuredRefs = [] }) => {
   // Trace the margin is the default and the most accurate.
   const [mode, setMode] = useState<CaptureMode>('trace');
+  // One of the patient's existing photographs, picked instead of a new one.
+  // Like a clinic photo, the assessment keeps the date the photo was taken.
+  const [chosen, setChosen] = useState<PickedPhoto | null>(null);
+  const [pickingPhoto, setPickingPhoto] = useState(false);
+  const photo = initialPhoto ?? (chosen ? { file: chosen.file, capturedAt: chosen.capturedAt } : null);
   /** From "Trace the margin" / "Guided capture": the trace, its photographs and their scale. */
   const [marginTrace, setMarginTrace] = useState<SavedTrace | null>(null);
   const [tracePhotos, setTracePhotos] = useState<WoundPhotoMeta[]>([]);
@@ -1013,7 +1023,8 @@ const CaptureAssessmentModal: React.FC<{
     }
   };
 
-  const analyzePhoto = async (file: File) => {
+  /** `takenAt`: when an existing or clinic photograph was taken (kept with the stored copy). */
+  const analyzePhoto = async (file: File, takenAt?: string) => {
     setAnalyzing(true);
     setError('');
     try {
@@ -1041,6 +1052,8 @@ const CaptureAssessmentModal: React.FC<{
           height: canvas.height,
           woundId: wound.id != null ? Number(wound.id) : null,
           patientId: wound.patient_id != null ? Number(wound.patient_id) : null,
+          // A clinic or existing photograph keeps the time it was taken.
+          ...((takenAt ?? (photo && file === photo.file ? photo.capturedAt : undefined)) ? { capturedAt: takenAt ?? photo!.capturedAt } : {}),
         });
         setImageRef(ref);
       } catch (storeErr) {
@@ -1222,7 +1235,7 @@ const CaptureAssessmentModal: React.FC<{
         model_name: marginTrace ? 'clinician-trace' : 'on-device-cv',
         model_version: PIPELINE_VERSION,
         preprocessing_version: PIPELINE_VERSION,
-        assessed_at: initialPhoto?.capturedAt || new Date().toISOString(),
+        assessed_at: photo?.capturedAt || new Date().toISOString(),
       };
 
       // Kept on the device and sent step by step: the assessment, then the
@@ -1323,7 +1336,8 @@ const CaptureAssessmentModal: React.FC<{
   const setField = (k: keyof WoundAssessment, v: string) => setM(prev => ({ ...prev, [k]: v === '' ? undefined : Number(v) }));
 
   return (
-    <Modal title={initialPhoto ? `Measure clinic photo — taken ${new Date(initialPhoto.capturedAt).toLocaleString()}` : 'New assessment'} onClose={onClose} wide>
+    <Modal title={initialPhoto ? `Measure clinic photo — taken ${new Date(initialPhoto.capturedAt).toLocaleString()}`
+      : chosen ? `Measure photo${chosen.dateKnown ? ` — taken ${new Date(chosen.capturedAt).toLocaleString()}` : ''}` : 'New assessment'} onClose={onClose} wide>
       <div className="flex flex-wrap gap-2 mb-4" role="tablist">
         {CAPTURE_MODES.map(t => (
           <button key={t.key} role="tab" aria-selected={mode === t.key} onClick={() => setMode(t.key)}
@@ -1333,13 +1347,41 @@ const CaptureAssessmentModal: React.FC<{
         ))}
       </div>
 
+      {/* The patient's existing photographs: measure one instead of taking a new one. */}
+      {!initialPhoto && mode !== 'manual' && wound.patient_id != null && (
+        pickingPhoto ? (
+          <PatientPhotoPicker patientId={wound.patient_id} woundId={wound.id != null ? Number(wound.id) : null} measuredRefs={measuredRefs}
+            onClose={() => setPickingPhoto(false)}
+            onPick={(p) => {
+              setPickingPhoto(false);
+              setChosen(p);
+              // A new photograph: the previous one's trace no longer applies.
+              setMarginTrace(null); setTracePhotos([]); setOverlayUrl(null); setM({});
+              if (mode === 'auto') analyzePhoto(p.file, p.capturedAt);
+            }} />
+        ) : (
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => setPickingPhoto(true)} data-testid="use-patient-photo"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-teal-300 bg-white px-3 text-sm font-medium text-teal-700 hover:bg-teal-50">
+              <ImageIcon className="w-4 h-4" /> {chosen ? 'Choose a different photo' : "Use one of the patient's photos"}
+            </button>
+            {chosen && (
+              <span className="text-xs text-gray-600" data-testid="chosen-photo-note">
+                Measuring the photo {chosen.dateKnown ? `taken ${new Date(chosen.capturedAt).toLocaleString()}; the assessment keeps that date` : 'with no recorded date; today\'s date will be used'}.
+                {' '}<button type="button" className="text-teal-700 underline" onClick={() => { setChosen(null); setMarginTrace(null); setTracePhotos([]); setOverlayUrl(null); setM({}); }}>Clear</button>
+              </span>
+            )}
+          </div>
+        )
+      )}
+
       {(mode === 'trace' || mode === 'guided') && (
         <Suspense fallback={<Loader2 className="w-5 h-5 animate-spin text-teal-600 mb-3" />}>
-          <TraceCapture key={mode} guided={mode === 'guided'} saved={marginTrace}
+          <TraceCapture key={`${mode}:${chosen?.ref ?? ''}`} guided={mode === 'guided'} saved={marginTrace}
             woundId={wound.id != null ? Number(wound.id) : null}
             patientId={wound.patient_id != null ? Number(wound.patient_id) : null}
             onApplied={applyMarginTrace}
-            initialFile={initialPhoto?.file ?? null} initialTakenAt={initialPhoto?.capturedAt ?? null} />
+            initialFile={photo?.file ?? null} initialTakenAt={photo?.capturedAt ?? null} />
           {overlayUrl && marginTrace && (
             <figure className="mb-4">
               <img src={overlayUrl} alt="The photograph with the scale line, wound margin and tissue patches drawn on it" className="w-full rounded-lg border border-gray-200" />
@@ -1362,10 +1404,10 @@ const CaptureAssessmentModal: React.FC<{
           <input ref={galleryRef} type="file" accept="image/*" className="hidden"
             onChange={e => { const f = e.target.files?.[0]; if (f) analyzePhoto(f); e.target.value = ''; }} />
 
-          {initialPhoto && (
-            <button onClick={() => analyzePhoto(initialPhoto.file)} disabled={analyzing}
+          {photo && (
+            <button onClick={() => analyzePhoto(photo.file)} disabled={analyzing}
               className="w-full mb-2 py-3 rounded-xl bg-teal-600 text-white text-sm font-medium disabled:opacity-60">
-              {analyzing ? 'Analysing…' : 'Measure the clinic photo'}
+              {analyzing ? 'Analysing…' : initialPhoto ? 'Measure the clinic photo' : 'Measure the chosen photo'}
             </button>
           )}
           <div className="grid grid-cols-2 gap-2">
