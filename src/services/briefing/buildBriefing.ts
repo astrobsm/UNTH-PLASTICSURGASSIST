@@ -532,7 +532,7 @@ export function buildBriefing(d: BriefingData, now: Date): Briefing {
   ]);
   slides.push(...paged({ id: 'summary', section: 'summary', title: 'Summary', notes: ['Ask for questions; note anything that must go into the record.'] }, summary, (items) => [{ kind: 'bullets', items }]));
 
-  return { setting: 'ward', ...(outpatient ? { outpatient: true } : {}), patientName: name, where, builtAt: now, slides };
+  return { setting: 'ward', ...(outpatient ? { outpatient: true } : {}), patientName: name, ref: clean(d.patient.hospital_number) || String(d.patient.id), where, builtAt: now, slides };
 }
 
 function planSlides(pl: BTreatmentPlan): Slide[] {

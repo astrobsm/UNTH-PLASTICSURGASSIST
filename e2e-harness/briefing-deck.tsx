@@ -6,12 +6,13 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import '../src/index.css';
-import { BriefingDeck } from '../src/components/briefing/BriefingDeck';
+import { BriefingDeck, DECK_BUTTON } from '../src/components/briefing/BriefingDeck';
+import { PptxButton } from '../src/components/briefing/PptxButton';
 import { useLiveBriefing } from '../src/components/briefing/useLiveBriefing';
 import { drugFacts, woundHealing } from '../src/services/briefing/sources';
 import type { BriefingData } from '../src/services/briefing/data';
 
-const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAIAAABwJOjsAAAAKUlEQVR42mNkYPjPQAvAREYYNTiqxNgBo9KjSoxKjyoxKj2qxKj0oBIDABtMAyfVvQjQAAAAAElFTkSuQmCC';
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAoCAIAAADBrGu+AAAA0UlEQVR4nOWYsRUCMQxDhV7Gck3NJNSMRU2dCZiIHrgC20ks8tu7KNKz7zmX0/N2hTKEOIQ4hDiEOIQ4hDiEOG2EaL8/jh7Z5Vw3QD/2/flOVpI2zfrXJRaO0eZbz43B+PZxekCHy90H1VjBfUSTRdy7leUHGbFbgD6sf3z6+1WgGoQ4xG4BLPs8HNTfrwL/EMCGdZH9ruyswIgM5tL0t1BuBvOqhb6BrAwW0Gkpe7sPSLb8n9gdo9atxJsn1XuhadMauw+yUhDiEOIQ4nC1gSgvcrQ+6nHyy10AAAAASUVORK5CYII=';
 const LONG = 'Patient reviewed at the bedside with the family present. '.repeat(14).trim();
 const day = (d: number, h = 9) => new Date(Date.UTC(2026, 11, 10 + d, h - 1)).toISOString();
 
@@ -60,7 +61,8 @@ window.__loads = 0;
 function Harness() {
   const live = useLiveBriefing('7', async () => { window.__loads++; return { data: window.__record, missing: [] }; }, 400);
   if (!live.briefing) return <div>Loading</div>;
-  return <BriefingDeck briefing={live.briefing} onClose={() => { document.body.dataset.closed = '1'; }} onRefresh={live.refresh} refreshing={live.refreshing} />;
+  return <BriefingDeck briefing={live.briefing} onClose={() => { document.body.dataset.closed = '1'; }} onRefresh={live.refresh} refreshing={live.refreshing}
+    actions={<PptxButton briefing={live.briefing} className={DECK_BUTTON} />} />;
 }
 
 createRoot(document.getElementById('root')!).render(<React.StrictMode><Harness /></React.StrictMode>);

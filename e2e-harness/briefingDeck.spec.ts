@@ -4,6 +4,8 @@
  * slide), and nothing running off the screen or off a slide at 1280 and 360 px.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import JSZip from 'jszip';
 
 const SHOTS = process.env.BRIEFING_SHOTS;
 
@@ -144,4 +146,23 @@ test('no overflow at 1280 px', async ({ page }) => {
 test('no overflow at 360 px', async ({ page }) => {
   await open(page, 360, 740);
   await checkNoOverflow(page, 'w360');
+});
+
+test('PowerPoint download: library loads only on demand; one slide per deck slide, with notes', async ({ page }) => {
+  const pptxRequests: string[] = [];
+  page.on('request', (r) => { if (/pptxgen/i.test(r.url())) pptxRequests.push(r.url()); });
+  await open(page, 1280, 800);
+  const n = await total(page);
+  expect(pptxRequests, 'pptxgenjs fetched before Download was pressed').toEqual([]);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('deck-download').click()]);
+  expect(pptxRequests.length).toBeGreaterThan(0);
+  expect(download.suggestedFilename()).toMatch(/^briefing-TST-0007-\d{4}-\d{2}-\d{2}\.pptx$/);
+  const file = await download.path();
+  if (SHOTS) await download.saveAs(`${SHOTS}/briefing.pptx`);
+  const zip = await JSZip.loadAsync(readFileSync(file!));
+  const slides = Object.keys(zip.files).filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f));
+  // The long ward round may continue on a second page; never fewer pages than slides.
+  expect(slides.length).toBeGreaterThanOrEqual(n);
+  expect(Object.keys(zip.files).filter((f) => /^ppt\/notesSlides\//.test(f)).length).toBeGreaterThan(0);
+  await expect(page.getByTestId('deck-download')).toBeEnabled();
 });

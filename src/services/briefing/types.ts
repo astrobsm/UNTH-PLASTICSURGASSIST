@@ -56,6 +56,8 @@ export interface Briefing {
   /** Set on the copy shared with the family. */
   audience?: 'family';
   patientName: string;
+  /** Hospital number (or record id): names the downloaded file, never the patient's name. */
+  ref?: string;
   /** "Ward 2, bed 4" or "Clinic". */
   where: string;
   builtAt: Date;

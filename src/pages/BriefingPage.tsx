@@ -5,7 +5,8 @@
  */
 import { useParams, useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
-import { BriefingDeck } from '../components/briefing/BriefingDeck';
+import { BriefingDeck, DECK_BUTTON } from '../components/briefing/BriefingDeck';
+import { PptxButton } from '../components/briefing/PptxButton';
 import { useLiveBriefing } from '../components/briefing/useLiveBriefing';
 import { loadBriefingData } from '../services/briefing/load';
 
@@ -41,5 +42,6 @@ export default function BriefingPage() {
     missing.length ? `Not loaded: ${missing.join(', ')}. Those slides may be missing.` : '',
   ].filter(Boolean).join(' ');
 
-  return <BriefingDeck briefing={briefing} onClose={close} onRefresh={refresh} refreshing={refreshing} warning={warning || undefined} />;
+  return <BriefingDeck briefing={briefing} onClose={close} onRefresh={refresh} refreshing={refreshing} warning={warning || undefined}
+    actions={<PptxButton briefing={briefing} className={DECK_BUTTON} />} />;
 }

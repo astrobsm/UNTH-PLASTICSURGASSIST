@@ -14,6 +14,9 @@ import type { Briefing } from '../../services/briefing/types';
 import { SECTION_LABEL } from '../../services/briefing/types';
 import { SlideView, STAGE_H, STAGE_W } from './SlideView';
 
+/** Toolbar button style (at least 44 px), for buttons passed in through `actions`. */
+export const DECK_BUTTON = 'inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-lg px-2 text-sm font-medium text-white/90 hover:bg-white/15 disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-white';
+
 export const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3];
 const ONE = ZOOM_STEPS.indexOf(1);
 const THUMB_W = 240;
@@ -119,7 +122,7 @@ export function BriefingDeck({ briefing, onClose, note, actions, hideNotes, onRe
   const fit = box.w && box.h ? Math.min(box.w / STAGE_W, box.h / STAGE_H) : 0.25;
   const scale = fit * zoom;
   const slide = slides[index];
-  const btn = 'inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-lg px-2 text-sm font-medium text-white/90 hover:bg-white/15 disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-white';
+  const btn = DECK_BUTTON;
   const dist = (t: React.TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
 
   return (
