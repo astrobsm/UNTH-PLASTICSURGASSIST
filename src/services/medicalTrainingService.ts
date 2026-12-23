@@ -3,6 +3,8 @@
  * Comprehensive CME content for House Officers, Junior Residents, and Senior Residents
  */
 
+import { woundCareModule } from '../data/cme/wound';
+
 export type TrainingLevel = 'house_officer' | 'junior_resident' | 'senior_resident';
 
 export interface CMEModule {
@@ -7753,6 +7755,11 @@ const SR_MODULE_11: CMEModule = {
 };
 
 SENIOR_RESIDENT_MODULES.push(SR_MODULE_8, SR_MODULE_9, SR_MODULE_10, SR_MODULE_11);
+
+// Wound care and chronic ulcers: the same articles at every level (src/data/cme/wound).
+HOUSE_OFFICER_MODULES.push(woundCareModule('house_officer'));
+JUNIOR_RESIDENT_MODULES.push(woundCareModule('junior_resident'));
+SENIOR_RESIDENT_MODULES.push(woundCareModule('senior_resident'));
 
 // Export the service class
 class MedicalTrainingService {

@@ -42,7 +42,10 @@ export function normaliseMarkdown(raw: string): string {
   // Bullets run inline: "… text - Item" (a dash between spaces, followed by a capital, digit or bold)
   s = s.replace(/([^\n])\s+[-•*]\s+(?=(\*\*|[A-Z0-9(]))/g, (m, prev) => (prev === '*' ? m : `${prev}\n- `));
   // Bold labels opening a new thought: "… sentence. **Oral Iron Therapy:**"
-  s = s.replace(/([.:)!?])\s+(\*\*[^*\n]{2,80}:\*\*)/g, '$1\n$2');
+  // ...but not the dot of a list number ("1. **History:**"), which would
+  // leave a bare "1." with its label on the next line.
+  s = s.replace(/([.:)!?])\s+(\*\*[^*\n]{2,80}:\*\*)/g, (m, p: string, bold: string, at: number, all: string) =>
+    (p === '.' && /(^|\n)\s*\d{1,2}$/.test(all.slice(0, at)) ? m : `${p}\n${bold}`));
   // Numbered items run inline: "… text 2. Item"
   s = s.replace(/([^\n\d])\s+(\d{1,2}\.)\s+(?=[A-Z*])/g, '$1\n$2 ');
   // A flattened heading runs into its first sentence: "## Iron Deficiency
@@ -162,9 +165,11 @@ export const Blocks: React.FC<{ blocks: Block[] }> = ({ blocks }) => (
       }
       return (
         <div key={i} className="overflow-x-auto -mx-1">
-          <table className="w-full text-[0.85em] border-collapse">
+          {/* Wide tables keep a readable width and scroll sideways on a phone,
+              rather than squeezing words into broken fragments. */}
+          <table className="w-full text-[0.85em] border-collapse" style={b.header.length >= 4 ? { minWidth: `${b.header.length * 7}em` } : undefined}>
             <thead><tr>{b.header.map((c, j) => <th key={j} className="bg-emerald-700 text-white text-left px-2 py-1 font-semibold"><Inline text={c} /></th>)}</tr></thead>
-            <tbody>{b.rows.map((r, j) => <tr key={j} className={j % 2 ? 'bg-emerald-50/60' : 'bg-white'}>{r.map((c, k) => <td key={k} className="px-2 py-1 border-b border-emerald-100 align-top"><Inline text={c} /></td>)}</tr>)}</tbody>
+            <tbody>{b.rows.map((r, j) => <tr key={j} className={j % 2 ? 'bg-emerald-50/60' : 'bg-white'}>{r.map((c, k) => <td key={k} className="px-2 py-1 border-b border-emerald-100 align-top [overflow-wrap:normal] [word-break:normal]"><Inline text={c} /></td>)}</tr>)}</tbody>
           </table>
         </div>
       );
