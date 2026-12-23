@@ -1,22 +1,18 @@
 /**
- * Read-only team links: the copy a link holder sees, and the calls that make,
- * list, publish and open links. The rules (PIN lockout, discharge, expiry,
- * which copy may be stored) are enforced on the server: api/_lib/briefingLinks.js.
+ * Team and family links, staff side: the copies that leave the device and the
+ * calls that make, list, publish and withdraw links. The rules (PIN lockout,
+ * discharge, expiry, two openings, which copy may be stored) are enforced on
+ * the server: api/_lib/briefingLinks.js and api/_lib/familyLinks.js.
  */
 import { apiClient } from '../apiClient';
 import { withoutPhotos, withoutSensitive } from './filters';
 import type { Briefing, Slide } from './types';
+import type { SharedCopy, TeamCopy } from './publicLinks';
+
+export { briefingFromCopy, openTeamLink, refusalText } from './publicLinks';
+export type { SharedCopy, TeamCopy, OpenResult } from './publicLinks';
 
 /** What a device sends: photographs and sensitive conditions removed HERE, before it leaves. */
-export interface TeamCopy {
-  v: 1;
-  setting: 'ward';
-  outpatient: boolean;
-  patientName: string;
-  where: string;
-  builtAt: string;
-  slides: Slide[];
-}
 
 export function teamCopy(b: Briefing): TeamCopy {
   const safe = withoutSensitive(withoutPhotos(b));
@@ -39,11 +35,6 @@ function withoutBuiltRow(s: Slide): Slide {
 
 /** Changes only when what a link holder would see changes (not when builtAt ticks). */
 export const copyKey = (c: TeamCopy) => JSON.stringify([c.patientName, c.where, c.slides]);
-
-/** A stored copy back into a deck the slideshow can show. */
-export function briefingFromCopy(c: TeamCopy): Briefing {
-  return { setting: 'ward', outpatient: !!c.outpatient, patientName: c.patientName, where: c.where, builtAt: new Date(c.builtAt), slides: c.slides };
-}
 
 export type LinkStatus = 'active' | 'locked' | 'expired' | 'ended' | 'withdrawn';
 export interface TeamLink {
@@ -95,35 +86,53 @@ export async function revokeTeamLink(id: number) {
 
 export const teamLinkUrl = (token: string, origin = window.location.origin) => `${origin}/team-briefing/${token}`;
 
-export type OpenResult =
-  | { ok: true; briefing: TeamCopy; published_at: string; label?: string; expires_at?: string }
-  | { ok: true; unchanged: true; published_at: string }
-  | { ok: false; error: string; tries_left?: number; locked_until?: string };
-
-/** No account: the token and PIN are the only credentials. */
-export async function openTeamLink(token: string, pin: string, since?: string): Promise<OpenResult> {
-  const base = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '/api';
-  const r = await fetch(`${base}${BASE}?action=open`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store',
-    body: JSON.stringify({ token, pin, since }),
-  });
-  const body = await r.json().catch(() => null);
-  if (body && typeof body.ok === 'boolean') return body;
-  throw new Error(`The server answered ${r.status}`);
+/**
+ * The frozen family copy: photographs and sensitive conditions removed, and no
+ * presenter notes (they are for the team). Made once, when the link is made.
+ */
+export function familyCopy(b: Briefing): SharedCopy {
+  const safe = withoutSensitive(withoutPhotos(b));
+  return {
+    v: 1, setting: 'ward', outpatient: !!b.outpatient, audience: 'family',
+    patientName: safe.patientName, where: safe.where,
+    builtAt: (b.builtAt instanceof Date ? b.builtAt : new Date(b.builtAt)).toISOString(),
+    slides: safe.slides.map((s) => ({ ...s, notes: [] })),
+  };
 }
 
-const hhmm = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-/** Plain words for every refusal the server can give. */
-export function refusalText(r: { error: string; tries_left?: number; locked_until?: string }): string {
-  switch (r.error) {
-    case 'wrong_pin': return `Wrong PIN. ${r.tries_left} more ${r.tries_left === 1 ? 'try' : 'tries'} before the link locks for 15 minutes.`;
-    case 'locked': return `Too many wrong PINs. The link is locked until ${r.locked_until ? hhmm(r.locked_until) : 'later'}.`;
-    case 'withdrawn': return 'This link has been withdrawn. Ask the team for a new one.';
-    case 'expired': return 'This link has expired. Ask the team for a new one.';
-    case 'ended': return 'The patient has been discharged, so this link no longer works.';
-    case 'not_published': return 'The briefing has not been shared yet. Try again later.';
-    case 'not_set_up': return 'Team links are not switched on yet.';
-    default: return 'This link is not valid. Check that you copied all of it.';
-  }
+export type FamilyLinkStatus = 'active' | 'locked' | 'expired' | 'used_up' | 'withdrawn';
+export interface FamilyLink {
+  id: number;
+  label: string;
+  created_by_name: string | null;
+  created_at: string;
+  expires_at: string;
+  max_views: number;
+  views_used: number;
+  failed_total: number;
+  locked_until: string | null;
+  revoked_at: string | null;
+  revoked_by_name: string | null;
+  revoke_reason: string | null;
+  last_opened_at: string | null;
+  status: FamilyLinkStatus;
 }
+
+export async function listFamilyLinks(patientId: string): Promise<{ links: FamilyLink[] }> {
+  try { return await apiClient.get(`${BASE}?patientId=${encodeURIComponent(patientId)}&kind=family`, { freshRead: true }); }
+  catch (e) { return rethrow(e); }
+}
+
+export async function createFamilyLink(patientId: string, input: { label: string; pin: string; days: number; consent: boolean }, b: Briefing) {
+  try {
+    return await apiClient.post<{ ok: boolean; id?: number; token?: string; expires_at?: string; max_views?: number; error?: string }>(
+      `${BASE}?action=family-create`, { patientId, ...input, copy: familyCopy(b) });
+  } catch (e) { return rethrow(e); }
+}
+
+export async function revokeFamilyLink(id: number) {
+  try { return await apiClient.post<{ ok: boolean }>(`${BASE}?action=family-revoke`, { id }); }
+  catch (e) { return rethrow(e); }
+}
+
+export const familyLinkUrl = (token: string, origin = window.location.origin) => `${origin}/family-briefing/${token}`;

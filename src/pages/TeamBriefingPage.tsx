@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom';
 import { Loader2, Lock } from 'lucide-react';
 import { BriefingDeck } from '../components/briefing/BriefingDeck';
-import { briefingFromCopy, openTeamLink, refusalText } from '../services/briefing/share';
+import { briefingFromCopy, openTeamLink, refusalText } from '../services/briefing/publicLinks';
 import type { Briefing } from '../services/briefing/types';
 
 export const TEAM_REFRESH_MS = 60_000;

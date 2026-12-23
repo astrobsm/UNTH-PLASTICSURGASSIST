@@ -34,14 +34,41 @@ export function pinRecord(pin) {
   const salt = crypto.randomBytes(16).toString('hex');
   return { salt, hash: hashPin(pin, salt) };
 }
-function pinMatches(pin, salt, hash) {
+export function pinMatches(pin, salt, hash) {
   if (!/^\d{4}$/.test(String(pin ?? ''))) return false;
   const a = Buffer.from(hashPin(pin, salt), 'hex');
   const b = Buffer.from(String(hash), 'hex');
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-/** Table missing = migration 025 not run yet. */
+/**
+ * A wrong PIN, counted in ONE statement so two at once both count: 5 in a row
+ * lock the link for 15 minutes (and start a fresh streak), 15 in all withdraw
+ * it. `table` is one of the two link tables, never user input.
+ */
+export async function recordWrongPin(q, table, id) {
+  if (table !== 'briefing_team_links' && table !== 'briefing_family_links') throw new Error('unknown link table');
+  const u = await q(
+    `UPDATE ${table} SET
+       failed_total = failed_total + 1,
+       failed_streak = CASE WHEN failed_streak + 1 >= $2 THEN 0 ELSE failed_streak + 1 END,
+       locked_until = CASE WHEN failed_streak + 1 >= $2 THEN now() + make_interval(mins => $3) ELSE locked_until END,
+       revoked_at = CASE WHEN failed_total + 1 >= $4 THEN now() ELSE revoked_at END,
+       revoke_reason = CASE WHEN failed_total + 1 >= $4 THEN 'too_many_wrong_pins' ELSE revoke_reason END
+     WHERE id = $1
+     RETURNING failed_streak, failed_total, locked_until, revoked_at`,
+    [id, STREAK_LIMIT, LOCK_MINUTES, TOTAL_LIMIT]);
+  return u.rows[0];
+}
+
+/** What a wrong PIN leads to, given the counters recordWrongPin returned. */
+export function wrongPinOutcome(c) {
+  if (c.revoked_at) return { error: 'withdrawn' };
+  if (c.locked_until && new Date(c.locked_until).getTime() > Date.now()) return { error: 'locked', locked_until: c.locked_until };
+  return { error: 'wrong_pin', tries_left: STREAK_LIMIT - c.failed_streak };
+}
+
+/** Table missing = migration 025 (or 026) not run yet. */
 export const notSetUp = (e) => e?.code === '42P01';
 
 /**
@@ -68,7 +95,7 @@ export function copyProblem(copy) {
 }
 
 /** What is stored and served: the deck's own fields only, nothing extra a device sends. */
-function storedCopy(copy) {
+export function storedCopy(copy) {
   return {
     v: 1, setting: 'ward', outpatient: !!copy.outpatient,
     patientName: String(copy.patientName), where: String(copy.where ?? ''),
@@ -188,21 +215,9 @@ export async function openLink(q, { token, pin, since, ip, ua }) {
   if (link.locked_until && new Date(link.locked_until).getTime() > Date.now()) return refuse(link.id, 'locked', { locked_until: link.locked_until });
 
   if (!pinMatches(pin, link.pin_salt, link.pin_hash)) {
-    // One statement, so two wrong PINs at once both count.
-    const u = await q(
-      `UPDATE briefing_team_links SET
-         failed_total = failed_total + 1,
-         failed_streak = CASE WHEN failed_streak + 1 >= $2 THEN 0 ELSE failed_streak + 1 END,
-         locked_until = CASE WHEN failed_streak + 1 >= $2 THEN now() + make_interval(mins => $3) ELSE locked_until END,
-         revoked_at = CASE WHEN failed_total + 1 >= $4 THEN now() ELSE revoked_at END,
-         revoke_reason = CASE WHEN failed_total + 1 >= $4 THEN 'too_many_wrong_pins' ELSE revoke_reason END
-       WHERE id = $1
-       RETURNING failed_streak, failed_total, locked_until, revoked_at`,
-      [link.id, STREAK_LIMIT, LOCK_MINUTES, TOTAL_LIMIT]);
-    const c = u.rows[0];
-    if (c.revoked_at) return refuse(link.id, 'withdrawn');
-    if (c.locked_until && new Date(c.locked_until).getTime() > Date.now()) return refuse(link.id, 'locked', { locked_until: c.locked_until });
-    return refuse(link.id, 'wrong_pin', { tries_left: STREAK_LIMIT - c.failed_streak });
+    const c = await recordWrongPin(q, 'briefing_team_links', link.id);
+    const { error, ...extra } = wrongPinOutcome(c);
+    return refuse(link.id, error, extra);
   }
 
   await q(`UPDATE briefing_team_links SET failed_streak = 0 WHERE id = $1 AND failed_streak <> 0`, [link.id]);

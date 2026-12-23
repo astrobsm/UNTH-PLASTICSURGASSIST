@@ -1,4 +1,5 @@
-import { defineConfig } from 'vite'
+import { defineConfig, normalizePath } from 'vite'
+import { resolve } from 'path'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
@@ -13,12 +14,13 @@ const nonBlockingAppCss = () => ({
   apply: 'build' as const,
   transformIndexHtml: {
     order: 'post' as const,
-    handler: (html: string) => html.replace(
+    // The app page only: the family page (family-briefing.html) has its own small CSS and no wait.
+    handler: (html: string, ctx: { path: string }) => (!ctx.path.endsWith('index.html') ? html : html.replace(
       /<link rel="stylesheet"( crossorigin)? href="(\/assets\/[^"]+\.css)">/g,
       (_m: string, co = '', href: string) =>
         `<link rel="preload" as="style"${co} href="${href}" data-app-css onload="this.onload=null;this.rel='stylesheet'">`
         + `<noscript><link rel="stylesheet" href="${href}"></noscript>`,
-    ),
+    )),
   },
 })
 
@@ -155,6 +157,11 @@ export default defineConfig(({ mode }) => ({
     minify: 'esbuild',
     cssCodeSplit: true,
     rollupOptions: {
+      // Two pages: the EMR, and the family briefing link (a separate, small
+      // page that loads none of the EMR — see src/family/main.tsx).
+      // Full forward-slash paths: on Windows a bare or backslashed path broke
+      // Vite's inline-<style> handling ("No matching HTML proxy module").
+      input: { index: normalizePath(resolve(__dirname, 'index.html')), family: normalizePath(resolve(__dirname, 'family-briefing.html')) },
       output: {
         manualChunks(id) {
           // Rollup's CommonJS interop helpers are needed by almost every chunk.

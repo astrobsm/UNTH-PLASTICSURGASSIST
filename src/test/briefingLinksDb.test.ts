@@ -39,7 +39,8 @@ describe.skipIf(!URL)('team briefing links on a real Postgres', () => {
     // Supabase's public API roles, so the REVOKE block is exercised.
     for (const r of ['anon', 'authenticated']) {
       const e = await admin.query(`SELECT 1 FROM pg_roles WHERE rolname = $1`, [r]);
-      if (!e.rows.length) await admin.query(`CREATE ROLE ${r} NOLOGIN`);
+      // The two DB test files run at once and may race to create it.
+      if (!e.rows.length) await admin.query(`CREATE ROLE ${r} NOLOGIN`).catch((err) => { if (!['42710', '23505'].includes(err.code)) throw err; });
     }
     c = new pg.Client({ connectionString: URL.replace(/\/[^/]*$/, `/${dbName}`) }); await c.connect();
     await q(`CREATE TABLE admissions (id SERIAL PRIMARY KEY, patient_id INTEGER, admission_date TIMESTAMP, discharge_date TIMESTAMP, status VARCHAR(50))`);

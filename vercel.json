@@ -140,7 +140,11 @@
       "destination": "/api/:path*"
     },
     {
-      "source": "/((?!api/|book-appointment\\.html).*)",
+      "source": "/family-briefing/:token",
+      "destination": "/family-briefing.html"
+    },
+    {
+      "source": "/((?!api/|book-appointment\\.html|family-briefing).*)",
       "destination": "/index.html"
     }
   ],
@@ -191,6 +195,14 @@
           "key": "Cache-Control",
           "value": "public, max-age=31536000, immutable"
         }
+      ]
+    },
+    {
+      "source": "/family-briefing/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache" },
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "Referrer-Policy", "value": "no-referrer" }
       ]
     },
     {

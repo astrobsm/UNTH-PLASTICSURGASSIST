@@ -1,7 +1,8 @@
 /**
- * "Share" in the briefing toolbar (signed-in staff): make a read-only link +
- * 4-digit PIN for someone without an account (a ward nurse, a doctor from
- * another unit), and list or withdraw the patient's links.
+ * "Share" in the briefing toolbar (signed-in staff). Team tab: a read-only
+ * link + 4-digit PIN for someone without an account (a ward nurse, a doctor
+ * from another unit). Family tab: FamilyLinkPanel (frozen copy, opens twice).
+ * Both list the patient's links and can withdraw them.
  *
  * While any link is live, this device keeps the shared copy current: whenever
  * the deck changes, it sends a copy with photographs and sensitive conditions
@@ -12,6 +13,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 're
 import { Share2, X, Copy, Loader2, MessageCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import type { Briefing } from '../../services/briefing/types';
+import { FamilyLinkPanel } from './FamilyLinkPanel';
 import {
   NotSetUpError, copyKey, createTeamLink, listTeamLinks, publishTeamCopy, revokeTeamLink, teamCopy, teamLinkUrl,
   type TeamLink,
@@ -71,6 +73,7 @@ export function useTeamLinks(patientId: string, briefing: Briefing) {
 
 export function TeamLinkButton({ patientId, briefing, className }: { patientId: string; briefing: Briefing; className: string }) {
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<'team' | 'family'>('team');
   const { links, setUp, loadError, reload, markSent } = useTeamLinks(patientId, briefing);
   const [label, setLabel] = useState('');
   const [pin, setPin] = useState(randomPin);
@@ -113,7 +116,7 @@ export function TeamLinkButton({ patientId, briefing, className }: { patientId: 
 
   return (
     <>
-      <button type="button" className={className} onClick={() => setOpen(true)} aria-label="Share with the team" data-testid="team-link-open">
+      <button type="button" className={className} onClick={() => setOpen(true)} aria-label="Share this briefing" data-testid="team-link-open">
         <Share2 className="h-5 w-5" /><span className="hidden sm:inline">Share{liveCount ? ` (${liveCount})` : ''}</span>
       </button>
       {open && (
@@ -121,10 +124,19 @@ export function TeamLinkButton({ patientId, briefing, className }: { patientId: 
           <div role="dialog" aria-modal="true" aria-labelledby="team-link-title"
             className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl bg-white text-slate-900 sm:rounded-2xl">
             <div className="flex items-center justify-between border-b px-4 py-3">
-              <h2 id="team-link-title" className="text-lg font-semibold">Share with the team</h2>
+              <h2 id="team-link-title" className="text-lg font-semibold">Share this briefing</h2>
               <button type="button" onClick={close} className={`${BTN} px-2 text-slate-600`} aria-label="Close" data-testid="team-link-close"><X className="h-5 w-5" /></button>
             </div>
+            <div className="flex gap-1 border-b px-4 pt-2" role="tablist">
+              {(['team', 'family'] as const).map((t) => (
+                <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} data-testid={`share-tab-${t}`}
+                  className={`min-h-[44px] rounded-t-lg px-4 font-medium ${tab === t ? 'border-b-2 border-slate-800 text-slate-900' : 'text-slate-500'}`}>
+                  {t === 'team' ? 'Team' : 'Family'}
+                </button>
+              ))}
+            </div>
             <div className="space-y-4 overflow-y-auto p-4 text-sm">
+              {tab === 'family' ? <FamilyLinkPanel patientId={patientId} briefing={briefing} /> : (<>
               <p className="text-slate-600">
                 For someone without an account, such as a ward nurse or a doctor from another unit. They see this briefing
                 read-only, <strong>without photographs or sensitive conditions</strong>, and cannot download it. It updates
@@ -203,8 +215,8 @@ export function TeamLinkButton({ patientId, briefing, className }: { patientId: 
                           <div className="truncate font-medium">{l.label}</div>
                           <div className="text-xs text-slate-600">
                             {STATUS_TEXT[l.status]} · made {when(l.created_at)}{l.created_by_name ? ` by ${l.created_by_name}` : ''}
-                            {' · '}{l.status === 'active' || l.status === 'locked' ? `until ${when(l.expires_at)}` : ''}
-                            {' · '}opened {l.open_count} time{l.open_count === 1 ? '' : 's'}
+                            {l.status === 'active' || l.status === 'locked' ? ` · until ${when(l.expires_at)}` : ''}
+                            {` · opened ${l.open_count} time${l.open_count === 1 ? '' : 's'}`}
                           </div>
                         </div>
                         {(l.status === 'active' || l.status === 'locked') && (
@@ -215,6 +227,7 @@ export function TeamLinkButton({ patientId, briefing, className }: { patientId: 
                   </ul>
                 </div>
               )}
+              </>)}
             </div>
           </div>
         </div>

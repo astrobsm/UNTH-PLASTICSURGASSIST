@@ -188,6 +188,7 @@ registerRoute(
       /^\/api/,
       /^\/sw\.js$/,
       /\.html$/,           // Static HTML pages (book-appointment.html, etc.)
+      /^\/family-briefing\//, // A family link is its own page (family-briefing.html), never the app shell
       /\.webmanifest$/,     // PWA manifest
     ],
   })
