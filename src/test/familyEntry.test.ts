@@ -64,5 +64,9 @@ describe('the family page entry point', () => {
     expect(fam).toBeLessThan(shell);
     expect(new RegExp(`^${rw[shell].source.replace('/(', '(')}$`).test('family-briefing/abc')).toBe(false);
     expect(readFileSync(join(ROOT, 'src/sw.ts'), 'utf8')).toMatch(/\/\^\\\/family-briefing\\\/\//);
+    // .vercelignore skips *.html; the build input must be un-ignored or the deploy fails.
+    const ignore = readFileSync(join(ROOT, '.vercelignore'), 'utf8').split(/\r?\n/);
+    expect(ignore).toContain('!family-briefing.html');
+    expect(ignore.indexOf('!family-briefing.html')).toBeGreaterThan(ignore.indexOf('*.html'));
   });
 });

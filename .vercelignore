@@ -4,6 +4,8 @@
 *.bat
 *.html
 !index.html
+# The family briefing link is a second Vite page (vite.config.ts build input).
+!family-briefing.html
 !public/**
 tsc-output*.txt
 local-server.js
