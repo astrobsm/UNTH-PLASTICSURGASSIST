@@ -9,6 +9,8 @@ import {
 import { apiClient } from '../services/apiClient';
 import { useCrossTabRefresh } from '../utils/crossTabSync';
 import { StudentManagementTab, StudentGroupsPanel } from '../components/training/StudentManagementPanels';
+import { CmeLibraryUpdatesPanel } from '../components/training/CmeLibraryUpdatesPanel';
+import { useAuthStore } from '../store/authStore';
 
 // ── Types ──
 interface TraineeMetrics {
@@ -97,13 +99,17 @@ const LEVEL_COLORS: Record<string, string> = {
   senior_resident: 'purple',
 };
 
-type ConsoleTab = 'trainees' | 'students' | 'groups';
+type ConsoleTab = 'trainees' | 'students' | 'groups' | 'cme';
 
 const CONSOLE_TABS: { id: ConsoleTab; label: string; hint: string }[] = [
   { id: 'trainees', label: 'Trainees',  hint: 'House officers, registrars and senior registrars on rotation' },
   { id: 'students', label: 'Students',  hint: 'Clinical students on posting' },
   { id: 'groups',   label: 'Groups',    hint: 'The five posting groups and their activities' },
+  { id: 'cme',      label: 'CME updates', hint: 'Apply the lecture-depth CME library batches (administrators only)' },
 ];
+// Applying a CME batch clears learners' answers to old questions, so only
+// administrators see it (the server enforces the same rule).
+const CME_UPDATE_ROLES = ['admin', 'super_admin'];
 
 const AdminTrainingPage: React.FC = () => {
   const [trainees, setTrainees] = useState<Trainee[]>([]);
@@ -127,8 +133,9 @@ const AdminTrainingPage: React.FC = () => {
   // admin screens meant two places to look and two places to drift.
   const [consoleTab, setConsoleTab] = useState<ConsoleTab>(() => {
     const t = new URLSearchParams(window.location.search).get('tab');
-    return t === 'students' || t === 'groups' ? t : 'trainees';
+    return t === 'students' || t === 'groups' || t === 'cme' ? t : 'trainees';
   });
+  const canApplyCme = useAuthStore(s => CME_UPDATE_ROLES.includes(String(s.user?.role || '')));
 
   // Keep the URL honest so the tab survives a reload or a shared link.
   useEffect(() => {
@@ -591,7 +598,7 @@ const AdminTrainingPage: React.FC = () => {
 
         {/* Cohort tabs */}
         <div className="flex gap-2 mb-6 overflow-x-auto scrollbar-hide pb-1">
-          {CONSOLE_TABS.map(tab => (
+          {CONSOLE_TABS.filter(tab => tab.id !== 'cme' || canApplyCme).map(tab => (
             <button
               key={tab.id}
               onClick={() => setConsoleTab(tab.id)}
@@ -609,6 +616,9 @@ const AdminTrainingPage: React.FC = () => {
 
         {consoleTab === 'students' && <StudentManagementTab />}
         {consoleTab === 'groups' && <StudentGroupsPanel />}
+        {consoleTab === 'cme' && (canApplyCme
+          ? <CmeLibraryUpdatesPanel />
+          : <p className="text-sm text-gray-600">Only an administrator can apply CME library updates.</p>)}
 
         {consoleTab === 'trainees' && (<>
 

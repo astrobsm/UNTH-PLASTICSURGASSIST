@@ -1,6 +1,8 @@
 # Skip uploading files that are not needed for the Vercel build
 *.md
 *.sql
+# The CME library batch scripts are run by api/cme-library-updates.js.
+!database/content/library/*.sql
 *.bat
 *.html
 !index.html

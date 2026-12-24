@@ -17,6 +17,11 @@
       "maxDuration": 60,
       "memory": 1024
     },
+    "api/cme-library-updates.js": {
+      "maxDuration": 60,
+      "memory": 1024,
+      "includeFiles": "database/content/library/**"
+    },
     "api/**/*.js": {
       "maxDuration": 30,
       "memory": 1024
