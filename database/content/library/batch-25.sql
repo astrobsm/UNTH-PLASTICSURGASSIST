@@ -5218,11 +5218,11 @@ BEGIN
   END IF;
 
   INSERT INTO topics (id, category_id, name, description, order_index)
-  SELECT 'c4000043-0000-0000-0000-000000000043', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Endocrine Surgery - Adrenal and Parathyroid', 'Adrenal tumors, hyperparathyroidism, and parathyroid surgery', 43
+  SELECT 'c4000101-0000-0000-0000-000000000101', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Hernias and the Abdominal Wall', 'Groin, ventral and incisional hernias and abdominal wall reconstruction', 151
   WHERE NOT EXISTS (SELECT 1 FROM cme_articles WHERE id = 'd0040049-0000-0000-0000-000000000049')
   ON CONFLICT DO NOTHING;
   INSERT INTO cme_articles (id, topic_id, category_id, title, subtitle, authors, cme_credits, difficulty_level, keywords)
-  VALUES ('d0040049-0000-0000-0000-000000000049', 'c4000043-0000-0000-0000-000000000043', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Abdominal Wall Hernias: Anatomy, Diagnosis, Repair Techniques and Outcomes', 'Repair Techniques and Outcomes', 'UNTH Surgery Department',
+  VALUES ('d0040049-0000-0000-0000-000000000049', 'c4000101-0000-0000-0000-000000000101', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Abdominal Wall Hernias: Anatomy, Diagnosis, Repair Techniques and Outcomes', 'Repair Techniques and Outcomes', 'UNTH Surgery Department',
           2, 'easy', '{}'::text[])
   ON CONFLICT (id) DO NOTHING;
   fresh := FOUND;

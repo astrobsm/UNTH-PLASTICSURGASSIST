@@ -32,11 +32,11 @@ BEGIN
   END IF;
 
   INSERT INTO topics (id, category_id, name, description, order_index)
-  SELECT 'b0000008-0000-0000-0000-000000000008', (SELECT id FROM rotation_categories WHERE id = 'a0000001-0000-0000-0000-000000000001'), 'Blood Conservation Techniques', 'Cell salvage, acute normovolemic hemodilution, pharmacological agents', 8
+  SELECT 'b0000011-0000-0000-0000-000000000011', (SELECT id FROM rotation_categories WHERE id = 'a0000001-0000-0000-0000-000000000001'), 'Abdominal Wound Incisions', 'Types of incisions, anatomical considerations and closure techniques', 11
   WHERE NOT EXISTS (SELECT 1 FROM cme_articles WHERE id = 'a1100008-0000-0000-0000-000000000008')
   ON CONFLICT DO NOTHING;
   INSERT INTO cme_articles (id, topic_id, category_id, title, subtitle, authors, cme_credits, difficulty_level, keywords)
-  VALUES ('a1100008-0000-0000-0000-000000000008', 'b0000008-0000-0000-0000-000000000008', (SELECT id FROM rotation_categories WHERE id = 'a0000001-0000-0000-0000-000000000001'), 'Abdominal Incisions: Surgical Approaches, Techniques and Closure', 'Anatomy, Selection, and Closure Principles', 'UNTH Surgery Department, General Surgery Division',
+  VALUES ('a1100008-0000-0000-0000-000000000008', 'b0000011-0000-0000-0000-000000000011', (SELECT id FROM rotation_categories WHERE id = 'a0000001-0000-0000-0000-000000000001'), 'Abdominal Incisions: Surgical Approaches, Techniques and Closure', 'Anatomy, Selection, and Closure Principles', 'UNTH Surgery Department, General Surgery Division',
           2, 'medium', '{}'::text[])
   ON CONFLICT (id) DO NOTHING;
   fresh := FOUND;
@@ -662,11 +662,11 @@ BEGIN
   END IF;
 
   INSERT INTO topics (id, category_id, name, description, order_index)
-  SELECT 'b0000002-0000-0000-0000-000000000002', (SELECT id FROM rotation_categories WHERE id = 'a0000001-0000-0000-0000-000000000001'), 'TPR Chart and Pyrexia Patterns', 'Intermittent pyrexia, swinging pyrexia, remittent pyrexia and temperature monitoring', 2
+  SELECT 'b0000008-0000-0000-0000-000000000008', (SELECT id FROM rotation_categories WHERE id = 'a0000001-0000-0000-0000-000000000001'), 'Blood Conservation Techniques', 'Cell salvage, acute normovolemic hemodilution, pharmacological agents', 8
   WHERE NOT EXISTS (SELECT 1 FROM cme_articles WHERE id = 'a1100002-0000-0000-0000-000000000002')
   ON CONFLICT DO NOTHING;
   INSERT INTO cme_articles (id, topic_id, category_id, title, subtitle, authors, cme_credits, difficulty_level, keywords)
-  VALUES ('a1100002-0000-0000-0000-000000000002', 'b0000002-0000-0000-0000-000000000002', (SELECT id FROM rotation_categories WHERE id = 'a0000001-0000-0000-0000-000000000001'), 'Blood Conservation Strategies and Autotransfusion in Modern Surgical Practice', 'Evidence-Based Approaches to Minimize Allogeneic Blood Transfusion', 'UNTH Surgery Department, Transfusion Medicine Section',
+  VALUES ('a1100002-0000-0000-0000-000000000002', 'b0000008-0000-0000-0000-000000000008', (SELECT id FROM rotation_categories WHERE id = 'a0000001-0000-0000-0000-000000000001'), 'Blood Conservation Strategies and Autotransfusion in Modern Surgical Practice', 'Evidence-Based Approaches to Minimize Allogeneic Blood Transfusion', 'UNTH Surgery Department, Transfusion Medicine Section',
           2.5, 'hard', '{}'::text[])
   ON CONFLICT (id) DO NOTHING;
   fresh := FOUND;
@@ -2831,11 +2831,11 @@ BEGIN
   END IF;
 
   INSERT INTO topics (id, category_id, name, description, order_index)
-  SELECT 'b0000010-0000-0000-0000-000000000010', (SELECT id FROM rotation_categories WHERE id = 'a0000001-0000-0000-0000-000000000001'), 'Surgical Wounds and Antibiotic Prophylaxis', 'Wound classification, contamination levels and antibiotic principles', 10
+  SELECT 'b0000006-0000-0000-0000-000000000006', (SELECT id FROM rotation_categories WHERE id = 'a0000001-0000-0000-0000-000000000001'), 'Mensuration and Gauges in Medical Practice', 'Cannulae, needles, tubes, catheters - sizing and selection', 6
   WHERE NOT EXISTS (SELECT 1 FROM cme_articles WHERE id = 'a1100010-0000-0000-0000-000000000010')
   ON CONFLICT DO NOTHING;
   INSERT INTO cme_articles (id, topic_id, category_id, title, subtitle, authors, cme_credits, difficulty_level, keywords)
-  VALUES ('a1100010-0000-0000-0000-000000000010', 'b0000010-0000-0000-0000-000000000010', (SELECT id FROM rotation_categories WHERE id = 'a0000001-0000-0000-0000-000000000001'), 'Clinical Mensuration and Physical Examination in Surgery', 'Principles of Measurement and Systematic Assessment', 'UNTH Surgery Department, Clinical Skills Unit',
+  VALUES ('a1100010-0000-0000-0000-000000000010', 'b0000006-0000-0000-0000-000000000006', (SELECT id FROM rotation_categories WHERE id = 'a0000001-0000-0000-0000-000000000001'), 'Clinical Mensuration and Physical Examination in Surgery', 'Principles of Measurement and Systematic Assessment', 'UNTH Surgery Department, Clinical Skills Unit',
           2, 'easy', '{}'::text[])
   ON CONFLICT (id) DO NOTHING;
   fresh := FOUND;
@@ -4974,11 +4974,11 @@ BEGIN
   END IF;
 
   INSERT INTO topics (id, category_id, name, description, order_index)
-  SELECT 'b0000012-0000-0000-0000-000000000012', (SELECT id FROM rotation_categories WHERE id = 'a0000001-0000-0000-0000-000000000001'), 'Nasogastric Intubation', 'Indications, technique, complications and management', 12
+  SELECT 'b0000015-0000-0000-0000-000000000015', (SELECT id FROM rotation_categories WHERE id = 'a0000001-0000-0000-0000-000000000001'), 'Intraoperative Monitoring', 'Patient monitoring during surgery including blood loss estimation', 15
   WHERE NOT EXISTS (SELECT 1 FROM cme_articles WHERE id = 'a1100012-0000-0000-0000-000000000012')
   ON CONFLICT DO NOTHING;
   INSERT INTO cme_articles (id, topic_id, category_id, title, subtitle, authors, cme_credits, difficulty_level, keywords)
-  VALUES ('a1100012-0000-0000-0000-000000000012', 'b0000012-0000-0000-0000-000000000012', (SELECT id FROM rotation_categories WHERE id = 'a0000001-0000-0000-0000-000000000001'), 'Intraoperative Monitoring: Principles and Practice', 'Essential Monitoring Standards for Patient Safety in Surgery', 'UNTH Surgery Department, Anesthesiology Unit',
+  VALUES ('a1100012-0000-0000-0000-000000000012', 'b0000015-0000-0000-0000-000000000015', (SELECT id FROM rotation_categories WHERE id = 'a0000001-0000-0000-0000-000000000001'), 'Intraoperative Monitoring: Principles and Practice', 'Essential Monitoring Standards for Patient Safety in Surgery', 'UNTH Surgery Department, Anesthesiology Unit',
           2.5, 'medium', '{}'::text[])
   ON CONFLICT (id) DO NOTHING;
   fresh := FOUND;

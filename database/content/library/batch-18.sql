@@ -2778,11 +2778,11 @@ BEGIN
   END IF;
 
   INSERT INTO topics (id, category_id, name, description, order_index)
-  SELECT 'c0000180-0000-0000-0000-000000000180', (SELECT id FROM rotation_categories WHERE id = 'a0000003-0000-0000-0000-000000000003'), 'Venous Thromboembolism Prevention', 'VTE prophylaxis and management in surgical patients', 0
+  SELECT 'c0000130-0000-0000-0000-000000000130', (SELECT id FROM rotation_categories WHERE id = 'a0000003-0000-0000-0000-000000000003'), 'Preoperative Assessment and Optimization', 'Preoperative evaluation and preparation', 0
   WHERE NOT EXISTS (SELECT 1 FROM cme_articles WHERE id = 'd0000415-0000-0000-0000-000000000115')
   ON CONFLICT DO NOTHING;
   INSERT INTO cme_articles (id, topic_id, category_id, title, subtitle, authors, cme_credits, difficulty_level, keywords)
-  VALUES ('d0000415-0000-0000-0000-000000000115', 'c0000180-0000-0000-0000-000000000180', (SELECT id FROM rotation_categories WHERE id = 'a0000003-0000-0000-0000-000000000003'), 'Perioperative Cardiac Risk Assessment: Evidence-Based Strategies', 'Optimizing cardiac outcomes in noncardiac surgery', 'Department of Surgery and Cardiology',
+  VALUES ('d0000415-0000-0000-0000-000000000115', 'c0000130-0000-0000-0000-000000000130', (SELECT id FROM rotation_categories WHERE id = 'a0000003-0000-0000-0000-000000000003'), 'Perioperative Cardiac Risk Assessment: Evidence-Based Strategies', 'Optimizing cardiac outcomes in noncardiac surgery', 'Department of Surgery and Cardiology',
           1, 'medium', '{}'::text[])
   ON CONFLICT (id) DO NOTHING;
   fresh := FOUND;

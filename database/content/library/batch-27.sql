@@ -32,11 +32,11 @@ BEGIN
   END IF;
 
   INSERT INTO topics (id, category_id, name, description, order_index)
-  SELECT 'c4000025-0000-0000-0000-000000000025', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Gastric Cancer', 'Gastric cancer epidemiology, diagnosis, staging, and surgical management', 25
+  SELECT 'c4000036-0000-0000-0000-000000000036', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Brain Tumors', 'Primary and metastatic brain tumors, diagnosis and treatment', 36
   WHERE NOT EXISTS (SELECT 1 FROM cme_articles WHERE id = 'd0040029-0000-0000-0000-000000000029')
   ON CONFLICT DO NOTHING;
   INSERT INTO cme_articles (id, topic_id, category_id, title, subtitle, authors, cme_credits, difficulty_level, keywords)
-  VALUES ('d0040029-0000-0000-0000-000000000029', 'c4000025-0000-0000-0000-000000000025', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Brain Tumours: A Surgical Perspective on Classification, Diagnosis and Management', 'Classification and Management', 'UNTH Surgery Department',
+  VALUES ('d0040029-0000-0000-0000-000000000029', 'c4000036-0000-0000-0000-000000000036', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Brain Tumours: A Surgical Perspective on Classification, Diagnosis and Management', 'Classification and Management', 'UNTH Surgery Department',
           2, 'hard', '{}'::text[])
   ON CONFLICT (id) DO NOTHING;
   fresh := FOUND;
@@ -3722,11 +3722,11 @@ BEGIN
   END IF;
 
   INSERT INTO topics (id, category_id, name, description, order_index)
-  SELECT 'c4000047-0000-0000-0000-000000000047', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Surgical Infections', 'Surgical site infections, necrotizing infections, and antimicrobial therapy', 47
+  SELECT 'c4000104-0000-0000-0000-000000000104', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Colorectal and Anorectal Surgery', 'Benign colorectal, anorectal and perianal disease, including IBD, diverticular disease and volvulus', 154
   WHERE NOT EXISTS (SELECT 1 FROM cme_articles WHERE id = 'd0040053-0000-0000-0000-000000000053')
   ON CONFLICT DO NOTHING;
   INSERT INTO cme_articles (id, topic_id, category_id, title, subtitle, authors, cme_credits, difficulty_level, keywords)
-  VALUES ('d0040053-0000-0000-0000-000000000053', 'c4000047-0000-0000-0000-000000000047', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Colonic Volvulus: Sigmoid, Caecal and Ileosigmoid Knotting', 'Sigmoid and Cecal Volvulus', 'UNTH Surgery Department',
+  VALUES ('d0040053-0000-0000-0000-000000000053', 'c4000104-0000-0000-0000-000000000104', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Colonic Volvulus: Sigmoid, Caecal and Ileosigmoid Knotting', 'Sigmoid and Cecal Volvulus', 'UNTH Surgery Department',
           1.5, 'medium', '{}'::text[])
   ON CONFLICT (id) DO NOTHING;
   fresh := FOUND;
@@ -5068,11 +5068,11 @@ BEGIN
   END IF;
 
   INSERT INTO topics (id, category_id, name, description, order_index)
-  SELECT 'c4000035-0000-0000-0000-000000000035', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Traumatic Brain Injury', 'Head trauma, intracranial hemorrhages, and neurosurgical emergencies', 35
+  SELECT 'c4000104-0000-0000-0000-000000000104', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Colorectal and Anorectal Surgery', 'Benign colorectal, anorectal and perianal disease, including IBD, diverticular disease and volvulus', 154
   WHERE NOT EXISTS (SELECT 1 FROM cme_articles WHERE id = 'd0040041-0000-0000-0000-000000000041')
   ON CONFLICT DO NOTHING;
   INSERT INTO cme_articles (id, topic_id, category_id, title, subtitle, authors, cme_credits, difficulty_level, keywords)
-  VALUES ('d0040041-0000-0000-0000-000000000041', 'c4000035-0000-0000-0000-000000000035', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Common Anorectal Disorders: Haemorrhoids, Fissure, Abscess, Fistula and Related Conditions', 'Diagnosis and Management', 'UNTH Surgery Department',
+  VALUES ('d0040041-0000-0000-0000-000000000041', 'c4000104-0000-0000-0000-000000000104', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Common Anorectal Disorders: Haemorrhoids, Fissure, Abscess, Fistula and Related Conditions', 'Diagnosis and Management', 'UNTH Surgery Department',
           1.5, 'easy', '{}'::text[])
   ON CONFLICT (id) DO NOTHING;
   fresh := FOUND;

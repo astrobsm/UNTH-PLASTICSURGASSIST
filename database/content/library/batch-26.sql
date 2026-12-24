@@ -32,11 +32,11 @@ BEGIN
   END IF;
 
   INSERT INTO topics (id, category_id, name, description, order_index)
-  SELECT 'c4000044-0000-0000-0000-000000000044', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Bariatric Surgery', 'Surgical treatment of obesity including gastric bypass, sleeve gastrectomy, and metabolic surgery', 44
+  SELECT 'c4000102-0000-0000-0000-000000000102', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Emergency General Surgery', 'Acute abdomen, intestinal obstruction, mesenteric ischaemia and gastrointestinal bleeding', 152
   WHERE NOT EXISTS (SELECT 1 FROM cme_articles WHERE id = 'd0040050-0000-0000-0000-000000000050')
   ON CONFLICT DO NOTHING;
   INSERT INTO cme_articles (id, topic_id, category_id, title, subtitle, authors, cme_credits, difficulty_level, keywords)
-  VALUES ('d0040050-0000-0000-0000-000000000050', 'c4000044-0000-0000-0000-000000000044', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Acute Appendicitis: Diagnosis, Risk Stratification and Surgical Management', 'Diagnosis and Surgical Management', 'UNTH Surgery Department',
+  VALUES ('d0040050-0000-0000-0000-000000000050', 'c4000102-0000-0000-0000-000000000102', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Acute Appendicitis: Diagnosis, Risk Stratification and Surgical Management', 'Diagnosis and Surgical Management', 'UNTH Surgery Department',
           1.5, 'easy', '{}'::text[])
   ON CONFLICT (id) DO NOTHING;
   fresh := FOUND;
@@ -728,11 +728,11 @@ BEGIN
   END IF;
 
   INSERT INTO topics (id, category_id, name, description, order_index)
-  SELECT 'c4000001-0000-0000-0000-000000000001', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Varicose Veins and Venous Ulcers', 'Pathophysiology, diagnosis and management of varicose veins and venous ulceration', 1
+  SELECT 'c4000005-0000-0000-0000-000000000005', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Peripheral Arterial Disease', 'Chronic and acute limb ischemia - diagnosis and management', 5
   WHERE NOT EXISTS (SELECT 1 FROM cme_articles WHERE id = 'd0040039-0000-0000-0000-000000000039')
   ON CONFLICT DO NOTHING;
   INSERT INTO cme_articles (id, topic_id, category_id, title, subtitle, authors, cme_credits, difficulty_level, keywords)
-  VALUES ('d0040039-0000-0000-0000-000000000039', 'c4000001-0000-0000-0000-000000000001', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Acute Limb Ischaemia: Recognition, Classification and Emergency Revascularisation', 'Emergency Vascular Management', 'UNTH Surgery Department',
+  VALUES ('d0040039-0000-0000-0000-000000000039', 'c4000005-0000-0000-0000-000000000005', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Acute Limb Ischaemia: Recognition, Classification and Emergency Revascularisation', 'Emergency Vascular Management', 'UNTH Surgery Department',
           1.5, 'hard', '{}'::text[])
   ON CONFLICT (id) DO NOTHING;
   fresh := FOUND;
@@ -1512,11 +1512,11 @@ BEGIN
   END IF;
 
   INSERT INTO topics (id, category_id, name, description, order_index)
-  SELECT 'c4000038-0000-0000-0000-000000000038', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Cerebrovascular Disorders', 'Aneurysms, AVMs, stroke, and other cerebrovascular conditions', 38
+  SELECT 'c4000103-0000-0000-0000-000000000103', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Hepatobiliary and Pancreatic Surgery', 'Gallstones, biliary tract disease and pancreatitis', 153
   WHERE NOT EXISTS (SELECT 1 FROM cme_articles WHERE id = 'd0040044-0000-0000-0000-000000000044')
   ON CONFLICT DO NOTHING;
   INSERT INTO cme_articles (id, topic_id, category_id, title, subtitle, authors, cme_credits, difficulty_level, keywords)
-  VALUES ('d0040044-0000-0000-0000-000000000044', 'c4000038-0000-0000-0000-000000000038', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Acute Pancreatitis: Diagnosis, Severity Assessment and Management from Resuscitation to Intervention', 'From Diagnosis to Surgical Intervention', 'UNTH Surgery Department',
+  VALUES ('d0040044-0000-0000-0000-000000000044', 'c4000103-0000-0000-0000-000000000103', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Acute Pancreatitis: Diagnosis, Severity Assessment and Management from Resuscitation to Intervention', 'From Diagnosis to Surgical Intervention', 'UNTH Surgery Department',
           1.5, 'medium', '{}'::text[])
   ON CONFLICT (id) DO NOTHING;
   fresh := FOUND;
@@ -2141,11 +2141,11 @@ BEGIN
   END IF;
 
   INSERT INTO topics (id, category_id, name, description, order_index)
-  SELECT 'c4000041-0000-0000-0000-000000000041', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Functional Neurosurgery', 'Deep brain stimulation, movement disorders surgery, and epilepsy surgery', 41
+  SELECT 'c4000043-0000-0000-0000-000000000043', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Endocrine Surgery - Adrenal and Parathyroid', 'Adrenal tumors, hyperparathyroidism, and parathyroid surgery', 43
   WHERE NOT EXISTS (SELECT 1 FROM cme_articles WHERE id = 'd0040047-0000-0000-0000-000000000047')
   ON CONFLICT DO NOTHING;
   INSERT INTO cme_articles (id, topic_id, category_id, title, subtitle, authors, cme_credits, difficulty_level, keywords)
-  VALUES ('d0040047-0000-0000-0000-000000000047', 'c4000041-0000-0000-0000-000000000041', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Adrenal Tumours and Adrenalectomy: Evaluation, Preparation and Surgical Management', 'Surgical Management', 'UNTH Surgery Department',
+  VALUES ('d0040047-0000-0000-0000-000000000047', 'c4000043-0000-0000-0000-000000000043', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Adrenal Tumours and Adrenalectomy: Evaluation, Preparation and Surgical Management', 'Surgical Management', 'UNTH Surgery Department',
           1.5, 'hard', '{}'::text[])
   ON CONFLICT (id) DO NOTHING;
   fresh := FOUND;
@@ -2821,11 +2821,11 @@ BEGIN
   END IF;
 
   INSERT INTO topics (id, category_id, name, description, order_index)
-  SELECT 'c4000028-0000-0000-0000-000000000028', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Pancreatic Cancer', 'Pancreatic cancer diagnosis, staging, and management', 28
+  SELECT 'c4000044-0000-0000-0000-000000000044', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Bariatric Surgery', 'Surgical treatment of obesity including gastric bypass, sleeve gastrectomy, and metabolic surgery', 44
   WHERE NOT EXISTS (SELECT 1 FROM cme_articles WHERE id = 'd0040032-0000-0000-0000-000000000032')
   ON CONFLICT DO NOTHING;
   INSERT INTO cme_articles (id, topic_id, category_id, title, subtitle, authors, cme_credits, difficulty_level, keywords)
-  VALUES ('d0040032-0000-0000-0000-000000000032', 'c4000028-0000-0000-0000-000000000028', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Bariatric and Metabolic Surgery: Indications, Procedures, Outcomes and Complications', 'Surgical Management of Obesity', 'UNTH Surgery Department',
+  VALUES ('d0040032-0000-0000-0000-000000000032', 'c4000044-0000-0000-0000-000000000044', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Bariatric and Metabolic Surgery: Indications, Procedures, Outcomes and Complications', 'Surgical Management of Obesity', 'UNTH Surgery Department',
           2, 'medium', '{}'::text[])
   ON CONFLICT (id) DO NOTHING;
   fresh := FOUND;
@@ -4290,11 +4290,11 @@ BEGIN
   END IF;
 
   INSERT INTO topics (id, category_id, name, description, order_index)
-  SELECT 'c4000037-0000-0000-0000-000000000037', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Spinal Disorders', 'Disc herniation, spinal stenosis, spinal tumors, and spinal trauma', 37
+  SELECT 'c4000103-0000-0000-0000-000000000103', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Hepatobiliary and Pancreatic Surgery', 'Gallstones, biliary tract disease and pancreatitis', 153
   WHERE NOT EXISTS (SELECT 1 FROM cme_articles WHERE id = 'd0040043-0000-0000-0000-000000000043')
   ON CONFLICT DO NOTHING;
   INSERT INTO cme_articles (id, topic_id, category_id, title, subtitle, authors, cme_credits, difficulty_level, keywords)
-  VALUES ('d0040043-0000-0000-0000-000000000043', 'c4000037-0000-0000-0000-000000000037', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Biliary Tract Surgery: Gallstones, Their Complications and Safe Cholecystectomy', 'Gallstones and Complications', 'UNTH Surgery Department',
+  VALUES ('d0040043-0000-0000-0000-000000000043', 'c4000103-0000-0000-0000-000000000103', (SELECT id FROM rotation_categories WHERE id = 'a0000004-0000-0000-0000-000000000004'), 'Biliary Tract Surgery: Gallstones, Their Complications and Safe Cholecystectomy', 'Gallstones and Complications', 'UNTH Surgery Department',
           2, 'medium', '{}'::text[])
   ON CONFLICT (id) DO NOTHING;
   fresh := FOUND;
