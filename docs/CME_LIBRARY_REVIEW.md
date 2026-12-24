@@ -1768,3 +1768,85 @@ its batch script in database/content/library is regenerated and run again.
 - The SSI rates by wound class are the classical textbook figures (Bailey/Cruse), not current surveillance data.
 - No Nigerian figures beyond ASOS. The sentence on 'single-centre Nigerian studies' names no citations. A consultant may want to add a verified local series or soften it further.
 - Several citations were written from memory and are not checked against PubMed: the volume and page numbers I added for the Surviving Sepsis 2021 and STITCH references, and the 2006 date for NICE CG32. CG32 has been updated since, so the current version or the 2017 update may be the better citation.
+
+## d0040059-0000-0000-0000-000000000059 (SURG4, batch 30): Preoperative Assessment
+
+- The 2024 AHA/ACC reference is cited without volume or pages (I believe it is Circulation 2024;150:e351–e442, but did not verify). The article now only says the guideline was updated in 2024, not what changed.
+- The CPET thresholds (anaerobic threshold about 10–11 mL/kg/min; peak VO2 below 10 or above 20 mL/kg/min for lung resection) are hedged with 'about', and centres use different cut-offs.
+- Paediatric fasting: only the ESAIC clear-fluids-to-1-hour change is mentioned. Other ESAIC 2022 times (for example breast milk 3 hours) were not added because I could not confirm them.
+- The metformin and SGLT2 advice follows CPOC 2021; JBDS and ADA advice may have changed since. Local diabetes and anaesthesia policy should be checked.
+- Q6: the patient has had two previous episodes of acute chest syndrome. Some haematologists would consider exchange transfusion for her even though the TAPS key is simple transfusion to about 100 g/L. Worth confirming the vignette is unambiguous.
+- The source database row is still filed under the wrong topic ('Cardiac Tamponade and Chest Trauma'). The content was written to the title; the topic needs the separate fix script.
+
+## d0040048-0000-0000-0000-000000000048 (SURG4, batch 31): Primary Hyperparathyroidism
+
+- Fifth Workshop (2022) details were checked from memory, not against the paper: whether 'fragility fracture' is a listed skeletal criterion, and whether its vitamin D target is 50 or 75 nmol/L. The article hedges the vitamin D target.
+- Numbers from anatomical studies and the Akerström symmetry figures (13% extra glands, 80%/70% symmetry, normal gland 30–50 mg) are commonly quoted but differ between series.
+- In pregnancy, the calcium level at which to operate ('about 0.25 mmol/L above normal') is soft wording. Authorities differ; some use about 2.85 mmol/L.
+- The library's source data files this article under 'Pediatric Neurosurgery'. That is the same mis-filing problem as Surgery 1 and 4, and it belongs in the topic fix script the user has just asked for. I did not change it here.
+
+## d0040012-0000-0000-0000-000000000012 (SURG4, batch 31): Prostate Cancer: Surgical Management
+
+- Risk-group table follows D'Amico/EAU (T2b = intermediate, T2c = high). NCCN puts T2c in intermediate and only T3a in high risk. The text says NCCN modifies the groups, but a consultant may want this difference spelled out for examination candidates.
+- The flare cover regimen (bicalutamide 50 mg starting about a week before the agonist and continuing for 2 to 4 weeks) follows common practice, but the timing differs between guidelines and local protocols.
+- Nigerian content is qualitative only (late presentation, cost, orchidectomy acceptance). No local incidence or stage figures are quoted, and the 'docetaxel is relatively affordable' remark should be checked against current UNTH pricing.
+- Check the ProtecT 15-year citation details (N Engl J Med 2023;388(17):1547–1558) before publication; volume and pages were given from memory.
+- Not done in this step: the topic fix script the user asked for. Surgery 1 and Surgery 4 articles are filed under the wrong topic in the database, and this review step did not address that.
+
+## d0040022-0000-0000-0000-000000000022 (SURG4, batch 31): Renal Cell Carcinoma
+
+- Stage-based 5-year survival figures (I >90%, II 75–85%, III 55–70%) are rough figures that vary between series. They are hedged in the text, but they are not taken from one cited source.
+- Q10 (74-year-old with heart failure and a 2.2 cm low-grade clear cell RCC): the key is active surveillance. Ablation is named as an alternative but is not one of the options, so the key holds. Still, an examiner might want ablation offered as a distractor.
+- Nigerian epidemiology is described only qualitatively (late presentation, large tumours) and has no citation. A consultant may want to add a specific local series, such as a UNTH or Ibadan audit, if one is known.
+- Drug doses in the first-line table are the doses used in the trials (pembrolizumab 200 mg 3-weekly; the 400 mg 6-weekly alternative is not mentioned). Check them against current local availability and the product information.
+
+## d0040057-0000-0000-0000-000000000057 (SURG4, batch 31): Retroperitoneal Tumors
+
+- Q5 keys the lung as the commonest distant site for IVC leiomyosarcoma. Some series put the liver level with or above the lung for retroperitoneal LMS. The liver is not one of the options, so the key holds, but a consultant may want the stem to say 'extra-abdominal'.
+- The adult figures (70–80% of primary retroperitoneal tumours malignant; liposarcoma about half to two thirds of RPS; LMS about a fifth) and the follow-up intervals are commonly quoted ranges rather than figures from one source. They are worth a quick check against the department's preferred textbook.
+- The Park 2009 threshold is given as below 0.9 cm per month, as I recall from the abstract, while the paper's title says 'one centimeter per month'. Q16 explanation says 'roughly 1 cm per month', which is consistent, but the exact figure was not checked against the paper.
+- The database still files this article under 'Abdominal Trauma'. The content was written to the title, so the topic needs correcting in the database. The topic fix script the user asked for was not written in this step.
+
+## d0040037-0000-0000-0000-000000000037 (SURG4, batch 31): Soft Tissue Sarcomas
+
+- The user's own request in this run was to write the script that fixes the wrong topics in the database. This review step did not write it, and it is still outstanding. This article is filed under 'Head and Neck Cancer' in the source data, which is wrong.
+- The LMS-04 reference was added from memory (Lancet Oncol 2022;23(8):1044–1054). Please check the volume and pages.
+- The article now runs to about 8,600 words, above the 6,000–8,000 ideal. Nothing was cut.
+- The low-grade rows of the follow-up table (every 6–12 months in years 3–5) only approximate the ESMO wording. Check them against the local protocol.
+- The table lists Gorlin syndrome as a sarcoma risk factor. The evidence is weaker than for the other entries (mainly rhabdomyosarcoma case reports). A consultant may prefer to drop it.
+- The KS chemotherapy choices (paclitaxel, liposomal doxorubicin, or bleomycin with vincristine) reflect general African practice. Confirm them against current national and WHO guidance and what UNTH can actually supply.
+
+## d0040025-0000-0000-0000-000000000025 (SURG4, batch 31): Spinal Cord Injuries
+
+- The 2024 AO Spine timing update is described as 'reaffirmed decompression within 24 hours as the preferred option'. This is from memory and has no reference of its own. Check the wording, or add the citation (Fehlings MG et al., Global Spine J 2024).
+- Penetrating injury: I wrote that antibiotics are 'commonly continued for about 7–14 days' after a bullet passes through bowel. Practice varies, so check this against the local protocol.
+- The VTE prophylaxis length (8 weeks if uncomplicated, about 12 weeks for complete motor injuries or other risk factors) follows the Consortium and AANS guidance, but the cut-offs vary between guidelines.
+- The Kwon 2024 reference still has no page numbers (it is probably 187S–211S, but this is unconfirmed).
+- Not done: the user asked for 'yes write the topic fix script', the SQL to re-file the Surgery 4 and Surgery 1 articles listed under the wrong topics. This step was the review of one article, so that script has still not been written.
+
+## d0040046-0000-0000-0000-000000000046 (SURG4, batch 31): Spleen: Trauma and Splenectomy
+
+- Vaccine schedules (which PCV is used, whether PPSV23 follows, Hib/MenB doses, booster intervals) differ by country and are changing. The table states principles only. Check it against the current Nigerian adult vaccine availability and the UK Green Book or CDC schedule the unit follows.
+- The BCSH 2011 high-risk list and the 'at least 1–2 years' advice are paraphrased from memory of BCSH 2011 and the Green Book. Q25 depends on this wording, so check it against the source.
+- Splenic artery aneurysm: the 2 cm treatment threshold and the advice to treat any aneurysm in women of childbearing age follow common vascular guidance (for example SVS 2020), which is not among the cited references. Consider adding the SVS visceral aneurysm guideline or softening the wording.
+- Thromboprophylaxis within 24–48 hours during non-operative management, and in Q21, reflects recent observational evidence. Units differ, so make sure the keyed answer matches local practice.
+- Splenic embolisation: whether to vaccinate after proximal embolisation is left 'debatable' on purpose. A consultant may want to set the unit policy.
+- The Nigerian epidemiology is described only qualitatively, with no figures. Local audit data could be added if available.
+- Separate from this review: the source file's topic link ("Peripheral Nerve Surgery") is wrong. It was not touched here and belongs to the topic-fix script.
+
+## d0040056-0000-0000-0000-000000000056 (SURG4, batch 32): Surgical Management of IBD
+
+- The user's message for this step asked for the script that fixes the article topics. This step was only the review of one article, so that script has still not been written by this step or by the writer step before it. It needs its own step.
+- The LIR!C long-term figures (about 42% resection in the infliximab group and about 26% anti-TNF use in the surgery group) were checked against memory of the 2020 follow-up paper only, not against the source.
+- The colectomy figure for ulcerative colitis (about 10–15% at ten years) and the resection figure for Crohn disease (about half at ten years) come from older population studies. Rates are lower now, which the text acknowledges in general terms.
+- Perioperative handling of JAK inhibitors (whether and how long to withhold them before surgery) is described only as 'practice varies'. A consultant may want to add the unit's policy.
+- The short bowel length thresholds are approximate (under 100 cm with an end jejunostomy, under 50–60 cm in continuity with the colon). Sources quote slightly different cut-offs.
+- Whether to preserve the ileocolic vessels during subtotal colectomy to help later pouch reach is a debated technical preference. It is stated cautiously ('may help'), but individual surgeons differ.
+
+## d0040042-0000-0000-0000-000000000042 (SURG4, batch 32): Surgical Management of Peptic Ulcer Disease
+
+- The source data files this article under the topic 'Brain Tumors'. That row needs the topic fix script; it was not changed here.
+- The REVISE 2024 and SUP-ICU 2018 results are cited from memory in the text but are not in the reference list. A consultant may want to confirm the wording or add the citations.
+- The amoxicillin–metronidazole triple regimen, recommended where bismuth is unavailable, is a pragmatic choice. Maastricht VI only weakly supports it, so local resistance data from Nigeria should guide it.
+- The selection criteria for laparoscopic repair (Boey 0–1, perforation under about 1 cm, within 24 h) reflect common practice, not a single guideline threshold.
+- The Forrest rebleeding percentages are classical approximate figures. Modern series with PPI therapy report lower rates.
