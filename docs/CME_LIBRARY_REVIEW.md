@@ -293,3 +293,78 @@ its batch script in database/content/library is regenerated and run again.
 - The text says castrate testosterone is reached within about 12 hours of orchidectomy, and that 'PSA undetectable within about 6 weeks after prostatectomy'. Both are widely quoted approximations, not exact figures.
 - The text names Ibadan and Abuja registries but gives no Nigerian figures. A consultant may want to add current local or registry data, or hospital series from UNTH or the south-east, if published figures are available.
 - Q6 (a 54-year-old man of African ancestry with grade group 1 cancer and a PI-RADS 3 lesion) is keyed to active surveillance. That is correct by guideline, but some consultants would favour a confirmatory targeted biopsy first because the man is young and of African ancestry. The stem could state that the PI-RADS 3 lesion was already targeted.
+
+## d2000015-0000-0000-0000-000000000015 (SURG2, batch 5): Cardiac Tamponade
+
+- The body is about 10,400 words, above the ideal 6,000–8,000. A consultant may want to trim, for example by merging the resource-limited and summary sections.
+- ATLS 10th edition wording on pericardiocentesis is paraphrased as 'temporising, only when definitive surgery is unavailable'. I could not check the exact manual text.
+- Cut-offs taken from memory of the ESC 2015 guideline should be checked against the guideline: ADA above 40 U/L, catheter removal below 30 mL in 24 h, about 1 L for the first drainage, and steroids avoided in HIV-positive TB pericarditis.
+- The article gives no Nigerian or West African figures for tamponade or penetrating cardiac injury. If the department has local series, they could be added.
+- Local practice varies on whether a general surgeon in a district hospital should do a window, sternotomy or thoracotomy (q25 and the resource-limited section). A consultant should confirm this fits UNTH referral policy.
+- Children: the 10 mL/kg fluid bolus and the advice that the catheter tip should lie outside the cardiac silhouette are generic guidance. The paediatric and neonatal teams may want to confirm them.
+
+## d2000025-0000-0000-0000-000000000025 (SURG2, batch 5): Central Venous Lines
+
+- The body was already about 9,350 words and is now about 9,750, above the 6,000–8,000 target. A consultant may want to trim it, for example the history paragraph or the venous cutdown detail.
+- Coagulation thresholds (INR up to about 1.5–2, platelets above about 50 x 10^9/L) are given only as commonly accepted values, with a pointer to local haematology advice. Please confirm UNTH haematology's own thresholds.
+- The heparin lock concentrations are typical ranges and differ by unit: 10–100 units/mL for long-term lines and 1,000–5,000 units/mL for dialysis lines. Check them against the UNTH renal unit's dialysis lock protocol.
+- Q4 (CKD stage 4, two weeks of antibiotics) is keyed to a non-tunnelled right IJV line. Some nephrologists would prefer a small-bore tunnelled jugular catheter. That is not an option in the question, but the reasoning is worth a look.
+- Q24 explanation says the femoral vein is a reasonable alternative, but the femoral vein is not one of the options. This is defensible but could prompt questions from candidates.
+- The article says 'In many hospitals, including ours' about lines being forgotten on the ward. This is a local claim with no source, so confirm the department agrees with that wording.
+- The file is new and untracked, with LF line endings. Nothing was committed.
+
+## d2000014-0000-0000-0000-000000000014 (SURG2, batch 5): Chest Trauma and Pericardial Lesions
+
+- The body is now about 10,100 words, well over the ideal 6,000–8,000. A consultant may want to trim it, for example the organ injury scale paragraph or the list of drain complications.
+- Volume and page numbers for the references were checked from memory only. The BTS 2023 supplement pages and the editor order for Feliciano's Trauma, 9th edition, are worth a quick look.
+- The Western Trauma Association futility cut-offs (CPR longer than about 15 minutes after penetrating injury, about 10 minutes after blunt) are quoted without a reference.
+- ESC 2015 advice on steroids in tuberculous pericarditis (consider if HIV-negative, avoid if HIV-positive) is paraphrased. The 2025 ESC pericardial guideline may have changed it; please check.
+- Question 12 (stable stab wound, unclear ultrasound, keyed to a subxiphoid window): some centres would repeat the scan or get CT first. The key is defensible but depends on local practice.
+- The retained haemothorax threshold of about 300 mL and the drain removal threshold of 100–200 mL a day are working figures that vary between units.
+- There are still no Nigerian figures, only the general pattern, as the writer intended. A consultant could add verified local series.
+
+## d2000007-0000-0000-0000-000000000007 (SURG2, batch 5): Common Infections of Surgical Importance
+
+- NAIIS 2018 figures (HIV 1.4% at ages 15–49, HBsAg about 8%, HCV about 1%) still come from memory, mine and the writer's. Please check them against the NAIIS summary sheet.
+- Chiedozi LC, Am J Surg 1979;137:255–259 ('review of 205 cases in 112 patients'): I believe this is correct but could not check it online. Confirm the page numbers or drop them.
+- The tetanus prophylaxis table now follows WHO/CDC. If the department teaches the UK Green Book scheme or a Nigerian national protocol, change the table to match.
+- Nigeria's WHO maternal and neonatal tetanus elimination status may have changed. The text is hedged, but someone should check it.
+- No local figures are given for Buruli ulcer, which is endemic in southern Nigeria, or for mycetoma in northern Nigeria. The text only says they occur; local series could be added.
+- HTIG treatment dose: the article gives a range of 500 to 3000–6000 IU, because guidelines differ. A unit protocol dose may be preferred for teaching.
+- The body is now about 9,500 words, above the ideal of 6,000–8,000. I kept it because there was nothing redundant to cut safely.
+- I did not run a TypeScript typecheck, only the vitest library test.
+
+## d2000027-0000-0000-0000-000000000027 (SURG2, batch 5): Common Metabolic Bone Diseases
+
+- The urinary calcium cut-offs from the Fifth Workshop (250/300 mg/day) were recalled from memory, not checked against the paper.
+- Vitamin D loading regimen for adult osteomalacia: the UK NOS figure is cited. A Nigerian or local protocol may differ.
+- The red-flag level for vertebral fractures (T4 vs T7) differs between texts. I kept both rather than choose one.
+- The body is about 10,600 words, above the 6,000–8,000 ideal range. I did not cut it, because the content is relevant.
+- q24 (denosumab at eGFR 22) assumes CKD-MBD and adynamic bone have been excluded. A nephrology opinion may be preferred in practice.
+- The pregnancy section says parathyroidectomy is best done in the second trimester, and that bisphosphonates cross the placenta (largely theoretical evidence). Both are reasonable but worth a consultant check.
+
+## d2000018-0000-0000-0000-000000000018 (SURG2, batch 5): Compartment Syndrome
+
+- I could not check the current BOAST compartment syndrome standard (2016 issue) online. Please confirm the wording 'fasciotomy within one hour of the decision' and that it recommends the two-incision leg technique.
+- The late-fasciotomy threshold (no fasciotomy for a dead compartment after about 24–48 hours with no function) is expert opinion, not trial evidence. In a Nigerian late-presentation population a consultant should decide how firmly to teach it, especially for q10.
+- Calcium gluconate dose: the article now gives both 10 mL and 30 mL. Please confirm which one the UNTH hyperkalaemia protocol uses.
+- The ischaemia times for muscle and nerve are approximate and come mainly from animal studies. They are labelled approximate, but examiners may expect a particular textbook's figures.
+- The figure for a target urine output in rhabdomyolysis (200–300 mL/h) and the advice on bicarbonate and mannitol vary between guidelines. The article says so, but you may want to align it with the local renal team's practice.
+- There are no Nigerian incidence figures, because none reliable are known. Local burden (bone setters, late presentation) is described only qualitatively; please add any published UNTH or Nigerian series you trust.
+
+## d2000004-0000-0000-0000-000000000004 (SURG2, batch 5): Enterocutaneous Fistulae
+
+- The reference volumes and pages were checked against my memory only, not against the papers or PubMed. The Klek 2016 ESPEN pages (35(6):1209–1218) and the Martinez 2008 pages are the ones most worth confirming.
+- The secretion electrolyte table gives wide ranges, for example gastric sodium 40–100 mmol/L. Textbooks quote different single values, so check it against the Bailey & Love table you teach from.
+- 'Hostile abdomen between roughly the second and sixth week' and 'wait at least 3 months, often 6–12 months' are reasonable consensus figures but vary by unit. Confirm they match UNTH practice.
+- The quoted spontaneous closure rate (about a fifth to over half) and modern mortality (5–20%) are deliberately vague ranges with no single source behind them.
+- The worked fluid example uses NICE CG174-style maintenance figures (25–30 mL/kg/day, sodium and potassium about 1 mmol/kg/day). It is a teaching estimate and should be checked against the local fluid protocol.
+- The body is now about 9,900 words, above the 6,000–8,000 ideal. Nothing was trimmed.
+
+## d2000039-0000-0000-0000-000000000039 (SURG2, batch 5): External Hernias
+
+- The body is still about 10,900 words, well above the 6,000–8,000 target. It passes the test, but I did not trim it. If a shorter lecture is wanted, the best places to cut are the paediatric and pregnancy sections and the mesh-position detail.
+- Local anaesthetic maximum doses are given per kilogram only (lidocaine 3 mg/kg plain or 7 mg/kg with adrenaline, bupivacaine 2 mg/kg). Some units also apply absolute caps or a 4.5 mg/kg plain lidocaine limit. Check these against the local anaesthesia department's policy.
+- Several statements give the article's own wording for guideline positions rather than quoting them. These are: WSES 2017 mesh use in clean-contaminated fields, HerniaSurge on women and watchful waiting, and prophylactic mesh at end colostomy (trials conflict). A consultant may want to confirm the wording against the current guideline versions. HerniaSurge was updated for some topics after 2018.
+- The Nigerian burden is described in words only (late giant inguinoscrotal hernias, a high share of emergency repairs). No sourced Nigerian figures were added. A consultant could add local audit data if a citable source exists.
+- Infantile umbilical hernia: the advice to repair after about 4–5 years or for a defect over about 1.5–2 cm varies between paediatric surgeons. Some West African units wait longer. Align it with the paediatric surgery article.
