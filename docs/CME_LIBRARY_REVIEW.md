@@ -1073,6 +1073,77 @@ its batch script in database/content/library is regenerated and run again.
 - Local claim that single-dose ceftriaxone 1 g is the common Nigerian prophylaxis standard is kept as the writer stated; please confirm it matches UNTH departmental policy
 - Hypoglycaemia IV glucose volumes (75–100 mL 20% / 150–200 mL 10%) are from older JBDS wording; the current JBDS version uses 75–80 / 150–160 mL
 
+## d0000327-0000-0000-0000-000000000027 (SURG3, batch 18): Plastic and Reconstructive Surgery: Essential Principles
+
+- The body is now about 10,700 words, above the 6,000–8,000 ideal. Nothing was cut; the consultant may want to trim, for example the 'Other reconstructive tools' table or the hand section
+- Suture removal times are conventional ranges, and several units remove sutures earlier: face 4–6 days, and trunk/upper limb 10–14 days, where 7–10 is common for the upper limb. Please confirm they match unit teaching
+- The Mathes–Nahai type assignments of some muscles still differ between textbooks: for example, gluteus maximus is listed as type III here, and serratus anterior is not listed at all. Please check them against the textbook the WACS examiners use
+- BOA/BAPRAS timings (antibiotics within 1 h; debridement immediately, by 12 h or by 24 h; cover by 72 h) reflect the 2017 BOAST and the 2020 standards. Please check them against the current local orthoplastic policy
+- Keloid regimen (triamcinolone 10–40 mg/mL every 4–6 weeks, with radiotherapy as an adjuvant) is given as variable between units. The unit may want to state its own protocol
+- q17 has no FTSG/thick-graft option. The supraclavicular flap is the best answer among the options offered, but an examiner might argue that a thick graft with splinting is an acceptable alternative
+- Leech antibiotic choice (ciprofloxacin or co-trimoxazole) should follow local microbiology advice
+
+## d0000363-0000-0000-0000-000000000063 (SURG3, batch 18): Postoperative Care: Early Recognition and Management of Complications
+
+- At about 9,700 words, the body is longer than the 6,000–8,000 target. Nothing was cut; a consultant may want to trim it.
+- Q18 tests clean mesh inguinal hernia repair. Evidence on whether such a repair needs antibiotic prophylaxis at all is mixed. The key (a single dose, not five days) is defensible, but some units give no prophylaxis.
+- Q19 (acute chest syndrome after splenectomy) says pulmonary embolism 'rarely causes infiltrate with fever this early'. PE and pulmonary infarction can be part of acute chest syndrome, so this wording is a simplification.
+- The urine output targets for children (about 1 mL/kg/h in children, 1–2 mL/kg/h in infants) vary between sources.
+- The fistula 'FRIEND' wording lists the usual non-closure factors, but the mnemonic is spelled differently in different textbooks.
+- The figure for the opening patient's NEWS2 rests on assumptions about parameters the chart does not give (saturation, blood pressure, oxygen), so it is stated as 'at least 6, and 7 or more if…'.
+
+## d0000364-0000-0000-0000-000000000064 (SURG3, batch 19): Preoperative Assessment: Risk Stratification and Optimization
+
+- I wrote the SGLT2 'shorter omission in some UK guidance' from memory (I recall the CPOC update as the day before and the day of surgery). Please confirm the current CPOC wording and which rule UNTH uses.
+- The GLP-1 receptor agonist advice follows the 2024 multisociety guidance from memory. Please confirm it matches local anaesthetic policy.
+- The citation details for the 2024 AHA/ACC guideline (Circulation 2024;150(19):e351–e442, first author Thompson) are from memory and should be checked.
+- The ESAIC 2022 paediatric fasting guideline may also have shortened the times for breast milk and formula. I left the ASA 2017 times in the table rather than risk getting them wrong.
+- The claim that a child with sickle cell disease is 'at least ASA II' is hedged and left as it was. The ASA's own examples may place sickle cell disease at ASA III.
+- q2 assumes that open repair of an incisional hernia 'involving the peritoneal cavity' counts as intraperitoneal surgery under the RCRI. Some examiners may dispute this; it would be clearer to name a laparotomy outright.
+- q14 (which ARISCAT factor carries the most points) tests a memorised number more than clinical judgement. Replace it with a vignette if you want fewer recall questions.
+
+## d0000361-0000-0000-0000-000000000061 (SURG3, batch 19): Principles of Surgical Oncology
+
+- Timing of rectal surgery after chemoradiotherapy is given as 8–12 weeks, and q12 is keyed on this. GRECCAR-6 found that waiting about 11 weeks rather than 7 gave no benefit and more morbidity, so some units operate at 6–8 weeks. Please confirm 8–12 weeks is the figure you want taught.
+- Gastric cancer margins are left vague ('several centimetres, depending on type'). Decide whether to teach a specific figure, such as the Japanese guideline's 3 cm for expansive and 5 cm for infiltrative tumours.
+- Dexamethasone 16 mg daily for spinal cord compression follows NICE. The text already says guidelines differ; check that this matches local practice.
+- Burkitt lymphoma is called 'the commonest childhood malignancy in parts of the malaria belt'. This is accepted teaching, but it has not been checked against current Nigerian registry data.
+- q23 option B ('under 75 years of physiological age on the ASA scale') is a weak, obviously wrong distractor; you may want to replace it.
+- The UICC TNM 9th edition (2025) note is from my own knowledge and was not checked against a source this session.
+
+## d0000385-0000-0000-0000-000000000085 (SURG3, batch 19): Reconstructive Surgery: Flaps, Grafts, and Wound Coverage
+
+- Open-fracture timing: please check the exact wording in the 2020 Standards for the Management of Open Fractures and the current BOAST. The article now says debridement immediately, or within about 12 h (high energy) or 24 h (others), and cover at debridement or within 72 h. It mentions the older 7-day limit only as earlier guidance.
+- The random-pattern flap length-to-width ratio (about 1:1 to 2:1 on the trunk and limbs) and the rotation-flap rule (arc about 4 times the defect width) are rules of thumb that vary between textbooks.
+- Q21's explanation names fluoroquinolone or co-trimoxazole for leech prophylaxis. The writer's notes say only drug classes were named, but co-trimoxazole is a drug name. Consider whether this should defer entirely to local antibiotic policy.
+- The Burns Mathes–Nahai examples, such as rectus femoris as type I, follow Mathes–Nahai's own tables. Some textbooks classify vastus lateralis and rectus femoris differently.
+- The body is now about 11,500 words, well over the ideal 6,000–8,000. Nothing was cut, because all of it is relevant at Part I/II level.
+
+## d0000321-0000-0000-0000-000000000021 (SURG3, batch 19): Shock and Resuscitation: Recognition and Management
+
+- The body is now over 10,400 words, well above the 6,000–8,000 ideal. Consider trimming the resource-limited and systems subsections if the reader feels long
+- The burns fluid thresholds (over 15–20% TBSA in adults, over 10% in children) and the ATLS 2/3/4 mL/kg starting volumes should be checked against the unit's own burns protocol; departments in Nigeria differ
+- The section on two large-bore cannulas says 14 or 16 gauge. The ATLS 10th edition states a minimum of 18 gauge; the advice is clinically reasonable but is not the ATLS wording
+- The neurogenic shock MAP target of 85–90 mmHg comes from AANS/CNS guidance with low-grade evidence. Newer guidance allows a range, so confirm it matches local spinal practice
+- The glucagon dose for beta-blocked anaphylaxis (1–2 mg IV) and the empirical calcium dosing in massive transfusion vary by guideline. The text already defers to local protocol
+
+## d0000376-0000-0000-0000-000000000076 (SURG3, batch 19): Skin Cancer Surgery: BCC, SCC, and Melanoma
+
+- I checked the Gillgren 2011 citation (Lancet 2011;378(9803):1635–1642) from memory. Please confirm the volume and pages. Delete them if they are wrong.
+- The C-POST adjuvant cemiplimab statement (2025) and the lifileucel entry reflect recent approvals. Check that they match current local and NCCN guidance.
+- The high-risk BCC margin 'at least 5–6 mm' is a summary across several guidelines. BAD 2021 and NCCN wording differ, so check which one the unit wants to teach.
+- Subungual melanoma amputation levels: DIP joint for fingers, IP joint for the thumb, MTP joint or proximal phalanx for the great toe. Digit-preserving nail-unit excision is now spreading for thin invasive lesions. Confirm which line the department teaches.
+- The Nigerian epidemiology is given in words only, with no figures. If the unit has its own UNTH series, citing it would make this section stronger.
+- The '6-week non-healing ulcer' biopsy rule is a practical convention, not a guideline threshold.
+
+## d0000335-0000-0000-0000-000000000035 (SURG3, batch 19): Skin and Soft Tissue Tumors: Surgical Management
+
+- DFSP margin of 2–3 cm including fascia: recent European guidance (EADO/EORTC) accepts somewhat narrower margins when combined with complete margin control. A consultant should confirm the preferred local standard.
+- Marjolin's ulcer 'wide margin of at least 2 cm': this is the usual teaching, but no trial supports it. It is stated as practice, not as evidence.
+- The new desmoid paragraph names sorafenib and low-dose chemotherapy as systemic options. The newer gamma-secretase inhibitor nirogacestat is not mentioned, and it is not available in Nigeria. The consultant may want to add it for Part II depth.
+- MCQ q17 (cSCC on the hand): under BAD 2020 the 2.5 cm size alone makes this tumour high risk, but the hand is a high-risk site only under NCCN. The key is unaffected.
+- The SWOG S1801 statement (neoadjuvant plus adjuvant pembrolizumab) covers resectable stage IIIB–IV disease. Wider adoption of neoadjuvant immunotherapy in practice guidelines is still evolving.
+
 ## d0040050-0000-0000-0000-000000000050 (SURG4, batch 26): Acute Appendicitis
 
 - Paediatric Appendicitis Score neutrophil item: the table uses an absolute neutrophil count above 7.5 ×10⁹/L, as in the online calculators. Some versions use neutrophils above 75%. Please confirm which version UNTH teaches.
