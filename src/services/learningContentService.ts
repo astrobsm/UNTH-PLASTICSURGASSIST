@@ -45,6 +45,8 @@ export interface LearningCatalogue {
   message?: string;
   options?: SurgeryLevelOption[];
   level?: string;
+  /** An administrator's view: every level's library, not only their own. */
+  browseAll?: boolean;
   categories?: { id: string; name: string; code: string; level: string }[];
   requirements?: Record<string, number>;
   totals?: { articles: number; questions: number; selfAssessments: number };

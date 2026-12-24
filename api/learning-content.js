@@ -57,6 +57,11 @@ export default async function handler(req, res) {
     }
 
     const categories = await categoriesFor(level);
+    // What this person may open. A learner reads their own curriculum; an
+    // administrator browses every level's library (Surgery 1-4), as they do
+    // the unit modules. Tests and CBT papers stay on their own curriculum.
+    const browseAll = !isStudent && LIBRARY_BROWSE_ROLES.includes(auth.user.role);
+    const readable = browseAll ? await allCategories() : categories;
     const { action } = req.query;
 
     if (req.method === 'POST') {
@@ -78,7 +83,7 @@ export default async function handler(req, res) {
     }
 
     if (action === 'article') {
-      const article = await fullArticle(req.query.id, categories, learnerKind, learnerId);
+      const article = await fullArticle(req.query.id, readable, learnerKind, learnerId);
       if (!article) {
         // Either it does not exist or it is not on this learner's curriculum.
         // Said the same way for both, so the endpoint cannot be used to
@@ -89,14 +94,15 @@ export default async function handler(req, res) {
     }
 
     const [articles, counts] = await Promise.all([
-      articlesFor(categories, learnerKind, learnerId),
-      countsFor(categories),
+      articlesFor(readable, learnerKind, learnerId),
+      countsFor(readable),
     ]);
 
     return res.status(200).json({
       levelKnown: true,
       level,
-      categories,
+      browseAll,
+      categories: readable,
       requirements: getRequirements(isStudent ? `student_${level}` : level),
       totals: counts,
       articles,
@@ -176,6 +182,17 @@ export async function categoriesFor(level) {
     [level],
   )).rows;
   return direct;
+}
+
+/** Roles that may open every level's CME library, not only their own. */
+export const LIBRARY_BROWSE_ROLES = ['admin', 'super_admin'];
+
+/** Every active surgery category, for administrators browsing the library. */
+export async function allCategories() {
+  return (await query(
+    `SELECT id, name, code, level::text AS level
+     FROM rotation_categories WHERE is_active ORDER BY level`,
+  )).rows;
 }
 
 /**

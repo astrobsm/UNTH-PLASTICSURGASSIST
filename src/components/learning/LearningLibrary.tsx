@@ -54,6 +54,8 @@ export function LearningLibrary({ className = '' }: { className?: string }) {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
+  // Administrators see every level's library; this narrows it to one.
+  const [category, setCategory] = useState<string>('all');
 
   const [openTopic, setOpenTopic] = useState<CMETopic | null>(null);
   const [openingId, setOpeningId] = useState<string | null>(null);
@@ -92,13 +94,14 @@ export function LearningLibrary({ className = '' }: { className?: string }) {
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
     return articles.filter((a) => {
+      if (category !== 'all' && a.category !== category) return false;
       if (filter === 'done' && !a.is_fully_completed) return false;
       if (filter === 'todo' && a.is_fully_completed) return false;
       if (!q) return true;
       return [a.title, a.subtitle, a.abstract, a.topic, a.category]
         .some((f) => (f || '').toLowerCase().includes(q));
     });
-  }, [articles, search, filter, ]);
+  }, [articles, search, filter, category]);
 
   const doneCount = articles.filter((a) => a.is_fully_completed).length;
 
@@ -186,9 +189,11 @@ export function LearningLibrary({ className = '' }: { className?: string }) {
       <section className="bg-gradient-to-r from-green-600 to-green-700 text-white rounded-2xl p-5 mb-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-green-100 text-xs uppercase tracking-wide">Your curriculum</p>
+            <p className="text-green-100 text-xs uppercase tracking-wide">
+              {catalogue?.browseAll ? 'CME library · administrator view' : 'Your curriculum'}
+            </p>
             <h2 className="text-lg sm:text-xl font-bold truncate">
-              {levelLabel(catalogue?.level)}
+              {catalogue?.browseAll ? 'All levels' : levelLabel(catalogue?.level)}
             </h2>
             <p className="text-green-100 text-sm mt-0.5 truncate">
               {catalogue?.categories?.map((c) => c.name).join(' · ') || 'No categories mapped'}
@@ -239,6 +244,27 @@ export function LearningLibrary({ className = '' }: { className?: string }) {
               {k.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase())}: {v}
             </span>
           ))}
+        </div>
+      )}
+
+      {/* Administrators: one level at a time, Surgery 1 to 4. */}
+      {catalogue?.browseAll && (catalogue.categories?.length ?? 0) > 1 && (
+        <div className="flex flex-wrap gap-1.5 mb-3" role="group" aria-label="Choose a level">
+          {[{ name: 'all', label: 'All levels' }, ...(catalogue.categories ?? []).map((c) => ({ name: c.name, label: c.name }))].map((c) => {
+            const n = c.name === 'all' ? articles.length : articles.filter((a) => a.category === c.name).length;
+            return (
+              <button
+                key={c.name}
+                onClick={() => setCategory(c.name)}
+                aria-pressed={category === c.name}
+                className={`px-3 py-1.5 rounded-xl text-sm font-medium ${
+                  category === c.name ? 'bg-green-600 text-white' : 'bg-white border text-gray-700'
+                }`}
+              >
+                {c.label} <span className={category === c.name ? 'text-green-100' : 'text-gray-400'}>{n}</span>
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -309,6 +335,7 @@ export function LearningLibrary({ className = '' }: { className?: string }) {
                     )}
 
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-[11px] text-gray-500">
+                      {catalogue?.browseAll && <span className="font-medium text-green-700">{a.category}</span>}
                       {a.topic && <span className="truncate max-w-[12rem]">{a.topic}</span>}
                       {a.estimated_reading_minutes ? (
                         <span className="flex items-center gap-1">
