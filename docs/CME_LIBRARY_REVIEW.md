@@ -1424,6 +1424,15 @@ its batch script in database/content/library is regenerated and run again.
 - Urethral injury: the article teaches suprapubic catheter and delayed repair. Early endoscopic or primary realignment is also accepted in current European (EAU) and American (AUA) guidance, so a consultant may want to mention it.
 - There is no number for how much fluid FAST needs to detect (often quoted as about 200–250 mL), and no rate for how often stab wounds fail to penetrate the peritoneum (about 25–33%). Both were left deliberately vague; add figures if examiners expect them.
 
+## d0040049-0000-0000-0000-000000000049 (SURG4, batch 25): Abdominal Wall Hernias
+
+- Q18 keys the McEvedy approach for a strangulated femoral hernia. Some consultants would choose a lower midline laparotomy or emergency TAPP, but neither is an option, so the key holds.
+- Paediatric umbilical hernia: repair if it persists beyond 4–5 years, or if it is over about 1.5–2 cm in an older child. Units differ, and some repair large defects at 2–3 years; Q9 depends on the 4–5 year threshold.
+- Local anaesthetic maximum doses (lidocaine 3 and 7 mg/kg; bupivacaine 2 mg/kg) differ between the BNF, US labelling and local protocols. Q24 tests the 7 mg/kg figure.
+- Lichtenstein measurements (mesh about 7–8 × 15 cm, about 2 cm overlap at the pubic tubercle, 5–6 cm beyond the deep ring) follow Amid's descriptions. Check that they match what the unit teaches.
+- No sterilisation method is named for mosquito-net mesh. If the department has an approved local protocol, consider citing it.
+- There are no Nigerian prevalence or mortality figures, because no reliable source was available. Local context is described in words only.
+
 ## d0040050-0000-0000-0000-000000000050 (SURG4, batch 26): Acute Appendicitis
 
 - Paediatric Appendicitis Score neutrophil item: the table uses an absolute neutrophil count above 7.5 ×10⁹/L, as in the online calculators. Some versions use neutrophils above 75%. Please confirm which version UNTH teaches.
@@ -1498,3 +1507,95 @@ its batch script in database/content/library is regenerated and run again.
 - MCQ 5 (T1 high grade with extensive CIS, BCG with cystectomy discussed) depends on whether the patient counts as high or very high risk. Under 2021 EAU, very high risk would make immediate cystectomy the first recommendation. The key is defensible but could draw challenge.
 - The Nigerian epidemiology is still qualitative because there are no reliable population figures. A consultant could add local UNTH or registry series if real data are available.
 - The NICE age-45 threshold and the AUA/SUFU microhaematuria criteria are summarised, not quoted. Check them against the current guidance if they will be examined.
+
+## d0040029-0000-0000-0000-000000000029 (SURG4, batch 27): Brain Tumors: A Surgical Perspective
+
+- The body is now well over 10,000 words, above the ideal 6,000–8,000. Nothing is wrong, but a consultant may want to trim it, for example the follow-up table or the elderly subsection.
+- Dexamethasone (10 mg IV then 4 mg every 6 hours), mannitol (0.25–1 g/kg) and hydrocortisone in apoplexy (100 mg IV then 50 mg every 6 hours) are standard regimens, but local UNTH protocols may differ.
+- The PCNSL statement that resection 'may not be harmful' rests on a secondary analysis of the G-PCNSL-SG1 trial, and no reference is given for it. It is worded cautiously, but confirm the consultant agrees with how it is framed.
+- The Nigerian epidemiology is described only qualitatively from hospital series. There are no figures and no Nigerian reference. Adding one verified local series, such as an Ibadan or Enugu review, would strengthen this part.
+
+## d0040008-0000-0000-0000-000000000008 (SURG4, batch 27): Breast Cancer: Surgical Management
+
+- The new SENOMAC, SOUND and INSEMA sentence is written from memory of the trial populations. A consultant should confirm the 2 cm (SOUND) and up-to-5 cm (INSEMA) inclusion limits, and decide whether trials this recent belong in a teaching article for UNTH.
+- The chemotherapy indication 'triple-negative tumours over about 5 mm' follows NCCN (consider for T1b, recommend for over 1 cm). Local oncology practice may differ.
+- q7 (mastectomy with one positive sentinel node, keyed to AMAROS axillary radiotherapy) is defensible. In practice the decision would also involve postmastectomy radiotherapy planning, so examiners may want this nuance discussed.
+- Pregnancy table: BCS is allowed in the second and third trimesters with radiotherapy after delivery. Some units still prefer mastectomy whenever radiotherapy would be delayed a long time. Worth checking against local obstetric-oncology practice.
+- There are still no Nigerian incidence or registry figures; this is deliberate, so that nothing is invented. A consultant may want to add verified local registry data, for example from Ibadan or Abuja.
+
+## d0040006-0000-0000-0000-000000000006 (SURG4, batch 27): Burns: Assessment and Management
+
+- UK National Burn Care Referral Guidance thresholds (about 2% TBSA in children, 3% in adults, all full thickness burns) were quoted from memory and hedged with 'roughly'. Please check them against the current document, and consider whether Nigerian or regional referral criteria should be cited instead.
+- The TRIBE transfusion trial is mentioned by name with no reference added. If it is kept, add Palmieri TL et al., Ann Surg 2017, after checking the citation.
+- Fluid titration step ('increase or decrease by about a third') is unit-dependent; many protocols use 10–20% steps. MCQ q10 relies on the one-third wording.
+- Oral resuscitation threshold (up to about 20% TBSA in adults) and the albumin-rescue trigger (projected volume above about 6 mL/kg/%TBSA) vary between protocols. Check them against local practice.
+- The infant column of the rule of nines adds up to 101% (marked 'approximately'). Left as the writer had it.
+- The Nigerian epidemiology section gives no local figures on purpose. A consultant may want to add real, cited figures from a Nigerian series.
+- Body length is now about 10,100 words, above the 6,000–8,000 ideal. Trimming it is optional.
+
+## d0040005-0000-0000-0000-000000000005 (SURG4, batch 27): Carotid Artery Disease and Stroke Prevention
+
+- CREST-2 (2025): the article says the stenting arm reduced stroke significantly and the endarterectomy arm did not. This matches my recall but I could not check it against the published paper, so it is given without numbers and has no reference
+- ECST-2 and SPACE-2 conclusions are summarised from memory in general terms; confirm against the publications
+- Some details in the new 'Timing and difficult clinical scenarios' table are practice-based and not settled evidence: higher risk within 48 hours in registries, how long to wait after thrombolysis, and staged versus combined CABG plus carotid surgery. A consultant should confirm they match local practice
+- Clamping order (ICA first) is taught here as standard. Some surgeons clamp the CCA first, and examiners may accept either if it is justified
+- Q6 keys antiplatelet therapy for an asymptomatic 40% stenosis as part of the best answer. Guidelines differ on aspirin below 50% stenosis, although no other option competes
+
+## d0040018-0000-0000-0000-000000000018 (SURG4, batch 27): Chest Trauma: Emergency Management
+
+- ATLS may have a newer (11th) edition. Check whether the needle-decompression sites, the three-sided open-pneumothorax dressing, the 28–32 Fr haemothorax drain size and the primary/secondary survey lists still match the edition taught locally.
+- Kulvatunyou 2014 (Br J Surg 101(2):17–22) and Kasotakis 2017 (82(3):618–626): the page numbers are from memory and look right, but check them before publishing.
+- Antibiotics for trauma chest drains: the text says the evidence is mixed. A newer EAST guideline may now make a specific recommendation; please confirm.
+- Survival figures (blunt resuscitative thoracotomy about 1–2%) and the Western Trauma Association CPR futility limits (15 minutes penetrating, 10 minutes blunt) are standard teaching figures, not checked against the source papers.
+- The body is now about 10,400 words, above the 6,000–8,000 ideal. Nothing was cut because the test passes.
+
+## d0040053-0000-0000-0000-000000000053 (SURG4, batch 27): Colonic Volvulus
+
+- Body is now about 8,900 words, above the 6,000–8,000 ideal; the test accepts it, but the article could be trimmed
+- Recurrence (40–70%), decompression success (70–90%) and gangrenous mortality (20–40%) are given as ranges commonly quoted in the literature. They have not been checked against the exact ASCRS 2021 and WSES 2023 text
+- Deferring colectomy until after delivery in advanced pregnancy when the bowel is viable is a reasonable approach but not one firmly fixed by guidelines; a consultant should confirm the local position
+- Q20 keys contrast CT as the best test to tell carcinoma from volvulus; some examiners may argue for endoscopy with biopsy, though CT is the better first answer in acute obstruction
+- WSES 2023 citation details (vol 18, article 34, first author Tian) are believed to be correct but were not checked online
+
+## d0040010-0000-0000-0000-000000000010 (SURG4, batch 27): Colorectal Cancer: Surgical Principles
+
+- The overview names Nigerian hospital series from Enugu, Ibadan, Lagos, Ile-Ife and Zaria, and describes local patterns (young patients, many rectal tumours, more mucinous histology) without citing them. These match the published literature in general, but a consultant may want to add one or two real Nigerian references or soften the list of centres.
+- Q1 (hepatic flexure tumour, keyed to extended right hemicolectomy): practice varies, and some units do a standard right hemicolectomy with division of the right branch of the middle colic. The keyed answer is still the best option, because the distractor divides the ileocolic artery only.
+- Q23 (sigmoid cancer at 29 weeks, keyed to delivery then resection): some centres would resect during pregnancy. Worth confirming this matches local obstetric-oncology practice.
+- The figures for complete response after chemoradiotherapy (10–20%) and for 5-year survival by stage are approximate ranges. Check them if exact figures matter.
+- GLOBOCAN 2020 figures are kept. GLOBOCAN 2022 is now available and gives similar numbers (about 1.9 million cases and about 900,000 deaths), so these could be updated.
+
+## d0040026-0000-0000-0000-000000000026 (SURG4, batch 28): Diabetic Foot and Gangrene
+
+- TBI cut-off for PAD is given as below 0.7 (IWGDF 2023). Older IWGDF versions and some texts use 0.75; confirm which one the unit teaches
+- Severity of IWGDF/IDSA grade 3 versus 4 for isolated osteomyelitis: the 2023 update allows osteomyelitis alone to be graded 3(O). The article says this only implicitly; a consultant may want it stated outright
+- Empirical antibiotic table: Pseudomonas cover in moderate and severe infection is suggested as reasonable for Nigeria. Check this against the UNTH antibiogram, and against which regimens are available and affordable
+- Reconstructive ladder (new): the flap choices and the claim that reverse sural flaps fail more often in diabetes/PAD are general teaching, not taken from a specific guideline. The plastic surgery consultants should confirm it matches unit practice
+- Toe disarticulation statement (excise the metatarsal head articular surface vs leave the cartilage) is debated; it is softened with 'sometimes', but check unit preference
+- MEDFUN reference (Ugwu et al., J Foot Ankle Res 2019) is cited without volume and page; I believe it is 12:34 but could not verify that offline
+- Recurrence figures (about 40% within one year, 65% within five years) and lifetime ulcer risk (19–34%) are from Armstrong NEJM 2017; Nigerian figures are deliberately not quoted
+
+## d0040051-0000-0000-0000-000000000051 (SURG4, batch 28): Diverticular Disease
+
+- The DINAMO reference (Ann Surg 2021;274(5)) has no page numbers, because I could not confirm them. Please check the citation.
+- The Nigerian epidemiology is described only in qualitative terms, and none of the Nigerian colonoscopy or barium series is cited. A local consultant may want to add a verified Nigerian reference.
+- The antibiotic regimens (co-amoxiclav, ciprofloxacin with metronidazole, ceftriaxone with metronidazole, piperacillin-tazobactam) follow NICE and common practice. Check them against the UNTH antibiogram and formulary.
+- Abscess size threshold: the article keeps both figures, 3 cm (ASCRS and the older literature) and 4 cm (WSES 2020). The MCQs avoid the borderline zone by using abscesses of 2 cm and 6 cm. Please confirm which threshold your unit teaches.
+- q4: the keyed answer is Hartmann's procedure. Damage-control surgery is not among the options, so the question is defensible, but an examiner may want the stem to state whether intensive care is available.
+- q15 keys resection with primary anastomosis and ileostomy, based on DIVERTI and LADIES. Hartmann's procedure remains common practice. The stem specifies a fit patient with an experienced surgeon available, but confirm your unit is happy with this key.
+
+## d0040019-0000-0000-0000-000000000019 (SURG4, batch 28): Esophageal Cancer: Surgical Management
+
+- The new organ-preservation subsection describes the SANO trial's results from memory ('overall survival broadly comparable to planned surgery') and cites no SANO reference. Please confirm the wording against the published SANO paper, or add the reference.
+- Neo-AEGIS is mentioned in the text without a reference entry, because I was not certain of its citation details. Add it if wanted (Reynolds et al., 2023).
+- CheckMate 577 final overall survival: a web search confirmed only trade-press summaries of the ASCO 2025 presentation (HR 0.85, not significant), not a full publication. Re-check this before teaching from it.
+- The ESOPEC versus Neo-AEGIS debate and the place of adjuvant nivolumab after FLOT are still changing. The article defers to current ESMO and NCCN guidance; local MDT policy should decide.
+- Post-radiotherapy EUS is described as unreliable (classical teaching). SANO-type pathways do use EUS with tumour-thickness measurement and FNA as part of response assessment, so a senior resident may raise this nuance.
+- The Nigerian epidemiology section deliberately gives no local incidence figures. A consultant may wish to add a verified Nigerian hospital series reference.
+
+## d0040015-0000-0000-0000-000000000015 (SURG4, batch 28): Gastric Cancer: Surgical Management
+
+- The new MATTERHORN, KEYNOTE-585, KEYNOTE-811 and ESOPEC statements come from memory and are not in the references. Check them against current ESMO/NCCN guidance, including whether MATTERHORN overall survival has now been reported.
+- Size limits for endoscopic resection are deliberately left general and point to the current JGCA guideline, as the writer intended. A fellowship candidate may need the exact JGCA 2018 absolute and expanded criteria.
+- The alarm-feature age (about 55, or 45–55 in the resource-limited section) is a judgement call. Local Nigerian guidance may prefer a lower age.
+- The file uses LF line endings and is not tracked in git yet. Nothing was committed.
