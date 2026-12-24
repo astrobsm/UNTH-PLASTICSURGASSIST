@@ -367,6 +367,20 @@ registerRoute(
   })
 );
 
+// ─── Lecture-depth CME articles → CacheFirst ───────────────
+// Not precached (vite.config.ts globIgnores): cached on first opening, then
+// read offline. Names are content-hashed, so a cached file is never stale.
+registerRoute(
+  ({ url }) => url.origin === self.location.origin && url.pathname.startsWith('/assets/cme-article-'),
+  new CacheFirst({
+    cacheName: 'cme-articles',
+    plugins: [
+      new CacheableResponsePlugin({ statuses: [200] }),
+      new ExpirationPlugin({ maxEntries: 400 }),
+    ],
+  })
+);
+
 // ─── Static assets (JS/CSS) → StaleWhileRevalidate ─────────
 // Exclude external CDN scripts (tesseract.js workers, etc.) from SW caching
 registerRoute(

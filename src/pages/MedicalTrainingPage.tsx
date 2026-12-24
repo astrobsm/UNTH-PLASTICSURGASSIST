@@ -33,6 +33,7 @@ import { cbtService, CBTProgress } from '../services/cbtService';
 import { rotationConfigService, RotationConfig, TraineeAnalytics } from '../services/rotationConfigService';
 import { apiClient } from '../services/apiClient';
 import CMEArticleViewer from '../components/training/CMEArticleViewer';
+import { withDeepArticle } from '../data/cme/deep';
 import { CBTPage } from '../components/cbt';
 import { LearningLibrary } from '../components/learning/LearningLibrary';
 import { useAuthStore } from '../store/authStore';
@@ -270,8 +271,10 @@ const MedicalTrainingPage: React.FC = () => {
     setExpandedModules(newExpanded);
   };
 
-  const handleTopicSelect = (topic: CMETopic) => {
-    setSelectedTopic(topic);
+  // Opens the lecture-depth rewrite when one exists (loaded on demand), else
+  // the original article.
+  const handleTopicSelect = async (topic: CMETopic) => {
+    setSelectedTopic(await withDeepArticle(topic));
   };
 
   const handleTopicComplete = async (topicId: string) => {

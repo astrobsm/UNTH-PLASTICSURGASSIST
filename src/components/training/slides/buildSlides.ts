@@ -3,15 +3,17 @@
  *
  *   title · overview · learning objectives
  *   each section: split at its headings, long parts continued on further slides
- *   key points · clinical pearls · exam tips · common mistakes · references
+ *   key points · clinical pearls · exam tips · common mistakes
+ *   one self-test slide per question (answer and explanation on the back)
+ *   references
  *
  * Every content slide records the article section it belongs to, so reading
  * time is credited to that section while its slide is on screen.
  */
-import type { CMEArticle } from '../../../services/medicalTrainingService';
+import type { CMEArticle, MCQQuestion } from '../../../services/medicalTrainingService';
 import { parseBlocks, blockWeight, type Block } from './markdown';
 
-export type SlideKind = 'title' | 'overview' | 'objectives' | 'section' | 'keypoints' | 'pearls' | 'tips' | 'mistakes' | 'references';
+export type SlideKind = 'title' | 'overview' | 'objectives' | 'section' | 'keypoints' | 'pearls' | 'tips' | 'mistakes' | 'mcq' | 'references';
 
 export interface Slide {
   id: string;
@@ -22,6 +24,8 @@ export interface Slide {
   /** "Part 2 of 3" when a section's text spans several slides. */
   part?: { n: number; of: number };
   blocks: Block[];
+  /** Self-test slides: the question on the front, the answer on the back. */
+  mcq?: { n: number; of: number; question: MCQQuestion };
 }
 
 /** Content per slide before it continues on the next one (in "lines"). */
@@ -96,6 +100,11 @@ export function buildSlides(article: CMEArticle): Slide[] {
   slides.push(...listSlide('pearls', 'pearls', 'Clinical pearls', article.clinicalPearls));
   slides.push(...listSlide('tips', 'tips', 'Exam tips', article.examTips));
   slides.push(...listSlide('mistakes', 'mistakes', 'Common mistakes to avoid', article.commonMistakes));
+  const qs = (article.selfAssessment || []).filter(q => q?.question && q.options?.length);
+  qs.forEach((q, i) => slides.push({
+    id: `mcq-${i}`, kind: 'mcq', title: `Self-test ${i + 1} of ${qs.length}`, blocks: [],
+    mcq: { n: i + 1, of: qs.length, question: q },
+  }));
   slides.push(...listSlide('references', 'references', 'References', article.references));
   return slides;
 }

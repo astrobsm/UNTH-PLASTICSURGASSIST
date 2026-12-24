@@ -8,8 +8,9 @@
  * the progress strip move between slides; "Present" goes full screen.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Maximize2, Minimize2, Target, Lightbulb, GraduationCap, AlertTriangle, BookMarked, CheckCircle, Clock } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Maximize2, Minimize2, Target, Lightbulb, GraduationCap, AlertTriangle, BookMarked, CheckCircle, Clock, HelpCircle } from 'lucide-react';
 import { Blocks } from './markdown';
+import McqCard from './McqCard';
 import type { Slide } from './buildSlides';
 
 const LOGO = '/unth-logo.png';
@@ -17,7 +18,7 @@ const INSTITUTION = 'University of Nigeria Teaching Hospital, Ituku-Ozalla, Enug
 const DEPARTMENT = 'Department of Plastic, Reconstructive & Aesthetic Surgery';
 
 const KIND_ICON: Partial<Record<Slide['kind'], React.ElementType>> = {
-  objectives: Target, keypoints: CheckCircle, pearls: Lightbulb, tips: GraduationCap, mistakes: AlertTriangle, references: BookMarked,
+  objectives: Target, keypoints: CheckCircle, pearls: Lightbulb, tips: GraduationCap, mistakes: AlertTriangle, mcq: HelpCircle, references: BookMarked,
 };
 
 export interface SectionStatus { read: boolean; secondsLeft: number }
@@ -126,7 +127,8 @@ export default function CMESlideDeck({ slides, articleTitle, meta, index, onInde
             <div className="h-1 bg-amber-400" />
             {/* Body — scrolls inside the slide on small screens */}
             <div ref={bodyRef} className={`flex-1 overflow-y-auto px-[5%] py-[3%] ${slide.kind === 'mistakes' ? 'bg-red-50/40' : slide.kind === 'pearls' || slide.kind === 'tips' ? 'bg-amber-50/50' : 'bg-white'}`}>
-              <Blocks blocks={slide.blocks} />
+              {/* keyed by slide so every question opens on its front */}
+              {slide.mcq ? <McqCard key={slide.id} {...slide.mcq} /> : <Blocks blocks={slide.blocks} />}
             </div>
             {/* Footer */}
             <div className="flex items-center justify-between gap-2 px-[4%] py-1.5 border-t border-emerald-100 bg-emerald-50 text-[0.6em] text-emerald-900">

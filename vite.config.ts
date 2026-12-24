@@ -127,7 +127,10 @@ export default defineConfig(({ mode }) => ({
         // several minutes onto the very first install before the app becomes
         // usable. It is warmed separately, in the background, by
         // cacheWarmer.warmOfflineAssets() — see the /tesseract/ route in sw.ts.
-        globIgnores: ['tesseract/**'],
+        // Lecture-depth CME articles (~100 KB each, dozens of them) are not
+        // precached either: each is cached the first time it is opened
+        // (the cme-article route in sw.ts).
+        globIgnores: ['tesseract/**', 'assets/cme-article-*.js'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },
 
@@ -163,6 +166,11 @@ export default defineConfig(({ mode }) => ({
       // Vite's inline-<style> handling ("No matching HTML proxy module").
       input: { index: normalizePath(resolve(__dirname, 'index.html')), family: normalizePath(resolve(__dirname, 'family-briefing.html')) },
       output: {
+        // Named so the service worker can leave them out of the install download.
+        chunkFileNames: (chunk) =>
+          (chunk.facadeModuleId || '').replace(/\\/g, '/').includes('/data/cme/deep/articles/')
+            ? 'assets/cme-article-[name]-[hash].js'
+            : 'assets/[name]-[hash].js',
         manualChunks(id) {
           // Rollup's CommonJS interop helpers are needed by almost every chunk.
           // Left to itself Rollup put them inside vendor-ml (TensorFlow,
