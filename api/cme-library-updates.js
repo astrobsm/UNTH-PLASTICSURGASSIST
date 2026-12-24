@@ -103,7 +103,11 @@ export default async function handler(req, res) {
   }
   try {
     if (req.method === 'GET') {
-      return res.status(200).json({ batches: await batchStatus(listBatches()) });
+      const batches = listBatches();
+      // An empty list would read as "everything applied"; it means the
+      // scripts were not bundled into this deployment (vercel.json includeFiles).
+      if (!batches.length) return res.status(500).json({ error: 'The CME update scripts are missing from this deployment. Tell the developer.' });
+      return res.status(200).json({ batches: await batchStatus(batches) });
     }
     if (req.method === 'POST') {
       const batch = Number((req.body || {}).batch);
