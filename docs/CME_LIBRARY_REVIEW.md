@@ -1565,6 +1565,24 @@ its batch script in database/content/library is regenerated and run again.
 - The figures for complete response after chemoradiotherapy (10–20%) and for 5-year survival by stage are approximate ranges. Check them if exact figures matter.
 - GLOBOCAN 2020 figures are kept. GLOBOCAN 2022 is now available and gives similar numbers (about 1.9 million cases and about 900,000 deaths), so these could be updated.
 
+## d0040041-0000-0000-0000-000000000041 (SURG4, batch 27): Common Anorectal Disorders
+
+- The body is now about 11,000 words, well above the 6,000–8,000 ideal. A consultant may want to trim it, for example the long table of sphincter-preserving fistula procedures
+- Injection sclerotherapy is described as relatively safer than banding in patients on anticoagulants. This reflects some guidance, including ESCP, but the evidence is weak
+- q20 (what proportion of abscesses become a fistula) is closer to recall than judgement, and its keyed range of a quarter to a half reflects how much the literature varies
+- The chronic fissure cut-off is given as about 6 weeks (some guidelines say 8). Check this against the local teaching convention
+- Hypertonic sugar or magnesium sulphate paste for oedematous strangulated piles and incarcerated prolapse is local or traditional practice with limited trial evidence; confirm the department endorses it
+- The Nigerian epidemiology claims (young colorectal cancer, tuberculous fistula, Fournier's gangrene after a neglected abscess) are qualitative and give no local figures; add a cited Nigerian series if one is wanted
+
+## d0040002-0000-0000-0000-000000000002 (SURG4, batch 28): Deep Vein Thrombosis and Pulmonary Embolism
+
+- The body is now about 10,800 words, above the ideal of 6,000–8,000. A consultant may want to trim it. Nothing was cut.
+- The ESC heparin-during-alteplase statement is from my memory of the 2019 guideline's table footnote. Please confirm it against the guideline and the local thrombolysis protocol.
+- The paediatric enoxaparin doses (1.5 mg/kg every 12 hours under 2 months; 1 mg/kg every 12 hours over 2 months) and the anti-Xa target of 0.5–1.0 come from CHEST 2012. Check them against the local paediatric formulary.
+- Bailey and Love 28th edition editors are corrected from memory (O'Connell, McCaskie, Sayers). Check the title page.
+- Thrombolysis is given as effective 'up to about 14 days', and PE 'classically' as appearing on the 5th–10th postoperative day. Both are traditional teaching figures, not precise guideline values.
+- Statements about Nigerian and African practice are qualitative only, and no local figures are cited. A consultant may want to add real published Nigerian data if a source is known.
+
 ## d0040026-0000-0000-0000-000000000026 (SURG4, batch 28): Diabetic Foot and Gangrene
 
 - TBI cut-off for PAD is given as below 0.7 (IWGDF 2023). Older IWGDF versions and some texts use 0.75; confirm which one the unit teaches
@@ -1599,3 +1617,19 @@ its batch script in database/content/library is regenerated and run again.
 - Size limits for endoscopic resection are deliberately left general and point to the current JGCA guideline, as the writer intended. A fellowship candidate may need the exact JGCA 2018 absolute and expanded criteria.
 - The alarm-feature age (about 55, or 45–55 in the resource-limited section) is a judgement call. Local Nigerian guidance may prefer a lower age.
 - The file uses LF line endings and is not tracked in git yet. Nothing was committed.
+
+## d0040055-0000-0000-0000-000000000055 (SURG4, batch 28): Gastrointestinal Bleeding
+
+- Choose a published Nigerian upper GI endoscopy series to cite. The Nigerian epidemiology is described in words only, which is deliberate because there are no population-based figures. A consultant may want to cite a specific series, but I did not add one because I could not verify one.
+- The HALT-IT seizure finding was a secondary outcome. Check it against the Lancet 2020 paper if it will be examined on.
+- Confirm the H. pylori advice suits local practice. Bismuth quadruple therapy follows Maastricht VI, but bismuth is often unavailable in Nigeria. A local consensus or susceptibility data, if there are any, should decide the first-line regimen.
+- The children's section gives 10 mL/kg resuscitation boluses. Check this against the local paediatric surgery protocol, which may still use 20 mL/kg crystalloid.
+- The 'rule of twos' for Meckel's diverticulum is kept as a teaching aid. Segmental ileal resection (rather than simple diverticulectomy) is advised for a bleeding Meckel's, which is consistent with most texts; some surgeons accept wedge diverticulectomy.
+
+## d0040036-0000-0000-0000-000000000036 (SURG4, batch 28): Head and Neck Cancer Overview
+
+- The oral cavity T3/T4a revision is described from memory of the later AJCC 8th-edition update. Check it against the current manual before teaching it. The table itself still shows the definitions as first published.
+- Weekly cisplatin (40 mg/m²) is equivalent to three-weekly dosing in the postoperative setting, on JCOG1008. In the definitive setting the evidence is mixed. The text says guidelines differ, but the unit may want to state its own policy.
+- The creatinine clearance cut-off for cisplatin (50–60 mL/min) varies between protocols. Q23 uses 40 mL/min, which is safely below any cut-off.
+- The Nigerian epidemiology is deliberately qualitative, with no local figures. A consultant may wish to add verified local registry data.
+- The article body is now about 10,000 words, above the 6,000–8,000 ideal. The validator accepts it.
