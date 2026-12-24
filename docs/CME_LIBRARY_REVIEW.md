@@ -865,6 +865,105 @@ its batch script in database/content/library is regenerated and run again.
 - The body is now about 10,600 words, above the 6,000–8,000 ideal. Trimming the palliation or special-groups sections is optional.
 - The Zargar grade 4 (perforation) row is a later addition to Zargar's original 1991 scheme, which went up to grade 3b. Decide whether to label it as a modification.
 
+## d0000365-0000-0000-0000-000000000065 (SURG3, batch 14): Fluid and Electrolyte Therapy: Perioperative Management
+
+- I took the OPTIMISE II result (BMJ 2024, no reduction in infection) from memory and did not check it against the paper. Its citation is not in the reference list.
+- JBDS substrate fluid for a variable rate insulin infusion: I believe the newer revisions moved from 5% glucose in 0.45% saline to 5% glucose in 0.9% saline, but I am not sure which revision says this for surgical patients. The JBDS-IP reference is cited without a year for that reason. Please confirm against the current JBDS-IP document and the UNTH protocol.
+- UK Kidney Association hyperkalaemia guidance: the article quotes the 2020 version (30 mL of 10% calcium gluconate; glucose monitored hourly for 6 hours). Please check whether a later update changed these figures.
+- There are still no Nigerian or West African statistics; the burden is described in words only. Please confirm that the statement that 4.3% dextrose in 0.18% saline is used for young children in many Nigerian units matches UNTH practice and policy.
+- The diarrhoea row of the gut-secretions table gives potassium of 30–70 mmol/L. Textbooks give widely different figures for this, so it may be worth checking against your preferred text.
+- The body is now about 11,300 words, above the 6,000–8,000 ideal. Trim it if the slide reader feels long.
+
+## d0000319-0000-0000-0000-000000000019 (SURG3, batch 14): Fluids, Electrolytes and Surgical Nutrition
+
+- No reference was checked online. The new ones (6S NEJM 2012;367(2):124-134, CHEST NEJM 2012;367(20):1901-1911, NICE NG133, the WHO 2013 guidelines) were cited from memory, as were the writer's 16.
+- The body is now about 11,000 words, above the ideal 6,000-8,000. Trimming is optional; nothing caps the length.
+- Unit protocols vary on several figures: the peripheral potassium rate limit (10 mmol/h), the magnesium regimens, the pyloric stenosis targets (chloride above about 100, bicarbonate below about 28 mmol/L) and the fasting times for children. They should be matched to UNTH local policy.
+- The ESPEN surgery guideline cited is the 2017 version; there is a 2021 update (Weimann et al.). Check whether the severe-risk criteria and the immunonutrition wording should follow the newer edition.
+- The WHO shock regimen for severe acute malnutrition (15 mL/kg over 1 h of Ringer's lactate or half-strength Darrow's with 5% dextrose) was written from memory. It should be checked against the current WHO and Nigerian national severe acute malnutrition protocol.
+- q5: the explanation says 0.9% saline 'may even worsen' hyponatraemia in an ADH state. That is true of SIADH but is a teaching simplification; the keyed answer (3% saline) is not in doubt.
+- No Nigerian epidemiological figures are quoted. The overview and the burden subsection talk about local practice only in general terms.
+
+## d0000403-0000-0000-0000-000000000103 (SURG3, batch 15): Gastric Surgery: From Peptic Ulcer Disease to Cancer
+
+- The Boey score defines shock as systolic pressure below 100 mmHg, as in Boey's original paper. Some sources quote below 90 mmHg. q1 (90/60 mmHg) works with either cut-off.
+- The article is now over 10,000 words, above the 6,000–8,000 ideal. The consultant may want to trim it, for example the trials table or the vagotomy history.
+- The MATTERHORN statement is limited to event-free survival. Check whether to cite overall survival or add a reference once local oncology practice is clear.
+- In q8, the explanation's claim that metronidazole resistance is 'partly overcome' in bismuth quadruple therapy is a simplification and is worth reviewing.
+- The Nigerian content is deliberately general (high H. pylori prevalence, drug resistance, late presentation, schistosomal portal hypertension). There are no local figures; add verified local series if wanted.
+- The B12 schedule (hydroxocobalamin 1 mg every 3 months) follows UK practice. Some schedules use every 2–3 months.
+
+## d0000395-0000-0000-0000-000000000095 (SURG3, batch 15): Gastrointestinal Bleeding: Diagnosis and Management
+
+- Q2 is keyed to transfuse to 100 g/L or more in a patient with ischaemic heart disease and Hb 76. That target comes from ESGE. ACG 2021 gives the 80 g/L threshold for cardiovascular disease but is less explicit about the 100 g/L target, so local practice may differ.
+- Q6 keys OGD first in an unstable patient with haematochezia and a high urea. The BSG pathway would otherwise go straight to CT angiography, which is deliberately left out of the options. Confirm this is the teaching you want.
+- Interventional detection thresholds (CTA 0.3–0.5, catheter angiography 0.5–1.0, red cell scan 0.1–0.5 mL/min) vary between sources. They are given as approximate.
+- The Forrest rebleeding rates are the historical Laine and Peterson 1994 figures, and the text says so. Modern rates on PPI are lower.
+- The pregnancy statements (octreotide 'has been used'; endoscopy preferably in the second trimester) rest on limited evidence. They are worded cautiously but should be checked against local obstetric practice.
+- The Nigerian epidemiology is described only in qualitative terms; no local percentages were quoted. If you want figures, they should come from a verified Nigerian endoscopy series.
+- The body is about 9,500 words with 15 sections, above the 6,000–8,000 words and 10–14 sections asked for. The test passes, but you may want to trim.
+
+## d0000390-0000-0000-0000-000000000090 (SURG3, batch 15): Geriatric Surgery: Optimizing Outcomes in Elderly Patients
+
+- Haloperidol ceiling of about 5 mg in 24 hours: this is from the BNF and common practice, not from NICE CG103. Check that it matches the UNTH ward protocol.
+- SGLT2 stop timing: US guidance says at least 3 days and UK guidance says the day before and the day of surgery. Decide which one UNTH teaches. q10 is now tied explicitly to the FDA/ADA version.
+- The hip fracture table follows NICE CG124 (cemented stems, THR criteria). Implant availability in Nigeria may differ, so confirm the local teaching emphasis.
+- 'A previous fragility fracture roughly doubles the risk of the next one' is a widely quoted meta-analytic figure, not a local one. Keep it only if you are comfortable with it.
+- The body is now above the 6,000–8,000 ideal at about 11,000 words. Trim it if the slide reader feels long.
+
+## d0000386-0000-0000-0000-000000000086 (SURG3, batch 15): Hand Surgery: Assessment and Management
+
+- The body is now about 11,000 words, well over the 6,000–8,000 ideal. Consider splitting it into two lectures, trauma and elective hand, if it is too long to teach in one session.
+- Reference page and volume details were written from memory and not checked against PubMed: Allen 1980 Hand 12(3):257–265, and Kleinert–Verdan 1983 J Hand Surg Am 8(5 Pt 2):794–798. Please spot-check them.
+- Metacarpal neck angulation limits (10–15, 30–40 and 40–50 degrees) and replantation ischaemia times (digits about 12 h warm and 24 h cold, parts with muscle about 6 h warm) are commonly quoted figures that vary between sources. Confirm they match local teaching.
+- Trigger finger steroid doses (triamcinolone 10–20 mg, methylprednisolone 20–40 mg) and the 2-hour tourniquet limit are given as examples. Confirm against the local formulary.
+- The sickle cell tourniquet advice is deliberately non-committal ('controversial'). A departmental position may be worth stating.
+- MCQ q18 prefers a V–Y flap over healing by secondary intention for a small exposed-bone tip in a carpenter. Some surgeons would defend dressings for very small bone exposure. The stem asks which option 'best preserves length and provides sensate cover', which makes the key defensible, but review it if you want no room for argument.
+
+## d0000407-0000-0000-0000-000000000107 (SURG3, batch 16): Inflammatory Bowel Disease: Surgical Principles and Procedures
+
+- The Nigerian epidemiology paragraph describes hospital case series without citing any. A consultant may want to add one or two verified Nigerian series, or leave it general as it stands.
+- PUCCINI, CYSIF, CONSTRUCT and Present 1999 are named in the text but are not in the reference list. I named them from memory and did not add citations; add them only after checking the details.
+- Q14 and the laparotomy subsection teach 'do not resect uncomplicated incidental terminal ileitis'. Some surgeons now resect localised disease early, after LIR!C. The article now explains the difference, but the examiner's preferred answer may vary.
+- The strictureplasty length cut-offs (Heineke-Mikulicz up to 10 cm, Finney 10–20 cm, Michelassi over 20 cm) are the usual teaching figures, but sources give slightly different numbers. Q8 and Q15 depend on them.
+- The Kono-S anastomosis is described as having 'encouraging early trials'. Later trial results were mixed, so check that this wording is still current.
+
+## d0000352-0000-0000-0000-000000000052 (SURG3, batch 16): Intestinal Obstruction: Complete Clinical Guide
+
+- Badoe 'Principles and Practice of Surgery including Pathology in the Tropics' still has no edition or year (probably the 4th edition, 2009, but not verified).
+- Sigmoid volvulus after decompression: resection 'in the same admission with bowel preparation' and emergency primary anastomosis in selected African cases are presented as accepted practice. A local consultant may want to state the UNTH unit's own preference.
+- Q11 keys subtotal colectomy with end ileostomy for a sigmoid cancer with caecal perforation in a shocked patient. Some examiners might argue for a Hartmann-type resection plus caecal management; the key is defensible but this is a judgement call.
+- Advice against giving anthelmintics during acute Ascaris obstruction is based on traditional teaching, not strong evidence. The article says 'some advise'.
+- Ileosigmoid knotting and primary small bowel volvulus: the association with a large meal after fasting is described as observational only. No local incidence figures are given, on purpose.
+
+## d0000409-0000-0000-0000-000000000109 (SURG3, batch 16): Liver Surgery: Anatomy, Resection Principles, and Tumor Management
+
+- IMbrave050: I said the early recurrence-free survival benefit was 'not sustained on longer follow-up', based on the 2024 update. A consultant should check the latest guidance before this is quoted.
+- The 2 cm versus 1 cm margin trial in HCC (Shi et al., Ann Surg 2007) is described in the text but not in the reference list. I recalled it from memory and did not check the citation.
+- STORM reference: I am confident of the volume and page numbers (Lancet Oncol 2015;16(13):1344–1354) but did not check them against PubMed.
+- AAST 2018: the text says grade VI (hepatic avulsion) was removed from the liver scale. Worth a quick check against the Kozar 2018 paper.
+- The body is now roughly 10,000 words, above the suggested 6,000–8,000. I did not trim it, because the length is clinically useful.
+- The follow-up option of ultrasound plus AFP every 3 months for Nigeria is a pragmatic suggestion, not something a guideline says. The consultant may want to reword it to match local practice.
+- q22 (hepatoblastoma): newer protocols allow upfront resection for small very-low-risk PRETEXT I/II tumours. The vignette's large tumour supports neoadjuvant chemotherapy, but an examiner might raise this.
+
+## d0000379-0000-0000-0000-000000000079 (SURG3, batch 16): Minimally Invasive Surgery: Laparoscopic and Robotic Principles
+
+- Pressures in children (6–8 mmHg for neonates and infants, 8–12 mmHg for older children) are reasonable ranges, but they vary by unit and anaesthetist. A paediatric surgeon may want to confirm them for local practice.
+- The 0.3–0.5% bile duct injury rate and the claim that about half of major laparoscopic injuries happen at entry are commonly quoted round figures, not values from one source.
+- Acute cholecystitis timing ('ideally within a week of symptom onset') is simplified. Tokyo and WSES guidance differ on the exact window (within 72 hours of admission, up to 7–10 days from onset).
+- The ROLARR subgroup statement (possible benefit in men and the obese) comes from exploratory analyses with no significant interaction. It is worded as a suggestion, but examiners may want it stressed as hypothesis only.
+- No Nigerian or West African figures are given. Local adoption and barriers stay qualitative because no verified figures were available. A consultant could add citable local series (for example from Nigerian teaching hospitals) if any are known.
+- The new acute-abdomen and anaesthesia subsections have no MCQs of their own, because the 25 questions were kept unchanged.
+
+## d0000323-0000-0000-0000-000000000023 (SURG3, batch 17): Neurosurgery Basics: Head Injury and Raised Intracranial Pressure
+
+- The exact NICE NG232 (2023) wording on anticoagulated patients (CT within 8 h for all, or 'consider') and its tranexamic acid time window should be checked against the current guideline text. I wrote it with a caveat rather than quoting it.
+- There are still no Nigerian or West African figures, only qualitative patterns. A consultant may want to add verified local series data.
+- The emergency burr hole landmarks (2–3 cm above the zygoma, 2–3 cm in front of the tragus) differ slightly between textbooks. Check them against the unit's teaching.
+- Hypertonic saline sodium target (145–155 mmol/L) and the 320 mOsm/kg mannitol cut-off are conventional rather than evidence-based. The article says regimens vary.
+- Andexanet alfa: availability and the evidence after ANNEXA-I (more thrombotic events) may justify making PCC the first-line wording for factor Xa inhibitors in this setting.
+- Pregnancy section: the advice on mannitol caution and HTS as the alternative rests on consensus rather than strong evidence.
+
 ## d0040050-0000-0000-0000-000000000050 (SURG4, batch 26): Acute Appendicitis
 
 - Paediatric Appendicitis Score neutrophil item: the table uses an absolute neutrophil count above 7.5 ×10⁹/L, as in the online calculators. Some versions use neutrophils above 75%. Please confirm which version UNTH teaches.
