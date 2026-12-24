@@ -5,6 +5,9 @@ import {
 import { WOUND_CARE_ARTICLES } from '../data/cme/wound';
 import { normaliseMarkdown, parseBlocks } from '../components/training/slides/markdown';
 import { buildSlides } from '../components/training/slides/buildSlides';
+import { readFileSync } from 'fs';
+import { woundLibrarySql, ALL_LEVELS_KEYWORD } from '../data/cme/wound/librarySql';
+import { ALL_LEVELS_KEYWORD as API_KEYWORD } from '../../api/learning-content.js';
 
 const ALL = [...HOUSE_OFFICER_MODULES, ...JUNIOR_RESIDENT_MODULES, ...SENIOR_RESIDENT_MODULES];
 
@@ -83,6 +86,12 @@ describe('wound care CME section', () => {
     expect(normaliseMarkdown(md)).toBe(md);
     // The ordinary rule still applies to prose.
     expect(normaliseMarkdown('A sentence. **Oral Iron:** next')).toBe('A sentence.\n**Oral Iron:** next');
+  });
+
+  it('the committed CME library script matches the articles (regenerate: npx vite-node scripts/wound-cme-sql.ts)', () => {
+    const committed = readFileSync('database/content/wound_care_cme.sql', 'utf8').replace(/\r\n/g, '\n');
+    expect(committed).toBe(woundLibrarySql());
+    expect(ALL_LEVELS_KEYWORD).toBe(API_KEYWORD);
   });
 
   it('builds slides for every article', () => {

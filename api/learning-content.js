@@ -178,6 +178,14 @@ export async function categoriesFor(level) {
   return direct;
 }
 
+/**
+ * Articles tagged with this keyword are on every level's reading list, whatever
+ * category they were filed under. Used for material every grade needs (the
+ * wound care section): one copy, so a learner who moves level keeps their
+ * progress on it, and no level sees it twice.
+ */
+export const ALL_LEVELS_KEYWORD = 'all_levels';
+
 /** How much material exists at this level, for the progress denominators. */
 export async function countsFor(categories) {
   const ids = categories.map((c) => c.id);
@@ -185,12 +193,13 @@ export async function countsFor(categories) {
 
   const row = (await query(
     `SELECT
-       (SELECT COUNT(*) FROM cme_articles WHERE category_id = ANY($1) AND is_published)::int AS articles,
+       (SELECT COUNT(*) FROM cme_articles
+         WHERE (category_id = ANY($1) OR $2 = ANY(keywords)) AND is_published)::int AS articles,
        (SELECT COUNT(*) FROM questions WHERE category_id = ANY($1) AND is_active)::int AS questions,
        (SELECT COUNT(*) FROM article_self_assessments sa
          JOIN cme_articles a ON a.id = sa.article_id
-        WHERE a.category_id = ANY($1))::int AS self_assessments`,
-    [ids],
+        WHERE a.category_id = ANY($1) OR $2 = ANY(a.keywords))::int AS self_assessments`,
+    [ids, ALL_LEVELS_KEYWORD],
   )).rows[0];
 
   return {
@@ -201,7 +210,7 @@ export async function countsFor(categories) {
 }
 
 /** The reading list, with this learner's own progress against each article. */
-async function articlesFor(categories, learnerKind, learnerId) {
+export async function articlesFor(categories, learnerKind, learnerId) {
   const ids = categories.map((c) => c.id);
   if (!ids.length) return [];
 
@@ -217,9 +226,9 @@ async function articlesFor(categories, learnerKind, learnerId) {
      LEFT JOIN topics t ON t.id = a.topic_id
      LEFT JOIN learner_article_progress p
             ON p.article_id = a.id AND p.learner_kind = $2 AND p.learner_id = $3
-     WHERE a.category_id = ANY($1) AND a.is_published
+     WHERE (a.category_id = ANY($1) OR $4 = ANY(a.keywords)) AND a.is_published
      ORDER BY c.level, t.order_index NULLS LAST, a.title`,
-    [ids, learnerKind, learnerId],
+    [ids, learnerKind, learnerId, ALL_LEVELS_KEYWORD],
   )).rows;
 }
 
@@ -347,7 +356,7 @@ function bullets(text) {
  * is not found, so the id in the query string cannot reach another level's
  * material.
  */
-async function fullArticle(articleId, categories, learnerKind, learnerId) {
+export async function fullArticle(articleId, categories, learnerKind, learnerId) {
   const ids = categories.map((c) => c.id);
   if (!articleId || !ids.length) return null;
   if (!/^[0-9a-f-]{36}$/i.test(String(articleId))) return null;
@@ -359,8 +368,8 @@ async function fullArticle(articleId, categories, learnerKind, learnerId) {
      FROM cme_articles a
      JOIN rotation_categories c ON c.id = a.category_id
      LEFT JOIN topics t ON t.id = a.topic_id
-     WHERE a.id = $1 AND a.category_id = ANY($2) AND a.is_published`,
-    [articleId, ids],
+     WHERE a.id = $1 AND (a.category_id = ANY($2) OR $3 = ANY(a.keywords)) AND a.is_published`,
+    [articleId, ids, ALL_LEVELS_KEYWORD],
   )).rows[0];
   if (!meta) return null;
 
