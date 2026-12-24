@@ -273,6 +273,82 @@ src/data/cme/deep/articles/<key>.ts.
 - Body word count is above the ideal 8,000, and I added a little more. The writer gave 11,190 words, which includes table text; I did not recount after my additions. Consider trimming if the slide reader becomes long
 - There are no Nigerian or West African statistics, as none could be verified; local data (for example from UNTH audits) would strengthen the epidemiology
 
+## jr-2-1
+
+- ATLS 11th edition (around 2025) may now be current and formally adopt xABCDE. The article cites the 10th edition throughout; a consultant should decide whether to update the references and the decompression and fluid wording to the 11th edition.
+- I recalled the ATLS paediatric vital-signs table (lower systolic limits 60/70/75/80/90 mmHg) and the 'more than 45%' figure from memory. Check them against the manual.
+- The definitive-airway table lists 'Combative patient needing imaging or procedures'. I am not sure this is in the ATLS 10th edition table.
+- The damage-control base deficit trigger (worse than minus 8 to minus 10) and the 28 °C trauma-room temperature are commonly quoted practice figures, not single-guideline values.
+- Body length is now about 11,100 words, above the ideal 6,000–8,000. Trim it if lecture length matters.
+- Q3 (site for needle decompression) is closer to recall than to an applied vignette. Consider rewriting it if the question bank should be mainly applied judgement.
+
+## jr-2-2
+
+- I wrote the new references from memory and did not check them against PubMed: CRYOSTAT-2 (JAMA 2023;330(19):1882–1891), UK-REBOA (JAMA 2023;330(19):1862–1871), Björck 2016 (Scand J Surg 105(1):5–10) and the 28th edition Bailey and Love editors. The page ranges in particular should be checked.
+- The body is still about 12,000 words, well over the ideal 6,000–8,000. I did not trim it, because the content is accurate and examinable. If the slide lessons are too long, the history, Nigerian epidemiology and resource-limited sections overlap and are the best places to cut.
+- Several thresholds are consensus values rather than fixed standards: the damage control triggers (pH 7.2–7.25, base deficit −8 to −15, lactate above 5, temperature below 35°C), keeping ionised calcium above about 1.1 mmol/L, and calcium dosing. The article already says protocols differ, but the local massive transfusion protocol may set other values.
+- The dose of paediatric tranexamic acid (15 mg/kg, maximum 1 g, then 2 mg/kg/h) and the warfarin PCC dose of 25–50 units/kg follow UK and European practice. Check them against local formulary availability, because PCC, fibrinogen concentrate and andexanet are rarely stocked in Nigeria.
+- Fresh whole blood from family donors is presented as a reasonable haemostatic option. Its use should match current NBSA/NBTS screening policy, and a consultant may want stronger wording on the risk of transfusion-transmitted infection.
+
+## jr-3-1
+
+- Baux figures (50% mortality at a score of about 110, survival above about 140 uncommon) are from memory of UK and US series. Please check them against a source you trust, or cut them to a qualitative statement.
+- Galveston formula: I am fairly but not fully certain of the exact figures (5,000 mL/m² burned plus 2,000 mL/m² total). Some versions add albumin to the Ringer's lactate.
+- Albumin rescue trigger (projected volume above about 6 mL/kg/%TBSA) and the 20–30% hourly rate changes vary between units. Please align them with the UNTH protocol if one exists.
+- Oral resuscitation in the ISBI 2016 guidelines is described only in general terms. No TBSA limits are given because I could not verify them.
+- The UK referral thresholds are mentioned only as 'lower'; the exact percentages are not stated.
+- The body is still long, about 11,900 words, well above the ideal 6,000–8,000. It could be trimmed if a shorter lecture is wanted.
+- Q5 option E (suxamethonium and reduced plasma cholinesterase) states a real but minor effect. The key, hyperkalaemia, is clearly the best answer, but a strict examiner may want E reworded.
+
+## jr-3-2
+
+- Excision blood loss of 100–200 mL per 1% TBSA is a working figure. Published estimates vary a lot, and q5 depends on it.
+- The tumescent adrenaline range (1 in 500,000 to 1 in 1,000,000) and the theatre temperature (28–32 °C) differ between units. Check them against UNTH practice.
+- q21 (a 12-year-old with an early hypertrophic neck scar pulling the chin down) is keyed to conservative treatment first. Some consultants release an early neck contracture in a growing child sooner, so confirm you accept the key.
+- q15 says to avoid suxamethonium at 10 days in a 15% TBSA burn. The TBSA cut-off and how long the risk lasts (until healing, or up to 1–2 years) vary between sources.
+- The protein target in the new nutrition subsection is given only for adults. The paediatric figure (often quoted around 2.5–4 g/kg/day) was left vague on purpose and could be stated if you want it.
+- The article has no specific chemical burn antidotes, such as calcium gluconate for hydrofluoric acid, and keeps inhalation injury out of scope. Decide whether Part I candidates need these here.
+- There are no Nigerian incidence or mortality figures, because no national registry exists. A local UNTH burns-unit audit could be cited if one has been published.
+- The volume and page details of the references were checked from memory and look right, but nobody has checked them against the databases.
+
+## jr-4-1
+
+- The body is now about 11,700 words, well above the 6,000–8,000 ideal. I did not trim it; a consultant may want it shortened.
+- The Type 3 (perioperative) and Type 4 (shock) respiratory failure categories come from some ICU texts and are not universal. Check that WACS/NPMCN teaching accepts them.
+- The sedation infusion ranges are reasonable but differ between units: propofol 1–4 mg/kg/h, ketamine 0.5–2 mg/kg/h, dexmedetomidine up to 1.4 micrograms/kg/h (the EU label; the US label stops at 0.7). Check them against the local formulary.
+- Needle decompression site: the article follows ATLS 10th edition (4th/5th intercostal space at the mid-axillary line in adults). Some local teaching still uses the 2nd intercostal space, mid-clavicular line, so this may be debated in a viva.
+- The pregnancy targets (PaO2 above 9.3–10 kPa or SpO2 95% or more, and PaCO2 4.0–4.3 kPa) come from expert opinion rather than trials.
+- I gave volume and page details for the 6 added references from memory, and I am confident in them. They could still be spot-checked: ART JAMA 2017;318:1335, PROVHILO Lancet 2014;384:495, ROSE NEJM 2019;380:1997, Kalil CID 2016;63:e61, PADIS CCM 2018;46:e825.
+- Q8 assumes tension pneumothorax is the remaining cause once disconnection, suction and capnography have excluded the others. A severe distal mucus plug or bronchospasm could also give a stiff bag, but neither is among the options, so the key stands.
+
+## jr-4-2
+
+- The body was already about 8,500 words and the new algorithm adds roughly 250 more, which is above the 6,000–8,000 ideal. The test only sets a minimum, but a consultant may want to trim it.
+- Q8 keys vasopressin and hydrocortisone together as one option. The 2021 guidelines suggest both at noradrenaline of 0.25 µg/kg/min or more for at least 4 hours. Some examiners may prefer the question to test one step at a time.
+- Q16 keys 'maintenance fluids and no bolus' for a child who is not hypotensive in a hospital without intensive care. This follows FEAST and the 2020 paediatric guidelines, but it conflicts with older APLS/ETAT-style teaching that Nigerian candidates may have learnt. It is worth confirming which line local examiners expect.
+- The Nigerian epidemiology is described as a pattern with no figures, by design, because none could be traced to a source. A consultant may want to add a verified local study, such as a UNTH or other West African series on typhoid perforation or necrotising fasciitis mortality.
+- The ceftriaxone-resistance caveat for typhoid is based on reports from Asia (Pakistan). The current West African resistance picture should be checked against the local antibiogram.
+- Some reference details came from memory and were not checked online, though they look consistent with the published sources: Kaukonen's 'one in eight' figure, the Kumar 2006 and Seymour 2017 findings, the American Burn Association 2007 criteria, and the WHO 2017 maternal sepsis statement. Kaukonen, Kumar, Seymour and Greenhalgh are named in the text but are not in the reference list.
+
+## jr-5-1
+
+- The UICC ninth edition and AJCC version 9 are mentioned only in general terms. Confirm which staging edition WACS/NPMCN examiners currently expect.
+- The skin cancer margin figures (BCC about 4 mm, cSCC 4 mm low risk and 6 mm or more high risk, DFSP 2–3 cm) come from common guidelines that differ. A consultant should confirm they match local teaching.
+- The epidemiology claims for Nigeria (that breast cancer patients are younger, have more triple-negative tumours, and that registry rankings are as stated) are kept as qualitative patterns without numbers. Check them against the latest Nigerian registry or GLOBOCAN country reports.
+- Dexamethasone 16 mg daily for spinal cord compression is still flagged as varying between guidelines. Some units use a loading dose of 8–10 mg IV first.
+- The MDT cSCC T3 definition is simplified. It leaves out the AJCC qualifiers on perineural invasion (nerve deeper than the dermis or at least 0.1 mm calibre) and on how depth is measured.
+- The body was already over the ideal word range (about 10,968 words) and my additions make it longer, at roughly 11,500 words. The validator accepts this, but the slide deck will be long.
+
+## jr-5-2
+
+- Two items were added from memory and not checked against a source: the C-POST adjuvant cemiplimab result (reported 2025) and MelMarT-II still being in progress. Confirm both are current before teaching.
+- Marjolin ulcer margin of 'at least 2 cm, recommended by most authors' is a consensus figure with no single source; please confirm it matches local teaching.
+- Amputation levels for subungual melanoma (thumb through or just proximal to the IP joint; hallux through the MTP joint) are described as the current functional trend. Some examiners may still expect the older 'one joint proximal' rule.
+- Q17 assumes below-knee amputation gives an adequate bony margin for distal-third tibial marrow invasion. A consultant may want the vignette to say whether staging for distant disease was done.
+- The Broders mapping (grade 1 = well, grades 2–3 = moderate, grade 4 = poor) is the usual viva simplification; check it matches how your pathologists report.
+- Imaging thresholds for melanoma staging (IIB vs IIC, and when to do brain MRI) are deliberately left vague because NCCN, ESMO and NICE differ. Add local protocol figures if the unit has them.
+- The body is still about 10,200 words, above the 6,000–8,000 ideal. The task sets only a minimum, so I did not trim it.
+
 ## sr-1-1
 
 - Ischaemia tolerance times (jejunum about 1–2 h, muscle about 2–3 h, skin and fat about 4–6 h) are approximate teaching figures, and sources differ widely. Experimental skin tolerance is often quoted as longer, so the consultant should confirm the figures they want taught.
