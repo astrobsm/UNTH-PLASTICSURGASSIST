@@ -1004,6 +1004,75 @@ its batch script in database/content/library is regenerated and run again.
 - The blood glucose target of 7.8–10 mmol/L follows ASPEN/SCCM. ESPEN 2019 sets the threshold for starting insulin at above 10 mmol/L. The two are consistent, but check that the local ICU protocol matches.
 - Nigerian hospital-malnutrition prevalence is deliberately given without a number, because I could not verify a figure. The under-five stunting statement (more than a third) matches the NDHS reports.
 
+## d0000322-0000-0000-0000-000000000022 (SURG3, batch 17): Orthopedic Surgery: Fracture Principles and Common Conditions
+
+- The co-amoxiclav/cefuroxime + gentamicin open-fracture regimen comes from the earlier BOA/BAPRAS guidance (BOAST 4, 2009) and is given from memory. Confirm it against the current BOA standard and the UNTH local antibiotic protocol (cefuroxime/ceftriaxone + metronidazole is common locally).
+- The resuscitation targets in early appropriate care (lactate below 4, base deficit better than −5, pH 7.25 or more) are from published protocols, quoted from memory, and labelled as guides.
+- Page and volume details for the DRAFFT2 trial were not cited; the trial is described in the text only. Check that its summary (no functional benefit of K-wires over a cast; some cast patients needed later surgery) matches the paper.
+- The title spelling changed to British 'Orthopaedic', but the library manifest still shows 'Orthopedic'. Someone should align the manifest; this task allowed edits to this one file only.
+- Q20 (a pink pulseless hand after pinning a supracondylar fracture) is keyed to observation. This follows BOAST practice, but the answer is debated, so a WACS examiner may want to confirm it is acceptable.
+
+## d0000346-0000-0000-0000-000000000046 (SURG3, batch 17): Ostomy Management: Construction, Care, and Complications
+
+- Body is about 9,500 words in 16 sections, more than the 6,000–8,000 words and 10–14 sections in the brief. The test passes. I did not merge or cut any sections.
+- Loop ileostomy orientation ('afferent limb inferior, or according to the surgeon's preferred convention'): conventions differ, so check this against local teaching.
+- Loperamide above 16 mg/day, and the high-output thresholds (1.5–2 L, restricting hypotonic fluids to 500–1,000 mL): this follows the 2006 BSG short bowel guideline. Check whether a newer BSG or ESPEN intestinal failure guideline should replace or join that reference.
+- The text and Q22 say the 2018 EHS guideline recommended prophylactic mesh for permanent end colostomies and that STOMAMESH contested it. Confirm whether a later EHS update has changed that recommendation.
+- Q12 (parastomal varices in schistosomal periportal fibrosis): TIPS is named as the definitive option. In presinusoidal schistosomal portal hypertension, local practice may favour beta-blockers or a surgical shunt, so the consultant may want the explanation to say so.
+- Q19 is a recall question, not a clinical vignette. It is acceptable but could be turned into a vignette.
+
+## d0000339-0000-0000-0000-000000000039 (SURG3, batch 17): Pancreatic Surgery: Indications and Techniques
+
+- Q13 offers both 'Biochemical leak' and 'Grade A fistula'. Since 2016 these mean the same thing, so the options overlap. Both are wrong, so the key still stands, but a consultant may want to replace one with a different distractor.
+- Q24 keys surgical bypass for a frail 75-year-old with metastatic disease in a district hospital. Referral for endoscopic stenting is not among the options. Check that this matches local practice.
+- The periampullary prognosis table ranks duodenal adenocarcinoma best and ampullary second. Published series differ on the order of these two.
+- The NCCN body and tail borderline criteria are simplified. Coeliac contact over 180 degrees with an intact GDA (where a modified Appleby resection is possible) is not mentioned, and the NCCN panel itself is split on whether this is borderline or locally advanced.
+- There are no Nigerian or West African epidemiological figures because none could be verified. Tropical calcific pancreatitis is described only qualitatively.
+
+## d0000389-0000-0000-0000-000000000089 (SURG3, batch 18): Pediatric Surgery: Common Conditions and Principles
+
+- Gastroschisis mortality: I recall the Global PaedSurg 2021 figures as 90% in low-income and about 1.4% in high-income countries, which fits the article's wording. I did not check them against the paper.
+- Fluid bolus volume: the article gives 10 mL/kg as current guidance, citing the NICE NG29 update. I believe the 2020 update changed the figure from 20 to 10 mL/kg but did not check this. The neonatal fluid volumes in NG29 should also be checked against the unit's own neonatal protocol.
+- Pre-surgery targets for pyloric stenosis (chloride at least 100 or 106 mmol/L, bicarbonate below 28 or 30 mmol/L) and the choice of rehydration fluid vary between units. The article says so, but the department may want to name its own targets.
+- New NEC section: the antibiotic choice (ampicillin, gentamicin, metronidazole) and the course length (7–14 days) are given as common practice. The statement that trials of drain versus laparotomy show no clear overall winner is a summary; I did not cite a specific trial.
+- New diaphragmatic hernia text: the target of preductal saturation of about 85% or more follows the usual 'gentle ventilation' approach; check it against the local NICU protocol.
+- Fasting times (solids 6 hours, breast milk 4, clear fluids 1) follow older consensus. Some newer European guidance allows breast milk up to 3 hours before; the article defers to local anaesthetic practice.
+
+## d0000348-0000-0000-0000-000000000048 (SURG3, batch 18): Pediatric Surgical Emergencies
+
+- Blakely 2021 Lancet reference has only the volume (397) because I could not confirm the issue or page numbers. A consultant should either add them or accept the shorter citation
+- Pyloric stenosis electrolyte targets (Cl at least 100, HCO3 below 28) and ultrasound thresholds (3 mm / 15–17 mm) vary between units. Check that they match UNTH practice
+- Q13 (recurrent intussusception in a 4-year-old) has a combined answer, 'Meckel's diverticulum or Burkitt lymphoma'. It is defensible, but some examiners dislike compound options
+- Q23 is still keyed to the Moss 2006 trial (similar survival with drainage or laparotomy). That statement is still true, but the newer NET trial leans towards laparotomy for true NEC, so check that the question is not ambiguous for senior residents
+- Anorectal malformation: the article says vestibular fistula is managed with a colostomy 'in many centres'. Many centres now do a primary PSARP, so confirm this matches local practice
+- Statement that the WHO checklist was associated with lower mortality in Global PaedSurg is from memory of the paper; worth a quick check
+
+## d0000354-0000-0000-0000-000000000054 (SURG3, batch 18): Peptic Ulcer Disease: From Pathophysiology to Complications
+
+- In several other MCQs the correct option is still the longest (Q2, Q6, Q10, Q13, Q16). They are clinically sound, but a test-wise candidate may spot the pattern.
+- Q7: a young man with board-like rigidity and tachycardia could reasonably go straight to laparotomy. Laparotomy is not an option, so CT stands as the best answer, but an examiner may want to add it as an option or make the stem less clear-cut.
+- Forrest rebleeding percentages and Boey mortality are given only approximately, as historical figures. Check against the Bailey and Love edition used locally if exact numbers are wanted.
+- Bismuth quadruple doses (metronidazole 400 mg vs 500 mg; three vs four times daily) differ between the BNF and Maastricht. Confirm they match the local formulary and what is available in Nigeria.
+- The statement that peptic stricture is still an important cause of gastric outlet obstruction in African centres is deliberately qualitative. Add local UNTH data if any exist.
+- The new dyspepsia algorithm prefers test and treat in high-prevalence settings, following Maastricht. The age threshold for going straight to endoscopy is left to local policy and was not set.
+
+## d0000415-0000-0000-0000-000000000115 (SURG3, batch 18): Perioperative Cardiac Risk Assessment: Evidence-Based Strategies
+
+- The 2024 AHA/ACC guideline wording was summarised from memory, not checked against the text: RASi for hypertension (continue or withhold), the DASI 34 cut-off and the stent deferral intervals. Check these against the document. Its reference has no volume or pages.
+- The Stop-or-Not reference is cited as JAMA 2024 with no volume or pages, on purpose. The Jørgensen JAMA 2014;312(3):269–77 and MINT NEJM 2023;389(26):2446–56 citations were written from memory and should be checked.
+- The deferral advice after stroke ('at least 3 months, longer where practical') rests mainly on observational data. Confirm it matches the department's practice.
+- The 2017 Canadian RCRI risk figures (3.9/6.0/10.1/15%) and BNP/NT-proBNP thresholds (92/300) were kept. They are correct to my knowledge, but examiners may expect the original Lee figures alone.
+- q12 calls total knee replacement intermediate risk. The ESC tables list 'major orthopaedic (hip and spine)' and do not name knee arthroplasty, so this is the conventional reading, not explicit guideline text.
+
+## d0000317-0000-0000-0000-000000000017 (SURG3, batch 18): Perioperative Care: Optimizing Surgical Outcomes
+
+- Body is still about 11,900 words, above the 6,000–8,000 ideal; no trimming was done. A consultant may want the SSI/VTE combined section or the fever table shortened
+- 'Five Ws' fever timing table uses one of several variant schemes (pneumonia days 3–5, drug fever with wound days 5–7); examiners may expect the classic Wind day 1–2 version
+- Contaminated wound class examples (open fracture under six hours, non-perforated appendicitis) follow older teaching; some sources class non-perforated appendicectomy as clean-contaminated
+- Thrombotic-risk table and 'stroke within three months' for deferral follow ACCP/ESC broadly; some guidance uses six to nine months after stroke
+- Local claim that single-dose ceftriaxone 1 g is the common Nigerian prophylaxis standard is kept as the writer stated; please confirm it matches UNTH departmental policy
+- Hypoglycaemia IV glucose volumes (75–100 mL 20% / 150–200 mL 10%) are from older JBDS wording; the current JBDS version uses 75–80 / 150–160 mL
+
 ## d0040050-0000-0000-0000-000000000050 (SURG4, batch 26): Acute Appendicitis
 
 - Paediatric Appendicitis Score neutrophil item: the table uses an absolute neutrophil count above 7.5 ×10⁹/L, as in the online calculators. Some versions use neutrophils above 75%. Please confirm which version UNTH teaches.
