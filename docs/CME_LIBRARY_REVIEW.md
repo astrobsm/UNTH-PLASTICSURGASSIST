@@ -1633,3 +1633,110 @@ its batch script in database/content/library is regenerated and run again.
 - The creatinine clearance cut-off for cisplatin (50–60 mL/min) varies between protocols. Q23 uses 40 mL/min, which is safely below any cut-off.
 - The Nigerian epidemiology is deliberately qualitative, with no local figures. A consultant may wish to add verified local registry data.
 - The article body is now about 10,000 words, above the 6,000–8,000 ideal. The validator accepts it.
+
+## d0040031-0000-0000-0000-000000000031 (SURG4, batch 28): Hydrocephalus: Principles and Management
+
+- The International Infant Hydrocephalus Study is described only in general terms, with no citation, because I am unsure of the exact publication details. Confirm the wording or add the reference
+- The Palur grade descriptions are written from memory of the 1991 paper. Check them against the original before teaching
+- The tuberculous meningitis section says 'many units add acetazolamide with or without furosemide' for alert patients with communicating hydrocephalus. The evidence for this is weak, and the consultant may prefer to cut it or rephrase it to match local practice
+- Q24 (BASICS trial) and Q21 (physiology) test recall rather than clinical judgement. They are acceptable but could be turned into vignettes
+- The source file's 'topic' field says 'Thyroid Cancer', which does not match this article. The writer left it alone, and so did I, because only the article file may be edited. It may need fixing elsewhere
+
+## d0040045-0000-0000-0000-000000000045 (SURG4, batch 29): Intestinal Obstruction
+
+- The Nigerian epidemiology has no figures, which is deliberate. A consultant may want to add verified local series, such as UNTH and other Nigerian audits of hernia versus adhesion share, sigmoid volvulus and ileosigmoid knotting
+- Gangrenous sigmoid volvulus: the advice to resect before untwisting is traditional teaching on weak evidence. Primary anastomosis in selected stable patients, as practised in some African centres, is left as a local judgement
+- Ascaris bolus: the conservative regimen (hypertonic saline, or water-soluble contrast enemas or follow-through) varies between centres. Check it against the local paediatric surgery protocol
+- The antibiotic regimen (ceftriaxone 1–2 g daily plus metronidazole 500 mg 8-hourly) and the peripheral potassium limit of 10 mmol/h are stated as common practice. Confirm both against UNTH protocols
+- I wrote the citation details for the two added references (Sarr 1983 and Sallinen 2019) from memory. Verify their volume and page numbers
+
+## d0040016-0000-0000-0000-000000000016 (SURG4, batch 29): Liver Tumors: Surgical Approach
+
+- Blumgart's is cited as the 6th edition (2017). I believe a 7th edition (about 2022–23) exists. Please confirm which edition you want.
+- The body is now about 10,000 words, above the 6,000–8,000 ideal. I left it uncut because nothing was redundant, but you may want to trim it.
+- The NAIIS figures (HBsAg about 8%, HCV about 1%) and the R249S detail are quoted from memory. Please check them against the NAIIS report before publishing.
+- q4 (CSPH, Child-Pugh A, 4 cm segment VI HCC): the keyed answer, 'TACE or ablation-based locoregional therapy', is deliberately broad. Some Asian centres would resect segment VI in this patient, so the question may draw argument at the viva.
+- The kinetic growth rate cut-off (below about 2% per week) and the 70% NET debulking threshold are reasonable consensus figures, but the evidence for both is observational.
+- The 'hydatid more common in the pastoral north' and 'amoebic abscess common nationally' statements have no local data behind them.
+
+## d0040028-0000-0000-0000-000000000028 (SURG4, batch 29): Lower Extremity Amputation
+
+- Confirm the two Nigerian references: Thanni and Tade, Surgeon 2007;5(4):213–217, and Yinusa and Ugbeye, Int Orthop 2003;27(2):121–124. They look right but could not be checked online here.
+- There are still no Nigerian amputation figures. The local pattern is described only in words, and should stay that way unless a verified series is cited.
+- The energy-cost table gives rounded ranges based on Waters 1976. Some textbooks quote a higher figure for vascular transfemoral amputation, up to about 120%.
+- The guide of about 1.5 times the limb diameter for flap length, and the thresholds for knee flexion contracture (20–25 degrees) and transfemoral bone length (10–12 cm above the joint line), vary between textbooks. Check them against the department's teaching.
+- Q18's correct option is 'K3 or K4', and one distractor ('not classifiable until two years') is weak. Consider tightening that question.
+- TMR/RPNI now appears in both 'Vessels, nerves, muscle and bone' and the new subsection. The repetition is deliberate but could be trimmed.
+
+## d0040013-0000-0000-0000-000000000013 (SURG4, batch 29): Lung Cancer: Surgical Principles
+
+- The doses in the new regimen table are the usual trial or licensed schedules: cisplatin 75 mg/m² with vinorelbine 25–30 mg/m² on days 1 and 8 every 21 days, nivolumab 360 mg every 3 weeks, and durvalumab 10 mg/kg every 2 weeks or 1,500 mg every 4 weeks. Please check them against the regimens UNTH oncology actually uses.
+- VIOLET details: I was not sure whether length of stay differed between the arms, so I removed it rather than state it. Please confirm the oncological-outcome wording against the paper.
+- Several cited trials appear in the text but not in the reference list: ADAURA, ALINA, IMpower010, KEYNOTE-671, KEYNOTE-091, PACIFIC, ADRIATIC, LACE, Lung ART, ASTER, PLUS, SWOG 9416, ACOSOG Z0030 and Temel. A consultant may want the most exam-relevant ones added as full references.
+- The Nigerian content is still qualitative and cites no specific Nigerian series. A real local reference would strengthen it, but I did not add one because I could not verify the details.
+- The ThRCRI threshold is given as 'above 1.5'. ACCP 2013 words it as 2 or more; because of how the points add up, the two give the same result.
+- I did not recount the body word count after my additions. It was about 10,950 words before and has only grown, so it stays well above the 5,000-word minimum.
+
+## d0040027-0000-0000-0000-000000000027 (SURG4, batch 29): Lymphedema: Diagnosis and Management
+
+- British Lymphology Society cellulitis consensus is cited without a year, and its dose details (acute amoxicillin dose by weight, prophylaxis escalation, duration) have changed across editions; check them against the current edition
+- Doxycycline for filarial lymphoedema: the article calls later multicentre trials inconsistent. Recent trials (LEDoxy) are reported to show no benefit; a consultant may want to state this more firmly and cite the paper
+- Podoconiosis distribution in Nigeria is described as poorly mapped. Check whether local mapping data should be cited
+- Body is about 9,800 words, above the 6,000–8,000 ideal. It was not trimmed, because all the content is relevant
+- The ABPI bands (≥0.8 full, 0.5–0.8 reduced, <0.5 none) follow common UK practice; some guidelines use slightly different cut-offs
+
+## d0040021-0000-0000-0000-000000000021 (SURG4, batch 29): Melanoma: Surgical Management
+
+- Volume and page numbers for the two added references (Hayes, Lancet Oncol 2016;17(2):184–192 and Blank, NEJM 2024;391(18):1696–1708) were given from memory. Please verify them.
+- Q17 (in-transit disease, no immunotherapy available): isolated limb perfusion or infusion is keyed as correct. T-VEC and electrochemotherapy are not among the options, but some examiners might argue for them in practice.
+- The thresholds for deep (ilioinguinal) groin dissection and for nodal radiotherapy vary between guidelines. The article presents them as decisions for the multidisciplinary team, not fixed rules.
+- The Nigerian epidemiology is described qualitatively, with no local figures. If you have a citable Nigerian series (for example, from Enugu or Ibadan), it could be added.
+
+## d0040052-0000-0000-0000-000000000052 (SURG4, batch 29): Mesenteric Ischemia
+
+- The Bowersox SMA end-diastolic limit (about 45 cm/s for a stenosis of 50% or more) was written from memory. Please check it against the 1991 paper, or delete that table row.
+- The body is now a little over 9,000 words, above the 6,000–8,000 ideal. Cutting it was not part of this review.
+- The intestinal stroke unit paragraph is worded loosely on purpose and gives no figures. A consultant may want to add the specific Corcos/Nuzzo cohort citation.
+- The heparin dose (80 units/kg bolus then 18 units/kg/h) and papaverine dose (30–60 mg/h into the artery) are standard and stated with a 'follow local protocol' caveat. Local nomograms may differ.
+- The owner-run batch SQL may need regenerating with npx vite-node scripts/library-cme-sql.ts. Only the test for this article was run, not the batch-script checks.
+
+## d0040040-0000-0000-0000-000000000040 (SURG4, batch 29): Necrotizing Fasciitis
+
+- The writer reports that this article's catalogue entry has topic 'Lung Cancer'. It is not in this file and was not changed. The library index or metadata entry for d0040040 should be corrected separately.
+- Piperacillin-tazobactam 4.5 g every 6–8 h is common practice; IDSA 2014 lists 3.375 g every 6–8 h. Confirm it matches the UNTH antibiogram and formulary, as for the resource-limited regimen (ceftriaxone + metronidazole + clindamycin).
+- The new contact-prophylaxis wording names the UK only as an example and does not give the exact UKHSA eligible groups. Check whether Nigerian or UNTH infection-control policy should be cited instead.
+- The Nigerian epidemiology is qualitative only, with no local figures. A consultant may wish to add a verified Nigerian case-series reference (for example on Fournier's gangrene or NSTI from a Nigerian teaching hospital) if one can be confirmed.
+
+## d0040035-0000-0000-0000-000000000035 (SURG4, batch 30): Nutritional Support in Surgery
+
+- The triglyceride level at which lipid is reduced is quoted as about 4.5 mmol/L. ESPEN sources have also used lower cut-offs (around 3 mmol/L during infusion). Please confirm the threshold your unit uses.
+- In the PN weaning paragraph, the guide of stopping PN once oral or enteral intake reaches '60–75% of target' is a common practice figure, not a single guideline value. It is worded softly.
+- The trials EFFORT (2019), EFFORT Protein (2023), REDOXS, CALORIES, NUTRIREA-2, PYTHON, Leuven and NICE-SUGAR are named in the text but are not in the reference list. Add them if the library needs full citations.
+- q16 (3-year-old with severe acute malnutrition after laparotomy for typhoid perforation): the key applies WHO F-75 then F-100 stabilisation to the postoperative period. Please confirm this matches how the UNTH paediatric surgery unit feeds these children.
+- q23 uses bolus nasogastric feeding of blended feeds in a patient with a severe facial burn. Securing the tube on burned facial skin may be impractical; check you are happy with the scenario.
+- The local foods suggested for blended feeds (ogi/akamu, groundnut paste, plantain and others) were not checked by a dietitian for energy density or safety.
+
+## d0040033-0000-0000-0000-000000000033 (SURG4, batch 30): Organ Transplantation Fundamentals
+
+- I could not verify the first Nigerian kidney transplant (2000, private centre in Lagos) or which earlier attempts were made. A consultant should confirm this, and add UNTH's own programme history if it should be named.
+- Brain-stem death follows the AoMRC 2008 code and its apnoea test thresholds (PaCO2 above 6.0 kPa with a rise of at least 0.5 kPa). A newer AoMRC revision may exist. Nigeria has no statutory national code, so the UNTH ICU protocol should be checked to see which standard it uses.
+- Doses and levels are typical, not universal: tacrolimus starting dose and trough targets, ATG total dose, methylprednisolone 250–500 mg for 3 days, and the ABO-incompatible target titre (about 1:8). They should match the UNTH renal transplant unit's protocol before teaching.
+- Graft survival is given loosely: living donor median about 15–20 years, and short-term results in African centres 'comparable'. Neither has a Nigerian registry source.
+- Imlifidase is said to be licensed in Europe for highly sensitised deceased-donor recipients. This is correct as far as I know, but its regulatory status may change.
+- The body is now about 9,700 words, above the 6,000–8,000 ideal. The test passes, but a teacher may want to trim it.
+
+## d0040017-0000-0000-0000-000000000017 (SURG4, batch 30): Pancreatic Cancer: Surgical Approach
+
+- NORPACT-1 is named but not cited in the references; I was not sure enough of its volume and page details to write a full citation. Check that its conclusion is still current.
+- The higher frequency of the Lewis-negative phenotype in people of African ancestry is written in soft terms ('reported to be considerably more frequent'), with no figure; no Nigerian prevalence figure was found.
+- The body is now about 9,100 words, above the 6,000–8,000 target. The library test allows this, but the article could be trimmed if slide length matters.
+- q15 (double bypass for liver metastases found at laparotomy where stents are unavailable) and q25 (palliative pathway) reflect resource-limited practice. They are defensible, but local MDT practice may differ.
+- The PREOPANC long-term survival benefit and the LEOPARD-2 early stopping are stated in general terms. Neither trial is in the reference list.
+
+## d0040001-0000-0000-0000-000000000001 (SURG4, batch 30): Peripheral Arterial Disease
+
+- The volume and page numbers in the references were checked from memory, not against PubMed. Check before release: the ESC 2024 pages (45(36):3538–3700), the ACC/AHA 2024 pages (149(24):e1313–e1410), the BASIL-2 pages (401(10390):1798–1809) and the new Song 2019 pages (7(8):e1020–e1030).
+- The ABI severity bands (mild 0.70–0.90, moderate 0.40–0.69) differ slightly between sources and overlap the '0.90 or less' row. Confirm the cut-offs the department teaches.
+- Supervised exercise programmes are largely unavailable in Nigeria, so the article recommends a structured home walking programme instead. Check this matches local practice.
+- The below-knee amputation figures (tibia divided 10–15 cm below the tibial tuberosity, soleus usually excised) are reasonable but vary by surgeon. Confirm against the unit's operative teaching.
+- Nigerian epidemiology is deliberately given without numbers. Consider adding a verified local hospital-based ABI study if the department has one it trusts.
