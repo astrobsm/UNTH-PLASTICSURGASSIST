@@ -1052,7 +1052,8 @@
    "difficulty": "easy",
    "credits": 2,
    "authors": "Department of Surgery, UNTH",
-   "batch": 11
+   "batch": 11,
+   "sharesWith": "d0000417-0000-0000-0000-000000000117"
   },
   {
    "id": "d0000302-0000-0000-0000-000000000002",
@@ -1078,7 +1079,8 @@
    "difficulty": "easy",
    "credits": 2,
    "authors": "Department of Surgery, UNTH",
-   "batch": 11
+   "batch": 11,
+   "sharesWith": "d0000302-0000-0000-0000-000000000002"
   },
   {
    "id": "d0000351-0000-0000-0000-000000000051",
@@ -1091,7 +1093,8 @@
    "difficulty": "easy",
    "credits": 2.5,
    "authors": "Department of Surgery, UNTH",
-   "batch": 11
+   "batch": 11,
+   "sharesWith": "d0000302-0000-0000-0000-000000000002"
   },
   {
    "id": "d0000303-0000-0000-0000-000000000003",
@@ -1143,7 +1146,8 @@
    "difficulty": "medium",
    "credits": 2.5,
    "authors": "Department of Surgery, UNTH",
-   "batch": 11
+   "batch": 11,
+   "sharesWith": "d0000410-0000-0000-0000-000000000110"
   },
   {
    "id": "d0000333-0000-0000-0000-000000000033",
@@ -1169,7 +1173,8 @@
    "difficulty": "medium",
    "credits": 2,
    "authors": "Department of Surgery, UNTH",
-   "batch": 12
+   "batch": 12,
+   "sharesWith": "d0000333-0000-0000-0000-000000000033"
   },
   {
    "id": "d0000377-0000-0000-0000-000000000077",
@@ -1182,7 +1187,8 @@
    "difficulty": "easy",
    "credits": 2,
    "authors": "Department of Surgery, UNTH",
-   "batch": 12
+   "batch": 12,
+   "sharesWith": "d0000333-0000-0000-0000-000000000033"
   },
   {
    "id": "d0000331-0000-0000-0000-000000000031",
@@ -1208,7 +1214,8 @@
    "difficulty": "medium",
    "credits": 2,
    "authors": "Department of Surgery, UNTH",
-   "batch": 12
+   "batch": 12,
+   "sharesWith": "d0000331-0000-0000-0000-000000000031"
   },
   {
    "id": "d0000412-0000-0000-0000-000000000112",
@@ -1221,7 +1228,8 @@
    "difficulty": "medium",
    "credits": 2,
    "authors": "Department of Surgery, UNTH",
-   "batch": 12
+   "batch": 12,
+   "sharesWith": "d0000331-0000-0000-0000-000000000031"
   },
   {
    "id": "d0000353-0000-0000-0000-000000000053",
@@ -1260,7 +1268,8 @@
    "difficulty": "medium",
    "credits": 2.5,
    "authors": "Department of Surgery, UNTH",
-   "batch": 13
+   "batch": 13,
+   "sharesWith": "d0000357-0000-0000-0000-000000000057"
   },
   {
    "id": "d0000394-0000-0000-0000-000000000094",
@@ -1390,7 +1399,8 @@
    "difficulty": "medium",
    "credits": 2,
    "authors": "Department of Surgery, UNTH",
-   "batch": 14
+   "batch": 14,
+   "sharesWith": "d0000406-0000-0000-0000-000000000106"
   },
   {
    "id": "d0000324-0000-0000-0000-000000000024",
@@ -1429,7 +1439,8 @@
    "difficulty": "hard",
    "credits": 2.5,
    "authors": "Department of Surgery, UNTH",
-   "batch": 14
+   "batch": 14,
+   "sharesWith": "d0000402-0000-0000-0000-000000000102"
   },
   {
    "id": "d0000365-0000-0000-0000-000000000065",
@@ -1481,7 +1492,8 @@
    "difficulty": "medium",
    "credits": 2.5,
    "authors": "Department of Surgery, UNTH",
-   "batch": 15
+   "batch": 15,
+   "sharesWith": "d0000403-0000-0000-0000-000000000103"
   },
   {
    "id": "d0000395-0000-0000-0000-000000000095",
@@ -1598,7 +1610,8 @@
    "difficulty": "medium",
    "credits": 2.5,
    "authors": "Department of Surgery, UNTH",
-   "batch": 16
+   "batch": 16,
+   "sharesWith": "d0000352-0000-0000-0000-000000000052"
   },
   {
    "id": "d0000304-0000-0000-0000-000000000004",
@@ -1611,7 +1624,8 @@
    "difficulty": "medium",
    "credits": 2.5,
    "authors": "Department of Surgery, UNTH",
-   "batch": 16
+   "batch": 16,
+   "sharesWith": "d0000352-0000-0000-0000-000000000052"
   },
   {
    "id": "d0000347-0000-0000-0000-000000000047",
@@ -1650,7 +1664,8 @@
    "difficulty": "medium",
    "credits": 2.5,
    "authors": "Department of Surgery, UNTH",
-   "batch": 16
+   "batch": 16,
+   "sharesWith": "d0000409-0000-0000-0000-000000000109"
   },
   {
    "id": "d0000379-0000-0000-0000-000000000079",
@@ -1676,7 +1691,8 @@
    "difficulty": "medium",
    "credits": 2,
    "authors": "Department of Surgery, UNTH",
-   "batch": 17
+   "batch": 17,
+   "sharesWith": "d0000379-0000-0000-0000-000000000079"
   },
   {
    "id": "d0000323-0000-0000-0000-000000000023",
@@ -1767,7 +1783,8 @@
    "difficulty": "hard",
    "credits": 3,
    "authors": "Department of Surgery, UNTH",
-   "batch": 17
+   "batch": 17,
+   "sharesWith": "d0000339-0000-0000-0000-000000000039"
   },
   {
    "id": "d0000389-0000-0000-0000-000000000089",
@@ -1793,7 +1810,8 @@
    "difficulty": "medium",
    "credits": 2.5,
    "authors": "Department of Surgery, UNTH",
-   "batch": 18
+   "batch": 18,
+   "sharesWith": "d0000389-0000-0000-0000-000000000089"
   },
   {
    "id": "d0000348-0000-0000-0000-000000000048",
@@ -2118,7 +2136,8 @@
    "difficulty": "hard",
    "credits": 2.5,
    "authors": "Department of Surgery, UNTH",
-   "batch": 21
+   "batch": 21,
+   "sharesWith": "d0000338-0000-0000-0000-000000000038"
   },
   {
    "id": "d0000345-0000-0000-0000-000000000045",
@@ -2248,7 +2267,8 @@
    "difficulty": "medium",
    "credits": 2.5,
    "authors": "Department of Surgery, UNTH",
-   "batch": 22
+   "batch": 22,
+   "sharesWith": "d0000401-0000-0000-0000-000000000101"
   },
   {
    "id": "d0000336-0000-0000-0000-000000000036",
@@ -2287,7 +2307,8 @@
    "difficulty": "easy",
    "credits": 2,
    "authors": "Department of Surgery, UNTH",
-   "batch": 22
+   "batch": 22,
+   "sharesWith": "d0000362-0000-0000-0000-000000000062"
   },
   {
    "id": "d0000369-0000-0000-0000-000000000069",
@@ -2352,7 +2373,8 @@
    "difficulty": "medium",
    "credits": 2.5,
    "authors": "Department of Surgery, UNTH",
-   "batch": 23
+   "batch": 23,
+   "sharesWith": "d0000358-0000-0000-0000-000000000058"
   },
   {
    "id": "d0000419-0000-0000-0000-000000000119",
@@ -2365,7 +2387,8 @@
    "difficulty": "medium",
    "credits": 1,
    "authors": "Department of Endocrine Surgery",
-   "batch": 23
+   "batch": 23,
+   "sharesWith": "d0000358-0000-0000-0000-000000000058"
   },
   {
    "id": "d0000307-0000-0000-0000-000000000007",
@@ -2534,7 +2557,8 @@
    "difficulty": "medium",
    "credits": 2,
    "authors": "Department of Surgery, UNTH",
-   "batch": 25
+   "batch": 25,
+   "sharesWith": "d0000337-0000-0000-0000-000000000037"
   },
   {
    "id": "d0000368-0000-0000-0000-000000000068",
@@ -2560,7 +2584,8 @@
    "difficulty": "medium",
    "credits": 2,
    "authors": "Department of Surgery, UNTH",
-   "batch": 25
+   "batch": 25,
+   "sharesWith": "d0000368-0000-0000-0000-000000000068"
   },
   {
    "id": "d0040004-0000-0000-0000-000000000004",

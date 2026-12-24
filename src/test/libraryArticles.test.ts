@@ -28,6 +28,25 @@ describe('library manifest', () => {
   });
 });
 
+describe('shared lectures for duplicate articles', () => {
+  const shared = LIBRARY.filter(m => m.sharesWith);
+  it('each duplicate points at an article in its own category, in the same or an earlier batch, that is not itself shared', () => {
+    for (const m of shared) {
+      const primary = BY_ID.get(m.sharesWith!);
+      expect(primary, m.id).toBeDefined();
+      expect(primary!.category).toBe(m.category);
+      expect(primary!.batch).toBeLessThanOrEqual(m.batch);
+      expect(primary!.sharesWith).toBeUndefined();
+    }
+  });
+  it('a duplicate has no lecture of its own, and gets its primary\'s once written', () => {
+    for (const m of shared) {
+      expect(IDS).not.toContain(m.id);
+      if (IDS.includes(m.sharesWith!)) expect(libraryRewrite(m.id)).toBe(libraryRewrite(m.sharesWith!));
+    }
+  });
+});
+
 describe('library rewrites', () => {
   if (!IDS.length) it.skip('no rewritten library articles yet', () => {});
 

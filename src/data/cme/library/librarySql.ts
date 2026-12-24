@@ -34,6 +34,8 @@ import { ALL_LEVELS_KEYWORD, WOUND_TOPIC_ID, childRowsSql, libraryArticle, lit, 
 export interface LibraryManifestEntry {
   id: string; category: string; categoryId: string; topicId: string; topic: string;
   title: string; subtitle: string | null; difficulty: string; credits: number; authors: string | null; batch: number;
+  /** A duplicate of another article in the same category: it gets that article's lecture (owner, 24 Dec 2026). */
+  sharesWith?: string;
 }
 interface TopicRow { id: string; categoryId: string; name: string; description: string | null; orderIndex: number | null }
 
@@ -42,8 +44,14 @@ const TOPICS = new Map((manifest.topics as TopicRow[]).map(t => [t.id, t]));
 export const LAST_BATCH = Math.max(...LIBRARY.map(a => a.batch));
 
 const FILES = import.meta.glob<{ default: CMEArticle }>('./articles/*.ts', { eager: true });
-/** The rewrite of a library article, or undefined while it has none. */
-export const libraryRewrite = (id: string): CMEArticle | undefined => FILES[`./articles/${id}.ts`]?.default;
+const SHARES = new Map(LIBRARY.filter(m => m.sharesWith).map(m => [m.id, m.sharesWith!]));
+/**
+ * The rewrite of a library article, or undefined while it has none. A
+ * duplicate (manifest sharesWith) gets the lecture written for the article it
+ * duplicates: the owner chose one shared lecture over near-identical copies.
+ */
+export const libraryRewrite = (id: string): CMEArticle | undefined =>
+  FILES[`./articles/${id}.ts`]?.default ?? (SHARES.has(id) ? FILES[`./articles/${SHARES.get(id)}.ts`]?.default : undefined);
 export const libraryRewriteIds = () => Object.keys(FILES).map(p => p.replace(/^.*\/|\.ts$/g, '')).sort();
 
 /** A short, stable fingerprint of an article's text (FNV-1a, two seeds). */

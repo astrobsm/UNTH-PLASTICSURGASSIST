@@ -656,3 +656,71 @@ its batch script in database/content/library is regenerated and run again.
 - Nigerian data: the text says only, without numbers, that local audits show high risk and too little prophylaxis. A consultant may want to cite a specific Nigerian audit they trust.
 - Streptokinase regimens follow ESC 2019 but may not match local drug availability and protocols.
 - The stocking contraindication list and the GAPS trial statement need a local view: NICE still includes stockings in some pathways.
+
+## d2000044-0000-0000-0000-000000000044 (SURG2, batch 10): Tumours of the Urinary System
+
+- The EAU NMIBC risk groups are still simplified. The real 2021+ criteria rest on combinations of risk factors (age over 70, multiple tumours, size 3 cm or more), so check the table against the current EAU calculator.
+- The cisplatin-ineligibility eGFR threshold is written as 'about 50–60 mL/min, guidelines differ'. Confirm this matches local oncology practice.
+- The muscle-invasive section does not name the newer perioperative immunotherapy trials (NIAGARA, durvalumab with chemotherapy; and enfortumab vedotin with pembrolizumab around cystectomy). It only says that such combinations are being added to guidelines. A consultant may want them named.
+- Several Nigerian epidemiology statements are qualitative, for example squamous cell carcinoma dominating in the schistosomiasis-endemic north. They come from hospital series and have no local citation, because no figures were invented. A local reference could be added.
+- The Wilms staging table is a simplified combination of SIOP and COG staging. Check it against the protocol actually used at UNTH, for example SIOP UMBRELLA or SIOP PODC.
+
+## d2000052-0000-0000-0000-000000000052 (SURG2, batch 10): Undescended Testis
+
+- Five citations have volume and page details recalled from memory and should be checked before publishing: Lee and Coughlin 2001 (Horm Res 55:28–32), Hutson 2013 (Endocr Rev 34:725–752), Kollin 2007 (J Urol 178:1589–1593), Oh 2002 (J Urol 167:1329–1333) and Bianchi 1989 (Pediatr Surg Int 4:189–192). The authors, titles and journals are believed correct.
+- The split of impalpable testes (about half intra-abdominal or peeping, most of the rest vanishing) varies widely between series. Please confirm it suits local teaching.
+- The caudal dose (0.25% bupivacaine 0.5–1 mL/kg) and the oral analgesic doses are standard, but they should match the UNTH paediatric formulary and anaesthetic practice.
+- The Oh et al. age threshold of about 50 years for observing a post-pubertal intra-abdominal testis comes from a decision analysis and is softened in the text. A consultant may prefer different wording for Nigerian adult late presenters.
+- No Nigerian prevalence data are given. The writer could not verify any, and I did not add any. A consultant could add a verified local hospital series on age at orchidopexy if one is known.
+
+## d2000048-0000-0000-0000-000000000048 (SURG2, batch 10): Urethral Injuries and Strictures
+
+- Female PFUI is quoted as 'under 6%' and urethral involvement in penile fracture as 10–20%. Some series report up to about 38% for penile fracture. Both are the usual ranges, but a consultant should confirm the preferred figures.
+- The catheter time after primary realignment (about 3–6 weeks) and the roughly two weeks of catheter drainage for extraperitoneal bladder rupture are typical figures from guidelines and textbooks. Units may use different protocols.
+- The EAU trauma guideline is cited as 'current edition' with no year. Its realignment recommendation has changed over the years, so a consultant may want to name a specific edition.
+- The Nigerian and West African cause pattern (gonococcal strictures historically dominant, trauma and catheter strictures rising) is described only in general terms, without local figures. A local series could be cited if the department has one.
+- The step-by-step emergency plan allows one gentle catheter attempt in a partial or uncertain injury. That fits AUA and EAU teaching, but some examiners expect 'retrograde urethrogram first, never a catheter'. MCQ 1 is keyed to urethrogram first in a stable patient, which is consistent with both views.
+
+## d2000050-0000-0000-0000-000000000050 (SURG2, batch 10): Urolithiasis
+
+- Q8 (phlebolith): a vesicoureteric junction stone can also sit low in the pelvis. The key holds because the stem gives a lucent centre and no symptoms, but a strict examiner might call option A arguable.
+- Q9 and Q23 have negative stems ('least likely', 'should be avoided'). They are acceptable, but some WACS item writers avoid that style.
+- The table of passage rates by stone size and the MET recommendations (EAU: distal ureteric stones over 5 mm; AUA: distal stones up to 10 mm) are approximate and move with guideline updates. Check them against the current EAU edition.
+- The NSAID cut-off in pregnancy (avoid from about 20 weeks) and the cut-off of below about 15% split function for choosing nephrectomy are reasonable consensus figures, but they are not fixed thresholds.
+- The body is now about 10,600 words, above the ideal 6,000–8,000. I kept the length rather than cut content that a teacher might want.
+
+## d2000061-0000-0000-0000-000000000061 (SURG2, batch 10): Venomous Stings and Bites
+
+- The neostigmine dose is still left out; the text points to WHO guidance. Please decide whether to state the WHO adult and child doses, and the child atropine dose.
+- Prazosin doses (about 30 micrograms/kg in children, 0.5–1 mg in adults) come from Bawaskar's regimen and common practice, not from one guideline. Please confirm them against the local protocol.
+- Debridement timing ('once necrosis is clearly established') is where guidance differs. Some WHO texts favour earlier debridement of clearly necrotic tissue. Please confirm the unit's preferred wording.
+- The thresholds for mass bee stings (about 50 in a small child, several hundred in an adult) are commonly quoted approximations. I did not check them against a primary source.
+- Please confirm the Habib 2013 reference (Journal of Venomous Animals and Toxins including Tropical Diseases 19:27) and the exact six-hour restoration rates in the Abubakar 2010 trial. I softened the article wording rather than quote figures.
+- The current antivenom products available in Nigeria (whether EchiTAb G or EchiTAb-Plus-ICP is in stock) change over time. The product table may need a local update.
+
+## d0000305-0000-0000-0000-000000000005 (SURG3, batch 10): Abdominal Wall Hernias: Classification and Surgical Management
+
+- PRIMA 2-year figures (about 30%, 13% and 18%) were written from memory. Check them against Lancet 2017;390:567–576.
+- Only the low-cost mesh trial is named in the text. If a specific mosquito-net mesh sterilisation protocol should be cited, the consultant should choose it; I deliberately left out method details I could not verify.
+- The 2018 EHS parastomal guideline and the later negative trials (for example STOMAMESH) are described but not referenced. Add the citations if wanted.
+- The statement that HerniaSurge does not recommend watchful waiting in women (used in the women section and the Q22 explanation) should be checked against the exact wording of the 2018 guideline.
+- The Doha 2015 groin-pain classification was added from memory without a reference. Confirm it, or cite Weir et al., Br J Sports Med 2015.
+- Several local-practice statements are plausible but have no source: Nigerian units giving routine prophylactic antibiotics, haemoglobin genotype testing, and obstructed hernia as a leading cause of adult intestinal obstruction in West African series. A local reference would strengthen them.
+
+## d0000342-0000-0000-0000-000000000042 (SURG3, batch 10): Abdominal Wall Hernias: Comprehensive Management
+
+- The body is still about 10,500 words, above the 6,000–8,000 ideal. I did not trim it, because no section was inaccurate. Hand-trimming candidates are the rare hernias table, laparoscopic ventral repair and some anatomy prose.
+- Antibiotic prophylaxis wording ('cefazolin 2 g IV, or ceftriaxone 1 g IV where that is local policy') follows local practice. HerniaSurge does not recommend routine prophylaxis in low-risk settings, and the article says so. Please confirm the UNTH unit policy.
+- EHS 2018 parastomal guidance: I described the prophylactic mesh advice as a recommendation with conflicting later trials. A consultant may want to state the current unit position, given newer negative RCTs.
+- Task-sharing evidence ('randomised and observational studies' in Africa) is stated without a specific citation. I believe the Sierra Leone RCT of associate clinicians versus doctors exists, but it is not in the reference list.
+- HerniaSurge's exact wording on mosquito-net mesh, and the statement that autoclaving can alter polyethylene, should be checked against the guideline's low-resource chapter.
+- The loss-of-domain volume ratio threshold (about 20–25%) mixes the Tanaka and Sabbagh definitions. It is acceptable as stated ('commonly taken'), but it is not one single standard.
+
+## d0000417-0000-0000-0000-000000000117 (SURG3, batch 10): Acute Abdomen: Clinical Assessment and Emergency Surgical Management
+
+- Body is now about 9,500 words, above the 6,000–8,000 target but within the 5,000 minimum. Trim if slide length matters.
+- q2 and q11: the keyed option is noticeably longer than the distractors, a mild cue to the answer. Consider rebalancing the option lengths.
+- Not settled: is 'do not start antibiotics in an undiagnosed abdomen under observation' the unit's policy? Many centres give antibiotics once appendicitis is probable.
+- The typhoid perforation site (within about 60 cm of the ileocaecal valve) and the 24–48 hour second-look and damage-control relook timings are conventional textbook figures. Confirm they match the unit's teaching.
+- The appendix being pushed upwards in late pregnancy is classic teaching that recent imaging studies question. It is kept, but a consultant may want a caveat.
+- Nigerian epidemiology is described qualitatively with no cited local series. Adding a verified Nigerian reference (for example a typhoid perforation or acute abdomen series) would strengthen it.
