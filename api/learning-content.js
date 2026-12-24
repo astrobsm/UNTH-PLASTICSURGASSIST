@@ -57,9 +57,9 @@ export default async function handler(req, res) {
     }
 
     const categories = await categoriesFor(level);
-    // What this person may open. A learner reads their own curriculum; an
-    // administrator browses every level's library (Surgery 1-4), as they do
-    // the unit modules. Tests and CBT papers stay on their own curriculum.
+    // What this person may open. Students read their own posting; the roles in
+    // LIBRARY_BROWSE_ROLES browse every level's library (Surgery 1-4). Tests
+    // and CBT papers stay on each person's own curriculum.
     const browseAll = !isStudent && LIBRARY_BROWSE_ROLES.includes(auth.user.role);
     const readable = browseAll ? await allCategories() : categories;
     const { action } = req.query;
@@ -184,8 +184,15 @@ export async function categoriesFor(level) {
   return direct;
 }
 
-/** Roles that may open every level's CME library, not only their own. */
-export const LIBRARY_BROWSE_ROLES = ['admin', 'super_admin'];
+/**
+ * Roles that may open every level's CME library (Surgery 1-4), not only their
+ * own curriculum. The owner opened it to every doctor grade on 25 Dec 2026;
+ * students still read their own posting only.
+ */
+export const LIBRARY_BROWSE_ROLES = [
+  'admin', 'super_admin', 'consultant', 'senior_registrar',
+  'registrar', 'junior_registrar', 'house_officer',
+];
 
 /** Every active surgery category, for administrators browsing the library. */
 export async function allCategories() {

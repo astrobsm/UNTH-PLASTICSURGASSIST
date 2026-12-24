@@ -106,7 +106,7 @@ const CONSOLE_TABS: { id: ConsoleTab; label: string; hint: string }[] = [
   { id: 'trainees', label: 'Trainees',  hint: 'House officers, registrars and senior registrars on rotation' },
   { id: 'students', label: 'Students',  hint: 'Clinical students on posting' },
   { id: 'groups',   label: 'Groups',    hint: 'The five posting groups and their activities' },
-  { id: 'library',  label: 'CME library', hint: 'Read every CME article, Surgery 1 to 4 (administrators only)' },
+  { id: 'library',  label: 'CME library', hint: 'Read every CME article, Surgery 1 to 4' },
   { id: 'cme',      label: 'CME updates', hint: 'Apply the lecture-depth CME library batches (administrators only)' },
 ];
 // Applying a CME batch clears learners' answers to old questions, so only
@@ -600,7 +600,7 @@ const AdminTrainingPage: React.FC = () => {
 
         {/* Cohort tabs */}
         <div className="flex gap-2 mb-6 overflow-x-auto scrollbar-hide pb-1">
-          {CONSOLE_TABS.filter(tab => (tab.id !== 'cme' && tab.id !== 'library') || canApplyCme).map(tab => (
+          {CONSOLE_TABS.filter(tab => tab.id !== 'cme' || canApplyCme).map(tab => (
             <button
               key={tab.id}
               onClick={() => setConsoleTab(tab.id)}
@@ -618,9 +618,8 @@ const AdminTrainingPage: React.FC = () => {
 
         {consoleTab === 'students' && <StudentManagementTab />}
         {consoleTab === 'groups' && <StudentGroupsPanel />}
-        {consoleTab === 'library' && (canApplyCme
-          ? <LearningLibrary />
-          : <p className="text-sm text-gray-600">Only an administrator can browse every level's CME library.</p>)}
+        {/* Everyone who can open this console may read every level's library. */}
+        {consoleTab === 'library' && <LearningLibrary />}
         {consoleTab === 'cme' && (canApplyCme
           ? <CmeLibraryUpdatesPanel />
           : <p className="text-sm text-gray-600">Only an administrator can apply CME library updates.</p>)}

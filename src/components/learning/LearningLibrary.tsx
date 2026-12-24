@@ -54,7 +54,7 @@ export function LearningLibrary({ className = '' }: { className?: string }) {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
-  // Administrators see every level's library; this narrows it to one.
+  // Doctors and administrators see every level's library; this narrows it to one.
   const [category, setCategory] = useState<string>('all');
 
   const [openTopic, setOpenTopic] = useState<CMETopic | null>(null);
@@ -190,7 +190,7 @@ export function LearningLibrary({ className = '' }: { className?: string }) {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-green-100 text-xs uppercase tracking-wide">
-              {catalogue?.browseAll ? 'CME library · administrator view' : 'Your curriculum'}
+              {catalogue?.browseAll ? 'CME library · every level' : 'Your curriculum'}
             </p>
             <h2 className="text-lg sm:text-xl font-bold truncate">
               {catalogue?.browseAll ? 'All levels' : levelLabel(catalogue?.level)}
@@ -247,7 +247,7 @@ export function LearningLibrary({ className = '' }: { className?: string }) {
         </div>
       )}
 
-      {/* Administrators: one level at a time, Surgery 1 to 4. */}
+      {/* Browsing every level: narrow it to one, Surgery 1 to 4. */}
       {catalogue?.browseAll && (catalogue.categories?.length ?? 0) > 1 && (
         <div className="flex flex-wrap gap-1.5 mb-3" role="group" aria-label="Choose a level">
           {[{ name: 'all', label: 'All levels' }, ...(catalogue.categories ?? []).map((c) => ({ name: c.name, label: c.name }))].map((c) => {

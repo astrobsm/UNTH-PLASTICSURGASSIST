@@ -1,6 +1,6 @@
 /**
- * Administrators browse every level's CME library (Surgery 1 to 4); everyone
- * else still gets only their own curriculum.
+ * Doctors and administrators browse every level's CME library (Surgery 1 to 4);
+ * students and other staff still get only their own curriculum.
  *
  *   WOUND_PG_URL=postgres://postgres:test@localhost:55632/postgres npx vitest run src/test/libraryAdminBrowse.test.ts
  */
@@ -38,8 +38,10 @@ function call(role: string, query: Record<string, string> = {}) {
 
 const SURG4_ARTICLE = LIBRARY.find(m => m.category === 'SURG4' && m.batch === 26)!.id;
 
-it('only administrators browse every level', () => {
-  expect(LIBRARY_BROWSE_ROLES).toEqual(['admin', 'super_admin']);
+it('every doctor grade and the administrators browse every level (owner, 25 Dec 2026)', () => {
+  expect([...LIBRARY_BROWSE_ROLES].sort()).toEqual([
+    'admin', 'consultant', 'house_officer', 'junior_registrar', 'registrar', 'senior_registrar', 'super_admin',
+  ]);
 });
 
 describe.skipIf(!URL)('CME library: administrator view (real Postgres)', () => {
@@ -71,8 +73,8 @@ describe.skipIf(!URL)('CME library: administrator view (real Postgres)', () => {
     }
   });
 
-  it('an administrator sees Surgery 1 to 4, flagged as the administrator view', async () => {
-    for (const role of ['admin', 'super_admin']) {
+  it('administrators and every doctor grade see Surgery 1 to 4', async () => {
+    for (const role of ['admin', 'super_admin', 'consultant', 'senior_registrar', 'registrar', 'junior_registrar', 'house_officer']) {
       const r = await call(role);
       expect(r.statusCode).toBe(200);
       expect(r.body.browseAll).toBe(true);
@@ -82,23 +84,18 @@ describe.skipIf(!URL)('CME library: administrator view (real Postgres)', () => {
     }
   });
 
-  it('an administrator can open a Surgery 4 article with its 25 questions', async () => {
-    const r = await call('admin', { action: 'article', id: SURG4_ARTICLE });
+  it('a house officer can open a Surgery 4 article with its 25 questions', async () => {
+    const r = await call('house_officer', { action: 'article', id: SURG4_ARTICLE });
     expect(r.statusCode).toBe(200);
     expect(r.body.article.article.selfAssessment).toHaveLength(25);
   });
 
-  it('a house officer still sees only their own curriculum and cannot open Surgery 4', async () => {
-    const r = await call('house_officer');
-    expect(r.body.browseAll).toBe(false);
-    expect(r.body.categories.map((c: any) => c.code)).toEqual(['SURG1', 'SURG2']);
-    expect(r.body.articles.every((a: any) => a.category !== 'Surgery 4')).toBe(true);
-    expect((await call('house_officer', { action: 'article', id: SURG4_ARTICLE })).statusCode).toBe(404);
-  });
-
-  it('a consultant is not given the administrator view', async () => {
-    const r = await call('consultant');
-    expect(r.body.browseAll).toBe(false);
-    expect((await call('consultant', { action: 'article', id: SURG4_ARTICLE })).statusCode).toBe(404);
+  it('other staff (nursing, pharmacy, medical officer) still get their own curriculum only', async () => {
+    for (const role of ['nursing', 'pharmacy', 'medical_officer']) {
+      const r = await call(role);
+      expect(r.body.browseAll, role).toBe(false);
+      expect(r.body.articles.every((a: any) => a.category !== 'Surgery 4'), role).toBe(true);
+      expect((await call(role, { action: 'article', id: SURG4_ARTICLE })).statusCode, role).toBe(404);
+    }
   });
 });
