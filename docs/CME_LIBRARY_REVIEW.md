@@ -81,6 +81,78 @@ its batch script in database/content/library is regenerated and run again.
 - Body is about 11,600 words, above the 6,000–8,000 ideal; trimming may be wanted for teaching use
 - The q23 key (connect a cylinder and monitor by hand during a power cut at caesarean under spinal) is a judgement answer. Check that local teaching agrees
 
+## a1100014-0000-0000-0000-000000000014 (SURG1, batch 2): Leg Ulcers: Etiology, Diagnosis, and Evidence-Based Management
+
+- The ABI bands for compression (0.8 and 0.5) follow SIGN and UK practice. Some services use 0.6 or 0.9. Confirm they match the UNTH local protocol
+- The Buruli doses are from memory of WHO guidance (clarithromycin 7.5 mg/kg twice daily, rifampicin 10 mg/kg daily, maximum 600 mg). Confirm against the current Nigerian NTBLCP/Buruli programme protocol
+- The '40% area reduction at 4 weeks' prognostic threshold is approximate. Published cut-offs range from about 30% to 40%
+- The Phillips 2020 Lancet citation (title, pages 1259–1267) was added from memory. Please verify it
+- The body is about 10,000 words, which is above the 6,000–8,000 ideal. Nothing was cut, but it could be shortened if slide length matters
+- Q23 is negatively worded ('least likely'). It is acceptable but less ideal than a positive vignette
+
+## a1100011-0000-0000-0000-000000000011 (SURG1, batch 2): Nasogastric Intubation: Indications, Techniques, and Management
+
+- The body is now about 10,600 words, well above the 6,000-8,000 ideal. I kept it because nothing in it is redundant, but it could be trimmed if slide length matters.
+- There are no Nigerian or West African epidemiology figures, because I could not verify any. Local context is given in words only.
+- The NEX 'add about 10 cm' adjustment and the removal threshold of 200-300 mL a day are hedged unit practices, not guideline values. Check that they match UNTH ward protocol.
+- Lidocaine spray to the pharynx, the 'wait an hour after feeds' advice before pH testing, and pushing a displaced tube back to its mark all vary with local policy. The article says so, but the ward protocol should decide.
+- Q14 (removing the tube on day 2 after repair of a perforated duodenal ulcer): some surgeons keep the tube longer after this operation, so check that the keyed answer fits local consultant practice.
+- The gastric residual volume threshold (not routine; do not stop feeds below 500 mL) comes from the ASPEN/SCCM critical care guidance. That guidance is not in the reference list; only the 2017 ASPEN safe-practices paper is. Consider adding the McClave 2016 JPEN guideline as a reference.
+- Line endings in the file may have changed from CRLF to LF when I edited it, which is harmless for the build.
+
+## a1100009-0000-0000-0000-000000000009 (SURG1, batch 2): Principles of Fracture Management for the General Surgeon
+
+- Please confirm the citation details I added from memory: Hoff WS et al., J Trauma 2011;70(3):751–754; Gurd and Wilson, JBJS Br 1974;56(3):408–416; GBD 2019 Fracture Collaborators, Lancet Healthy Longev 2021;2(9):e580–e592; and Onuminya, S Afr Med J 2004 (kept from the writer's draft).
+- The open fracture antibiotic advice is written to UK/US guidance. The Nigerian substitution (ceftriaxone with metronidazole) is described but no local guideline is cited. Check it against the UNTH antibiotic policy.
+- Tetanus immunoglobulin doses (250 IU, or 500 IU for heavy contamination or a wound over 24 h old) follow UK practice. Nigerian national schedules and how much immunoglobulin is available may differ.
+- Q12, the pink pulseless supracondylar fracture with an anterior interosseous nerve palsy, is keyed to urgent closed reduction and pinning. That is in line with current BOAST practice, but some units explore the vessels at once when there is a nerve deficit. Confirm it matches the teaching you want.
+- The Gurd and Wilson criteria are given as 1 major plus 4 minor plus fat macroglobulinaemia, the commonly quoted version. Their original paper has slight variants in wording.
+- The new Young–Burgess table is a summary for medical students. Its prose statements about which patterns bleed heavily are generalisations.
+
+## a1100003-0000-0000-0000-000000000003 (SURG1, batch 2): Recognition and Management of Shock States in Surgical Practice
+
+- The body is now about 10,600 words, above the ideal 6,000–8,000. Nothing was cut; a consultant may want to trim, for example the complications table and the monitoring prose overlap.
+- Burn formulae differ between guidelines (Parkland 4 mL vs ATLS 10th edition 2 mL in adults, and a 15% vs 20% TBSA threshold for formal resuscitation). The text presents both, but a unit protocol should say which one UNTH uses.
+- ATLS 10th edition still gives an initial 20 mL/kg crystalloid bolus for injured children, and the responder table uses '1 litre crystalloid'. Newer trauma teaching (and any ATLS 11th edition) moves to blood earlier. Check that the edition cited is still current for WACS.
+- I am confident the ESC 2019 PE guideline lists major surgery or trauma within the previous 3 weeks among the absolute contraindications to thrombolysis. I wrote only 'contraindication' to stay safe; a consultant should confirm the exact category.
+- Peripheral noradrenaline and burette-based infusions without pumps are described as acceptable only under protocol. The local nursing and pharmacy policy on dilution and site checks should be referenced or confirmed.
+- No MCQ tests the new burn shock material; one of the 25 could be replaced if burns need to be assessed.
+
+## a1100005-0000-0000-0000-000000000005 (SURG1, batch 2): Surgical Wounds and Evidence-Based Wound Management
+
+- Tetanus: I could not check the current Nigerian national schedule. Please confirm that UNTH follows the WHO/CDC 5- and 10-year thresholds rather than the UK dose-count scheme, and whether equine antitetanus serum is still stocked. I deliberately gave no dose for the serum.
+- Plain lidocaine maximum is taught here as 3 mg/kg. Local anaesthesia teaching at UNTH may use 4.5 mg/kg. The text now says the figures vary, but exam tips and q3 are built on the 3 mg/kg and 7 mg/kg figures.
+- Suture-removal times are approximate and vary between textbooks. Please check that they match what WACS examiners expect.
+- The 'traditionally quoted' infection rates for each wound class are historical figures (Cruse and Foord era) and no single source is cited for them. They are labelled as such, not as current data.
+- The new ulcer table gives only general treatment for Buruli ulcer (combination antimycobacterial therapy under the national programme), with no regimen or doses. Add the current WHO regimen if you want trainees to know it.
+- q9 (close a facial dog bite primarily after cleaning) and q11 (necrotising infection 10 hours after a hernia repair) match modern teaching. A conservative examiner may still prefer to leave all bites open, so the wording is worth a quick look.
+
+## a1100006-0000-0000-0000-000000000006 (SURG1, batch 2): Sutures and Surgical Instruments: A Comprehensive Guide
+
+- Strength-retention and absorption figures for each suture follow typical manufacturer inserts but vary with size and brand; worth checking against the brands stocked at UNTH
+- Suture removal timings (face 3–5, scalp 7–10, upper limb 7–14, sole and joints 14–21 days) vary between textbooks. The q21 key of 3/0 nylon removed at 14–21 days for the sole is defensible, but some units would use 4/0.
+- q15 (bipolar rather than monopolar diathermy for circumcision) follows standard teaching, but local practice may differ
+- The 'manual pressure-cooker autoclave as an effective backup' statement is plausible for resource-limited settings, but it is only valid if the cycle is checked with indicators; the consultant may want to confirm or remove it
+- The body is still about 10,000 words, over the 6,000–8,000 target. I did not shorten the reference tables.
+
+## a1100015-0000-0000-0000-000000000015 (SURG1, batch 2): TPR Charts and Patient Monitoring in Surgical Care
+
+- The body is still about 10,300 words, above the 6,000–8,000 ideal; the tables account for much of it. Trim the prose if you want a shorter piece.
+- Naloxone is given as 100–200 micrograms IV every 2–3 minutes, with 40-microgram titration mentioned as an alternative. Guidelines differ, so please align it with the UNTH local protocol.
+- q14 (supine hypotension at 30 weeks after appendicectomy) is keyed to left lateral tilt first. Some examiners would want fluids given at the same time. The explanation says so, but please confirm the key fits local teaching.
+- Flap monitoring frequency (hourly for 24–48 hours, then 2–4 hourly) and the 'more than about 100 mL per hour' drain bleeding threshold are practices that vary between units, not firm standards. Check them against UNTH plastic surgery protocols.
+- The MEWS trigger of about 5 is generic. If UNTH uses a local MEWS or a different PEWS or MEOWS chart, the article should name it.
+
+## a1100016-0000-0000-0000-000000000016 (SURG1, batch 2): Urethral Catheterization in Surgical Practice
+
+- Body is now about 10,800 words, above the 6,000–8,000 ideal. I left the clinical material in rather than cut it
+- Post-obstructive diuresis: the advice to replace about half to three quarters of the previous hour's output IV is a common teaching regimen, not a guideline standard. Local protocols vary
+- Autonomic dysreflexia drug choice (nifedipine versus GTN) and the 150 mmHg threshold follow the US spinal cord medicine guidance. Please confirm they match local practice
+- Balloon fluid: sterile water versus manufacturer glycerine solutions, and the case against saline, rest on limited evidence. The article already says so
+- TWOC success cut-offs (voiding within 4–6 h, residual below 150–200 mL) differ between units. The article already says so
+- The Nigerian context is qualitative only, with no figures and no specific local citations. A consultant may want to add a verified Nigerian single-centre reference
+- Q25 (what to document) is closer to recall than to clinical judgement. It could be swapped for a vignette
+
 ## d2000013-0000-0000-0000-000000000013 (SURG2, batch 3): Abdominal Trauma Management
 
 - Post-splenectomy antibiotic prophylaxis is still worded as 'varies between guidelines'; the consultant may want to name a local or national regimen and how long to give it
