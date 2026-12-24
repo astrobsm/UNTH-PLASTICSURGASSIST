@@ -920,6 +920,22 @@ its batch script in database/content/library is regenerated and run again.
 - The sickle cell tourniquet advice is deliberately non-committal ('controversial'). A departmental position may be worth stating.
 - MCQ q18 prefers a V–Y flap over healing by secondary intention for a small exposed-bone tip in a carpenter. Some surgeons would defend dressings for very small bone exposure. The stem asks which option 'best preserves length and provides sensate cover', which makes the key defensible, but review it if you want no room for argument.
 
+## d0000312-0000-0000-0000-000000000012 (SURG3, batch 15): Hepatobiliary and Pancreatic Surgery: Principles and Practice
+
+- The text runs to about 10,000 words, above the 6,000–8,000 ideal. Consider trimming, or relying on the separate articles on gallstones, pancreatitis and jaundice.
+- q3 says she 'should be considered' for ablation or transplantation although she is Child–Pugh B. Under BCLC 2022, ablation assumes preserved liver function. Please confirm that this wording is acceptable as the single best answer.
+- q18: some HPB surgeons prefer a Frey procedure in tropical calcific pancreatitis because of stones in the head, even without a head mass. The stem rules out a head mass, which favours the Partington–Rochelle operation. Please confirm.
+- Some local claims are plausible but have no source in the article: that Whipple operations are done in only a few Nigerian teaching hospitals, and that birth-dose hepatitis B vaccine is in the national schedule.
+- Gallbladder cancer: re-resection for T1b follows NCCN. Some guidelines still debate whether T1b disease needs re-resection.
+
+## d0000301-0000-0000-0000-000000000001 (SURG3, batch 15): Hirschsprung's Disease: Comprehensive Management Guide
+
+- Washout catheter sizes and botulinum toxin doses are not standardised. The article now tells readers to follow the local protocol instead of quoting figures, so the consultant may want to add UNTH's own protocol.
+- Several figures are ranges quoted across published series, not guideline values. Please confirm they suit your teaching: suction biopsy at least 1–2 cm above the dentate line; anastomosis 0.5–1 cm above it in infants; resecting 5–10 cm above the first ganglion cells; familial cases 3–7%; trisomy 21 in 2–10%.
+- The Nigerian and West African section describes trends only and quotes no local figures. A consultant may wish to add named, verified local series, such as Ameh and colleagues.
+- The Saadai 2019 reference was added from memory. The journal, year and pages are believed correct but have not been checked against PubMed.
+- In the q14 stem, a faecaloma is 'palpable in the anterior rectal wall' after a Duhamel. This fits the retained anterior native rectal pouch, but a reviewer may prefer simpler wording such as 'a firm mass felt anteriorly on rectal examination'.
+
 ## d0000407-0000-0000-0000-000000000107 (SURG3, batch 16): Inflammatory Bowel Disease: Surgical Principles and Procedures
 
 - The Nigerian epidemiology paragraph describes hospital case series without citing any. A consultant may want to add one or two verified Nigerian series, or leave it general as it stands.
@@ -935,6 +951,14 @@ its batch script in database/content/library is regenerated and run again.
 - Q11 keys subtotal colectomy with end ileostomy for a sigmoid cancer with caecal perforation in a shocked patient. Some examiners might argue for a Hartmann-type resection plus caecal management; the key is defensible but this is a judgement call.
 - Advice against giving anthelmintics during acute Ascaris obstruction is based on traditional teaching, not strong evidence. The article says 'some advise'.
 - Ileosigmoid knotting and primary small bowel volvulus: the association with a large meal after fasting is described as observational only. No local incidence figures are given, on purpose.
+
+## d0000347-0000-0000-0000-000000000047 (SURG3, batch 16): Intra-abdominal Hypertension and Abdominal Compartment Syndrome
+
+- The body is about 9,600 words, above the 6,000–8,000 ideal. I did not trim it. Specific Clinical Settings and Special Groups are the easiest sections to shorten if you want it shorter
+- WSACS 2013 strength table (paraphrased): please confirm the grades against the original paper. Two items I recalled but could not confirm: that biological mesh was a 'suggest not routinely' item, and whether body position was ungraded rather than a 'suggestion'
+- The risk-factor table puts obesity and raised head of bed under diminished wall compliance. WSACS 2013 lists them under 'others'. This is a defensible grouping, not an error, but an examiner may expect the guideline's own grouping
+- Barker 2000 page range is given as 201–207, which includes the published discussion. The article itself is often cited as 201–206
+- The neostigmine and tranexamic acid doses are standard adult regimens I added. Please confirm they match the local formulary
 
 ## d0000409-0000-0000-0000-000000000109 (SURG3, batch 16): Liver Surgery: Anatomy, Resection Principles, and Tumor Management
 
@@ -963,6 +987,22 @@ its batch script in database/content/library is regenerated and run again.
 - Hypertonic saline sodium target (145–155 mmol/L) and the 320 mOsm/kg mannitol cut-off are conventional rather than evidence-based. The article says regimens vary.
 - Andexanet alfa: availability and the evidence after ANNEXA-I (more thrombotic events) may justify making PCC the first-line wording for factor Xa inhibitors in this setting.
 - Pregnancy section: the advice on mannitol caution and HTS as the alternative rests on consensus rather than strong evidence.
+
+## d0000387-0000-0000-0000-000000000087 (SURG3, batch 17): Neurosurgical Emergencies: Recognition and Management
+
+- NG232 wording: I am fairly sure, but not certain, that the 2023 update says 'consider' CT within 8 hours for anticoagulated patients. Please check it against the NICE text
+- I wrote the 2024 trials from memory and did not check them against the papers: the AO Spine SCI MAP range, the ENRICH result, the three MMA embolisation trials and ANNEXA-I. They are not in the reference list; add the citations or trim the statements if you prefer
+- Temporal burr-hole landmarks vary between sources (1–2 cm vs 2–2.5 cm anterior to the tragus). Please confirm which one the department teaches
+- Andexanet alfa may no longer be marketed in some regions; check whether it should be mentioned at all
+- Local epidemiology is still in words only, with no Nigerian figures. A consultant could add verified local series (for example on motorcycle-related head injury or palm-tree fall SCI) with citations
+- Kocher's point depth (5–7 cm) and the q9 key: CTA is also accepted after a CT done more than 6 hours from onset, but it is not among the options, so LP remains the single best answer
+
+## d0000367-0000-0000-0000-000000000067 (SURG3, batch 17): Nutritional Support: Enteral and Parenteral Nutrition
+
+- Q18 distractor 'Lipid must not be given for at least 2 weeks': the 2016 ASPEN/SCCM guidance suggested withholding or limiting soybean lipid in the first ICU week. The wording 'must not… 2 weeks' keeps the option wrong, but a well-read resident might raise this.
+- The paediatric energy and protein table follows the older ESPGHAN ranges; for example, preterm enteral energy is 110–135 kcal/kg/day, while the 2022 update gives about 115–140. Please confirm which reference the department teaches.
+- The blood glucose target of 7.8–10 mmol/L follows ASPEN/SCCM. ESPEN 2019 sets the threshold for starting insulin at above 10 mmol/L. The two are consistent, but check that the local ICU protocol matches.
+- Nigerian hospital-malnutrition prevalence is deliberately given without a number, because I could not verify a figure. The under-five stunting statement (more than a third) matches the NDHS reports.
 
 ## d0040050-0000-0000-0000-000000000050 (SURG4, batch 26): Acute Appendicitis
 
