@@ -429,6 +429,69 @@ src/data/cme/deep/articles/<key>.ts.
 - The frequencies of velopharyngeal closure patterns are given only as a ranking (coronal commonest, sagittal least common), not as percentages. Confirm this ranking is acceptable for teaching
 - The haemoglobin threshold of about 10 g/dL for surgery is given as a common team practice, not a guideline. Check that it matches UNTH and Smile Train local practice
 
+## sr-5-1
+
+- The names for TRAM zones vary between sources. Some call the Hartrampf zones II/III the 'Scheflan-Dinner' numbering, and say Holm supported the alternative numbering. The article follows the common teaching: Hartrampf zone II is across the midline and Holm swaps II and III. Please confirm this matches local teaching.
+- Some figures are approximations from the literature and should be checked against the examiner's preferred textbook: the MROC complication rate ('roughly a quarter to a third'), the adjuvant chemotherapy delay threshold (8–12 weeks), and allowing 6–12 months after radiotherapy before autologous reconstruction.
+- The Nigerian features are written in general terms with no figures, on purpose: younger age, more triple-negative disease, BRCA prevalence and late presentation. A consultant may want to add a verified local reference, such as a Nigerian BRCA series or a local reconstruction audit.
+- The body is now a little over 9,000 words, above the 6,000–8,000 ideal. I did not trim it, because nothing was redundant.
+- The tamoxifen advice is left as 'practice varies; some pause it perioperatively with the oncologist'. If the unit has its own protocol, use that.
+
+## sr-6-1
+
+- I could not check the AJCC 2018 correction to T3/T4a online. I wrote it from memory, so please confirm it against the AJCC update before release
+- The volume and page numbers of the references were not checked online, especially Pogrel 1997, Foster 1999 (Head Neck 21(1):66–71), HOPON 2019 (IJROBP 104(3):530–539) and Ariyan 1979
+- Several thresholds are commonly taught figures that vary between sources and were left with soft wording: the ameloblastoma bony margin (1–1.5 cm), the neck dissection DOI threshold (3–4 mm), fibula skin paddle direct-closure width (about 4 cm), and fibula segment length of at least 2–2.5 cm
+- The body is still about 9,900 words, above the 6,000–8,000 ideal. I added nothing large and cut nothing
+- Q21 asks for the 'least advisable' option, which is phrased in the negative. It is acceptable, but a consultant may want to reword it as a positive best-answer item
+
+## sr-7-1
+
+- The Saint John protocol splint position: the article only says 'slight wrist extension'. The exact wrist and MCP angles in the Higgins–Lalonde protocol were not checked against the source.
+- The age below which children are immobilised ('roughly under 6–10 years') reflects how practice varies. A consultant may want to state the unit's own cut-off.
+- Leddy–Packer type II: the article says reinsertion 'within about 6 weeks may be possible'. Some sources allow up to 3 months. This is left as written.
+- The child in Q18 is 6 years old, which sits at the lower edge of the stated 6–10 range. The keyed answer, immobilisation, is still defensible, but a consultant might prefer the vignette at 4–5 years to make it clear-cut.
+- The new adjuncts table summarises the experimental literature in general terms and cites no specific trials. The wording on 5-fluorouracil was deliberately softened to 'convincing clinical evidence is lacking'.
+- Pulley reconstruction: I left out the commonly taught detail of whether the loop passes deep to or superficial to the extensor mechanism for A2 and for A4, because I could not confirm it with confidence. It could be added from Green's.
+- The Lalonde 2009 PRS citation (123(2):623–625) and the Tang 2022 JHSE author list are from memory. They are believed correct but were not checked online.
+
+## sr-8-1
+
+- Stranc and Robertson reference details (Ann Plast Surg 1979;2(6):468–474) and the 1997 date for Tardy's textbook are cited from memory. Please verify the volume and pages, or trim them to year and journal.
+- Daniel and Brenner's saddle nose classification is described only in general terms. I did not give the number of types or their definitions because I could not confirm them, so check them before teaching it in detail.
+- Ideal values are textbook-standard, but published ranges vary by a few degrees: nasofrontal angle 115–135°, nasolabial angle 95–110° in women and 90–95° in men, bony base 75–80% of alar base width. A consultant may prefer the local teaching figures.
+- Ages at which nasal growth is complete (about 15–16 years in girls and 17–18 in boys) and reduction within about 5–10 days in adults are commonly quoted, but authorities differ.
+- The statement that a wider internal valve angle in noses of African descent may explain fewer reports of valve collapse is hedged but speculative. The consultant may want to remove it.
+- The 2017 AAO-HNS guideline is paraphrased, not quoted: BDD assessment, against routine postoperative antibiotics, steroids as an option. Check the wording against the guideline text if exact recommendation grades will be examined.
+
+## sr-9-1
+
+- The body is now about 11,000 words, well above the 6,000–8,000 target. Nothing was cut. Trim if the slide reader struggles.
+- Björck 2016 grade wording (1C/2C 'enteric leak', 3A/3B frozen, 4 EAF with frozen abdomen) was checked from memory against the amended classification. It is worth one look at the original paper.
+- Volume and page details for Kanters 2012 and Jernigan 2003 were left out on purpose because I was not certain of them. The details given for Sabbagh 2011, 15(5):559–565, come from memory.
+- The new burst abdomen subsection quotes no incidence figure ('a few per cent'). Retention sutures are described as unproven. That may be contentious with local general surgeons.
+- The parastomal hernia statement that prophylactic mesh has conflicting trial evidence is deliberately non-committal. Check it against the current EHS parastomal guideline if you want a firmer position.
+- Umbilical hernia repair age (4–5 years) and the HbA1c and BMI targets are given as 'practice varies'. Confirm these suit local paediatric surgery and anaesthesia policy.
+- Mosquito-net mesh is still described from groin-hernia evidence only. A consultant may want to state a unit position on its use in ventral repair.
+
+## sr-10-1
+
+- Neligan 4th edition: I could not confirm which volume holds the hypospadias and genital reconstruction chapters, so I removed the volume number. Add it back if you can check it.
+- Meatal position shares do not line up across sections. The classification table gives roughly 50/30/20 for anterior/middle/posterior, while the epidemiology section says distal forms are two thirds to three quarters and midshaft about one in ten. The difference comes from where distal shaft cases are grouped and the text explains this, but you may want to make the two sections agree.
+- The thresholds used throughout (plication below about 30 degrees, plate division above 30 degrees, glans width under 14 mm, a plate of 8 mm or more for tubularisation without incision) are common working figures but differ between authors. The article says so, but it relies on them in MCQs q3, q7 and q9.
+- Preoperative testosterone (2 mg/kg IM, 1–3 doses) is one example regimen. Please check it against your unit's endocrine practice.
+- Oxybutynin dosing in infants is off-label and differs between formularies. Ask a pharmacist or follow the local formulary.
+- The new torsion/transposition subsection (dorsal dartos flap derotation, Glenn–Anderson scrotal rotation flaps, and staging the transposition correction) was written from standard teaching without checking a primary source. It deserves a quick review.
+- In q2 the baby is 3 days old with possible CAH. 17-OHP is unreliable before 48–72 hours and salt-wasting usually appears in the second week. The answer still holds, but an examiner might comment on the timing.
+
+## sr-11-1
+
+- The current WACS and NPMCN Part II dissertation rules (proposal approval timing, format, deadlines) are described only in general terms. Someone should check them against each college's current regulations.
+- The 'Nigerian Surgical Research Society' is named as a conference venue. I am fairly sure it exists, but I could not check this.
+- The page numbers of Chung KC et al., Plast Reconstr Surg 2009;123(4):1385–1389, are from memory. It is worth checking them on PubMed.
+- The Hirst 2019 IDEAL update is mentioned in the text but not added to the reference list. Add it only if its citation (Ann Surg 2019) can be checked.
+- The body is still about 10,100 words, above the 6,000–8,000 ideal. Trim it if the slide reader feels too long; the sections on writing style and on presenting are the easiest to shorten.
+
 ## wc-1
 
 - The body is now roughly 9,900 words, above the 6,000–8,000 ideal. The consultant may wish to trim (for example the dressings or cleansing tables)
