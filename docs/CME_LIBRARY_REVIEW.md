@@ -80,3 +80,75 @@ its batch script in database/content/library is regenerated and run again.
 - The tourniquet pressures (arm about 50–100 mmHg above systolic, thigh about 100–150 mmHg) and the 2-hour limit are commonly taught values, not one guideline's. Confirm they match departmental practice
 - Body is about 11,600 words, above the 6,000–8,000 ideal; trimming may be wanted for teaching use
 - The q23 key (connect a cylinder and monitor by hand during a power cut at caesarean under spinal) is a judgement answer. Check that local teaching agrees
+
+## d2000013-0000-0000-0000-000000000013 (SURG2, batch 3): Abdominal Trauma Management
+
+- Post-splenectomy antibiotic prophylaxis is still worded as 'varies between guidelines'; the consultant may want to name a local or national regimen and how long to give it
+- The paediatric tranexamic acid dose is given only as the 15 mg/kg loading dose. The infusion is not stated (the RCPCH figure is 2 mg/kg/h for at least 8 hours); the consultant should confirm the local protocol before it is added
+- Reinfusing salvaged blood without a cell saver is described only as a 'recognised option'; whether UNTH should endorse it needs consultant and haematology approval
+- The pancreas table uses the 1990 AAST pancreatic scale, which is still the current one; I could not confirm whether it has been revised more recently
+- The citation details for Goldberg 2012 and Bosarge 2016 (supplement number, pages) were written from memory and should be checked against PubMed
+- The Nigerian section has no local figures, which is deliberate; a consultant could add a published UNTH or Nigerian series if one is available
+- The pancreas management list uses indented sub-bullets; the check passes but the slide reader may show them flat
+
+## d2000001-0000-0000-0000-000000000001 (SURG2, batch 3): Acute Abdomen: Differential Diagnosis and Management
+
+- The body is now about 10,900 words, above the 6,000–8,000 target. I added content rather than cutting, so the length may need trimming.
+- NELA cut-off: the text says a predicted mortality of 5% or more requires both consultant surgeon and anaesthetist in theatre and a critical-care bed after surgery. That matches the RCS and NELA standards as I understand them, but check it against the current NELA report.
+- The empirical antibiotic regimens follow WSES and IDSA in general terms. Amoxicillin–clavulanate is listed for community-acquired infection even though E. coli resistance to it is high in many Nigerian centres. Whether to keep it should depend on the UNTH antibiogram.
+- Typhoid perforation: the text says it usually lies within the last 60 cm or so of the terminal ileum. Sources give 45–60 cm, so the figure is approximate.
+- The West African epidemiology section is qualitative and has no local citations. A consultant may want to add one or two verified Nigerian series.
+- Paediatric fluid advice (10–20 mL/kg boluses, with a FEAST caveat) is deliberately general. Check it against the local paediatric protocol.
+
+## d2000002-0000-0000-0000-000000000002 (SURG2, batch 3): Acute Appendicitis: Diagnosis and Management
+
+- Carcinoid thresholds: the article gives the classic rule (under 1 cm, appendicectomy; over 2 cm or adverse features, right hemicolectomy; 1–2 cm, discuss at the multidisciplinary meeting). Recent ENETS guidance is more conservative about hemicolectomy, so check this against the guideline the unit uses.
+- The paediatric doses (ceftriaxone 50–80 mg/kg once daily up to 2 g, metronidazole 7.5 mg/kg 8-hourly up to 500 mg) and the 7–10 day non-operative course follow common formularies and the APPAC and CODA trials. They should be checked against the UNTH antibiogram and paediatric protocol.
+- The 'proportion of patients' figures are approximate on purpose: appendix positions (retrocaecal about two thirds, pelvic about a quarter to a third), and pregnancy incidence of about 1 in 1,000–1,500. The Nigerian epidemiology is described in words only, with no figures.
+- Some points are taught as settled but are still debated: removing a normal-looking appendix at operation, routine interval appendicectomy in children, mesh after an Amyand hernia, and early surgery for a phlegmon. The text says practice differs, but a consultant may want to state the unit's own position.
+- The body is now about 9,500 words, above the ideal 6,000–8,000 but within the rules.
+
+## d2000028-0000-0000-0000-000000000028 (SURG2, batch 3): Arthritis of Surgical Importance
+
+- Body is about 10,600 words, above the 6,000–8,000 ideal. It is accurate and teachable, so I did not cut it, but you may want to trim it
+- The rheumatoid rule 'operate on the lower limb before the upper limb' is taught both ways in different texts. The article hedges it; please confirm the teaching you prefer
+- Adult native-joint antibiotic duration (traditional 6 weeks against the Gjika 2-week trial) and bone and joint TB duration (WHO 6 months against 9–12 months) are both presented as 'guidelines differ'. Please confirm the line UNTH and the Nigerian national TB programme expect
+- Tuli's textbook is cited without an edition or year. The real book exists, but the edition was not verified
+- Paediatric antibiotic doses are left to the formulary on purpose. No local antibiogram figures were added
+
+## d2000026-0000-0000-0000-000000000026 (SURG2, batch 3): Basic Imaging in Surgery
+
+- Doses in the radiation table (for example 0.4–0.7 mSv for an abdominal film, 8–10 mSv for CT abdomen and pelvis) and the background-radiation equivalents are approximate textbook figures. Background dose differs by country, so the 'years of background' column is only indicative
+- The ultrasound thresholds for pyloric stenosis (muscle 3 mm or more, canal 15–17 mm or more) and gallbladder wall thickening (3–4 mm) vary between sources. The text says so, but check them against local radiology practice
+- The drainage threshold for a diverticular abscess (above about 3–4 cm) is quoted differently across guidelines; some use 5 cm
+- The new head and C-spine subsection condenses the Canadian CT Head Rule, NEXUS and the Canadian C-spine Rule. Check the wording against local and NICE head-injury guidance before teaching from it
+- Grainger and Allison 7th edition (2021) and its editor list are cited from memory. Confirm the year (the publication date is sometimes given as 2020)
+- Contrast premedication is deliberately left to local policy and no regimen is given. Decide whether the unit wants a standard regimen stated
+
+## d2000012-0000-0000-0000-000000000012 (SURG2, batch 3): Basic and Advanced Trauma Life Support
+
+- The article follows the ATLS 10th edition (2018). I could not check whether the 11th edition changed any figures, such as the 1 L or 20 mL/kg crystalloid bolus, the haemorrhage class table, the order of the primary survey or the needle-decompression site. Someone should check against the current manual.
+- I placed flail chest and pulmonary contusion in the 10th edition's secondary-survey list from memory of the manual. Confirm before teaching it as an exam point.
+- The child tranexamic acid regimen is taken from UK paediatric practice and the evidence is extrapolated from adults. Check it matches the local formulary.
+- The blunt aortic injury target (heart rate below 80/min, mean pressure 60–70 mmHg) is common practice, but guidelines differ on the exact numbers.
+- Nigerian law: the article says the Gunshots Act requires a police report 'within a set time'. I believe the Act says 2 hours, but I did not verify the section, so I left it general.
+- The body is still about 12,000 words, well above the ideal 6,000–8,000. If it is too long for the slide reader, trimming it is an editorial call.
+- Q4's keyed option reads 'Class III or IV' (a combined option). It is defensible but slightly unusual in style.
+
+## d2000041-0000-0000-0000-000000000041 (SURG2, batch 3): Benign Diseases of the Anus
+
+- The body is about 10,000 words, well over the 6,000–8,000 target. I added no extra content and cut nothing. Pilonidal disease and rectal prolapse could be trimmed if a shorter lecture is wanted.
+- Postoperative metronidazole after haemorrhoidectomy is presented as optional, with mixed evidence. Local unit practice may differ.
+- The claim that pilonidal disease is reported less often in African populations comes from the general literature. There is no Nigerian figure behind it.
+- Using topical granulated sugar for oedematous strangulated piles and for incarcerated prolapse is a pragmatic practice with low-level evidence.
+- GTN 'generally avoided in pregnancy' and botulinum toxin 'limited data' are stated cautiously. Please confirm these match local obstetric guidance.
+- The 'jedi jedi' lay belief (attributed to sweet food) is described only qualitatively. A local reviewer should confirm the wording is culturally accurate.
+
+## d2000037-0000-0000-0000-000000000037 (SURG2, batch 3): Benign Diseases of the Breast
+
+- The Nigerian/West African claims are not quantified and not cited: fibroadenomas being larger and more often multiple, juvenile and giant fibroadenomas being more common, and breast cancer presenting 'often a decade earlier'. They fit the usual teaching, but the consultant may want to add a local series as a reference.
+- Granulomatous mastitis treatment (prednisolone 0.5–1 mg/kg tapered, methotrexate, lipophilic antibiotics for Corynebacterium) is not settled. It is flagged in the text as evolving and guidelines differ; please check it against local practice.
+- Annual surveillance after atypia/LCIS is left as 'according to local guidance', with no set duration. NHSBSP and other programmes differ on this.
+- q16 keys surgical excision for ADH found on vacuum biopsy. That matches the mainstream NHSBSP 2018 guidance, but some units now accept vacuum excision for small, fully removed areas of ADH, so an examiner might query it.
+- Tuberculous mastitis is given as the standard 2HRZE/4HR regimen. Some authors extend treatment to 9 months for breast TB; follow the Nigerian national TB programme.
+- Gynaecomastia tamoxifen (10–20 mg daily for about 3 months) and mastalgia tamoxifen (10 mg) are off-label uses; the text says so.
