@@ -1406,6 +1406,24 @@ its batch script in database/content/library is regenerated and run again.
 - Leak timing is given as days 3–7 and burst abdomen as days 5–10. Some textbooks quote days 5–7 and 7–10. These are acceptable ranges, but they should match local teaching.
 - The suture removal table follows common teaching. Local plastic surgery practice may differ.
 
+## d0040004-0000-0000-0000-000000000004 (SURG4, batch 25): Abdominal Aortic Aneurysm
+
+- Clamping the iliac arteries before the aortic neck to prevent trash foot (step 6 and MCQ q6) is widely taught, but some surgeons clamp the aorta first. Confirm this is the sequence the department wants examined
+- The figure for how often iliac aneurysms occur with AAA is deliberately vague ('a substantial minority'). The iliac repair threshold of about 3.5 cm follows recent SVS and ESVS guidance; check it against the current ESVS 2024 wording
+- The ESVS 2024 screening row says to consider screening first-degree relatives. Confirm this matches the final 2024 recommendation
+- Nigerian practice statements are general and give no local figures: EVAR is available 'in a few Nigerian centres', and Nigerian evidence is case reports and small series. A consultant may want to add a local citation that can be checked
+- The body is about 11,500 words, above the 6,000–8,000 ideal. Consider trimming if slide length matters
+- The heparin dose for open repair (5,000 units or 50–100 units/kg IV) and the prophylactic antibiotic doses (cefuroxime 1.5 g, cefazolin 2 g IV) are standard but should match local policy
+
+## d0040009-0000-0000-0000-000000000009 (SURG4, batch 25): Abdominal Trauma
+
+- The article follows ATLS 10th edition (2018). I believe an 11th edition has since been published, but I could not confirm it. Please check whether its fluid and catastrophic-haemorrhage wording changes anything; the article currently uses a 1 litre crystalloid bolus and the cABCDE approach.
+- The Feliciano, Mattox and Moore 'Trauma' 9th edition reference still has no year (probably 2020 or 2021). The order of the editors may also differ in that edition.
+- The Gunshots Act 2017 summary (treat immediately, then notify the police) is written from general knowledge. Please confirm the exact duties, and that the Act is still in force, before it is taught as law.
+- Pancreas grade IV management ('wide drainage; consider distal pancreatectomy if the duct is clearly divided near the neck') is one reasonable school of thought. Practice differs between units, and extended distal pancreatectomy raises the risk of diabetes.
+- Urethral injury: the article teaches suprapubic catheter and delayed repair. Early endoscopic or primary realignment is also accepted in current European (EAU) and American (AUA) guidance, so a consultant may want to mention it.
+- There is no number for how much fluid FAST needs to detect (often quoted as about 200–250 mL), and no rate for how often stab wounds fail to penetrate the peritoneum (about 25–33%). Both were left deliberately vague; add figures if examiners expect them.
+
 ## d0040050-0000-0000-0000-000000000050 (SURG4, batch 26): Acute Appendicitis
 
 - Paediatric Appendicitis Score neutrophil item: the table uses an absolute neutrophil count above 7.5 ×10⁹/L, as in the online calculators. Some versions use neutrophils above 75%. Please confirm which version UNTH teaches.
