@@ -1834,6 +1834,22 @@ its batch script in database/content/library is regenerated and run again.
 - The Nigerian epidemiology is described only qualitatively, with no figures. Local audit data could be added if available.
 - Separate from this review: the source file's topic link ("Peripheral Nerve Surgery") is wrong. It was not touched here and belongs to the topic-fix script.
 
+## d0040030-0000-0000-0000-000000000030 (SURG4, batch 31): Subarachnoid Hemorrhage
+
+- Blood pressure before the aneurysm is secured: the article says targets vary between guidelines (many units aim for systolic below about 160 mmHg; AHA/ASA 2023 says avoid extremes). Please confirm this matches local practice.
+- Seizure prophylaxis: the article says 'a short course around aneurysm treatment, preferably levetiracetam', and MCQ q18 depends on this. AHA 2023 allows short-term prophylaxis, but practice varies.
+- Transfusion threshold in patients at risk of DCI is described only as 'debated, often higher than in general critical care'. A consultant may want a specific local figure.
+- The article gives no Nigerian incidence figures, because no population-based data exist; the Nigerian section is written from hospital-series trends only. A local consultant may want to add a citation from a Nigerian hospital series that they know.
+- The source file's topic field is wrong ('Esophageal Cancer'). This review did not change it; the topic fix script you asked for still needs to correct it in the database.
+
+## d0040038-0000-0000-0000-000000000038 (SURG4, batch 32): Surgical Critical Care Essentials
+
+- Calcium dose for hyperkalaemia: the article gives the current UK dose (30 mL of 10% calcium gluconate) and the older 10 mL dose. Please confirm which one UNTH protocols use.
+- Q19 (a 4-year-old with typhoid perforation and normal blood pressure, in a hospital without paediatric ICU): the key is fluid boluses with reassessment. That rests on this being surgical hypovolaemia, which FEAST excluded. Under a strict reading of the 2020 Surviving Sepsis paediatric rule, a child who is not hypotensive and has no ICU would get no boluses. Please confirm you accept the key.
+- Glucose target: the article and Q10 use 6–10 mmol/L and note that Surviving Sepsis uses 8–10 mmol/L. Please check this matches local teaching.
+- The body was already about 8,556 words and the additions push it further over the 6,000–8,000 ideal. Nothing was cut.
+- Nigerian ICU epidemiology is still given in general terms only, because no verified national figures were available.
+
 ## d0040056-0000-0000-0000-000000000056 (SURG4, batch 32): Surgical Management of IBD
 
 - The user's message for this step asked for the script that fixes the article topics. This step was only the review of one article, so that script has still not been written by this step or by the writer step before it. It needs its own step.
@@ -1850,3 +1866,53 @@ its batch script in database/content/library is regenerated and run again.
 - The amoxicillin–metronidazole triple regimen, recommended where bismuth is unavailable, is a pragmatic choice. Maastricht VI only weakly supports it, so local resistance data from Nigeria should guide it.
 - The selection criteria for laparoscopic repair (Boey 0–1, perforation under about 1 cm, within 24 h) reflect common practice, not a single guideline threshold.
 - The Forrest rebleeding percentages are classical approximate figures. Modern series with PPI therapy report lower rates.
+
+## d0040034-0000-0000-0000-000000000034 (SURG4, batch 32): Surgical Site Infections
+
+- Cefazolin after penicillin anaphylaxis: the article now says that recent allergy practice parameters allow cefazolin for many such patients while Bratzler 2013 advises avoiding it. The unit's own policy should decide which version trainees are taught.
+- The SSI rates in the wound-class table (1–5%, 3–11%, 10–17%, over 25%) come from older series and differ between textbooks. They are labelled approximate; a consultant may prefer the Bailey and Love figures.
+- The Southampton grading description is simplified. The real scale has sub-grades (Ia–Ic, IIa–IId and so on). It is acceptable at this level but not exact.
+- The claim that Clean Cut has reduced SSI in sub-Saharan African hospitals is stated without a citation (the Ethiopian studies). Add a reference or soften it if the consultant prefers.
+- This article is filed under the topic 'Lung Cancer' in the database. The user's relayed request was to write the topic fix script, and this step did not do that, so it is still outstanding.
+
+## d0040058-0000-0000-0000-000000000058 (SURG4, batch 32): Surgical Wound Management
+
+- Tensile strength figures (about 20% at 3 weeks, 70–80% at 3 months, maximum about 80%) follow classic teaching; textbooks give slightly different time points
+- Burst abdomen timing is given as the 5th–8th postoperative day; some texts say 7th–10th
+- Q2 (dirty laparotomy: close fascia, leave skin open for delayed primary closure) and Q7 (dog bite on the forearm at 18 hours, leave open) match common teaching, but trial evidence on delayed versus primary skin closure is mixed. Some examiners would accept loose primary closure
+- Tetanus guidance differs between countries; the table gives UK and US positions. It should be checked against the current Nigerian national schedule and the HTIG/ATS products actually stocked at UNTH
+- Suture absorption times and the bupivacaine maximum (2 mg/kg) are given as guides; local formulary and manufacturer data should be used
+- Seven of the 25 MCQs are knowledge items rather than vignettes (q6, q10, q13, q17, q18, q20, q22); 'mostly vignettes' is met, but some could be converted
+- The topic fix script you asked for (moving misfiled articles to the right topic) was not written in this step; it still needs to be done separately
+
+## d0040024-0000-0000-0000-000000000024 (SURG4, batch 32): Testicular Cancer
+
+- Rates for the sex cord–stromal tumours are approximate: Leydig cell tumour malignant in about 1 in 10, and a size threshold of about 5 cm for malignancy. A consultant may want to confirm them against the current EAU text.
+- Q13 lists 'para-aortic and inguinal radiotherapy without surgery' as a distractor after scrotal violation. Older practice sometimes did use a modified radiotherapy field there, but completion inguinal cord excision is the clearly better answer.
+- Q25 keys scrotal ultrasound before biopsy of a retroperitoneal mass with AFP 8,500. Some centres would still biopsy, but ultrasound first is the defensible best answer.
+- The paragraph on contralateral testis biopsy follows EAU guidance and notes that North American practice differs. Local UNTH practice may differ again.
+- Separately from this article, the user's request to write the topic-fix script was not handled in this step. That script would correct the wrong topic assignments for Surgery 1 and Surgery 4 articles in the database.
+
+## d0040011-0000-0000-0000-000000000011 (SURG4, batch 32): Thyroid Cancer: Surgical Management
+
+- The ATA recurrence-risk percentages in the risk table are given only roughly (low under 10%, high often over 20%). I did not add exact ATA figures because I was not sure of them.
+- Completion thyroidectomy timing ('within the first few days or after about 6–12 weeks') is stated in the usual way, but many surgeons wait 3 months. A consultant may want to state the unit's own preference.
+- The MTC section leaves the calcitonin level that should prompt prophylactic lateral neck dissection open, because guidelines differ. Decide whether to name a specific threshold for teaching.
+- The Iliff 2022 Anaesthesia reference was added from memory (volume 77, issue 1, pages 82–95). Check the page numbers before publication.
+- Q22 asks about a nerve that was encased but still working and was preserved, with microscopic disease left on it, and keys adjuvant RAI. This matches the ATA, but some examiners may expect a discussion of external beam radiotherapy for T4a disease in patients over 45–55.
+
+## d0040007-0000-0000-0000-000000000007 (SURG4, batch 32): Traumatic Brain Injury
+
+- The body is about 9,900 words, more than the 6,000–8,000 ideal. I did not cut it, because the content is accurate and teachable. Trim it if slide length matters.
+- The temporal burr hole site is given as 'two finger-breadths above the zygoma and in front of the tragus'. Textbooks give slightly different landmarks (2–3 cm), so confirm the version taught locally.
+- NICE NG232 rules for anticoagulated patients (CT within 8 hours, and how antiplatelet drugs are treated) are only summarised loosely. Check against the current NICE text if this is examined closely.
+- The 2024 MMA embolisation trials for chronic subdural haematoma are mentioned without being cited, and the multimodal-monitoring trials are mentioned only generically. Add citations if wanted.
+- The CREVICE reference has no volume or page numbers. I left them out on purpose rather than risk inventing them.
+- Pregnancy: the advice that hypertonic saline is often preferred to mannitol rests on limited evidence, and the text says so. A consultant may want to confirm local obstetric anaesthesia practice.
+
+## d0040003-0000-0000-0000-000000000003 (SURG4, batch 33): Varicose Veins and Chronic Venous Insufficiency
+
+- The ABPI bands for compression (0.8 or above full, 0.5–0.8 reduced under supervision, below 0.5 none) are described as adapted from SIGN 120. Some newer wound-care consensus documents use different bands. The unit should decide which thresholds it teaches.
+- The resource-limited advice says crepe plus padding plus a cohesive layer can heal ulcers well. This is clinical consensus, not trial data from Nigeria; local audit figures would make it stronger.
+- Q16 (saphena varix vs femoral hernia) relies on the cough thrill, which is the classic textbook sign but an examination-style discriminator. Confirm the unit is happy with this style of question.
+- Not addressed in this step: the user's actual request in this run was to write the script that fixes the misfiled CME topics in the database. This step only reviewed the article, so that script still needs to be written.
