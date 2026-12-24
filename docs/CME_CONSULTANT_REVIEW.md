@@ -226,6 +226,34 @@ src/data/cme/deep/articles/<key>.ts.
 - Ascaris: whether to give an anthelmintic during obstruction is still contested. The text now presents both views; confirm the unit's preference.
 - No Nigerian incidence or mortality figures are quoted. If verified local data exist (for example on typhoid perforation or intussusception outcomes), a consultant could add them with citations.
 
+## ho-10-1
+
+- The 'two hours' police-reporting window and the penalty provision in the Gunshots Act 2017 come from my recall of the Act, not from the text. Please confirm against the gazetted Act
+- Okonkwo citation (2001) 7 NWLR (Pt 711) 206 is from memory; a quick check in the law report is advisable
+- Child Rights Act provisions (sexual intercourse with a child an offence, child marriage prohibited) apply only in states that have domesticated the Act, and state versions differ. Confirm that Enugu State's version says the same
+- The Nigerian legal position on mature minors, a competent pregnant woman refusing caesarean, and spousal consent is described as unsettled or drawn from English persuasive authority. A medicolegal reviewer may wish to add any Nigerian case law
+- Body length is now about 12,800 words, well above the ideal 6,000–8,000. Content is sound, but the department may wish to trim (for example the frameworks table, or the professional conduct subsections)
+- Q21 (retrospective comparison of two keloid steroid regimens) is keyed as research that needs ethics committee approval. Some examiners might call a single-unit retrospective review a service evaluation. The key is defensible because the work is meant to produce generalisable, publishable knowledge, but confirm this matches the local HREC's view
+
+## ho-11-1
+
+- The NPMCN and WACS entry rules are still written in general terms: whether the primary must be passed before appointment, the Part I/membership naming, and the NYSC requirement. A consultant should confirm them against the current regulations.
+- Two references are unverified details: the 2008 edition of the MDCN Code of Medical Ethics (a newer edition may exist) and the Bailey and Love 28th edition's editors and year. Please check both.
+- The claim that 'surveys of Nigerian resident doctors' show high burnout rates gives no citation. Add a verified Nigerian study or leave it as is.
+- The new consent paragraph (the 'reasonable patient' standard of material risk, consent in emergencies and for children) gives general principles only. Nigerian case law and the MDCN code may differ in detail, so local medicolegal review would help.
+- WBAs (DOPS, Mini-CEX, CBD, PBA, MSF) are described as used abroad and increasingly in Africa. How far NPMCN or WACS logbooks actually use them is not confirmed.
+- q17 (rising heart rate, calls the registrar) also involves decision-making. The key, situation awareness, holds only because decision-making is not one of the options.
+
+## jr-1-1
+
+- The article body is now about 11,000 words, well above the 6,000–8,000 ideal. Consider trimming: the gastrointestinal-loss table and the long ERAS table are the easiest cuts.
+- The RE-ENERGIZE citation (NEJM 2022;387(11):1001–1010, Heyland, Wibbenmeyer, Pollack) and the GIFTASUP details were written from memory. Please verify the author lists and page numbers.
+- The RELIEF '1–2 litre positive balance by the end of surgery' figure is the trial authors' suggestion, not a guideline. Confirm it fits local anaesthetic practice.
+- Vitamin A to counter steroid-impaired healing is labelled traditional and weakly evidenced, with no dose given. Decide whether to keep it.
+- Nigerian and West African content is qualitative only, with no local statistics. Add verified local data if the department has it (for example burns or typhoid perforation series).
+- Potassium advice is the traditional teaching: withhold on the day of surgery unless the level is low. Some units now give maintenance potassium from day 0 if renal function is normal.
+- In q9 the patient is a 40-year-old man, but Herndon's propranolol trial was in children. The key still holds because the question asks what a randomised trial showed, but you may prefer a paediatric stem.
+
 ## jr-1-2
 
 - Needle decompression site: the article now gives the fourth or fifth intercostal space for adults. I am not certain whether the ATLS 10th edition manual says 'fifth' or 'fourth/fifth'; please confirm against the manual. Q16 is keyed to the fifth space, which is correct under either wording.
@@ -234,6 +262,16 @@ src/data/cme/deep/articles/<key>.ts.
 - The neurogenic shock MAP target of 85–90 mmHg, and the TBI/spinal target of MAP 80 mmHg or higher, follow the AANS/CNS guidance and the European major-bleeding guideline. Practice varies, and newer spinal guidance may give ranges.
 - The tranexamic acid statement that giving it after 3 hours 'appeared to increase death from bleeding' comes from the CRASH-2 exploratory timing analysis, not the primary result.
 - The intraosseous trigger of 'about 90 seconds' of failed cannulation is a rule of thumb, not a firm guideline number.
+
+## jr-1-3
+
+- Osmolarity of the dextrose–saline solutions depends on whether the glucose is stated as anhydrous or monohydrate, and manufacturers' figures differ; check the figures against local product labels
+- The q5 key ('no more than about 8 mmol/L in each 24 hours, never more than 10') blends the European limit (10 in the first 24 hours, then 8 per day) with the stricter US advice for high-risk patients (4–8). It is defensible, but an examiner may want one guideline quoted exactly
+- Q15 option B (40 mmol potassium over 1 hour) is explained as needing a central line and monitoring; many units would reject 40 mmol/h even through a central line. The key is unaffected
+- Burns: the article says formal resuscitation is needed above 15% TBSA in adults and 10% in children (UK practice), while ATLS uses 20%. Confirm which threshold the WACS faculty expects
+- Maximum allowable blood loss example: a blood volume of 70 mL/kg and an acceptable haematocrit of 0.25 are illustrative; local transfusion triggers may differ
+- Body word count is above the ideal 8,000, and I added a little more. The writer gave 11,190 words, which includes table text; I did not recount after my additions. Consider trimming if the slide reader becomes long
+- There are no Nigerian or West African statistics, as none could be verified; local data (for example from UNTH audits) would strengthen the epidemiology
 
 ## sr-1-1
 
@@ -244,6 +282,26 @@ src/data/cme/deep/articles/<key>.ts.
 - The statement that Nigeria carries the largest sickle cell disease burden in the world is widely cited but has no reference in the article. Tourniquet use in sickle cell disease is presented as debated, and local haematology policy should decide it.
 - Leech prophylaxis: whether ciprofloxacin or co-trimoxazole is used locally depends on UNTH microbiology sensitivities, which I could not verify.
 
+## wc-1
+
+- The body is now roughly 9,900 words, above the 6,000–8,000 ideal. The consultant may wish to trim (for example the dressings or cleansing tables)
+- ABPI bands (0.8–0.9 mild; 0.5–0.8 reduced compression) and the 1.3 vs 1.4 incompressibility cut-off vary between guidelines. The article says so, but the unit protocol should be confirmed
+- Atkin 2019 TIMERS supplement issue (3a) and Murphy 2020 wound hygiene supplement (3b) were cited from memory with reduced detail. Verify before print
+- Adjunct table: the IWGDF 2023 positions on HBOT, sucrose octasulfate and LeucoPatch are summarised as 'may be considered/suggested'. The exact recommendation strengths should be checked against the 2023 guideline text
+- Sugar dressings and the improvised NPWT statements rest on small observational series. They are worded cautiously but have no specific citation
+- Tetanus immunoglobulin dosing (250 IU, higher for heavy contamination) follows UK practice. Nigerian national guidance may differ
+- q15 (two-week silver challenge) is closer to recall than a vignette. It is acceptable, but could be replaced with a judgement item
+
+## wc-2
+
+- Length: the body is now about 10,400 words, well above the ideal 6,000–8,000. Consider trimming the trauma or leg ulcer sections if the slide reader is slow.
+- CDC class II lists 'appendicectomy for non-perforated appendicitis'. Some texts put acutely inflamed, non-purulent appendicitis in class III. Please check this against the WACS teaching you use.
+- ABPI bands overlap at their edges (0.8–0.9 and 0.9–1.3). The thresholds for full compression also differ between guidelines (0.8 versus 0.9). The text says so, but the local protocol should decide.
+- Tetanus immunoglobulin: 250 IU IM, or 500 IU under the UK schedule for high-risk wounds, is correct to the Green Book. The UK now sometimes gives normal immunoglobulin IV because of supply problems. The Nigerian national schedule was not checked.
+- BOAST Open Fractures is cited as 2017. Please confirm there is no newer version. The timelines quoted (antibiotics within 1 hour, debridement within 12 or 24 hours, cover within 72 hours) match the 2017 standard.
+- Gustilo type II is defined here as a '1–10 cm' wound. That is common teaching, but the 1976 paper only says 'more than 1 cm'.
+- I left the Nigerian epidemiology qualitative on purpose and added no local figures.
+
 ## wc-3
 
 - The body is still about 10,000 words in 15 sections, above the brief's 6,000–8,000 words and 10–14 sections. I added a little and cut nothing. A consultant may want to merge the three non-specific-ulcer sections or trim the special-groups section.
@@ -253,6 +311,27 @@ src/data/cme/deep/articles/<key>.ts.
 - Melanoma margins follow NCCN-style bands (1 cm, 1–2 cm, 2 cm). Confirm these against the guideline the department teaches.
 - The Badoe reference (4th ed) has no year, and the WHO Buruli reference is the 2012 guidance. That edition predates the switch to rifampicin plus clarithromycin; a newer WHO document could replace it if one is preferred.
 - The tropical ulcer acute treatment ('penicillin and/or metronidazole at standard doses') gives no doses on purpose. Add doses only if the department wants them.
+
+## wc-4
+
+- Badoe 4th edition (2009): I could not confirm the publisher, so it was left out. Please supply it if needed.
+- The 'Das S. A Manual on Clinical Surgery (latest edition)' reference has no edition number. Please fill in the edition used locally.
+- The ABPI bands (0.8–0.9 full compression usually safe; 0.5–0.8 reduced compression) and the cut-off for incompressible vessels (above 1.3) differ between guidelines. Check them against the guideline UNTH uses.
+- The tropical phagedenic ulcer treatment line (penicillin or metronidazole) is classical teaching and gives no doses. Please confirm it matches local practice.
+- Using the Sheehan rule (about half the area gone by 4 weeks, a diabetic foot ulcer study) as a surrogate in venous ulcers is an extrapolation. The text hedges it, but an examiner may want the venous-specific figure.
+- The sickle cell column of the new comparison table (often lateral malleolus; often severe pain; ABPI usually normal) is general teaching and should be checked against local experience.
+- The body is now above 9,300 words, more than the 6,000–8,000 ideal. It could be trimmed if slide length matters.
+
+## wc-5
+
+- The tensile strength figures at 2 and 6 weeks (about 10% and 50%) are textbook approximations that differ between sources. Some quote 60–70% at 6 weeks. Q3 depends on the 50% figure.
+- BOAST open fractures is cited as the 2017 version. Check that no newer BOAST revision has changed the 12 h / 24 h / 72 h time points.
+- Tourniquet limits (upper limb 2 h, lower limb 2–2.5 h) and the timing of keloid radiotherapy (24–72 h; many units say within 24–48 h) differ between units. Check them against local practice.
+- Q12 says a full-thickness graft is preferred for the dorsum of a child's burned hand. Many surgeons use thick sheet split-thickness grafts there, so the question rests on the stated reason (secondary contraction) rather than on universal practice.
+- The venous leg ulcer definition ('not healed within 2 weeks, some definitions') follows NICE CKS. SIGN uses longer thresholds. The article already says definitions differ.
+- The tetanus immunoglobulin doses (250/500 IU) follow the UK Green Book. Nigerian national guidance may differ.
+- The rabies schedule is given only loosely ('days 0, 3, 7 and a further dose'). Check it against the current WHO and Nigerian schedule.
+- The body is now above 11,000 words, well beyond the ideal 6,000–8,000. Trimming could be considered, but no content was cut in this review.
 
 ## wc-6
 
