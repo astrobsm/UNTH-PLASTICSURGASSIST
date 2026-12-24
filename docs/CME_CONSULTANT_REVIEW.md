@@ -149,6 +149,83 @@ src/data/cme/deep/articles/<key>.ts.
 - Q16 rests on 'tetanus injection as a child, nothing since' meaning incomplete or uncertain immunisation, so both vaccine and immunoglobulin are given. This is consistent with UK guidance for high-risk wounds but could be argued by examiners
 - The user's latest request (adding the TIME acronym, Tissue, Infection, Moisture, Edge, robustly to the wound care articles) is not addressed by this fracture-article review step and still needs handling in the wound care articles
 
+## ho-5-1
+
+- Lund and Browder thigh value at 10 years is given as 4.25 (the EMSB-style chart). Some reproductions print 4.5; confirm which chart UNTH uses so the table matches the wall chart
+- The ABA 2022 referral guideline rewording (immediate consultation with transfer versus consultation) is summarised in general terms. The exact paediatric TBSA thresholds were not checked against the source document
+- The classic ABA minor/moderate/major grading differs between published versions, especially for high-voltage and chemical burns. The table is hedged, but a consultant may want it aligned with local teaching
+- The ISBI oral resuscitation statement is kept general; the article gives no TBSA upper limit for oral ORS resuscitation
+- Choice of formula (classic Parkland 4 mL versus ATLS/ABA 2 mL/kg/%TBSA starting rate): the article presents both and defers to the local protocol. The department should say which one house officers are expected to use
+- The article is about 10,500 words, above the 6,000–8,000 ideal. It is complete and passes the test, but it could be trimmed if slide length matters
+
+## ho-5-2
+
+- Q5 and the child worked example use the Parkland 4 mL coefficient. Current ABLS teaching starts children at 3 mL/kg/%TBSA. Decide which coefficient UNTH teaches so the article and the exam key match.
+- The 'Electrical injury or pigmented urine' row asks for 1–2 mL/kg/h in adults. ABLS states the adult target as 75–100 mL/h, and 1–1.5 mL/kg/h in children. Check this against the unit protocol.
+- The outpatient cut-offs I added (under about 10% TBSA in adults, about 5% in children) are a cautious summary of guidance that varies. Check them against the local referral pathway.
+- The ABA referral criteria are the older list. The ABA's 2018 referral guideline divides cases into immediate consultation and transfer. Consider updating the list.
+- The 6 mL/kg/%TBSA warning threshold, the Ivy index of 250 mL/kg, and albumin rescue timed at 8–24 hours are all quoted with variation in the literature. They are presented as warning signs, not rules.
+- The WHO estimate of 180,000 deaths a year is from the WHO burns fact sheet. No Nigerian figures were added, on purpose.
+- The chest escharotomy pattern and the hand escharotomy lines follow standard teaching. A specialist may still want to check the hand description, since it is a specialist procedure.
+
+## ho-6-1
+
+- The body is now about 10,800 words, over the 6,000–8,000 ideal. If you want it shorter, trim the special groups, resource-limited practice or complications sections.
+- The BSSH 'Standards of Care in Hand Trauma' reference has no year or edition. Please confirm the current edition date.
+- The tetanus table follows the US scheme; Nigerian national guidance may count completed doses differently. Please check it against the NPHCDA or Federal Ministry of Health schedule. The same applies to the rabies vaccine schedule and immunoglobulin availability.
+- Adrenaline in digital blocks, and the choice of plain lidocaine in the ED, are presented as matters of local policy. Please confirm the UNTH departmental position.
+- The fight-bite co-amoxiclav doses (1.2 g IV 8-hourly, 625 mg oral 8-hourly) follow UK practice. No course length is given; the local antibiogram may justify another choice.
+- In Q1 the wound is 'over the middle phalanx'. Part of the middle phalanx is zone II, so a stricter examiner may want the vignette to say 'distal middle phalanx'.
+- The extensor zones for the thumb (TV = CMC, VI not applicable, VII wrist) are simplified, and published systems differ slightly.
+
+## ho-6-2
+
+- Please confirm the corrected favourable/unfavourable direction for angle fractures. Textbook wording varies, and the fix rests on reasoning about how the elevator muscles pull the ramus fragment.
+- Plain lidocaine maximum is given as 3 mg/kg. Some local formularies use 4–4.5 mg/kg. The article softens it as 'commonly quoted', but local policy may differ.
+- Tetanus advice for clean wounds (booster if last dose over 10 years ago) follows WHO-style practice. UK guidance gives no booster after a documented 5-dose course. Nigerian national guidance should be confirmed.
+- The irreversible visual loss window for retrobulbar haemorrhage is given as 90–120 minutes, and urgent release of a trapdoor fracture as 'ideally within 24–48 hours'. Both are common teaching figures; some sources argue for much earlier release in trapdoor fractures with the oculocardiac reflex.
+- The penicillin-allergy alternative for bites (doxycycline with metronidazole) and the canalicular repair window (about 48 hours) vary between guidelines. Check them against local antibiotic and oculoplastic policy.
+- The body is about 11,500 words, above the 6,000–8,000 target. It was not cut, because the content is accurate and relevant.
+
+## ho-7-1
+
+- Calcium dose for hyperkalaemia differs between guidelines (10 mL vs 30 mL of 10% gluconate). Confirm which one the UNTH protocol uses and whether the article should give one figure.
+- Q18 (pale flap with slow refill after free fibula, MAP 58): pale flap with slow refill could also mean arterial pedicle thrombosis needing immediate re-exploration. The key treats hypovolaemia first with urgent senior flap review. Check that this order fits your unit's practice.
+- The NEWS2 response table puts 0–4 together as low risk (observations 4–12 hourly). In the RCP chart a score of 0 means 12-hourly and 1–4 means 4–6-hourly. This is acceptable but simplified.
+- The ICU/HDU referral threshold for burns (above about 20–25% TBSA in adults) is a reasonable general figure, not a cited criterion. Align it with local burns unit criteria if needed.
+- The article runs to about 11,600 body words, above the 6,000–8,000 target. It is not trimmed, since only the minimum is enforced.
+- The WACS/NPMCN-specific exam emphasis was not checked against current curricula.
+
+## ho-8-1
+
+- The paediatric shock bolus is given as 10 mL/kg versus 20 mL/kg, deferring to the local protocol. Confirm which one UNTH paediatrics uses, especially for malnourished children
+- Ceftriaxone plus metronidazole and amoxicillin–clavulanate are given as the empirical regimens. Check them against the UNTH antibiogram, given the reported ESBL and amoxicillin–clavulanate resistance in Nigerian E. coli isolates. Typhoid fluoroquinolone resistance is mentioned only generically
+- Sigmoid volvulus: the article teaches endoscopic decompression followed by planned resection. Many West African centres do primary resection on the same admission because sigmoidoscopy is not available; a consultant may want that local practice stated
+- The 5% predicted-mortality threshold for critical care comes from UK NELA standards and may not be achievable locally. The text says so, but check that the wording suits UNTH
+- The epidemiology section deliberately quotes no Nigerian percentages. If figures are wanted, add citations to specific local series that have been checked
+- The body is now a little over 10,000 words, above the ideal 6,000–8,000, though the test does not flag it. Trim if slide length matters
+
+## ho-8-2
+
+- Volume and page details for the Clean Cut reference (Br J Surg 2021;108(6):727–734) are from memory. Check them, or cut the citation down to journal and year.
+- The new guideline comparison table relies on my reading of the guidelines; please confirm the CDC and NICE entries against the source documents. They are: CDC treatment of triclosan sutures ('not part of the core recommendations'), NICE on 80% oxygen ('no such recommendation'), and the NICE glucose wording.
+- q23 describes a haematoma after thyroidectomy on the third postoperative day. Most dangerous neck haematomas appear within 24 hours, so a consultant may want the timing moved earlier. The keyed answer is still correct.
+- Amoxicillin-clavulanate is given an intraoperative redose interval of 2–4 hours. The 2013 Bratzler guideline does not list this drug, so the interval is local protocol practice. Please align it with the UNTH formulary.
+- The pregnancy advice to avoid aminoglycosides 'where possible' may clash with local use of gentamicin for chorioamnionitis or endometritis. It should be checked against the obstetric unit's protocol.
+- No Nigerian SSI figures were added, and the epidemiology section describes local data only in general terms. If the department has verified local studies or a UNTH antibiogram, they could be cited.
+- The body is about 9,700 words, above the ideal 6,000–8,000 but allowed. Trimming would be an editorial choice.
+
+## ho-9-1
+
+- The normal vital-sign table by age is approximate and differs from the bands in APLS 6th edition. Consider replacing it with the exact table from the edition taught locally.
+- The pyloric stenosis pre-operative targets (chloride above about 100, bicarbonate below about 28 mmol/L) and the ultrasound cut-offs (3 mm thick, 15 mm long) vary between centres. Confirm what UNTH uses.
+- The pyloric stenosis rehydration fluid is given as 0.9% saline with 5% glucose, or 0.45% saline with 5% glucose, at 1.5 times maintenance. Confirm this matches local paediatric surgical protocol.
+- Tranexamic acid in trauma (15 mg/kg, maximum 1 g, then an infusion) comes from UK practice. The infusion rate is not stated; add the local dose if one is used.
+- The paediatric gentamicin dose (5–7 mg/kg once daily) does not give the separate neonatal dosing interval. The text defers to neonatal protocols, but a consultant may want neonatal doses stated explicitly.
+- The new priapism advice (aspirate beyond about 4 hours, phenylephrine) follows adult and urology consensus. Paediatric sickle cell priapism protocols differ, so check it against local haematology and urology practice.
+- Ascaris: whether to give an anthelmintic during obstruction is still contested. The text now presents both views; confirm the unit's preference.
+- No Nigerian incidence or mortality figures are quoted. If verified local data exist (for example on typhoid perforation or intussusception outcomes), a consultant could add them with citations.
+
 ## jr-1-2
 
 - Needle decompression site: the article now gives the fourth or fifth intercostal space for adults. I am not certain whether the ATLS 10th edition manual says 'fifth' or 'fourth/fifth'; please confirm against the manual. Q16 is keyed to the fifth space, which is correct under either wording.
