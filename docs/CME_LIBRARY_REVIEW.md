@@ -1144,6 +1144,150 @@ its batch script in database/content/library is regenerated and run again.
 - MCQ q17 (cSCC on the hand): under BAD 2020 the 2.5 cm size alone makes this tumour high risk, but the hand is a high-risk site only under NCCN. The key is unaffected.
 - The SWOG S1801 statement (neoadjuvant plus adjuvant pembrolizumab) covers resectable stage IIIB–IV disease. Wider adoption of neoadjuvant immunotherapy in practice guidelines is still evolving.
 
+## d0000341-0000-0000-0000-000000000041 (SURG3, batch 19): Small Bowel Surgery: Obstruction and Resection
+
+- References were checked from memory, not online. These look right but should be confirmed before release: Sarr 1983 Am J Surg 145(1):176–182, LASSO Lancet Gastroenterol Hepatol 2019;4(4):278–286, Choy Cochrane 2011 CD004320, Pironi Clin Nutr 2016;35(2):247–307.
+- Ascaris timing: the article now says most units defer anthelmintics until the obstruction resolves, while some older protocols gave piperazine by nasogastric tube. The consultant should confirm which one UNTH teaches.
+- Short bowel thresholds (about 100 / 60–65 / 30–35 cm) and the oral rehydration solution sodium of at least 90 mmol/L follow ESPEN and St Mark's practice. They are stated as approximate.
+- The West African epidemiology is given as a trend (hernias historically, adhesions now rising) with no figures. A consultant may want to cite a specific Nigerian series.
+- Ceftriaxone 1–2 g daily with metronidazole 500 mg 8-hourly is a generic regimen. Check it against the UNTH antibiotic policy.
+- The body is now about 9,500 words, above the 6,000–8,000 target. It was not cut, because the test passes and the content is relevant.
+
+## d0000375-0000-0000-0000-000000000075 (SURG3, batch 20): Soft Tissue Tumors: From Lipoma to Sarcoma
+
+- Q23 (wider or compartmental resection where radiotherapy is unreliable) is keyed to the article's own advice. Some examiners would instead expect referral to a centre that has radiotherapy, which is not among the options.
+- Q8: some surgeons still offer primary excision for an abdominal-wall desmoid. The key (active surveillance) follows the 2020 consensus.
+- Nirogacestat's licensing status and availability outside the US/EU should be checked before teaching it as available.
+- Bednar tumour being relatively more common in people of African descent is stated cautiously; it rests on case series, not population data.
+- The KS treatment wording (paclitaxel or liposomal doxorubicin preferred, bleomycin and vincristine used in Africa) should be checked against current Nigerian national HIV/KS guidelines.
+- No Nigerian incidence figures are quoted (the writer had no reliable source); add local registry data if the unit has it.
+
+## d0000334-0000-0000-0000-000000000034 (SURG3, batch 20): Spleen and Lymphatic System Surgery
+
+- The body is now about 11,200 words, above the ideal 6,000–8,000. I did not cut it, but it could be trimmed for teaching.
+- Vaccination after splenic angioembolisation: I could not settle the exact WSES 2017 wording from memory, so the text now says practice varies. A consultant should confirm the local policy.
+- The 10–20% remnant for near-total splenectomy in hereditary spherocytosis, and the quarter-of-the-organ figure for preserving immune function, are approximate figures from the literature. They should be checked against the local paediatric surgery practice.
+- Adult standby antibiotic doses are left undosed (amoxicillin is named without a dose) because national schedules differ. Penicillin V prophylaxis for children after age 3, and when to stop it, follows national practice in Nigeria.
+- Most of the Nigerian context is stated qualitatively, with no figures: the share of lymph node biopsies that are TB, the burden of filariasis, and Nigerian authors' part in describing HMS. These are plausible but not referenced.
+- The file is untracked in git, so it cannot be compared with any earlier version.
+
+## d0000372-0000-0000-0000-000000000072 (SURG3, batch 20): Splenectomy: Indications, Technique, and Post-Splenectomy Care
+
+- The Bisharat 2001 figures (about 3% invasive infection, about 1–2% deaths) are recalled from memory, as the writer said. They should be checked against the paper (from memory, about 3.2% and 1.4%).
+- UK pneumococcal advice for asplenia (PPSV23 every 5 years compared with the newer PCV20-based schedules) has been changing. The vaccine table is hedged, but the current Green Book chapter 25 should be checked.
+- I could not verify the SVS 2020 3 cm threshold for splenic artery aneurysm or the TIF 200–250 mL/kg/year threshold for thalassaemia splenectomy against the source documents.
+- The article still has no Nigerian or West African figures for epidemiology or outcomes. This is deliberate, because none could be verified; a consultant may want to add local data with citations.
+- The intraoperative autotransfusion advice for resource-limited settings, including 'simple filtered collection systems', depends on local protocol and should be checked against UNTH practice.
+- The body is about 8,900 words, above the ideal 6,000–8,000. I did not trim it, because the brief sets a minimum and the test passes.
+
+## d0000350-0000-0000-0000-000000000050 (SURG3, batch 20): Surgery Board Review: High-Yield Topics
+
+- The new AAA paragraph gives a permissive-hypotension target of 'roughly 70–90 mmHg' for ruptured aneurysm. The paragraph wording is softened, but the exact target varies between units.
+- Venous ulcer compression threshold (avoid below an ABPI of about 0.8, or reduce pressure under a specialist) follows UK practice. Local wound-care protocols may differ.
+- The Löfgren 2016 NEJM reference (volume 374, pages 146–153) was cited from memory and should be checked before publication.
+- Thoracotomy criteria and the 'about 85% managed with a chest drain alone' figure come from ATLS teaching, not a single citable study.
+- The Nigerian epidemiology statements are deliberately qualitative ('in many Nigerian series'). No local figures were added or checked. They cover hernia as the leading cause of obstruction, young-onset colorectal cancer, triple-negative breast cancer, and Fournier gangrene being common.
+- Bethesda is cited at its 2017 edition, with a note on the 2023 edition. A consultant may prefer the 2023 paper as the primary reference.
+
+## d0000330-0000-0000-0000-000000000030 (SURG3, batch 20): Surgical Anatomy Essentials
+
+- Several frequencies are given only loosely and deliberately: bile duct injury at 0.3–0.6%, a replaced right hepatic artery in 'roughly one in ten', the corona mortis in 'a substantial minority', accessory spleens in 'a minority', and the Pringle clamp tolerance of 'up to about an hour'. Please confirm the wording suits local teaching.
+- For a facial nerve branch injury behind the lateral canthus, the article says to repair it 'ideally within the first few days'. Units differ on the exact window, so please confirm it matches what UNTH plastic surgery teaches.
+- q11 keys the uterine artery crossing as the commonest site of ureteric injury at abdominal hysterectomy. Some sources put the infundibulopelvic ligament or the vaginal cuff equal or higher. The key is defensible but worth a glance.
+- The body is now well above the 6,000–8,000 word ideal (about 11,000 words). A consultant may want to trim it, or split it into two articles if it is too long to teach in one sitting.
+- The paragraph on paediatric surgical cricothyroidotomy sits in the limbs section under emergency access. It might fit better under Children.
+
+## d0000370-0000-0000-0000-000000000070 (SURG3, batch 20): Surgical Antibiotic Prophylaxis: Evidence-Based Practice
+
+- The Edit tool normalised the file's line endings from CRLF to LF. The file is consistent and still untracked, but a consultant may want CRLF restored if the repo expects it.
+- The approximate SSI risk by CDC wound class without prophylaxis (1–5%, 5–15%, 15–30%, over 30%) is a conventional teaching range, not one source; Cruse and Foord's own figures were about 1.5%, 7.7%, 15.2% and 40%. Choose which to teach.
+- The tetanus line is simplified. Check it against the current Nigerian or UK tetanus-prone wound schedule, including the booster rule for a last dose over 10 years ago.
+- The cut-off of 'about two hours' for clean hand surgery without prophylaxis is a common plastic surgery convention, not a guideline threshold.
+- Q14 keys clindamycin under a local no-beta-lactam policy. Many current allergy guidelines would accept cefazolin even after an immediate penicillin reaction. The stem's explicit policy makes clindamycin the defensible answer, but examiners may debate it.
+- The paediatric doses are from ASHP 2013. Check them against the Nigerian or BNFc formulary before local use, especially gentamicin 2.5 mg/kg against once-daily regimens.
+- The Nigerian section deliberately quotes no local SSI or antibiotic-use figures. A consultant may wish to add a verified Nigerian point-prevalence survey citation.
+
+## d0000391-0000-0000-0000-000000000091 (SURG3, batch 21): Surgical Audit and Quality Improvement: Evidence-Based Practice
+
+- The body was already about 11,000 words, well above the 6,000–8,000 target, and my additions make it slightly longer (about 11,300 words). A consultant may want to cut it down.
+- Prophylaxis for clean surgery without an implant: I wrote that it 'does not routinely need prophylaxis, although local policies differ'. Please check this against the UNTH unit's own antibiotic policy before the article is used for teaching.
+- The traditionally quoted infection rate for each wound class is approximate (taken from older series). I kept it labelled that way.
+- The claims that Nigeria's NSOANP includes quality and data among its domains, and that MPDSR is a national programme with standard review forms, are correct in general terms, but I could not confirm the detail against the source documents.
+- Run-chart and control-chart rules differ between sources (for example 6 versus 7 or 8 points for a shift). The article says this, but Q7 assumes the six-point shift rule that the Institute for Healthcare Improvement teaches.
+
+## d0000338-0000-0000-0000-000000000038 (SURG3, batch 21): Surgical Critical Care: ICU Essentials
+
+- q21 keys enoxaparin 40 mg once daily for a trauma laparotomy patient. Many trauma units use enoxaparin 30 mg twice daily (EAST practice). This is still the best of the five options, but a consultant may want the stem or option reworded to match local practice.
+- q19 (FEAST): the key and explanation say to give maintenance fluid without boluses in a child with impaired perfusion but no hypotension. That matches FEAST, but current WHO paediatric guidance may be worded differently; worth confirming against the guidance UNTH uses locally.
+- The new burns subsection quotes ATLS 10th edition starting rates (2 mL/kg/%TBSA in adults, 3 in children, 4 for electrical injury) next to Parkland (4 mL/kg/%TBSA), and gives 15% TBSA in adults and 10% in children as the threshold for formal resuscitation. The UNTH burns unit may use a different formula or threshold.
+- Source control 'ideally within 6–12 hours' comes from the rationale text of SSC 2021; the recommendation itself only says 'as soon as medically and logistically practical'.
+- Bailey and Love is cited as the 27th edition (2018). A 28th edition (2023) exists; consider updating the citation.
+- Nigerian ICU epidemiology is still described only in general terms, with no figures. A consultant could add verified local audit data if available.
+
+## d0000345-0000-0000-0000-000000000045 (SURG3, batch 21): Surgical Emergencies: Recognition and Management
+
+- The ATLS haemorrhage table and the paediatric fluid statement (20 mL/kg) follow the 10th edition. If the 11th edition is now the local teaching standard, a consultant should check both against it.
+- Q13, ATLS class: pulse 132, BP 88/60 and RR 32 with confusion is keyed as class III. In the 10th edition, an RR of 32 with confusion borders on class IV. The other options are clearly wrong, so the key stands, but the stem could be tightened.
+- Q12 keys a resuscitated perforated duodenal ulcer as NCEPOD 'urgent'. Some units would book generalised peritonitis as immediate. The key follows NCEPOD's own examples.
+- Typhoid perforation: the article and Q20 teach that a single perforation is closed primarily. Some West African series favour segmental resection even for single perforations. A consultant may want to reflect local practice.
+- Leg fasciotomy landmarks: the article puts the anterolateral incision 2 cm anterior to the fibula and the posteromedial incision 2 cm behind the tibia. These are standard teaching but vary slightly between texts (BOAST and BAPRAS).
+- The body is now about 10,400 words, above the 6,000–8,000 target. It could be cut if a shorter article is wanted.
+- Not done: the batch SQL scripts for this article's batch were not regenerated, as the task instructed. They must be regenerated after these edits before the library update reaches production.
+
+## d0000420-0000-0000-0000-000000000120 (SURG3, batch 21): Surgical Ethics and Informed Consent: Principles for Practice
+
+- Okonkwo citation (2001) 7 NWLR (Pt 711) 206 and the procedural history (Court of Appeal reversed the Tribunal, Supreme Court dismissed the further appeal) come from memory. Please check them against the law report, including whether parts of the decision rested on procedural grounds.
+- I believe the MDCN Code is the 2008 edition and the National Code of Health Research Ethics is from 2007, but I could not confirm either from a primary source.
+- National Mental Health Act dates (passed 2021, assented 2023) and the scope of the HIV and AIDS (Anti-Discrimination) Act 2014 come from memory. They are stated cautiously but should be checked.
+- q23 keys respecting a Jehovah's Witness advance-refusal card in an unconscious adult. No Nigerian statute or case directly settles advance refusals; the key relies on Okonkwo's reasoning plus Malette v Shulman as persuasive authority. A WACS examiner may want a caveat.
+- The guidance on an emancipated or married minor and on the age of medical consent is deliberately left as uncertain, because Nigerian law does not settle it.
+- The theatre priority timings are adapted from NCEPOD. UNTH's own booking categories may differ.
+
+## d0000329-0000-0000-0000-000000000029 (SURG3, batch 21): Surgical Ethics and Patient Safety
+
+- MDCN Code of Medical Ethics: I cited the 2008 edition. Please check whether a newer revised edition is in force, and update the reference if so.
+- The Gillick question is still unsettled in Nigeria. The article and q25 say parental consent is the safe course for elective surgery in a 17-year-old. Please confirm this matches local teaching and practice at UNTH and in the college examinations.
+- The statement that Nigerian courts have applied Bolam, and the implied adoption of Bolitho and Montgomery, comes from general Commonwealth teaching. No specific Nigerian judgment is cited other than Okonkwo.
+- The claim that Nigeria developed a National Surgical, Obstetric and Anaesthesia Plan is not dated. I believe it was the NSOANP 2019–2023 (which also covered nursing), but I did not verify its current status.
+- The knowledge-based mistake example (taking the common bile duct for the cystic duct) is often classed as a perceptual or misidentification error. It is acceptable for teaching but debatable.
+- The body is now about 10,500 words, above the 6,000–8,000 ideal. I left it at that length rather than cut accurate content.
+
+## d0000408-0000-0000-0000-000000000108 (SURG3, batch 21): Surgical Hemostasis: Coagulation Science and Clinical Application
+
+- The article is still long, about 10,000 words after the new subsection. That is above the 6,000–8,000 ideal but meets the minimum. A consultant may want to trim it.
+- q19 (protamine dose for UFH at 1,000 units/h) uses the 'heparin given in the last 2–3 hours' rule and keys 25 mg. Some local protocols count only the last hour, or reduce the dose as time passes. Please confirm this matches local teaching.
+- The damage control triggers (temperature below 35°C, pH below 7.2, base deficit worse than 8) are commonly quoted, but cut-offs differ between sources. The article presents them as approximate.
+- The paediatric product volumes (cryoprecipitate about 5 mL/kg, plasma and platelets 10–15 mL/kg) and paediatric tranexamic acid 10–15 mg/kg are reasonable, but local paediatric haematology protocols may differ.
+- The claim that the carpet viper causes 'most bites' in the northern Nigerian savannah, and the WBCT20 method (2 mL in a clean dry glass tube), follow the WHO Africa guidance. A consultant may want to check them against current Nigerian snakebite practice.
+- The new components table gives typical adult starting doses: fibrinogen concentrate 3–4 g, and a platelet increment of 20–40 ×10⁹/L per adult dose. Please check these against UNTH blood bank practice.
+
+## d0000318-0000-0000-0000-000000000018 (SURG3, batch 22): Surgical Infections: Diagnosis and Management
+
+- Open-fracture subsection: I did not quote the exact BOA/BOAST debridement times (immediate, 12 h or 24 h) and antibiotic choices from the source document. They are hedged as 'for example'. Please check them against the current BOA standard and local protocol.
+- Q2 (mesh hernia prophylaxis): option E (no prophylaxis) is defensible for low-risk open mesh repair under some guidelines. The explanation says so, but an examiner may find the question contestable.
+- Q7: whether magnesium is the 'first' agent to add for tetanus autonomic storm varies between units. Some deepen sedation first, or use labetalol, esmolol or clonidine.
+- HTIG treatment dose: the range given (500 IU per WHO, or 3,000–6,000 IU) and the statement that intrathecal immunoglobulin is not standard everywhere should be checked against the current Nigerian or unit protocol.
+- Nigeria's maternal and neonatal tetanus (MNT) elimination status is phrased as 'at the time of writing' and should be confirmed against current WHO data before publication.
+- The body is about 9,800 words, above the 6,000–8,000 ideal. I kept the length rather than cut validated content.
+
+## d0000418-0000-0000-0000-000000000118 (SURG3, batch 22): Surgical Management of Breast Cancer: Current Evidence and Practice
+
+- The body is now well over 10,000 words, above the ideal 6,000–8,000. A consultant may want to trim it, for example the reconstruction table or the recurrence table.
+- Q12 asks about an NPI of exactly 5.4, which sits on the moderate/poor boundary. The key is right under the classic three-group scheme (poor is above 5.4), but students taught the six-group NPI may hesitate.
+- Q7 (first-trimester cancer): mastectomy is keyed as best. Some teams would accept breast conservation in the first trimester when chemotherapy is planned and radiotherapy can wait until after delivery. That option is not offered, so the key holds, but the teaching point is debatable.
+- Q16 phyllodes: the explanation quotes a margin of 'about 1 cm'. Recent guidance (NCCN since 2020, among others) accepts narrower clear margins, especially for benign phyllodes.
+- The SENOMAC wording ('median follow-up of about four years', 'almost all patients received nodal radiotherapy') is from memory of the 2024 NEJM paper. Please check it against the paper.
+- Nigerian epidemiology is kept qualitative: younger age, late stage, more triple-negative disease. No local figures are given, so add verified UNTH or Enugu registry data if you want numbers.
+
+## d0000336-0000-0000-0000-000000000036 (SURG3, batch 22): Surgical Radiology: Imaging for the Surgeon
+
+- Adrenal incidentaloma: say whether the unit wants metanephrines tested in every patient (US and surgical guidelines) or allows the 2023 ESE/ENSAT exemption for homogeneous lesions of 10 HU or less. The Q15 key does not depend on this choice.
+- Q5 follows the classic exam teaching that the coffee-bean loop of sigmoid volvulus points to the right upper quadrant. Radiology texts more often place the apex under the left hemidiaphragm, so check that the wording suits WACS examiners.
+- The radiation dose table, the gastrointestinal bleeding detection rates (0.1–1.0 mL/min) and the Hounsfield values for blood are approximate published figures that vary by source and equipment. They are best taught as orders of magnitude.
+- Adrenaline dosing for contrast anaphylaxis follows Resuscitation Council (UK) style: 0.5 mg intramuscularly in adults, 0.01 mg/kg in children. The ACR manual suggests 0.3 mg (autoinjector) to 0.5 mg. Check which local protocol to teach.
+- The Brain Trauma Foundation thresholds in the new CT head subsection (extradural over 30 mL; subdural over 10 mm thick or midline shift over 5 mm) are from the 2006 guideline and are not cited in the reference list. Add that reference or check the figures against local neurosurgical practice.
+- There are still no Nigerian or West African figures for imaging availability or radiologist workforce. The text stays qualitative on purpose and makes up no statistics.
+
 ## d0040050-0000-0000-0000-000000000050 (SURG4, batch 26): Acute Appendicitis
 
 - Paediatric Appendicitis Score neutrophil item: the table uses an absolute neutrophil count above 7.5 ×10⁹/L, as in the online calculators. Some versions use neutrophils above 75%. Please confirm which version UNTH teaches.
