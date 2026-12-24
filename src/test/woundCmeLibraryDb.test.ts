@@ -9,8 +9,12 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { readFileSync } from 'fs';
 import pg from 'pg';
-import { woundLibrarySql, woundArticleId } from '../data/cme/wound/librarySql';
-import { WOUND_CARE_ARTICLES } from '../data/cme/wound';
+import { woundLibrarySql, woundArticleId, libraryArticle } from '../data/cme/wound/librarySql';
+import { WOUND_CARE_ENTRIES } from '../data/cme/wound';
+
+// What the script inserts: the lecture-depth version where one exists.
+const LIB = WOUND_CARE_ENTRIES.map(e => ({ key: e.key, article: libraryArticle(e.key, e.article) }));
+const N = LIB.length;
 
 const URL = process.env.WOUND_PG_URL;
 
@@ -69,24 +73,24 @@ describe.skipIf(!URL)('wound care CME library script (real Postgres)', () => {
                WHERE 'all_levels' = ANY(a.keywords))::int AS questions,
              (SELECT COUNT(*) FROM article_references ar JOIN cme_articles a ON a.id = ar.article_id
                WHERE 'all_levels' = ANY(a.keywords))::int AS refs`)).rows[0];
-    expect(r.articles).toBe(5);
-    expect(r.questions).toBe(WOUND_CARE_ARTICLES.reduce((n, a) => n + a.selfAssessment.length, 0));
-    expect(r.refs).toBe(WOUND_CARE_ARTICLES.reduce((n, a) => n + a.references.length, 0));
+    expect(r.articles).toBe(N);
+    expect(r.questions).toBe(LIB.reduce((n, e) => n + e.article.selfAssessment.length, 0));
+    expect(r.refs).toBe(LIB.reduce((n, e) => n + e.article.references.length, 0));
   });
 
   it('running it again adds nothing', async () => {
     const before = (await client.query('SELECT COUNT(*)::int AS n FROM article_sections')).rows[0].n;
     await client.query(woundLibrarySql());
-    expect((await client.query('SELECT COUNT(*)::int AS n FROM cme_articles')).rows[0].n).toBe(6);
+    expect((await client.query('SELECT COUNT(*)::int AS n FROM cme_articles')).rows[0].n).toBe(N + 1);
     expect((await client.query('SELECT COUNT(*)::int AS n FROM article_sections')).rows[0].n).toBe(before);
   });
 
-  it.each(['house_officer', 'junior_resident', 'senior_resident', 'surgery_4'])('%s sees all five, once each', async (level) => {
+  it.each(['house_officer', 'junior_resident', 'senior_resident', 'surgery_4'])('%s sees every wound article, once each', async (level) => {
     const cats = await lc.categoriesFor(level);
     expect(cats.length).toBeGreaterThan(0);
     const list = await lc.articlesFor(cats, 'user', 1);
     const wound = list.filter((a: { id: string }) => a.id.startsWith('7a1d0c4e'));
-    expect(wound.map((a: { title: string }) => a.title).sort()).toEqual(WOUND_CARE_ARTICLES.map(a => a.title).sort());
+    expect(wound.map((a: { title: string }) => a.title).sort()).toEqual(LIB.map(e => e.article.title).sort());
     const counts = await lc.countsFor(cats);
     expect(counts.articles).toBe(list.length);
   });
@@ -100,8 +104,8 @@ describe.skipIf(!URL)('wound care CME library script (real Postgres)', () => {
 
   it('opens in the reader with every section, the questions and the right answers', async () => {
     const cats = await lc.categoriesFor('house_officer');
-    const src = WOUND_CARE_ARTICLES[2];
-    const out = await lc.fullArticle(woundArticleId(2), cats, 'user', 1);
+    const src = LIB.find(e => e.key === 'wc-3')!.article;
+    const out = await lc.fullArticle(woundArticleId('wc-3'), cats, 'user', 1);
     const a = out.article.article;
     expect(a.title).toBe(src.title);
     expect(a.overview).toBe(src.overview);
@@ -111,7 +115,8 @@ describe.skipIf(!URL)('wound care CME library script (real Postgres)', () => {
     expect(a.sections.map((s: { title: string }) => s.title)).toEqual([
       ...src.sections.map(s => s.title), 'Exam tips', 'Common mistakes to avoid',
     ]);
-    expect(a.sections[1].content).toContain('### 1. Traumatic ulcers');
+    const withSubs = src.sections.findIndex(x => x.subsections?.length);
+    expect(a.sections[withSubs].content).toContain(`### ${src.sections[withSubs].subsections![0].title}`);
     expect(a.references).toEqual(src.references);
     expect(a.selfAssessment.map((q: { options: string[]; correctAnswer: number }) => q.options[q.correctAnswer]))
       .toEqual(src.selfAssessment.map(q => q.options[q.correctAnswer]));

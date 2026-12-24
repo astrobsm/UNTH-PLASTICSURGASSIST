@@ -11,7 +11,7 @@ for (const width of [1280, 360]) {
   test(`wound care CME slides render (${width} px)`, async ({ page }) => {
     test.setTimeout(180_000);
     await page.setViewportSize({ width, height: width > 400 ? 800 : 740 });
-    for (let a = 0; a < 5; a++) {
+    for (let a = 0; a < 6; a++) {
       await page.goto(`/e2e-harness/cme-wound.html?a=${a}`);
       await page.waitForFunction(() => (window as unknown as { slideTitles?: string[] }).slideTitles);
       await page.waitForFunction(() => (window as unknown as { slideTitles?: string[] }).slideTitles);
@@ -32,12 +32,12 @@ for (const width of [1280, 360]) {
 
 test('a self-test slide turns over to show the answer and explanation', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  await page.goto('/e2e-harness/cme-wound.html?a=1');
+  await page.goto('/e2e-harness/cme-wound.html?a=2');
   await page.waitForFunction(() => (window as unknown as { slideTitles?: string[] }).slideTitles);
   const titles = await page.evaluate(() => (window as unknown as { slideTitles: string[] }).slideTitles);
   const first = titles.findIndex(t => /^Self-test 1 of/.test(t));
   expect(first).toBeGreaterThan(0);
-  await page.goto(`/e2e-harness/cme-wound.html?a=1&s=${first}`);
+  await page.goto(`/e2e-harness/cme-wound.html?a=2&s=${first}`);
   const card = page.getByTestId('mcq-card');
   await expect(card).toHaveAttribute('data-side', 'front');
   await expect(page.getByRole('button', { name: 'Show answer' })).toBeVisible();

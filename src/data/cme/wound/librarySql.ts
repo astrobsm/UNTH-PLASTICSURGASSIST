@@ -16,13 +16,21 @@
  * only satisfies the foreign key.
  */
 import type { CMEArticle } from '../../../services/medicalTrainingService';
-import { WOUND_CARE_ARTICLES } from './index';
+import { WOUND_CARE_ENTRIES } from './index';
+
+// Where a lecture-depth rewrite exists, a NEW library row gets that version.
+// (Rows already in the library are skipped by this script; changing them
+// needs an update script.)
+const DEEP = import.meta.glob<{ default: CMEArticle }>('../deep/articles/wc-*.ts', { eager: true });
+export const libraryArticle = (key: string, base: CMEArticle): CMEArticle =>
+  DEEP[`../deep/articles/${key}.ts`]?.default ?? base;
 
 /** Must match ALL_LEVELS_KEYWORD in api/learning-content.js. */
 export const ALL_LEVELS_KEYWORD = 'all_levels';
 
 export const WOUND_TOPIC_ID = '7a1d0c4e-5b2f-4c3a-9e10-000000000100';
-export const woundArticleId = (i: number) => `7a1d0c4e-5b2f-4c3a-9e10-00000000010${i + 1}`;
+/** wc-1 → …0101, wc-6 → …0106. Fixed per key, never by position. */
+export const woundArticleId = (key: string) => `7a1d0c4e-5b2f-4c3a-9e10-00000000010${key.replace('wc-', '')}`;
 
 const lit = (s: string | null | undefined) => (s == null ? 'NULL' : `'${String(s).replace(/'/g, "''")}'`);
 const list = (items: string[]) => items.map(i => `- ${i}`).join('\n');
@@ -48,8 +56,8 @@ export function librarySections(a: CMEArticle) {
   return rows;
 }
 
-function articleSql(a: CMEArticle, i: number): string {
-  const id = lit(woundArticleId(i));
+function articleSql({ key, article: a }: { key: string; article: CMEArticle }, i: number): string {
+  const id = lit(woundArticleId(key));
   const minutes = Math.max(10, Math.round(words(a) / 200));
   const sections = librarySections(a)
     .map((s, n) => `      (${id}, '${s.type}', ${n + 1}, ${lit(s.title)}, ${lit(s.content)})`)
@@ -81,10 +89,11 @@ ${qs};
 }
 
 export function woundLibrarySql(): string {
-  const body = WOUND_CARE_ARTICLES.map(articleSql).join('');
+  const entries = WOUND_CARE_ENTRIES.map(e => ({ key: e.key, article: libraryArticle(e.key, e.article) }));
+  const body = entries.map(articleSql).join('');
   if (body.includes('$wound$')) throw new Error('Article text contains the dollar-quote tag');
   return `-- ============================================================================
--- Wound care and chronic ulcers: five CME articles for the CME library.
+-- Wound care and chronic ulcers: CME articles for the CME library.
 --
 -- GENERATED from src/data/cme/wound by scripts/wound-cme-sql.ts. Do not edit
 -- by hand; change the articles and regenerate.
@@ -116,7 +125,7 @@ BEGIN
           'Wound care, wound classification, chronic leg ulcers, ulcer phases and time in wound healing', 0)
   ON CONFLICT (id) DO NOTHING;
 ${body}
-  RAISE NOTICE 'Wound care CME: % article(s) added, % already present', added, ${WOUND_CARE_ARTICLES.length} - added;
+  RAISE NOTICE 'Wound care CME: % article(s) added, % already present', added, ${entries.length} - added;
 END
 $wound$;
 

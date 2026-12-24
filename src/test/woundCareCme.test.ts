@@ -25,7 +25,7 @@ const listLine = /^\s*([-•*]|\d{1,2}[.)])\s/;
 const countListLines = (t: string) => t.split('\n').filter(l => listLine.test(l)).length;
 
 describe('wound care CME section', () => {
-  it('appears once at every level with the five articles', () => {
+  it('appears once at every level with every wound article', () => {
     for (const level of ['house_officer', 'junior_resident', 'senior_resident'] as const) {
       const mods = medicalTrainingService.getModulesByLevel(level).filter(m => /Wound Care and Chronic Ulcers/.test(m.title));
       expect(mods).toHaveLength(1);
@@ -46,7 +46,7 @@ describe('wound care CME section', () => {
   it('covers the requested subjects', () => {
     const all = JSON.stringify(WOUND_CARE_ARTICLES);
     for (const term of ['Non-specific', 'Specific ulcers', 'Neoplastic', 'Marjolin', 'Buruli',
-      'Extension', 'Transition', 'Repair', 'Indolent', 'tensile', 'golden period', 'NPIAP', 'Wagner']) {
+      'Extension', 'Transition', 'Repair', 'Indolent', 'tensile', 'golden period', 'NPIAP', 'Wagner', 'Tissue management', 'Moisture balance', 'Epithelial (edge) advancement']) {
       expect(all).toContain(term);
     }
   });
