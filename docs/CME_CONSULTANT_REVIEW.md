@@ -349,6 +349,31 @@ src/data/cme/deep/articles/<key>.ts.
 - Imaging thresholds for melanoma staging (IIB vs IIC, and when to do brain MRI) are deliberately left vague because NCCN, ESMO and NICE differ. Add local protocol figures if the unit has them.
 - The body is still about 10,200 words, above the 6,000–8,000 ideal. The task sets only a minimum, so I did not trim it.
 
+## jr-6-1
+
+- The appendix in pregnancy 'moving upward and laterally' (Baer) is taught as fact in the article and in Q15. Some MRI studies dispute how far it moves. It is fine for the exam but could be softened.
+- Typhoid figures (perforation within about 60 cm of the ileocaecal valve, in the second or third week) are the commonly quoted textbook numbers. Check them against the UNTH or Nigerian series a consultant would expect residents to quote.
+- Q3 keys 'resuscitate and get CT if the diagnosis is still uncertain'. A board-like abdomen with a convincing history may be enough to go straight to theatre. Confirm the examiners would accept CT as the best step here.
+- Bailey & Love 28th edition editor change: I am fairly but not fully certain that Sayers replaced Williams. Please check the title page.
+- The body is now about 11,000 words, longer than the 6,000-8,000 ideal. Trim it if a shorter lecture is wanted.
+- The urgency table puts acute appendicitis in the 24-72 h 'early' band. Many units operate on it within 24 h; consider moving it.
+
+## jr-7-1
+
+- The National Code of Health Research Ethics is still cited without a year. I believe it is 2007, but did not check this, so I left the year out.
+- Bailey and Love 28th ed editors (O'Connell, McCaskie, Sayers) are from memory; please check against the title page.
+- Q1: the stem says the department has records of every free flap, which would also make a retrospective cohort practical. No cohort option is offered and the explanation says so, but an examiner may prefer to remove the records detail.
+- Research4Life eligibility for Nigeria (free Group A or low-cost Group B) has changed over time. The text says only that the library 'may' have access; confirm with the UNTH library.
+- The body is now about 10,000 words, above the 6,000–8,000 ideal. Nothing was cut because all of it is relevant, but it could be trimmed if slide length matters.
+
+## jr-7-2
+
+- Maximum doses of 3 mg/kg for plain lidocaine and 2 mg/kg for bupivacaine are UK-style figures. Some sources give 4.5 mg/kg for plain lidocaine and 2.5 mg/kg for bupivacaine. The text says sources differ, but a consultant may want to align it with UNTH's own anaesthesia protocol.
+- The 60-minute antibiotic window is kept in the PDSA example, Q10 and the audit example because it matches the WHO checklist. Please confirm which window UNTH audits against.
+- Nigerian context is described in general terms only: the 2019 national surgical plan (NSOANP), the maternal and perinatal death review system (MPDSR), NAFDAC, and the MDCN Code of Medical Ethics. No local figures are given. A consultant may want to add named local single-centre checklist or medication-error studies, but only ones they can check.
+- In several questions the correct option is noticeably longer and more detailed than the distractors (Q9, Q17, Q25), which may hint at the answer. This is minor, and I did not rebalance the option lengths.
+- The HALT and IM SAFE mnemonics and the TIMWOODS list of wastes vary a little between sources. They are presented as aids, not as fixed definitions.
+
 ## sr-1-1
 
 - Ischaemia tolerance times (jejunum about 1–2 h, muscle about 2–3 h, skin and fat about 4–6 h) are approximate teaching figures, and sources differ widely. Experimental skin tolerance is often quoted as longer, so the consultant should confirm the figures they want taught.
@@ -357,6 +382,52 @@ src/data/cme/deep/articles/<key>.ts.
 - The free flap monitoring schedule (every 30–60 min for the first 24 h, then 2-hourly, then 4-hourly until about day 5) is presented as one typical unit protocol. The consultant should align it with the UNTH ward protocol.
 - The statement that Nigeria carries the largest sickle cell disease burden in the world is widely cited but has no reference in the article. Tourniquet use in sickle cell disease is presented as debated, and local haematology policy should decide it.
 - Leech prophylaxis: whether ciprofloxacin or co-trimoxazole is used locally depends on UNTH microbiology sensitivities, which I could not verify.
+
+## sr-1-2
+
+- Godina's figures (under 1% against about 12%) and Khouri's details (about 500 flaps, 4% failure, subcutaneous heparin linked to fewer thromboses) come from memory of the abstracts. Please check them against the original papers.
+- The volume, issue and page details for Gustilo 1984 and Koshima and Soeda 1989 were not checked against a database.
+- The digital replantation order (arteries, then nerves, then veins) is one accepted version. Some textbooks repair nerves before arteries. The examiner's preferred order should be confirmed.
+- The physiological targets (haematocrit 30–35%, MAP above 65–70 mmHg) and the dose ranges for heparin saline, the heparin bolus and aspirin vary between units. They are given as common practice, not as standards.
+- Tamai zone definitions in the new table: zone I is distal to the nail base and zone II runs from the nail base to the DIP joint. Please confirm this matches the version taught locally, since some sources use different landmarks.
+- Leech antibiotic choice (ciprofloxacin or trimethoprim–sulfamethoxazole) should follow local resistance patterns.
+
+## sr-2-1
+
+- Gustilo outcome table: I recall the 1984 series figures (infection about 4%, 52% and 42% for IIIA/B/C; amputation 0, 16 and 42%) but did not check them against the original paper. The type I and II infection ranges (0–2% and 2–5%) are textbook approximations. Please confirm the table before teaching from it.
+- The 72-hour target for definitive cover is stated as the current British standard. Please check whether the 2020 Standards add a fallback window (for example 7 days) when 72 hours cannot be met.
+- Arnez 2010 is cited with volume and issue but no pages because I was unsure of them. Please confirm it.
+- The Nigerian epidemiology is deliberately qualitative with no local figures. Consider adding a specific Nigerian or West African open-fracture or bone-setter study the department trusts.
+- The anterolateral thigh flap details (3 cm circle at the midpoint, pedicle 8–12 cm, direct closure up to about 8 cm) are common teaching approximations. Please make sure they match how the department teaches the flap.
+- No source is given for the claim that the posterior tibial artery is the commonest recipient vessel. It is widely taught, but unit practice varies.
+
+## sr-2-2
+
+- Reference details (volume and page numbers) for Keys 2010, Larson 2011, Hurwitz 1981, Daniel 1981, Shea 1975 and the new Sameem 2012 are from memory and were not checked against PubMed. The PVA autonomic dysreflexia guideline is cited without edition or year on purpose.
+- The list of recurrence predictors attributed broadly to the literature (for example young age and diabetes) should be checked against Keys et al., who may have identified a narrower set.
+- The autonomic dysreflexia drug threshold (systolic about 150 mmHg) and the choice of nifedipine or GTN follow the PVA consortium approach. Local anaesthetic protocols may differ, and no specific doses were given on purpose.
+- The graduated sitting protocol timings (2–6 weeks of off-loading, 15–30 minute first sits) are a composite. Units vary, and the article says so.
+- Yarkony–Kirk and ICD-11 descriptions in the older-systems table are brief and were not verified in detail.
+- The Nigerian and West African epidemiology is still described as a pattern only, with no figures. A local published series could be cited if the consultant knows one.
+
+## sr-3-1
+
+- Check the Onah 2005 citation: Arch Surg 140(7):671–675, 'A classification system for postburn mentosternal contractures'. I am fairly sure it is real and from Enugu, but I could not check it here. The text deliberately does not give its grades. If the department teaches it, add the actual grading table.
+- Upper eyelid graft choice (thin full-thickness or thick split-thickness) is written as varying between units. Confirm which one the local examiners expect.
+- The Marjolin margin (2–4 cm) and follow-up advice reflect the published series and cutaneous SCC practice, not trial evidence. Line them up with the local tumour board's protocol.
+- Tourniquet use in sickle cell disease is written as 'generally avoided'. Some centres use it with exchange transfusion and careful precautions, so check this against local anaesthetic policy.
+- The Kurtzman and Stern 1990 page range (Hand Clin 6(2):261–279) and the details of the other reference journals were checked from memory, not against a database.
+- The body is now about 10,300 words, above the 6,000–8,000 target. The brief sets no maximum, but it is long for one lecture.
+
+## sr-4-1
+
+- Reference details were checked from memory, not against the journals. Please confirm the volume and page numbers for Iregbulem 1982 (Cleft Palate J 19(3):201–205), Wilhelmsen and Musgrave 1966 (Cleft Palate J 3:223–231) and Smith et al 2007 (CPCJ 44(6):590–594)
+- Nigerian prevalence is only given qualitatively ('a few cases per 10,000 births'). Iregbulem's Enugu figure is about 0.37 per 1,000, from memory, and more recent multicentre African data are not quoted; check whether a newer Nigerian figure should be added
+- The claim that isolated cleft lip makes up a larger share of clefts in African series is based on hospital series and is already hedged. Confirm it fits current local data
+- The recurrence risks (4%, 9%, 17%) are classic empirical figures from older studies. Modern registry estimates may be somewhat lower
+- The statement that hard–soft palate junction fistulae are the commonest varies between series; some report the anterior hard palate as commonest
+- The frequencies of velopharyngeal closure patterns are given only as a ranking (coronal commonest, sagittal least common), not as percentages. Confirm this ranking is acceptable for teaching
+- The haemoglobin threshold of about 10 g/dL for surgery is given as a common team practice, not a guideline. Check that it matches UNTH and Smile Train local practice
 
 ## wc-1
 

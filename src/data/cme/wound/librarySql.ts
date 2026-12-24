@@ -32,9 +32,11 @@ export const WOUND_TOPIC_ID = '7a1d0c4e-5b2f-4c3a-9e10-000000000100';
 /** wc-1 → …0101, wc-6 → …0106. Fixed per key, never by position. */
 export const woundArticleId = (key: string) => `7a1d0c4e-5b2f-4c3a-9e10-00000000010${key.replace('wc-', '')}`;
 
-const lit = (s: string | null | undefined) => (s == null ? 'NULL' : `'${String(s).replace(/'/g, "''")}'`);
+export const lit = (s: string | null | undefined) => (s == null ? 'NULL' : `'${String(s).replace(/'/g, "''")}'`);
 const list = (items: string[]) => items.map(i => `- ${i}`).join('\n');
 const words = (a: CMEArticle) => JSON.stringify(a).split(/\s+/).length;
+/** Reading time as the library shows it. */
+export const readingMinutes = (a: CMEArticle) => Math.max(10, Math.round(words(a) / 200));
 
 /** The article body as the library stores it: one row per section, subsections as ### headings. */
 export function librarySections(a: CMEArticle) {
@@ -56,9 +58,8 @@ export function librarySections(a: CMEArticle) {
   return rows;
 }
 
-function articleSql({ key, article: a }: { key: string; article: CMEArticle }, i: number): string {
-  const id = lit(woundArticleId(key));
-  const minutes = Math.max(10, Math.round(words(a) / 200));
+/** The INSERTs for an article's sections, references and questions (id is an SQL literal). */
+export function childRowsSql(id: string, a: CMEArticle): string {
   const sections = librarySections(a)
     .map((s, n) => `      (${id}, '${s.type}', ${n + 1}, ${lit(s.title)}, ${lit(s.content)})`)
     .join(',\n');
@@ -67,23 +68,27 @@ function articleSql({ key, article: a }: { key: string; article: CMEArticle }, i
     const [oa, ob, oc, od, oe] = q.options;
     return `      (${id}, ${n + 1}, ${lit(q.question)}, ${lit(oa)}, ${lit(ob)}, ${lit(oc)}, ${lit(od)}, ${lit(oe ?? null)}, '${'ABCDE'[q.correctAnswer]}', ${lit(q.explanation)})`;
   }).join(',\n');
-
-  return `
-  -- ${i + 1}. ${a.title}
-  IF NOT EXISTS (SELECT 1 FROM cme_articles WHERE id = ${id}) THEN
-    INSERT INTO cme_articles (id, topic_id, category_id, title, abstract, authors, cme_credits,
-                              estimated_reading_minutes, difficulty_level, keywords)
-    VALUES (${id}, ${lit(WOUND_TOPIC_ID)}, cat, ${lit(a.title)}, ${lit(a.overview)},
-            'UNTH Department of Plastic Surgery', 1.0, ${minutes}, 'medium',
-            ARRAY['${ALL_LEVELS_KEYWORD}', 'wound care']);
-    INSERT INTO article_sections (article_id, section_type, section_order, title, content) VALUES
+  return `    INSERT INTO article_sections (article_id, section_type, section_order, title, content) VALUES
 ${sections};
     INSERT INTO article_references (article_id, reference_number, citation) VALUES
 ${refs};
     INSERT INTO article_self_assessments (article_id, question_number, question_text, option_a, option_b,
                                           option_c, option_d, option_e, correct_option, explanation) VALUES
 ${qs};
-    added := added + 1;
+`;
+}
+
+function articleSql({ key, article: a }: { key: string; article: CMEArticle }, i: number): string {
+  const id = lit(woundArticleId(key));
+  return `
+  -- ${i + 1}. ${a.title}
+  IF NOT EXISTS (SELECT 1 FROM cme_articles WHERE id = ${id}) THEN
+    INSERT INTO cme_articles (id, topic_id, category_id, title, abstract, authors, cme_credits,
+                              estimated_reading_minutes, difficulty_level, keywords)
+    VALUES (${id}, ${lit(WOUND_TOPIC_ID)}, cat, ${lit(a.title)}, ${lit(a.overview)},
+            'UNTH Department of Plastic Surgery', 1.0, ${readingMinutes(a)}, 'medium',
+            ARRAY['${ALL_LEVELS_KEYWORD}', 'wound care']);
+${childRowsSql(id, a)}    added := added + 1;
   END IF;
 `;
 }
