@@ -724,3 +724,78 @@ its batch script in database/content/library is regenerated and run again.
 - The typhoid perforation site (within about 60 cm of the ileocaecal valve) and the 24–48 hour second-look and damage-control relook timings are conventional textbook figures. Confirm they match the unit's teaching.
 - The appendix being pushed upwards in late pregnancy is classic teaching that recent imaging studies question. It is kept, but a consultant may want a caveat.
 - Nigerian epidemiology is described qualitatively with no cited local series. Adding a verified Nigerian reference (for example a typhoid perforation or acute abdomen series) would strengthen it.
+
+## d0040050-0000-0000-0000-000000000050 (SURG4, batch 26): Acute Appendicitis
+
+- Paediatric Appendicitis Score neutrophil item: the table uses an absolute neutrophil count above 7.5 ×10⁹/L, as in the online calculators. Some versions use neutrophils above 75%. Please confirm which version UNTH teaches.
+- Normal-looking appendix at operation: the text follows WSES 2020 and suggests removing it if no other cause is found. This is a weak recommendation and practice varies. Please decide whether to keep it as written.
+- PEDAMA: I am fairly confident it was published in JAMA Surgery in 2019, but I did not cite it because I am not certain of the volume and page details. The text describes it qualitatively.
+- Neuroendocrine tumours of 1–2 cm, and the place of goblet cell adenocarcinoma: the guidance is changing (ENETS and NCCN). The table is deliberately general, so it may need local MDT input.
+- Ceftriaxone doses: the text gives 1–2 g IV daily for adults and 50–80 mg/kg daily for children. It does not give a maximum dose for children, and local antibiogram practice in Nigeria may differ.
+- The text gives no Nigerian or West African incidence or perforation figures, on purpose. A consultant may want to add a verified local series.
+
+## d0040039-0000-0000-0000-000000000039 (SURG4, batch 26): Acute Limb Ischemia
+
+- The body was 10,148 words before the review and is now longer (I estimate about 10,600; I did not recount). This is above the 6,000–8,000 ideal. A consultant may want to trim it, for example the audit subsection or the scope subsection.
+- Check the exact citation details of Mazzolai et al. 2024 ESC guideline (Eur Heart J 2024;45(36):3538–3700) and of Rutherford's Vascular Surgery 10th ed. (Sidawy and Perler, 2023). I believe they are correct but could not verify them online. The same applies to the page ranges of INVICTUS (387(11):978–988) and VOYAGER PAD (382(21):1994–2004).
+- The 1.5 per 10,000 per year incidence and the 30-day amputation and mortality ranges are approximate. They come from secondary sources (Creager NEJM 2012, ESVS 2020) and should be quoted as ranges.
+- The heparin regimen (80 units/kg bolus then 18 units/kg/h, APTT ratio 1.5–2.5) comes from the VTE nomogram. UNTH may use a different local heparin chart.
+- Local practice on the calcium gluconate dose (10 mL vs 30 mL) should be agreed so that the article matches the hospital's hyperkalaemia protocol.
+- The Nigerian section is qualitative only: rheumatic heart disease, peripartum cardiomyopathy, trauma, late presentation, and sickle cell or HIV associations. No local figures were added. A consultant could add verified UNTH or Nigerian series if available.
+- MCQ q15 describes a 21-day history. That is beyond the 14-day definition of acute limb ischaemia; it is there on purpose to test STILE, but examiners may consider it subacute or chronic. The explanation is consistent with this.
+
+## d0040044-0000-0000-0000-000000000044 (SURG4, batch 26): Acute Pancreatitis Management
+
+- WATERFALL left out patients who already had shock or organ failure. The moderate regimen (10 mL/kg bolus, then 1.5 mL/kg/h) may therefore be too little for a patient who arrives in frank shock; a consultant should decide whether the text should say so.
+- The pregnancy section mentions fetal shielding during ERCP. Some current radiation-protection guidance no longer recommends routine shielding, so a consultant may want this reworded.
+- The HIV-related drug list says pentamidine and co-trimoxazole cause pancreatitis, and the cause table lists corticosteroids. Evidence for these is weaker than for azathioprine or valproate, but I left them in.
+- Q14 (late presenter, amylase 1.5 times normal, answer contrast CT) is defensible. An examiner might argue for ultrasound or urinary amylase first in a setting with few resources; neither is among the options.
+- Two figures are rough approximations, not taken from a specific source: recurrence in 'about one in five' patients, and mortality in severe disease 'of the order of one in three'.
+- The article still says there are no population-based figures for Nigeria or West Africa. If a reliable local series exists, it could be cited.
+
+## d0040047-0000-0000-0000-000000000047 (SURG4, batch 26): Adrenal Tumors and Adrenalectomy
+
+- I said an updated Endocrine Society aldosteronism guideline recommends screening everyone with hypertension (I believe it was published in 2025). I described it only in general terms and did not add it as a reference, so please confirm it before quoting it in teaching.
+- Steroid cover regimens after adrenalectomy differ between centres: hydrocortisone 100 mg at induction, then 50 mg every 6–8 hours, tapering over 2–3 days. Check these against UNTH local protocol.
+- The algorithm still says 'no further follow-up' only for homogeneous lesions of 10 HU or less that are under 4 cm. The 2023 ESE guideline may also leave out follow-up for larger homogeneous lesions of 10 HU or less. I kept the cautious wording.
+- No survival figures by ENSAT stage are given, on purpose, to avoid quoting uncertain numbers. Add published ENSAT figures if examiners expect them.
+- The body is about 10,300 words, above the ideal of 6,000–8,000 words. I added material and cut nothing; trimming is a judgement call for the editor.
+- Pregnancy guidance is from case series, not trials: surgery in the second trimester before about 24 weeks, and caesarean section with adrenalectomy at the same operation or later.
+
+## d0040032-0000-0000-0000-000000000032 (SURG4, batch 26): Bariatric Surgery Overview
+
+- Rubino 2025 (Lancet Diabetes Endocrinol 13(3):221–262, the clinical obesity commission) is very probably correct, but the volume and pages were not checked against the journal
+- The NICE NG246 (January 2025) replacement of CG189 is from memory; confirm the guideline number and title
+- The UPGRADE reference names Lancet Gastroenterol Hepatol 2021; volume and pages were left out on purpose. Please confirm the journal
+- Enoxaparin 40 mg twice daily for BMI of 40 or more, IV thiamine 200–500 mg three times daily, and the ASMBS supplement doses are left as hedged 'regimens vary'; align them with the UNTH protocols if they exist
+- The drug table's mean weight-loss figures are approximate (orlistat about 3% beyond placebo, liraglutide about 8% in SCALE, the centrally acting combinations 5–10%), and licensing in Nigeria was not checked
+- Body contouring: the timing (weight stable for 3–6 months, usually 12–18 months after surgery) and the complication profile are standard teaching, but a plastic surgery consultant should confirm them for local practice
+- q25 has a negative stem ('least appropriate'). It is defensible, but some examiners prefer positive stems
+
+## d0040020-0000-0000-0000-000000000020 (SURG4, batch 26): Benign Prostatic Hyperplasia
+
+- The ALFAUR reference volume and pages (Urology 2005;65(1):83–89) are from memory. They are very likely right, but check them before publishing.
+- The EAU guideline is cited with no year or authors, on purpose. If you want a dated citation, add the current edition's chair and year.
+- TUR syndrome: the 3% saline rate of correction still defers to current hyponatraemia guidance rather than giving a figure. Decide whether to state a local protocol, for example a 100–150 mL bolus repeated up to three times, with a ceiling on correction in 24 hours.
+- Freyer's operation is described as 'traditionally the more common approach in West African practice'. This is plausible but has no source; confirm it reflects local practice.
+- The bladder neck haemostatic sutures are placed at '5 and 7 o'clock'. This is classic teaching, but some texts say 4 and 8; take your preference.
+- The procedure size bands follow the AUA in places (aquablation 30–150 mL, prostatic urethral lift 30–80 mL). The EAU is more conservative (PUL under 70 mL, aquablation 30–80 mL).
+
+## d0040043-0000-0000-0000-000000000043 (SURG4, batch 26): Biliary Tract Surgery
+
+- The body is still over the 6,000–8,000 word ideal (about 10,700 words after the ascariasis addition). A consultant may want to trim it, for example the investigations table or the resource-limited section.
+- Elective cholecystectomy for asymptomatic gallstones in sickle cell disease is presented as 'widely practised'. The evidence is mostly observational and unit policies differ, so local haematology and surgical consensus should be confirmed.
+- The volume and page details for the Beltrán 2008 and Pearl 2017 references were written from memory. Please verify them before publication.
+- TG18 gives no single numeric threshold for gallbladder wall thickening. The 4 mm figure is the usual convention, not a fixed TG18 cut-off.
+- The antibiotic regimens (co-amoxiclav, ceftriaxone with metronidazole, piperacillin–tazobactam) are reasonable international choices, but they should be checked against the UNTH antibiogram.
+- The retained-versus-recurrent cut-off for duct stones is given as two years. Some sources use three years.
+- Gallbladder cancer, choledochal cyst (Todani classification) and biliary atresia are only mentioned in passing. If these are not covered in separate library articles, a consultant may want to add them.
+
+## d0040023-0000-0000-0000-000000000023 (SURG4, batch 26): Bladder Cancer: Surgical Approach
+
+- Body length is now about 9,300 words, above the ideal 6,000–8,000. It is not trimmed; a consultant may want to shorten the anatomy or palliation sections.
+- Check the SWOG S1011 citation before publication. I gave journal and year only and am not sure of the volume and pages. The volume and pages I gave for NIAGARA and EV-302 are from memory and also worth checking.
+- EAU risk-group definitions change often. The table gives the classical definitions and the text describes the 2021 model, so the boundaries in MCQs 4, 5 and 25 should be checked against the edition the unit uses.
+- MCQ 5 (T1 high grade with extensive CIS, BCG with cystectomy discussed) depends on whether the patient counts as high or very high risk. Under 2021 EAU, very high risk would make immediate cystectomy the first recommendation. The key is defensible but could draw challenge.
+- The Nigerian epidemiology is still qualitative because there are no reliable population figures. A consultant could add local UNTH or registry series if real data are available.
+- The NICE age-45 threshold and the AUA/SUFU microhaematuria criteria are summarised, not quoted. Check them against the current guidance if they will be examined.
