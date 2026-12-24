@@ -1288,6 +1288,124 @@ its batch script in database/content/library is regenerated and run again.
 - The Brain Trauma Foundation thresholds in the new CT head subsection (extradural over 30 mL; subdural over 10 mm thick or midline shift over 5 mm) are from the 2006 guideline and are not cited in the reference list. Add that reference or check the figures against local neurosurgical practice.
 - There are still no Nigerian or West African figures for imaging availability or radiologist workforce. The text stays qualitative on purpose and makes up no statistics.
 
+## d0000362-0000-0000-0000-000000000062 (SURG3, batch 22): Surgical Site Infection: Prevention and Management
+
+- The FALCON and ChEETAh references are cited by journal and year only. I wrote the findings from memory (FALCON: no benefit; ChEETAh: fewer SSIs, with Nigerian centres included) and could not check them against the papers.
+- I wrote the line about newer US allergy guidance allowing cefazolin after penicillin anaphylaxis (the 2022 drug-allergy practice parameter) from memory and did not cite it. Confirm it matches the local allergy policy.
+- Q25 asks for the cefazolin dose for a paediatric pull-through operation. A colorectal pull-through would also need metronidazole; the stem only asks about cefazolin, but a consultant may prefer a different operation in the stem.
+- Wound class examples: the contaminated class lists non-perforated acute appendicitis with inflammation, while Q1 treats a non-perforated appendicectomy as a superficial SSI case without stating its wound class. That is consistent, but check that the local teaching follows the same convention.
+- The HbA1c deferral threshold (about 8.5–9%) and the practical glucose target of 6–10 mmol/L reflect UK practice. They are already softened as varying between guidelines.
+- The body is now about 9,200 words, above the 6,000–8,000 ideal but within the rules.
+
+## d0000369-0000-0000-0000-000000000069 (SURG3, batch 23): Surgical Sutures and Knots: Technical Essentials
+
+- Strength-retention and absorption figures are approximate manufacturer data and change with size and formulation. Check them against the brands your theatre actually stocks.
+- The Elek and Conen inoculum figures (about 10^6 falling to about 10^2 with silk) are rounded from the 1957 paper.
+- The recommended number of throws per material is a teaching consensus, not a standard. Units differ, especially for PDS and polypropylene.
+- Lidocaine maximum doses differ between sources (3 vs 4.5 mg/kg plain). Confirm the figure the department teaches.
+- The article gives no Nigerian or West African epidemiological figures because none could be verified. Add local data if the department has audited figures, for example on burst abdomen or suture-sinus rates.
+
+## d0000332-0000-0000-0000-000000000032 (SURG3, batch 23): Thoracic Surgery Fundamentals
+
+- Needle decompression cannula length ('at least 5 cm, ideally 8 cm in adults'): ATLS 10th gives the site but the 8 cm figure comes from imaging studies of chest wall thickness. Please confirm the wording you want.
+- Lidocaine maximum is given as 3 mg/kg plain, which is conservative (the BTS figure). Some local protocols use 4.5 mg/kg. Please confirm this matches the unit's protocol.
+- Drain size for traumatic haemothorax (ATLS 28–32 Fr against smaller tubes) is shown as evolving practice. A consultant may want to state the unit's preferred size.
+- No Nigerian epidemiological figures are given, by design: the article makes only qualitative statements. Local published series could be added if verified.
+- The ATLS 10th edition reclassification of flail chest was added from memory of the manual. Please check it against the copy the department uses, since the ATLS 11th edition may change this.
+
+## d0000307-0000-0000-0000-000000000007 (SURG3, batch 23): Thyroid Disease: Evaluation and Surgical Management
+
+- The body is now about 10,700 words, well above the 6,000–8,000 ideal. A consultant may want to trim sections, for example the long resource-limited and follow-up lists, if slide length matters.
+- Several figures are internationally quoted ranges, not local data: Bethesda 2017 risks of malignancy, temporary hypocalcaemia of 20–30% and permanent 1–3%, haematoma 1–2%, and the share of each cancer type. Local laboratory and unit figures may differ. The Bethesda 2023 risk figures are only mentioned, not tabulated.
+- Lugol iodine before surgery is said not to be used for toxic multinodular goitre. Practice varies; some units use it after thionamide blocking. Please confirm the local protocol.
+- The new Riedel thyroiditis row gives steroids or tamoxifen and limited isthmusectomy, and calls Riedel part of IgG4-related disease. This is standard teaching, but the evidence is low level.
+- The Nigerian epidemiology is stated in general terms only, with no figures. A consultant may wish to add a specific, properly cited Nigerian hospital series.
+
+## d0000358-0000-0000-0000-000000000058 (SURG3, batch 23): Thyroid and Parathyroid Surgery: Comprehensive Guide
+
+- Doses follow ATA 2016 and standard formularies. Please check them against the unit's own protocol: carbimazole 20–40 mg daily, the Lugol's drop count, the thyroid storm regimen, calcium gluconate 10–20 mL of 10%, and calcitriol 0.25–0.5 micrograms twice daily.
+- The article says total thyroidectomy is justified more often when follow-up is uncertain. This departs from the ATA guideline because of local conditions, and is a judgement for the consultant to approve.
+- Nigerian epidemiology is described in qualitative terms only, including the higher share of follicular cancer in some series. Local figures could be added from the unit's own audit or from published Nigerian series.
+- The volume and page numbers I added for the new references (Thyroid 2023;33(9):1039–1044 and Anaesthesia 2022;77(1):82–95) come from memory and are worth a quick check.
+- q12 has a compound answer ('hemithyroidectomy, or total thyroidectomy after shared decision-making'). It is defensible under ATA 2015, but some examiners dislike options that contain 'or'.
+
+## d0000326-0000-0000-0000-000000000026 (SURG3, batch 23): Transplantation Surgery: Principles and Management
+
+- Tacrolimus trough targets and starting doses differ widely between units. Check them against the UNTH or local renal unit protocol.
+- Pneumocystis prophylaxis is given as 6–12 months. KDIGO 2009 suggests 3–6 months, so local practice should decide.
+- The article quotes no Nigerian transplant activity figures and no section numbers from the National Health Act 2014. The date and first centre of Nigerian kidney transplantation are only roughly stated, so confirm them if the article is to name them.
+- The body is still about 10,000 words, above the 6,000–8,000 ideal. Trim it if a shorter lecture is wanted.
+- MCQ q21 describes a staggered paracetamol overdose. The King's College criteria were derived mainly from single overdoses, so an examiner might query applying them here, although in practice they are used.
+
+## d0000308-0000-0000-0000-000000000008 (SURG3, batch 24): Trauma Management: ATLS Principles and Emergency Surgery
+
+- The article follows ATLS 10th edition (2018) throughout. I think an 11th edition came out around 2025 and formally adopted xABCDE (catastrophic haemorrhage first), but I could not confirm it. Check which edition WACS/NPMCN examines and update the edition references if needed.
+- The paediatric TXA regimen (15 mg/kg then 2 mg/kg/h) and the open-fracture antibiotic choice follow UK and US practice. Confirm they match UNTH and local protocols.
+- Perimortem caesarean timing still uses the '4-minute rule'. Some newer guidance recommends hysterotomy immediately in non-survivable arrest. Decide which version residents should be taught.
+- The Rotondo 1993 reference still has no page numbers (J Trauma 35(3)). I believe they are 375–382, but did not add them because I could not verify them.
+- The body is now well above 13,000 words, longer than the ideal 6,000–8,000. A consultant may want to trim it, for example the injury-scoring or prevention sections.
+- The text '<C>ABCDE' uses angle brackets. Check that the slide reader displays it literally and does not drop it as an HTML tag.
+
+## d0000310-0000-0000-0000-000000000010 (SURG3, batch 24): Upper Gastrointestinal Surgery: Esophageal and Gastric Disorders
+
+- Griffin and Lamb's Oesophagogastric Surgery is cited as the 6th edition, 2018; the copyright year may be 2019
+- The volume and page numbers for ESOPEC (NEJM 2025;392(4):323-335) and Lyon 2.0 (Gut 2024;73(2):361-371) are from memory and need checking
+- Whether Los Angeles grade B should count as conclusive reflux in local practice, since the article now follows Lyon 2.0 rather than the older Lyon 2018 rule
+- The Nigerian H. pylori resistance wording is deliberately cautious and should be matched to local data
+- The caustic steroid wording rests on a single small paediatric trial
+
+## d0000349-0000-0000-0000-000000000049 (SURG3, batch 24): Urological Emergencies: Recognition and Management
+
+- Q13 (perirenal haematoma found at laparotomy for a gunshot wound): many trauma surgeons explore every penetrating perirenal haematoma. The key, 'one-shot IVU, then decide on exploration with prior vascular control', is defensible but some examiners may contest it.
+- Urethral injury: the article says EAU guidance allows one gentle catheter attempt by an experienced clinician. The AUA urotrauma guideline's current wording on this should be checked before the article is taught as settled.
+- Routine vascular control before opening Gerota fascia is presented as improving renal salvage. More recent evidence questions this benefit, so consider softening it.
+- Several commonly taught figures are labelled as approximate: torsion salvage by hour, Fournier mortality of 20–40%, extraperitoneal rupture at 60–90%, and renal abscess under 3 cm for antibiotics alone. A consultant may prefer different ranges.
+- The EAU phenylephrine regimen (about 200 µg doses, about 1 mg per hour maximum) was written from memory of the guideline and should be checked against the current edition.
+- The article is now about 10,900 words, above the 6,000–8,000 ideal. Nothing was cut.
+
+## d0000313-0000-0000-0000-000000000013 (SURG3, batch 24): Urological Surgery: Common Conditions and Management
+
+- Phenylephrine dosing for priapism: the text gives 100–500 micrograms every 3–5 minutes, up to about 1 mg in an hour. The 1 mg cap comes from EAU; the AUA guideline gives no fixed total. Please confirm the local protocol.
+- The epididymo-orchitis ceftriaxone dose is left as '500 mg or 1 g IM according to guideline' (CDC 500 mg, BASHH 1 g). A local choice may be preferred.
+- Nigerian epidemiology is stated only qualitatively: a higher squamous cell carcinoma share in the north, upper tract stones less common than in the stone belt, endemic bladder stones declining. No figures were added. A consultant may wish to cite a specific Nigerian series.
+- Contralateral fixation in neonatal torsion and three-point non-absorbable orchidopexy are areas of practice variation. The text says 'consider' and 'commonly'.
+- The body is still about 10,900 words, above the 6,000–8,000 ideal. I did not trim it, because the content is accurate and the test passes.
+- The batch SQL for this library may need regenerating (npx vite-node scripts/library-cme-sql.ts) before deploying. I did not run it, as other files must not be edited.
+
+## d0000392-0000-0000-0000-000000000092 (SURG3, batch 24): Vascular Access: Techniques, Complications, and Management
+
+- Extravasation antidotes were added from general knowledge: dexrazoxane for anthracyclines, hyaluronidase with warm compresses for vinca alkaloids, phentolamine for vasopressors. Please check them against the hospital pharmacy or oncology protocol. Note that hyaluronidase and dexrazoxane may not be available locally.
+- The ACCess trial is described in the text but not added to the reference list, because I was not sure of the exact volume and page numbers (Macfarlane et al., Lancet 2021). Add the full citation if you want it listed.
+- The VIP score table follows the Jackson (1998) wording as I remember it. Please check it against the version your hospital uses.
+- The femoral dwell limit ('about 5 days') and the threshold for tunnelling ('more than about 2 weeks') vary between KDOQI 2006, KDIGO AKI 2012 and local practice. The text now says that guidelines differ.
+- The fistula anastomosis lengths (5–7 mm at the wrist) and the insertion depths for each site are approximate figures. They were left as written.
+- The paragraph on improvised acute peritoneal dialysis catheters in sub-Saharan Africa is kept qualitative, with no figures. A consultant may want to add local UNTH experience.
+
+## d0000311-0000-0000-0000-000000000011 (SURG3, batch 24): Vascular Surgery: Arterial and Venous Disorders
+
+- Length: the body is now about 11,000 words, well above the 6,000–8,000 ideal. Nothing was trimmed; a consultant may want to cut the operative-technique or prognosis subsections.
+- The compression thresholds for venous ulcers (full compression at ABI 0.80 or more, reduced at 0.50–0.80, none below 0.50) follow UK practice. Other guidelines use slightly different cut-offs, such as 0.6 or 0.5.
+- The Q17 key (systemic thrombolysis 6 days after a hip replacement) depends on the bleeding-risk judgement written into the stem. Some examiners may prefer catheter-directed or surgical embolectomy after recent major orthopaedic surgery.
+- The Nigerian epidemiology section deliberately gives no figures. If the department has verified local series (for example on diabetic foot amputations or bone-setter gangrene), they could be cited.
+- Lymphoedema and podoconiosis, and vascular access for dialysis (AV fistula), are mentioned only in passing. Check whether other lectures cover them.
+- The dose figures for extended VTE prophylaxis and the perioperative timing of enoxaparin are given as typical values. Local formulary and anaesthetic (neuraxial) protocols should be checked.
+
+## d0000337-0000-0000-0000-000000000037 (SURG3, batch 25): Venous Thromboembolism: Prevention and Management
+
+- The body is about 10,500 words, above the 6,000–8,000 ideal. I did not cut it, because the content is accurate and the test passes.
+- The PE risk stratification follows ESC 2019. Check whether newer US or European PE guidelines published since then (including any new clinical category systems) should be mentioned.
+- Q5 keys embolectomy or catheter-directed therapy for shock 6 days after an anterior resection. Some clinicians would still give systemic thrombolysis to a patient close to cardiac arrest despite recent surgery. The key follows ESC, but the vignette could be challenged in a viva.
+- Andexanet alfa is now available in fewer markets. Confirm the wording against current Nigerian and UK availability.
+- The obesity regimen (enoxaparin 40 mg twice daily for BMI 40 or more) and the extended paediatric DOAC approvals are commonly used and reasonable, but they vary between local protocols.
+
+## d0000368-0000-0000-0000-000000000068 (SURG3, batch 25): Wound Healing: Phases, Factors, and Management
+
+- Tetanus prophylaxis now follows the CDC scheme. Nigerian national guidance (and whether Td or TT is stocked locally) should be confirmed. The 250/500 IU immunoglobulin dose comes from UK practice.
+- The tensile-strength timeline (20% at 3 weeks, 50–60% at 6 weeks, at most 80%) is given as approximate. Textbooks differ, particularly on the 6-week figure.
+- The 10^5 organisms per gram threshold is a historical teaching figure from older studies and is flagged as such. Decide whether to keep it as an exam fact.
+- Leak timing is given as days 3–7 and burst abdomen as days 5–10. Some textbooks quote days 5–7 and 7–10. These are acceptable ranges, but they should match local teaching.
+- The suture removal table follows common teaching. Local plastic surgery practice may differ.
+
 ## d0040050-0000-0000-0000-000000000050 (SURG4, batch 26): Acute Appendicitis
 
 - Paediatric Appendicitis Score neutrophil item: the table uses an absolute neutrophil count above 7.5 ×10⁹/L, as in the online calculators. Some versions use neutrophils above 75%. Please confirm which version UNTH teaches.
