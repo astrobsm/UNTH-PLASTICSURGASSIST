@@ -224,3 +224,72 @@ its batch script in database/content/library is regenerated and run again.
 - q16 keys surgical excision for ADH found on vacuum biopsy. That matches the mainstream NHSBSP 2018 guidance, but some units now accept vacuum excision for small, fully removed areas of ADH, so an examiner might query it.
 - Tuberculous mastitis is given as the standard 2HRZE/4HR regimen. Some authors extend treatment to 9 months for breast TB; follow the Nigerian national TB programme.
 - Gynaecomastia tamoxifen (10–20 mg daily for about 3 months) and mastalgia tamoxifen (10 mg) are off-label uses; the text says so.
+
+## d2000057-0000-0000-0000-000000000057 (SURG2, batch 4): BRCA Genes in Breast Cancer
+
+- I recalled the Zheng 2018 percentages (14.7% overall, 7.0% BRCA1, 3.9% BRCA2) from memory. Check them against the paper.
+- The Manchester score threshold (15 points ≈ 10%) and NICE CG164 surveillance ages may have changed in later NICE updates. Confirm against the current NICE version.
+- The NCCN advice on mammography for male BRCA2 carriers changes from year to year. Confirm it against the current NCCN Genetic/Familial guideline.
+- Bedrosian et al. (ASCO–SSO 2024) is cited without volume or pages. I believe it is J Clin Oncol 2024;42(5):584–604, but I did not add that because I could not verify it.
+- There is no local UNTH or Enugu data. If departmental testing or carrier data exist, they would strengthen the Nigerian section.
+
+## d2000040-0000-0000-0000-000000000040 (SURG2, batch 4): Benign Diseases of the Colorectum
+
+- The claim that diverticular disease is 'an important cause of lower GI bleeding in elderly Nigerians' and is increasingly seen in urban Nigerian colonoscopy series has no local citation. A consultant may want to add a real Nigerian series or soften the wording
+- The schistosomiasis paragraph names S. mansoni colitis in 'endemic parts of Nigeria'. S. haematobium predominates nationally, so the local relevance should be confirmed
+- Many Nigerian centres give antibiotics to every clinically diagnosed diverticulitis when CT is unavailable. The article calls this reasonable; this is a judgement and has no guideline behind it
+- The 2021 IDSA/SHEA C. difficile focused update is mentioned in the text but not added as a reference, because I could not confirm its volume and page details. The 2017 guideline is still the cited reference
+- The body is now about 9,900 words, above the 6,000–8,000 ideal. Nothing was trimmed
+
+## d2000038-0000-0000-0000-000000000038 (SURG2, batch 4): Benign Diseases of the Thyroid
+
+- Lugol iodine (5–7 drops three times daily for 7–10 days) and the thyroid storm regimen (PTU 500–1000 mg load then 250 mg every 4 hours; SSKI 5 drops every 6 hours; hydrocortisone 300 mg then 100 mg every 8 hours) match ATA 2016. They should still be checked against the local pharmacy, because the iodide strength of Lugol solution made by a hospital pharmacy varies.
+- The article says preoperative iodine is 'not routinely used' for toxic multinodular goitre. Guidelines are cautious here rather than giving a firm prohibition; please confirm this matches unit practice.
+- The Nigerian epidemiology is kept general: iodine sufficient at national level, MNG as the commonest indication for thyroidectomy, and late presentation. No local figures are quoted. The consultant may wish to add a sourced local series.
+- Q3: a Bethesda IV nodule with highly suspicious ultrasound features is keyed to diagnostic hemithyroidectomy. Some surgeons would discuss total thyroidectomy, but that is not among the options, so the key stands.
+- The body is about 11,100 words, above the ideal 6,000–8,000, and this review added a little more. Nothing was cut, because all of the content is relevant at this level.
+
+## d2000046-0000-0000-0000-000000000046 (SURG2, batch 4): Benign Prostatic Hyperplasia
+
+- The cut-off between acute retention (below about 800 mL drained) and acute-on-chronic retention (above 1 litre) is a teaching convention, not a guideline threshold. The consultant should confirm the figure used locally.
+- The percentages for retrograde ejaculation after TURP (65–75%) and permanent incontinence (about 1% or less) are the usual EAU and textbook ranges, not quoted from one cited source.
+- How much of the post-obstructive diuresis to replace (half to three-quarters of the hourly output) and which saline to use varies between units. The consultant should confirm the local protocol.
+- The Nigerian picture (late presentation, glands often above 80 mL, open prostatectomy common) is described in general terms with no figures. A consultant may wish to add a verified local series as a reference.
+- The body is about 9,200 words, above the 6,000–8,000 ideal. Nothing was cut because all of it is relevant. The consultant may wish to trim it.
+
+## d2000029-0000-0000-0000-000000000029 (SURG2, batch 4): Bone Tumours
+
+- There are no Nigerian figures by design. The epidemiology paragraph names series from Enugu, Ibadan, Lagos, Ile-Ife and Zaria without citing any of them. A consultant may want to add one or two real local papers (for example a UNTH Enugu series).
+- The article does not say which chemotherapy regimens UNTH actually uses ('modified regimens based on doxorubicin and cisplatin'). It should be matched to local oncology practice.
+- Q12: the patient has pain only and no neurological deficit, and NICE allows up to a week for that MRI. 'Urgent MRI of the whole spine' is still clearly the best option, but a strict examiner may want the stem to say the pain is escalating.
+- Bailey & Love 27th edition (2018) has been replaced by the 28th edition (2023). Consider updating the reference if the department uses the newer edition.
+- The body is about 11,800 words, well above the 6,000–8,000 ideal. Nothing was cut; a consultant may want to trim it for slide-reader length.
+- Giant cell tumour: the note that denosumab before curettage raises local recurrence is still debated. It is worded as 'in some series', and the consultant should confirm local practice.
+
+## d2000033-0000-0000-0000-000000000033 (SURG2, batch 4): Brain and Spinal Cord Tumours
+
+- The Nigerian epidemiology is described only in general terms, with no figures. A consultant may want to add a real local hospital series, for example from UNTH Enugu, as a citation.
+- NICE NG234 timing: I wrote 'as soon as possible and within 24 hours' for MSCC imaging. Please check this against the current guideline wording, which separates people with neurological signs from those with pain only.
+- Dexamethasone doses for cerebral oedema (8–16 mg a day, or the classic 10 mg then 4 mg 6-hourly) and for MSCC (16 mg a day) are given as common practice, and the text notes that guidelines differ. Local protocol may differ.
+- Post-transsphenoidal diabetes insipidus threshold (over 250–300 mL an hour for 2–3 hours) varies between units. Check it against the local endocrine protocol.
+- q23 (76-year-old, MGMT-methylated glioblastoma): the keyed option joins two acceptable choices, short-course radiotherapy with temozolomide or temozolomide alone. It is defensible, but an examiner may prefer an option that names a single treatment.
+- q16 (single 3.5 cm metastasis with mass effect): resection is keyed. Some centres would give radiosurgery alone to selected lesions of this size, but the mass effect makes surgery the best answer.
+
+## d2000019-0000-0000-0000-000000000019 (SURG2, batch 4): Burns: Assessment and Management
+
+- The body is about 10,700 words, above the ideal 6,000–8,000. Nothing was cut; a consultant may want to trim it for teaching.
+- Thresholds for formal IV resuscitation (15% adults / 10% children vs ABA 20%) and the ABLS paediatric threshold: guidelines differ. The text says so, but the local protocol should be confirmed.
+- Oral resuscitation under 20% TBSA is attributed to the ISBI 2016 guidelines. This is broadly correct, but the exact TBSA limit recommended there was not checked line by line.
+- Children's maintenance fluid is stated as 0.9% saline or Ringer's lactate with 5% dextrose 'according to local protocol'. The unit should state its own preferred fluid.
+- Penicillin prophylaxis for small children and perioperative antibiotic cover are described as 'some protocols'. The unit's antibiotic policy should be confirmed.
+- The Nigerian epidemiology is described only in qualitative terms, with no local figures. That was deliberate, to avoid made-up statistics.
+- Exact volume and page numbers for the ISBI 2016 and 2018 guidelines and the Greenhalgh 2007 paper were given from memory and look right, but were not checked against PubMed.
+
+## d2000045-0000-0000-0000-000000000045 (SURG2, batch 4): Cancer of the Prostate
+
+- The body is now about 9,600 words, above the 6,000–8,000 ideal. I left it at that length rather than cut correct content. A consultant may want to trim sections 9–11.
+- Volume and page numbers for the two added references (ProtecT 15-year: NEJM 2023;388(17):1547–1558; proPSMA: Lancet 2020;395(10231):1208–1216) came from memory and should be checked against PubMed.
+- The dexamethasone dose for cord compression (16 mg daily) and the timing of antiandrogen flare cover (about 1 week before the agonist, 2–4 weeks after) are stated as guidelines that vary. Check them against the local protocol.
+- The text says castrate testosterone is reached within about 12 hours of orchidectomy, and that 'PSA undetectable within about 6 weeks after prostatectomy'. Both are widely quoted approximations, not exact figures.
+- The text names Ibadan and Abuja registries but gives no Nigerian figures. A consultant may want to add current local or registry data, or hospital series from UNTH or the south-east, if published figures are available.
+- Q6 (a 54-year-old man of African ancestry with grade group 1 cancer and a PI-RADS 3 lesion) is keyed to active surveillance. That is correct by guideline, but some consultants would favour a confirmatory targeted biopsy first because the man is young and of African ancestry. The stem could state that the PI-RADS 3 lesion was already targeted.
