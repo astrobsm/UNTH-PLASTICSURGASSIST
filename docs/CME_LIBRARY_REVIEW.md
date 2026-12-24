@@ -725,6 +725,146 @@ its batch script in database/content/library is regenerated and run again.
 - The appendix being pushed upwards in late pregnancy is classic teaching that recent imaging studies question. It is kept, but a consultant may want a caveat.
 - Nigerian epidemiology is described qualitatively with no cited local series. Adding a verified Nigerian reference (for example a typhoid perforation or acute abdomen series) would strengthen it.
 
+## d0000302-0000-0000-0000-000000000002 (SURG3, batch 11): Acute Appendicitis: Diagnosis and Management
+
+- The Mällinen 2019 JAMA Surgery reference (volume 154(3):200–207) and the Addiss 1990 page range were cited from memory. Please check them against PubMed.
+- Interval appendicectomy versus colonoscopy and MRI or CT follow-up after an abscess in patients over 40 is still debated. Please confirm the unit's preferred stance for q10 and the interval appendicectomy section.
+- I have not checked the AAST grading wording word for word against the original 2014 AAST EGS publication, which is not in the reference list. The Gomes grading is described only qualitatively.
+- Paediatric ceftriaxone 50–80 mg/kg and the antibiotic choices should be aligned with the UNTH antibiogram and formulary.
+- The 'within 60 cm of the ileocaecal valve' typhoid figure varies between sources, which give roughly 45–60 cm.
+- The 'commonest incidental tumour is NET' statement is the traditional teaching. Some recent series find mucinous neoplasms at similar frequency.
+
+## d0000303-0000-0000-0000-000000000003 (SURG3, batch 11): Acute Cholecystitis: From Diagnosis to Definitive Management
+
+- Madni 2018 Parkland grading scale reference (Am J Surg 2018;215(4):625–630): the volume and pages are from memory and should be checked. The Parkland grade descriptions are also paraphrased from memory.
+- The antibiotic doses and regimens follow TG18 and WSES principles plus common practice. Amoxicillin–clavulanate and ciprofloxacin-based options should be matched to the UNTH antibiogram, given local resistance in E. coli and Klebsiella.
+- WSES 2020: 'delayed cholecystectomy after about 6 weeks for presentations beyond 10 days' (used in MCQ q6) is paraphrased. Check the exact wording.
+- The ASGE 2019 risk strata and 'CBD stones in 10–20% of symptomatic gallstone patients' match my understanding but were not checked against the source text.
+- The body is about 10,600 words, above the ideal 6,000–8,000. Trim it if the slide reader feels long.
+
+## d0000356-0000-0000-0000-000000000056 (SURG3, batch 11): Acute Pancreatitis: Etiology to Intervention
+
+- The Sabiston 21st edition year is given as 2022 (copyright year; printed late 2021). Confirm the year your library uses.
+- The 'Nigeria and West Africa' observations are qualitative and have no citation. They include historical diagnosis at laparotomy, biliary ascariasis and HIV drug causes. A published Nigerian series could be added if the department has one.
+- Calcium gluconate 10% 10 mL IV over about 10 minutes follows UK practice. Some local protocols dilute it in 50–100 mL of 5% dextrose. Confirm the house protocol.
+- The q15 explanation says 'Termination is never indicated for this condition'. This is absolute wording and is clinically defensible, but you may prefer to soften it.
+- The Marshall respiratory bands overlap at 101 mmHg (score 3 '101–200', score 4 '101 or less'). This reproduces the source table and was left unchanged.
+
+## d0000410-0000-0000-0000-000000000110 (SURG3, batch 11): Adrenal Surgery: From Incidentaloma to Malignancy
+
+- The 2025 Endocrine Society primary aldosteronism guideline (Adler GK, Stowasser M and colleagues, J Clin Endocrinol Metab 2025) is written from memory and cited without volume or pages. Check both what it recommends (screen all hypertensives, screen on most drugs) and the citation details. The ADIUVO reference also still has no volume or pages; it is probably Lancet Diabetes Endocrinol 2023;11(10):720–730, but this is not verified.
+- ESE 2023 'no further imaging' rule: the article applies it only to homogeneous masses of 10 HU or less that are under 4 cm. Check whether the 2023 guideline also drops imaging for larger homogeneous masses of 10 HU or less, and widen the wording if it does.
+- The incidentaloma make-up percentages (phaeochromocytoma 3–7%, aldosteronoma 2–5%, carcinoma under 2%) and the myelolipoma size threshold for surgery (over 6–8 cm) are approximate and vary between series. They are framed that way in the text.
+- The perioperative hydrocortisone regimen, and the point at which fludrocortisone is started (below about 50 mg hydrocortisone a day), vary by unit. The text says to follow the local endocrine protocol; check it matches UNTH practice.
+- Q9 and Q12 explanations say bilateral adrenalectomy is 'never' appropriate for aldosteronism. That is a deliberately firm teaching statement; soften it if you prefer.
+- The body is about 11,200 words, above the 6,000–8,000 target. If it needs shortening, the operative-step and resource-limited sections are the easiest to cut.
+
+## d0000333-0000-0000-0000-000000000033 (SURG3, batch 12): Anorectal Disorders: Diagnosis and Management
+
+- Q12: in a nulliparous woman with normal tone, lateral internal sphincterotomy is keyed as correct. Some guidelines (for example ACPGBI) would offer botulinum toxin before sphincterotomy in women. Please check that this matches the local teaching
+- Q7: fistulotomy with primary sphincter repair is a distractor, but some centres accept it. It is ruled out here because she already has incontinence and an obstetric injury. Please confirm that this is defensible for WACS candidates
+- GTN strength (0.2–0.4%) and frequency (two or three times daily) are given as a range, because different products and guidelines use different regimens. The botulinum toxin dose is deliberately left out
+- The Nigerian epidemiology is qualitative only, and the term 'jedi-jedi' is used as a folk label. Please confirm the wording suits the local audience
+- Abscess and Parks frequencies are given as broad terms ('over half', 'about a quarter'), not exact figures, because published series vary
+
+## d0000331-0000-0000-0000-000000000031 (SURG3, batch 12): Bariatric Surgery: Principles and Procedures
+
+- The NICE NG246 (2025) title and the fact that it supersedes CG189 are from memory and were not checked against the NICE website.
+- The thromboprophylaxis dose (enoxaparin 40 mg twice daily for a BMI of 40 or more, used in the text and as the key to q18) is common practice rather than a single guideline standard. Please align it with the UNTH local protocol.
+- PPI duration after bypass (3–6 months) and ursodeoxycholic acid for about 6 months after surgery vary between units and guidelines.
+- Reference volume and page numbers were checked from memory, not against PubMed. Please spot-check them, especially Mingrone 2021, DeMaria 2007 and Eisenberg 2022.
+- The 'rule of thumb' that 50% EWL corresponds to about 20–30% TWL is approximate and depends on starting BMI.
+- The article title is 'Bariatric and Metabolic Surgery: Principles and Procedures'; the commissioned title was 'Bariatric Surgery: Principles and Procedures'. I left the writer's title unchanged.
+- The data on Nigeria are given as trends only. Any local bariatric outcome data from UNTH or other Nigerian centres would strengthen the resource-limited section.
+
+## d0000353-0000-0000-0000-000000000053 (SURG3, batch 12): Biliary Disease: From Cholelithiasis to Cholangitis
+
+- The overview says that in Enugu practice cholecystectomy has moved from an occasional operation to a routine one. This is a claim about the unit's own practice and has no source. The consultant should confirm it or soften it.
+- The volume and page numbers of the newly added references are from memory and were not checked against a database. These are APEC, Foley 2022, Dumonceau 2020, Pearl 2017 and Beltran 2008. The journal, year and title are correct.
+- Albendazole 400 mg as a single dose is the standard dose for intestinal ascariasis. Some units give a longer course for biliary ascariasis, and local practice may differ.
+- q22 says wall thickening is the 'least specific' finding. A sonographic Murphy's sign is also only moderately specific. Wall thickening is the standard teaching answer, but a candidate could argue the point.
+- The post-ERCP pancreatitis rate of 3–10% and the UDCA stone recurrence figure of up to about half at five years are commonly quoted ranges. They are not drawn from a single cited source.
+
+## d0000357-0000-0000-0000-000000000057 (SURG3, batch 12): Breast Disease: Benign to Malignant
+
+- The body is well over the 6,000–8,000 word target (about 11,000 words after the additions). Consider trimming it, or splitting the cancer-treatment material into the existing breast-cancer surgery article
+- The Nigerian epidemiology is described without figures. Confirm locally that breast cancer is still the leading cause of female cancer death in Nigeria (GLOBOCAN 2020 supports this), and check how the triple-negative proportion is described against UNTH pathology data
+- The Nigerian BRCA/PALB2 finding is stated without a citation. If a reference is wanted, the likely source is Zheng et al., J Clin Oncol 2018; I did not add it because I could not check the details
+- The relative risks for benign histology (LCIS 8–10, atypia 4–5) are the commonly taught figures. Sources vary somewhat, and LCIS is not one of the original Dupont–Page categories
+- Doses not checked against a local formulary: the lactational mastitis antibiotic course (flucloxacillin 500 mg–1 g 6-hourly for 10–14 days; durations vary between guidelines) and the 10 mg tamoxifen used off-label for mastalgia
+- Margins: I kept 'no ink on tumour' for invasive cancer and the traditional 1 cm margin for phyllodes. Check that these match current unit and MDT practice
+- Q13 assumes Z0011 eligibility with macrometastases. Z0011 did not exclude extranodal extension, so the 'without extranodal extension' in the stem is harmless but not a trial criterion
+
+## d0000384-0000-0000-0000-000000000084 (SURG3, batch 13): Burns: Assessment, Resuscitation, and Surgical Management
+
+- Fluid titration step: the article says to increase or decrease the infusion by 'about one third' after two hours off target. Some units use 10–25% steps. Please confirm this matches local protocol.
+- Oral resuscitation thresholds (roughly 15–20% TBSA or less in adults) are attributed to the ISBI 2016 guidelines in general terms. The exact ISBI recommendation wording was not checked.
+- The US withdrawal of oxandrolone approval in 2023 is stated from memory. Please verify it, or delete the parenthesis.
+- The article is about 11,500 words, well above the 6,000–8,000 target. It is not padded, but a consultant may want to trim it, for example the formula comparison table or the special-areas list.
+- Healing-time bands in the depth table (superficial partial thickness 10–14 days; deep partial thickness over 3 weeks) are simplified. Some texts give 7–14 days and 3–8 weeks.
+- Manifest.json lists another article in batch 13 that shares this lecture. If this rewrite completes batch 13, the batch SQL may need regenerating (npx vite-node scripts/library-cme-sql.ts) before the full suite passes. Only this one file was edited.
+
+## d0000388-0000-0000-0000-000000000088 (SURG3, batch 13): Cardiothoracic Surgery: Essential Concepts
+
+- The overview says UNTH Enugu did some of the earliest open-heart operations in Nigeria, with no date or name. The consultant should confirm this, and may want to add the date and the surgeons.
+- All references, including the 3 new ones (CROSS, Zargar, 2024 ESC aortic guideline), were checked from memory, not online. The volume and page numbers should be spot-checked; the ESC 2024 citation deliberately has no page range.
+- The new dissection mortality figure (roughly 1–2% per hour in the first 48 hours for untreated type A) is the classic teaching number from older series; confirm the consultant is content to use it.
+- The new statements that squamous cell carcinoma is the main oesophageal cancer in Nigeria and that caustic soda ingestion is common are general teaching from Nigerian series, not sourced figures. No local statistics were added.
+- The low-technology exercise test step for lung resection gives no pass cut-offs (for example stair-climb height or shuttle-walk distance). Add them if the department teaches specific numbers.
+- The 25 MCQs do not test the new aortic dissection or oesophageal content. The consultant may want to swap 1–2 questions while keeping the answer letters at 4–6 each.
+- The article recommends tranexamic acid in massive haemoptysis 'though evidence is limited', and does not discuss IMPI-trial steroids in depth; both are judgement calls the unit may want to tune locally.
+
+## d0000355-0000-0000-0000-000000000055 (SURG3, batch 13): Colorectal Cancer: From Screening to Treatment
+
+- The MRI risk-group table (early, intermediate, locally advanced) is a simplified version of the ESMO 2017 grouping. Check it against the rectal guideline your unit uses.
+- The OPRA figure (about half kept their rectum at three years) and the CReST trial summary are from memory. Check them before a viva.
+- The lateral node size threshold (short axis of about 7 mm) varies between studies.
+- The Lynch colonoscopy start ages and intervals differ between BSG 2019 and US guidance. The article only says 'according to guideline'.
+- The claims about Nigerian disease patterns (young age, mostly rectal, mucinous histology) are described as patterns seen in hospital series, with no figures. If you want local numbers, add a verified Nigerian series.
+- Chemotherapy in pregnancy (fluoropyrimidine-based in the second and third trimesters) rests on limited data and needs specialist sign-off.
+
+## d0000309-0000-0000-0000-000000000009 (SURG3, batch 13): Colorectal Surgery: Cancer, Diverticular Disease and Anorectal Conditions
+
+- Sigmoid volvulus, which is very common in Nigerian practice, is mentioned only as a differential of obstruction. Confirm that another library article covers it in depth. If not, it is a significant gap for WACS candidates.
+- The anal cancer chemoradiotherapy doses (ACT II-style mitomycin 12 mg/m2 and 5-FU 1000 mg/m2/day on days 1–4 and 29–32, about 50.4 Gy) are standard but vary between centres. Have a clinical oncologist confirm these against local UNTH protocols.
+- The Nigerian epidemiology (young age, rectal predominance, more mucinous and signet-ring histology) comes from hospital series and is stated without figures. A consultant may want to cite a specific Nigerian series.
+- CRC follow-up schedules and the starting ages for high-risk surveillance (first-degree relative, Lynch, FAP) differ between NCCN, BSG and ESMO. The article gives typical values, so check they fit local practice.
+- Some textbooks call the hepatic flexure operation a right hemicolectomy with middle colic ligation rather than an extended right hemicolectomy. q6 is keyed to 'extended right hemicolectomy', which matches the article table.
+
+## d0000400-0000-0000-0000-000000000100 (SURG3, batch 14): Colorectal Surgery: Oncologic and Technical Principles
+
+- The body is now about 11,700 words, well above the 6,000–8,000 target. If it needs shortening for slide reading, the Stomas, ERAS and Complications sections are the easiest places to cut.
+- Colonic stents: the text says bridging stents are for 'selected patients'. ESGE 2020 is more favourable to stenting as a bridge to surgery for potentially curable left-sided obstruction, so a consultant may want to strengthen this to match local practice.
+- CRP threshold of 'around 150 mg/L on the third day': published cut-offs vary (about 140–170 mg/L). Check it against the unit's protocol.
+- q14 keys a defunctioning loop colostomy for an obstructing mid-rectal cancer. Some surgeons would use a loop ileostomy or a transverse colostomy instead. The option is worded generically, but confirm it fits your teaching.
+- q25 (sigmoid cancer at 18 weeks' gestation, resection in the second trimester) reflects general guidance. Individual management varies, so check it against local obstetric-oncology practice.
+- Prognosis figures are described only as approximate Western registry ranges. There are still no Nigerian survival or epidemiology figures, on purpose, because I could not verify any.
+
+## d0000406-0000-0000-0000-000000000106 (SURG3, batch 14): Diverticular Disease: From Diverticulosis to Complicated Diverticulitis
+
+- The abscess size cut-off for drainage differs between guidelines: ASCRS uses about 3 cm and WSES 4–5 cm. The article says 'about 3–4 cm with antibiotics alone, drain over about 4 cm', and q23 (2.5 cm) and q2 (6 cm) avoid the grey zone. Please confirm this suits local practice.
+- Antibiotic durations (5–7 days oral for uncomplicated disease when antibiotics are used) and the choice of agents are reasonable but differ between guidelines. A local antibiogram at UNTH should override them.
+- The detectable bleeding rates in the localisation table (CTA 0.3–0.5, angiography 0.5–1, RBC scan about 0.1 mL/min) are the usual textbook approximations. Published values vary.
+- No figures are given for diverticular disease in Nigeria or West Africa. The statements that Nigerian colonoscopy series report diverticulosis more often, mostly left-sided or pancolonic, are qualitative and carry no citation. A consultant may want to add a verified local series.
+- The new bowel-preparation bullet says ASCRS recommends combined mechanical and oral-antibiotic preparation. UK ERAS practice and units differ, so check it against the departmental protocol.
+- Several trials (DIVERTICULAR, DINAMO, DILALA, LASER, Sigma, PREVENT) are named in the text but have no entry in the reference list. I did not add them because I could not confirm their volume and page details with confidence.
+
+## d0000324-0000-0000-0000-000000000024 (SURG3, batch 14): Endocrine Surgery: Adrenal and Parathyroid Disorders
+
+- The article is about 11,300 words, well above the 6,000–8,000 ideal. I added depth rather than cutting; trim it if a shorter lecture is wanted.
+- Africa-specific statements are written qualitatively and have no Nigerian figures or citations. These include late presentation with brown tumours, TB as a leading cause of adrenal insufficiency, and low-renin hypertension making the ARR hard to read. A consultant may want to add a published Nigerian case series.
+- Steroid-cover and hungry-bone infusion regimens are common practice, not single-guideline standards. Check them against the UNTH endocrinology and anaesthesia protocols.
+- The ADIUVO trial (adjuvant mitotane in low- to intermediate-risk ACC) is mentioned in the text but is not in the reference list. I could not confirm the full citation details, so I did not add it.
+- Q4 (stopping spironolactone before the ARR) leans toward recall rather than clinical judgement. It is still defensible.
+
+## d0000402-0000-0000-0000-000000000102 (SURG3, batch 14): Esophageal Surgery: From Benign Disease to Cancer Management
+
+- The ESOPEC reference has no volume or pages. I think it is NEJM 2025;392:323–335 but did not add this unverified; please confirm.
+- The Lyon 2.0 reference details (Gut 2024;73:361–371) are from memory and are worth a quick check.
+- The statement that dentures are a frequent impacted foreign body in Nigerian adults is qualitative and has no local citation. Please confirm it matches UNTH experience.
+- The body is now about 10,600 words, above the 6,000–8,000 ideal. Trimming the palliation or special-groups sections is optional.
+- The Zargar grade 4 (perforation) row is a later addition to Zargar's original 1991 scheme, which went up to grade 3b. Decide whether to label it as a modification.
+
 ## d0040050-0000-0000-0000-000000000050 (SURG4, batch 26): Acute Appendicitis
 
 - Paediatric Appendicitis Score neutrophil item: the table uses an absolute neutrophil count above 7.5 ×10⁹/L, as in the online calculators. Some versions use neutrophils above 75%. Please confirm which version UNTH teaches.
