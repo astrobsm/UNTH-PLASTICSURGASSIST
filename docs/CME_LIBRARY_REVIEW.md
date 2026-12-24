@@ -441,3 +441,72 @@ its batch script in database/content/library is regenerated and run again.
 - Q21 keys ephedrine for hypotension with bradycardia after induction. Some anaesthetists would give glycopyrrolate or atropine first. Neither is an option, so the key stands, but it is worth a look.
 - The order of Nigerian causes of septic shock (typhoid perforation, peptic ulcer and so on) comes from clinical experience, not cited data. No Nigerian incidence figures are given.
 - The SCAI staging subsection is my own summary of the 2019 scheme and its 2022 update. Its wording should be checked against the source table.
+
+## d2000003-0000-0000-0000-000000000003 (SURG2, batch 7): Intestinal Obstruction
+
+- The CReST reference has no volume or pages. I believe it is Br J Surg 2022;109(11):1073–1080, but I could not check this, so I did not add it.
+- The body is now about 10,500 words, above the ideal 6,000–8,000. Nothing was cut; a consultant may want to trim it for teaching.
+- The claim that Nigerian series show a younger age profile for colorectal cancer, and the claim that hernias are historically the leading cause of small bowel obstruction in Nigeria, are stated without citations. Both match the published literature in general terms, but a local reference would help.
+- The 4-hour cut-offs, the 72-hour limit for non-operative care, and the rule that a caecum over 12 cm is at risk are quoted as commonly used thresholds. Local unit protocols may differ.
+- The potassium infusion limit (about 10 mmol/h peripherally) and the 10–20 mL/kg paediatric bolus are framed as 'per local policy'. Check them against the UNTH protocols.
+- Two MCQ explanations rest on judgement calls an examiner might query. In q25, the claim that head-down positioning increases regurgitation is debatable. In q15, defunctioning loop colostomy for obstructing mid-rectal cancer is keyed correct, but some units would use a stent or a loop ileostomy.
+
+## d2000032-0000-0000-0000-000000000032 (SURG2, batch 7): Intracranial Suppurations
+
+- I recalled the exact ESCMID 2024 wording from memory and did not check it against the source. This covers the total duration (about 6 weeks), the oral switch after about 2 weeks, the stance on routine seizure-prevention drugs, and the size cut-off for aspiration. It affects Q23, the duration section and the new note on the 2.5 cm rule.
+- The body is still about 9,000 words, above the 6,000–8,000 target. I did not trim it, because no section is redundant.
+- Ceftriaxone 2 g IV 12-hourly is the dose for central nervous system infection. Some local formularies use 2 g once daily for brain abscess, so the dose should match the UNTH antibiogram and formulary.
+- Q10 is a recall question, not a clinical vignette. This is acceptable but could be rewritten as a case.
+- In Q3, the febrile-convulsion distractor rests on a 6-year-old being at the upper edge of the usual age range. The question is defensible, because there is no fever and the seizure is focal.
+
+## d2000054-0000-0000-0000-000000000054 (SURG2, batch 7): Intussusception in Children
+
+- Ekenze SO, Mgbor SO, Afr J Paediatr Surg 2010: I believe it is 7(1):15–18, but did not verify, so it is still cited without volume or pages
+- WHO rotavirus position paper 2021: I did not check Wkly Epidemiol Rec 96(28):301–320 against the source
+- The saline reduction steps (reservoir about 80–120 cm, number of attempts) are a generic outline; adjust them to the UNTH radiology protocol if one exists
+- The figures 'triad in 20–40%' and 'about 90% idiopathic' are commonly quoted ranges from textbooks, not tied to a single source
+- q22 is a recall question, not a vignette; it is acceptable but could be turned into a clinical case
+- The file is untracked in git (new file), so there is no diff against an earlier version; nothing was committed
+
+## d2000035-0000-0000-0000-000000000035 (SURG2, batch 7): Keloids and Hypertrophic Scars
+
+- The 40 mg per session ceiling for triamcinolone in adults, and the advice to scale the dose to weight in children, are both general practice; no single guideline sets either. A unit protocol should confirm them.
+- The 4.5–16% keloid prevalence in people of African and Hispanic descent comes from older hospital studies. There is still no population-based Nigerian figure.
+- The radiotherapy timing (within 24–72 hours) and the advice to avoid it in all children and adolescents follow the consensus documents. Some centres give it carefully to older adolescents.
+- Bailey & Love is cited as the 27th edition (2018). A 28th edition (2023) exists, so you may want the newer one.
+- Acne keloidalis nuchae: the article says large plaques are excised and left to heal by secondary intention or closed directly. The article does not give the depth of excision, which must go below the hair follicles; local surgical practice should confirm the detail.
+
+## d2000047-0000-0000-0000-000000000047 (SURG2, batch 7): LUTS and IPSS
+
+- The body is still about 10,000 words, above the 6,000–8,000 ideal. I left it at that length because the content is accurate. Trim it if the slides feel long.
+- Thresholds that vary between guidelines are presented as working guides: PVR above about 150 mL as a caution against antimuscarinics, the urodynamics indications, PSA above about 1.5 ng/mL as a marker of gland volume, and the 30 vs 40 mL cut-off for 5-ARIs. Confirm these match local UNTH practice.
+- Desmopressin is given without a dose and with the sodium-monitoring schedule only, on purpose. Confirm the formulation available locally.
+- MCQ q23 is a 6-year-old with posterior urethral valves. Valves usually present in infancy or before birth; late presentation does happen, but an examiner may prefer an infant in the vignette.
+- MCQ q19 keys primary bladder neck obstruction, confirmed by video urodynamics. Dysfunctional voiding is a reasonable alternative in a 39-year-old, and the explanation says so.
+- The Nigerian epidemiology describes patterns only, with no local prevalence figures. A local reference (for example a Nigerian BPH or stricture series) could be added if one is known to be reliable.
+
+## d2000051-0000-0000-0000-000000000051 (SURG2, batch 7): Male Factor Infertility
+
+- AUA/ASRM 2020 genetic-testing threshold: I am not sure whether it is under 5 million/mL or 1 million/mL or less for Y microdeletion and karyotype. The text now says it is stricter without giving a number. Confirm it against the current guideline if you want a figure.
+- Retrograde ejaculation doses (pseudoephedrine 60 mg four times a day or 120 mg twice a day; imipramine 25 mg two to three times a day) and the hCG/FSH regimens are standard but vary between centres. The article already says so.
+- The new HIV subsection says an undetectable viral load means sexual transmission risk is effectively zero (U=U). Check that this matches current Nigerian national HIV guidance on conception in serodiscordant couples.
+- References 1–15 look genuine and their details match what I remember. Page ranges for the AUA/ASRM 2021 guideline (36–51, covering parts I and II) and the Cochrane issue number were not checked against the databases.
+- Nigerian and West African epidemiology is kept qualitative with no local figures. A consultant may want to add a specific, verified local series.
+
+## d2000043-0000-0000-0000-000000000043 (SURG2, batch 7): Management of Dysphagia
+
+- The body is now about 12,200 words, well over the 6,000–8,000 ideal. I added to it rather than cutting. If length matters, the Special Groups section and the tables are where to trim.
+- The Nigerian epidemiology is described in words only, with no figures: squamous cancer leads, corrosive strictures are common, and retrosternal goitre and TB nodes are common extrinsic causes. It matches published local series in general terms, but a local consultant should confirm it fits UNTH experience.
+- The ESGE 2021 stenting guideline is said to advise against dilatation, laser or plastic tubes as definitive palliation. That is paraphrased from memory of the guideline and was not checked word for word.
+- In q21 (frail 80-year-old, type II achalasia), botulinum toxin is keyed as least risky. Some examiners might argue for graded 30 mm pneumatic dilatation, because older patients respond well to it. The distractor offers a 40 mm balloon to keep it clearly wrong, but the key leans on 'least risk' and severe heart failure.
+- Honey or sucralfate before button battery removal is presented as suggested, never a reason to delay. Paediatric practice varies, so local paediatric surgery protocol should decide.
+- The description of the step-off sign showing which side of the battery faces the negative pole is correct, but it is a detail that could be simplified.
+
+## d2000011-0000-0000-0000-000000000011 (SURG2, batch 7): Management of Trauma Patients
+
+- ATLS reference is the 10th edition (2018). If the 11th edition is now the one taught at UNTH, update the reference and check the fluid-response table, which uses the 10–20%, 20–40% and over 40% bands.
+- Gunshots Act 2017: the article says police must be told 'within a specified short period'. It is commonly cited as two hours after treatment starts, but I could not check the text of the Act, so the exact period was left out.
+- The statement that Nigerian hospitals took part in CRASH-2 is believed correct but was not checked against the list of collaborating sites.
+- Several thresholds are given as ranges because guidelines differ: the base deficit trigger for damage control (minus 8 to minus 15), the transfusion rate that should trigger an unplanned relook (about 2 units an hour), the urine target in rhabdomyolysis (200–300 mL/h) and the enoxaparin regimen (40 mg once daily or 30 mg twice daily). A consultant may want these to match the local protocol.
+- Open-fracture antibiotics are left as 'follow local policy'. UNTH may prefer to name its own regimen.
+- The body is now about 10,800 words, well over the 6,000–8,000 target. It is complete enough to teach from, but it could be trimmed if slide length matters.
