@@ -1733,6 +1733,15 @@ its batch script in database/content/library is regenerated and run again.
 - q15 (double bypass for liver metastases found at laparotomy where stents are unavailable) and q25 (palliative pathway) reflect resource-limited practice. They are defensible, but local MDT practice may differ.
 - The PREOPANC long-term survival benefit and the LEOPARD-2 early stopping are stated in general terms. Neither trial is in the reference list.
 
+## d0040014-0000-0000-0000-000000000014 (SURG4, batch 30): Pediatric Surgical Emergencies
+
+- Blakely et al., Lancet 2021 (NICHD NEC surgery trial) is cited without volume or pages because I could not confirm them. Please check before printing.
+- The Global PaedSurg risk factors are recalled from the paper's multivariable analysis, not re-read. Please confirm them against the Lancet 2021 paper.
+- The wording that NICHD 2021 'probably' favours laparotomy reflects its Bayesian analysis. Units differ on whether to adopt laparotomy first. Q14 deliberately keeps a drain as the answer because the baby is unstable and no anaesthetist is available.
+- Pyloric stenosis targets before surgery (chloride at least 100, bicarbonate below 28–30 mmol/L) and the choice of 0.45% or 0.9% saline in the replacement fluid vary between units. Please align them with UNTH anaesthetic practice.
+- The body is now about 10,300 words, above the 6,000–8,000 ideal. Nothing was cut. Trimming the resource-limited section could be considered.
+- Spontaneous intestinal perforation: the details (usually in the first 10 days, linked to indometacin or steroid exposure) are standard teaching but are not tied to a specific reference.
+
 ## d0040001-0000-0000-0000-000000000001 (SURG4, batch 30): Peripheral Arterial Disease
 
 - The volume and page numbers in the references were checked from memory, not against PubMed. Check before release: the ESC 2024 pages (45(36):3538–3700), the ACC/AHA 2024 pages (149(24):e1313–e1410), the BASIL-2 pages (401(10390):1798–1809) and the new Song 2019 pages (7(8):e1020–e1030).
@@ -1740,3 +1749,22 @@ its batch script in database/content/library is regenerated and run again.
 - Supervised exercise programmes are largely unavailable in Nigeria, so the article recommends a structured home walking programme instead. Check this matches local practice.
 - The below-knee amputation figures (tibia divided 10–15 cm below the tibial tuberosity, soleus usually excised) are reasonable but vary by surgeon. Confirm against the unit's operative teaching.
 - Nigerian epidemiology is deliberately given without numbers. Consider adding a verified local hospital-based ABI study if the department has one it trusts.
+
+## d0040054-0000-0000-0000-000000000054 (SURG4, batch 30): Pilonidal Disease
+
+- Please check the German 2020 guideline reference (Iesalnieks, Ommer, Herold, Doll; Langenbecks Arch Surg 2021;406(8):2569–2580). It is cited from memory; the author list and pages look right to me, but I have not checked them against the journal.
+- The new line on razor shaving after surgery comes from a German series (Petersen and colleagues, from memory). It is not in the reference list and is worded cautiously; add the citation or remove the sentence.
+- Q21 says off-midline closure has recurrence 'no higher' than open healing. The Cochrane review found open healing had somewhat lower recurrence than primary closure overall, while the Stauffer analysis favours off-midline techniques. The keyed answer still holds up, but an examiner might prefer softer wording.
+- Q12 asks which procedure has 'the lowest' recurrence. Karydakis is the only off-midline option in the list, so the answer stands; in the evidence, though, the cleft lift and modified Limberg flap perform about the same as Karydakis.
+- The source file's topic field was 'Surgical Nutrition', which does not match this article (the writer flagged this too). The metadata elsewhere may need correcting; I did not edit any other file.
+- The article gives no Nigerian or West African incidence figures, deliberately, because I know of no reliable ones. A local hospital series could be added if the unit has one.
+
+## d0040060-0000-0000-0000-000000000060 (SURG4, batch 30): Postoperative Complications
+
+- The body is now over 9,000 words, above the 6,000–8,000 target. I added content (stomas, refeeding) and cut nothing. The consultant may want to trim it.
+- The ASOS claim that 'most deaths followed complications' is close to the paper's failure-to-rescue message. The exact wording should be checked against the Lancet 2018 paper.
+- The CRP threshold of about 150 mg/L on day 3–4 after colorectal surgery is a simplification. Meta-analysis cut-offs vary by day (roughly 120–170 mg/L).
+- Hyperkalaemia doses follow UK Kidney Association 2020: 30 mL of 10% calcium gluconate, and 10 units insulin with 25 g glucose. Local UNTH protocols may differ. The text already says guidelines differ.
+- The SSI rates by wound class are the classical textbook figures (Bailey/Cruse), not current surveillance data.
+- No Nigerian figures beyond ASOS. The sentence on 'single-centre Nigerian studies' names no citations. A consultant may want to add a verified local series or soften it further.
+- Several citations were written from memory and are not checked against PubMed: the volume and page numbers I added for the Surviving Sepsis 2021 and STITCH references, and the 2006 date for NICE CG32. CG32 has been updated since, so the current version or the 2017 update may be the better citation.
