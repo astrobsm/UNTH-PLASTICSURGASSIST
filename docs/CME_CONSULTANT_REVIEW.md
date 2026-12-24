@@ -88,6 +88,17 @@ src/data/cme/deep/articles/<key>.ts.
 - The article has no Nigerian epidemiological figures, because none could be verified. Local audit data could be added if the department has any.
 - The body is now about 12,000 words, well above the 6,000–8,000 ideal. It is accurate, but long for a single lecture deck.
 
+## ho-2-3
+
+- Children's naloxone dose for respiratory depression (about 1–4 microgram/kg, titrated) and oral morphine 200–400 microgram/kg: check against the local paediatric formulary or BNFc
+- The obesity dose (enoxaparin 40 mg twice daily at BMI 40 or more) is one common protocol; guidelines differ
+- RCOG weight bands and the 10-day post-caesarean course are quoted from the 2015 Green-top 37a; check whether a newer edition exists
+- The Pannucci figure (about 1 in 10 VTE risk at Caprini above 8) is from memory and worth confirming
+- The local anaesthetic toxicity reference is the 2010 AAGBI guideline; the Association of Anaesthetists may have updated it
+- The article is now longer than the planned 6,000–8,000 words (it was 9,995 by the validator's count before the additions); no rule is broken
+- There are still no Nigerian VTE incidence figures; the article only says the regional data are limited
+- An untracked file not written by me exists in the repo (src/data/cme/library/articles/d2000002-0000-0000-0000-000000000002.ts); I did not touch it
+
 ## ho-3-1
 
 - The body is now about 11,000 words, well above the 6,000–8,000 ideal. The consultant may want to trim it, for example by moving the burn or pressure-injury detail to their own lectures.
