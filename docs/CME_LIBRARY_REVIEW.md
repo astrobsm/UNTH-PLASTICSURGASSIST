@@ -368,3 +368,76 @@ its batch script in database/content/library is regenerated and run again.
 - Several statements give the article's own wording for guideline positions rather than quoting them. These are: WSES 2017 mesh use in clean-contaminated fields, HerniaSurge on women and watchful waiting, and prophylactic mesh at end colostomy (trials conflict). A consultant may want to confirm the wording against the current guideline versions. HerniaSurge was updated for some topics after 2018.
 - The Nigerian burden is described in words only (late giant inguinoscrotal hernias, a high share of emergency repairs). No sourced Nigerian figures were added. A consultant could add local audit data if a citable source exists.
 - Infantile umbilical hernia: the advice to repair after about 4–5 years or for a defect over about 1.5–2 cm varies between paediatric surgeons. Some West African units wait longer. Align it with the paediatric surgery article.
+
+## d2000042-0000-0000-0000-000000000042 (SURG2, batch 6): Gallstones and Biliary Disease
+
+- The volume and page details of the 4 new references (Beltran 2008, Okamoto 2018, Dumonceau 2020, Pearl 2017) are from memory and were not checked against PubMed. Please verify them before publication.
+- Under TG18 the article uses a gallbladder wall thickness above 4 mm and notes that many texts use 3 mm. Please confirm this matches the local radiology convention.
+- The sickle cell advice (offer planned cholecystectomy even for asymptomatic stones) reflects common practice, not trial evidence. A consultant should confirm it is the UNTH unit's policy.
+- Antibiotic regimens follow international practice. Ceftriaxone plus metronidazole is the first-line choice, but local resistance among Gram-negative bacteria may make it unsuitable; the article tells readers to follow the local antibiogram.
+- 'Malaria with haemolysis' as a cause of pigment stones is plausible but weakly evidenced. Consider removing it from the risk-factor table.
+- The only Nigerian epidemiology given is a qualitative rising trend, with no prevalence figures. A consultant may want to add a verified Nigerian hospital series as a citation.
+
+## d2000030-0000-0000-0000-000000000030 (SURG2, batch 6): Glasgow Coma Scale
+
+- The NG232 anticoagulant wording ('consider CT within 8 hours', antiplatelets excluded) and the paediatric 1-hour CT list come from memory of NICE CG176/NG232. Check them against the current NICE text.
+- The 2014 Glasgow guidance may word orientation as 'name, place and date' rather than 'month (or year)'. This is a small point, but worth a check.
+- In Q18, an inconsolable cry is scored V4 ('less than usual ability, irritable cry'). Some paediatric GCS versions would score this V3 ('cries inappropriately'). Please confirm which version UNTH teaches.
+- The history section says the 1974 scale had 5 motor levels and abnormal flexion was split off in 1976. This is the widely taught account, but I did not check it against the primary sources.
+- No Nigerian incidence figures are given, which is correct as none are reliable. The article only says road crashes lead Nigerian hospital series.
+- The emergency burr hole advice for district hospitals (Q25 and the resource-limited section) is reasonable but depends on local policy. A neurosurgeon should endorse it before teaching.
+
+## d2000049-0000-0000-0000-000000000049 (SURG2, batch 6): Haematuria and Urinary Tract Trauma
+
+- Q25 uses the classic three-swab test (top swab wet but not blue means ureterovaginal fistula). Swab-level reading differs between textbooks, so a consultant should confirm it matches local teaching.
+- Catheter time for uncomplicated extraperitoneal rupture (10–14 days) and the cystogram before catheter removal after intraperitoneal repair (7–14 days) are typical figures. EAU and AUA give slightly different timing, and AUA allows the cystogram to be skipped after a simple repair.
+- The article says bladder rupture in children is 'relatively more often intraperitoneal'. Published data are mixed.
+- The order of steps for intractable haemorrhagic cystitis (alum, then hyperbaric oxygen, then formalin, then embolisation) varies between centres.
+- The article gives no Nigerian figures, on purpose. If the department has verified local data (for example on schistosomiasis prevalence or the mix of bladder cancer types), it could add them.
+- The article is about 10,300 body words, above the ideal 6,000–8,000. I added a little and cut nothing.
+
+## d2000020-0000-0000-0000-000000000020 (SURG2, batch 6): Haemostasis in Surgery
+
+- Dabigatran stop times in the table (1–2 and 2–3 days at CrCl 50 or more; 2–3 and 4–5 days below 50) blend PAUSE with other guidance. PAUSE itself uses 1/2 days and 2/4 days. Choose which source the unit teaches.
+- Stent timing (6 months after elective DES, 12 months after ACS) follows older guidance. ESC 2022 allows time-sensitive surgery from 1 month after elective PCI and 3 months after ACS. Confirm the local cardiology position.
+- The article has no Nigerian or West African figures for haemophilia, transfusion or surgical bleeding, because none could be verified. A consultant may wish to add local data with a citation.
+- At about 10,700 words the body is well above the ideal 6,000–8,000. Consider trimming if it is used as a single lecture.
+- q17 (uraemic bleeding, keyed to desmopressin): correcting anaemia (Hb 75 g/L) and dialysis also help, but neither is an option. The question is defensible only on the word 'most directly'.
+- Platelet thresholds (50/80/100), the tourniquet pressure and time limits, and the cell salvage contraindications vary by guideline. The text says so, but the unit may want to fix its own numbers.
+- The SCOOP mnemonic for neck haematoma comes from UK airway/endocrine surgery guidance that is not in the reference list. Consider adding the source or keeping it as teaching shorthand.
+
+## d2000036-0000-0000-0000-000000000036 (SURG2, batch 6): Hand Infections
+
+- Antibiotic durations (tenosynovitis 2–3 weeks, osteomyelitis 4–6 weeks, cellulitis 5–7 days) are marked as varying between guidelines. They should be checked against the UNTH antibiogram and local MRSA prevalence.
+- Thenar space palmar incision: the article says 'parallel and just ulnar to the thenar crease, staying radial to the superficial palmar arch'. Descriptions differ between textbooks; a hand surgeon may want to confirm the preferred approach.
+- Herpetic whitlow aciclovir dose (400 mg three times daily) and treatment window (48–72 hours) are common practice, not a firm guideline standard. The claim that incision spreads the virus to the blood stream rests on case reports.
+- The 'Superficial fingertip abscesses' subsection uses classic British teaching terms (subcuticular, collar stud and apical abscess). Terms and drainage methods should match what the department teaches.
+- The body is now about 10,500 words, above the 6,000–8,000 ideal. The test passes, but the consultant may want to trim it for slide-reader use.
+- The Nigerian and West African pattern is described without figures. It could be strengthened with a verified local series if the department has one.
+
+## d2000031-0000-0000-0000-000000000031 (SURG2, batch 6): Hydrocephalus and Neurological Anomalies
+
+- Please check the q16 key (externalise the distal catheter in faecal peritonitis). Some recent series support leaving a VP shunt in place during appendicectomy for perforated appendicitis, so units differ. The article says 'may need to be externalised'.
+- Please check the Vellore grading wording and the grade IV advice (try an EVD first, then shunt only if the patient improves) against your unit's practice. The citation details (J Neurosurg 1991;74(1):64–69) are from memory.
+- The Lorber criteria are summarised in qualitative terms, without his exact head-size or level thresholds, on purpose.
+- The statement that Nigerian antenatal clinics routinely give 5 mg folic acid is a generalisation from common practice. It is not taken from a cited guideline.
+- Fetal ventriculomegaly is graded 10–12 mm, 13–15 mm and over 15 mm. Some sources use only mild/moderate (10–15 mm) and severe (over 15 mm).
+- The Warf 2005 subgroup description (greatest gain in non-infectious causes) is from recollection of the abstract. Please check it against the paper if this point is examined in detail.
+
+## d2000059-0000-0000-0000-000000000059 (SURG2, batch 6): Indications for Open Heart Surgery
+
+- Only a few lines of the 2024 ESC aortic guideline (Mazzolai et al.) are given, with no volume or pages. I believe it is Eur Heart J 2024;45(36):3538–3700, but I did not add those details because I could not verify them.
+- The volume and page details for the two references I added (Isselbacher 2022 in Circulation 146(24):e334–e482 and Connolly INVICTUS in NEJM 387(11):978–988) are from memory. Please check them.
+- The claim that UNTH Enugu carried out Nigeria's first open heart operations (1970s) is still hedged as 'widely credited'. Please confirm the date and the team locally.
+- The ESC 2023 timing advice after intracranial haemorrhage is nuanced: it says defer for about 1 month, but early surgery may be considered when the patient is unstable and the neurological prognosis allows. The article simplifies this to 'at least four weeks unless delay is likely to be fatal'.
+- The alprostadil doses are typical textbook ranges. Please make sure they match the UNTH neonatal unit protocol.
+- The body is now about 10,300 words, which is above the ideal 6,000–8,000. I did not cut it, because none of the content was wrong.
+
+## d2000021-0000-0000-0000-000000000021 (SURG2, batch 6): Inotropes and Vasopressors
+
+- Phentolamine for extravasation (5–10 mg in 10 mL saline, ideally within 12 hours) and the alternatives (GTN paste, terbutaline) are standard teaching, but supply in Nigeria is unreliable. A consultant may want to name the alternative used locally.
+- The peripheral vasopressor advice (20 G or larger cannula, placed proximally, checked hourly) states no dose or time limits because none are standardised. A consultant may want to add the unit's own limits.
+- The weaning order (noradrenaline down first, vasopressin stopped last) rests on retrospective data only. The article says so, but this should not be examined as fact.
+- Q21 keys ephedrine for hypotension with bradycardia after induction. Some anaesthetists would give glycopyrrolate or atropine first. Neither is an option, so the key stands, but it is worth a look.
+- The order of Nigerian causes of septic shock (typhoid perforation, peptic ulcer and so on) comes from clinical experience, not cited data. No Nigerian incidence figures are given.
+- The SCAI staging subsection is my own summary of the 2019 scheme and its 2022 update. Its wording should be checked against the source table.
