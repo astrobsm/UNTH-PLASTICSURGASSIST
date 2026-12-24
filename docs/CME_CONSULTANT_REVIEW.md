@@ -88,6 +88,67 @@ src/data/cme/deep/articles/<key>.ts.
 - The article has no Nigerian epidemiological figures, because none could be verified. Local audit data could be added if the department has any.
 - The body is now about 12,000 words, well above the 6,000–8,000 ideal. It is accurate, but long for a single lecture deck.
 
+## ho-3-1
+
+- The body is now about 11,000 words, well above the 6,000–8,000 ideal. The consultant may want to trim it, for example by moving the burn or pressure-injury detail to their own lectures.
+- Tetanus immunoglobulin dose: 250 IU IM, or 500 IU for heavy contamination or a delay beyond 24 hours, follows older UK guidance. Please confirm it against the current Nigerian national schedule and what the hospital stocks.
+- Burns-unit referral thresholds and ABPI band cut-offs (0.8 versus 0.9, upper limit 1.3 versus 1.4) differ between guidelines. Please confirm the values the unit teaches.
+- In MCQ 13 the correct option is much longer than the distractors, which gives a cue to the answer. The consultant may want to rebalance the option lengths.
+- Advice on vitamin A for steroid-impaired healing is deliberately non-committal (follow local senior advice). The consultant may want to state a unit position.
+
+## ho-3-2
+
+- Tetanus prophylaxis doses (HTIG 250 IU vs 500 IU, booster intervals) differ between Nigerian national guidance, WHO and UK schedules. Please check the wording against the UNTH protocol.
+- Kantor & Margolis 2000 is quoted with an 'about 40% at four weeks' threshold for venous ulcers. That cut-off is widely cited, but I could not confirm the exact figure from the paper.
+- The tensile strength curve (20–30% at 3 weeks, about 50% at 6 weeks) and the wound contraction rate (0.6–0.75 mm/day) are textbook approximations that vary between sources. The article already says so.
+- The suture removal table (for example neck 5–7 days, scalp 7–10) gives typical textbook ranges. UNTH plastic surgery practice may differ.
+- In q17, distractor D ('anastomotic leak') fits poorly with a typhoid perforation repair that may have had no anastomosis. It is acceptable as a distractor, but the consultant may want to reword it, for example to 'leak from the perforation repair'.
+- The TIME timeline row for the IWII consensus is placed '2016 onward', after the 2019 row. Reorder it if strict chronological order is wanted.
+
+## ho-3-3
+
+- Tetanus: UNTH should confirm which schedule it follows (Nigerian national, CDC or UK Green Book) and whether it uses human immunoglobulin or equine serum. The article presents CDC and notes where the UK differs.
+- Rabies: the advice to delay suturing for several hours after rabies immunoglobulin, or to suture loosely, varies between sources. WHO says avoid suturing, or suture loosely after infiltration. Vaccine schedules were deliberately left out; check them against current WHO and Nigerian guidance.
+- The '40–50% area reduction at 4 weeks' rule comes mainly from diabetic foot and venous ulcer studies. It is presented as a guide, not a fixed cut-off.
+- Suture removal at 14–21 days over joints, palm and sole is at the long end; some units use 10–14 days for the palm.
+- Suture strength and absorption figures are approximate manufacturer values and vary by brand and suture size, particularly chromic catgut and PDS.
+- The body is now about 10,500 words, above the 6,000–8,000 ideal. Nothing was cut, because the content is relevant.
+
+## ho-3-4
+
+- The four-week area-reduction threshold is given as 'about 40–50%'. The published figures are about 30–40% for venous ulcers and 50% for diabetic foot ulcers (Sheehan 2003), so the article blends them. Decide whether to give separate figures for each cause.
+- Hydrocolloids are said to be avoided on all diabetic foot ulcers, and Q24's explanation repeats this. That is common teaching but is not a strict rule in IWGDF guidance. Confirm the wording is acceptable.
+- Silver dressings are said to be removed before MRI and before radiotherapy to the area. This follows manufacturer advice, not guideline evidence.
+- Granulated sugar dressings are endorsed for Nigerian practice on the basis of case-series evidence only. Check that this matches local unit policy.
+- Improvised NPWT is described as 'described in West African practice' with no citation. Add a citation from local literature if one is available, or soften the wording.
+- The body is long, about 11,000 words, well above the 6,000–8,000 ideal. Consider trimming if slide length is a concern.
+
+## ho-4-1
+
+- Nigerian law in the resource-limited section: the National Health Act 2014 emergency-treatment clause (s.20) and the Gunshots Act 2017 duties, especially the two-hour police notification deadline. These come from general knowledge and should be checked against the Act text.
+- Doses that local protocols may set differently: the calcium replacement (10 mL of 10% calcium chloride or 30 mL of 10% gluconate), morphine and ketamine analgesic doses, tetanus immunoglobulin 250/500 IU (UK Green Book wording), and the open-fracture antibiotic choices. The local UNTH formulary should be checked against these.
+- Triage criteria under 'When to call and when to transfer' (SBP <90, RR <10 or >29, GCS ≤13) follow the older US field-triage scheme. The unit may prefer its own major-trauma activation criteria.
+- The statement that Primary Trauma Care has been 'widely run in Nigeria' is plausible but not verified against course records.
+- The body is now about 10,300 words, above the 6,000–8,000 ideal. Nothing was cut, because every section is relevant at house-officer level.
+
+## ho-4-2
+
+- Tetanus table: UK guidance changed around 2018–2019, and I may have blended two versions. The old version ranks the full five-dose course; the newer UKHSA guidance on tetanus-prone wounds uses 'adequately primed, last dose within or over 10 years'. In particular, I could not confirm whether a five-dose patient whose last dose was over 10 years ago needs a reinforcing dose for a tetanus-prone wound. The table should also be checked against the Nigerian national Td schedule.
+- Equine antitetanus serum: I gave no dose or test-dose regimen on purpose. If the unit has a standard protocol, the consultant may want to add it.
+- The NINJA trial is mentioned in the text but is not in the reference list, because I could not confirm the exact citation details. Add the full citation (Lancet, 2020) if wanted.
+- Local guidance may differ from the UK NICE NG184 doses in the article: co-amoxiclav 625 mg three times a day for 3 days for prophylaxis and 5 days for treatment.
+- Adrenaline in digits: the article tells house officers to use plain lidocaine for digital blocks unless supervised. This is conservative compared with WALANT practice; the consultant may want to adjust it to the unit's policy.
+- These edits apply only to this article. The five wound-care CME library articles in the database still need their own TIME rewrite.
+
+## ho-4-3
+
+- The article was already about 11,100 words, over the 6,000–8,000 target, and the two new subsections add roughly 650 more. A consultant may want to trim the resource-limited settings or classification sections if slides feel heavy
+- Crush syndrome urine output target (200–300 mL per hour) is given as 'often quoted'. Disaster guidelines differ, so confirm it matches the unit's protocol
+- The supracondylar humerus splint position of 20–40 degrees of flexion follows BOAST-style advice; confirm it matches local paediatric orthopaedic practice
+- BOAST antibiotic regimens (co-amoxiclav or cefuroxime, with gentamicin plus vancomycin or teicoplanin at debridement) are UK-specific. UNTH may want its own local open-fracture antibiotic protocol named instead
+- Q16 rests on 'tetanus injection as a child, nothing since' meaning incomplete or uncertain immunisation, so both vaccine and immunoglobulin are given. This is consistent with UK guidance for high-risk wounds but could be argued by examiners
+- The user's latest request (adding the TIME acronym, Tissue, Infection, Moisture, Edge, robustly to the wound care articles) is not addressed by this fracture-article review step and still needs handling in the wound care articles
+
 ## jr-1-2
 
 - Needle decompression site: the article now gives the fourth or fifth intercostal space for adults. I am not certain whether the ATLS 10th edition manual says 'fifth' or 'fourth/fifth'; please confirm against the manual. Q16 is keyed to the fifth space, which is correct under either wording.
@@ -115,3 +176,12 @@ src/data/cme/deep/articles/<key>.ts.
 - Melanoma margins follow NCCN-style bands (1 cm, 1–2 cm, 2 cm). Confirm these against the guideline the department teaches.
 - The Badoe reference (4th ed) has no year, and the WHO Buruli reference is the 2012 guidance. That edition predates the switch to rifampicin plus clarithromycin; a newer WHO document could replace it if one is preferred.
 - The tropical ulcer acute treatment ('penicillin and/or metronidazole at standard doses') gives no doses on purpose. Add doses only if the department wants them.
+
+## wc-6
+
+- The 40–50% area reduction at 4 weeks is a blend. Sheehan 2003 (diabetic foot) used about 53%, and the venous ulcer data use different cut-offs and timeframes. Confirm the figure you want taught.
+- Dakin's strengths (about 0.025% for chronic wounds, about 0.5% for the original) and the 1–5% acetic acid range vary between units. Align them with the UNTH pharmacy preparations.
+- The IWGDF/IDSA 2023 reference has no volume or pages because I could not confirm them. It was also published in Diabetes Metab Res Rev 2024.
+- The statement that a 2022 wound hygiene consensus added step-up and step-down use of antimicrobials should be checked against the source (Murphy et al., J Wound Care 2022). That paper is not in the reference list.
+- Flucloxacillin 500 mg–1 g orally every 6 hours is the BNF standard. Confirm it matches the local antibiogram and the unit's empirical protocol.
+- The article runs to about 11,700 words, more than the 6,000–8,000 target. The consultant may want to trim it for slide use.
