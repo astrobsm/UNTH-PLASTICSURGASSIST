@@ -581,3 +581,78 @@ its batch script in database/content/library is regenerated and run again.
 - Fournier's gangrene antibiotics are given as combinations with no doses, by design. The UNTH antibiogram should decide the local first-line choice.
 - The claim that testicular involvement in Fournier's gangrene suggests a retroperitoneal or intra-abdominal source is a widely taught teaching point, not a strongly evidenced one.
 - Body length is now about 10,000 words of prose, above the ideal 6,000–8,000 but allowed by the brief (the minimum is 5,000). It still has 14 sections.
+
+## d2000016-0000-0000-0000-000000000016 (SURG2, batch 9): Spinal Injuries Management
+
+- I cited the Kwon et al. 2024 AO Spine haemodynamic guideline without page numbers. Please confirm its exact MAP wording (at least 75–80 mmHg lower limit, 90–95 mmHg upper limit, 3–7 days) before teaching it.
+- The PECARN paediatric cervical spine rule is named but not described. Check that it is accepted locally before relying on it.
+- The rate of non-contiguous spinal fractures varies widely between series (about 5–20% or more, depending on whole-spine CT or MRI). The article now gives a softened range.
+- The body is still about 10,000 words, above the 6,000–8,000 ideal. I did not shorten it.
+- The Nigerian epidemiology section describes the pattern from local series only and gives no figures. A consultant may want to add real citations for UNTH or Nigerian series.
+- Doses that differ between local protocols are kept as given: enoxaparin 40 mg daily or 30 mg twice daily, atropine 0.5–1 mg, and the autonomic dysreflexia threshold of systolic above 150 mmHg with GTP or nifedipine. Check them against the hospital's own protocols.
+- If this article completes its batch, the batch SQL may need regenerating with npx vite-node scripts/library-cme-sql.ts. I did not run the batch-script tests.
+
+## d2000006-0000-0000-0000-000000000006 (SURG2, batch 9): Surgery in the Diabetic Patient
+
+- The VRII rate scale and the substrate fluid rate (80–125 mL/h) are close to JBDS but marked as examples. Please check them against the UNTH local chart, in particular the below-4.0 row (JBDS may advise 0 units/h if basal insulin has been continued).
+- SGLT2 timing: the article recommends the longer FDA 3–4 day stop before major surgery (and Q11 depends on it), while CPOC/JBDS say the day before. Confirm which policy UNTH wants taught.
+- Metformin with a VRII: the article says omit it. Some JBDS/CPOC versions allow continuing it if eGFR is above 60 and no contrast is given. Confirm the local rule.
+- The JBDS DKA (2023) and HHS (2022) revision years, and the ISPAD 2022 citation (no volume or pages), are given from memory. Please verify them before citing in exams.
+- Q23 gives GIK by dextrose bag to a 14-year-old. It is the best of the options, but paediatric practice should follow ISPAD or local paediatric fluid protocols. A paediatrician may want the stem or the explanation to say so.
+- Elderly glucose target of 6–12 mmol/L and the dexamethasone 4 mg 'generally acceptable' line are softened guidance. They are not tied to one specific guideline.
+- The body is still about 10,200 words, above the 6,000–8,000 ideal. I did not trim it.
+
+## d2000005-0000-0000-0000-000000000005 (SURG2, batch 9): Surgical Jaundice
+
+- I added two references from memory: Dixon 1983 (Gut 24(9):845–852) and Gomi TG18 antimicrobial (25(1):3–16). Please check the volume and page numbers.
+- The body is now about 9,300 words, over the 6,000–8,000 ideal. I did not cut it because the test passes and the content is relevant. A consultant may want to trim the epidemiology and resource-limited sections.
+- Vitamin K route: the article now prefers slow IV and calls IM an acceptable alternative. Please confirm this matches UNTH's local protocol and what WACS examiners expect, as older Bailey editions taught IM.
+- Q7 (ASGE high-risk group, ERCP keyed): ASGE also accepts cholecystectomy with intraoperative cholangiography or laparoscopic CBD exploration for high-risk patients. That option was not offered, so the key stands, but an examiner may want the stem to say no laparoscopic exploration service is available.
+- Q13 (retained T-tube stone): some surgeons would do an early ERCP rather than wait for the tract to mature. The keyed option covers both, but please confirm the wording.
+- Nigerian epidemiology is described qualitatively (malignancy often outnumbers stones in teaching-hospital series) with no figures or citation. Please confirm this matches the local pattern, or add a specific Nigerian series you trust.
+
+## d2000010-0000-0000-0000-000000000010 (SURG2, batch 9): Surgical Management of Abdominal Tuberculosis
+
+- The Nigerian NTBLCP guideline is still cited without an edition or year. A consultant should add the current edition.
+- ADA thresholds (36-40 U/L) and the claim that ADA is falsely low in cirrhosis and advanced HIV come from meta-analyses and case series. Local laboratories may use different cut-offs.
+- The pyridoxine dose (10-25 mg daily) and 'many surgeons give it to all patients' should be checked against current Nigerian programme practice.
+- Paediatric mg/kg doses match WHO, but the article sends readers to the national weight-band table instead of quoting the bands. Check that this suits the local formulary.
+- The Paustian-Logan criteria are given in their commonly quoted form. The exact wording of Logan's modification varies between sources.
+- The 'Peritoneal TB: rarely needs laparotomy' row and the 48-72 hour conservative window for obstruction are pragmatic statements, not hard thresholds from evidence.
+- I did not add prophylactic prednisone for TB-IRIS (from the PredART trial), because I could not confirm the current WHO or Nigerian recommendation. A consultant may want to add it.
+- The body is now about 8,900 words, above the 6,000-8,000 ideal. It is still within the test limits.
+
+## d2000008-0000-0000-0000-000000000008 (SURG2, batch 9): Surgical Management of Salmonellosis
+
+- The body is still about 10,000 words, which is above the 6,000–8,000 ideal. I added text rather than cut it, so you may want to trim the extra-intestinal or prevention sections.
+- Paediatric ceftriaxone is given as 50–100 mg/kg once daily up to 4 g, and the adult option of 2 g 12-hourly is also listed. Many formularies cap a once-daily paediatric dose at 2 g, so check these against the UNTH formulary.
+- The figures in the text for multiple perforations (a fifth to a third), wound infection (about half or more) and mortality (5–30%) are general summaries of the literature with no specific citation. Check them against local UNTH audit data if it exists.
+- I could not confirm whether, or when, Nigeria put the typhoid conjugate vaccine into its national schedule, so the text only tells readers to check the schedule. Add the Nigerian rollout details if you know them.
+- The article still recommends dexamethasone (the Hoffman regimen) for severe typhoid around the time of surgery while saying the evidence is limited. Decide whether that matches local practice.
+- The full tsc typecheck has not been run on this file. Only the vitest library test was run.
+
+## d2000009-0000-0000-0000-000000000009 (SURG2, batch 9): Surgical Parasitosis
+
+- The aspiration indications for an amoebic abscess (5–10 cm, and pregnancy) come from textbook convention. Units differ on the size threshold.
+- Hydatid perioperative albendazole timing ('a day to several weeks before, 1–6 months after') is deliberately broad, because published regimens vary. A consultant may want to state the unit's own regimen.
+- Ascaris obstruction: whether to give a paralysing anthelmintic (piperazine or pyrantel) during obstruction, and whether to instil water-soluble contrast, rests on case series. Piperazine may not be available locally.
+- Epidemiology is qualitative: no Nigerian prevalence figures were given. Remarks that hydatid disease is sporadic in northern Nigeria and that human Fasciola cases are rare in Nigeria are general statements, not taken from a cited source.
+- The chyluria and Loa loa bullets I added are standard teaching. Even so, a urologist should confirm that the sclerosant agents named (povidone-iodine, silver nitrate) match local practice.
+
+## d2000034-0000-0000-0000-000000000034 (SURG2, batch 9): Suturing Techniques and Suture Removal
+
+- Suture removal times by site vary between textbooks (trunk 7–10 or 7–14 days, hand 7–10 or 10–14 days). Check the table against the department's own teaching.
+- The infection rates by wound class are classic approximate figures (Cruse-era, as in Bailey and Love), not modern data. Decide whether to keep the numbers or leave only the definitions.
+- Knot-throw counts per material (nylon 4–5, polypropylene 5–6) are what is commonly taught, not a standard. Manufacturers and textbooks differ.
+- The Farion Cochrane review on tissue adhesives (2002) has since been updated. You may prefer to cite the later version.
+- The body is now roughly 10,500 words, above the ideal 6,000–8,000. Nothing was cut.
+
+## d2000022-0000-0000-0000-000000000022 (SURG2, batch 9): Thrombo-embolism in Surgical Practice
+
+- q22 (protamine): the key, about 30-40 mg, counts the heparin from the last 2-3 hours. Some protocols count only the last 2 hours, which gives about 30 mg. The key still holds, but check it against the local protocol.
+- Perioperative DOAC stopping times (1-2 days for low and 2-3 days for high bleeding risk, Xa inhibitors) are slightly more conservative than PAUSE, which uses 1 and 2 days. I left them as they are; decide whether to align them with PAUSE.
+- Enoxaparin 40 mg twice daily for BMI over 40 is common practice but rests on weak evidence, and local formularies differ.
+- The epidemiology figures (untreated DVT rates, fatal PE 0.1-0.8%, a fifth of calf thrombi extending, post-thrombotic syndrome in a quarter to a half) are taken from older ACCP-era sources. They are approximate and quoted without a citation.
+- Nigerian data: the text says only, without numbers, that local audits show high risk and too little prophylaxis. A consultant may want to cite a specific Nigerian audit they trust.
+- Streptokinase regimens follow ESC 2019 but may not match local drug availability and protocols.
+- The stocking contraindication list and the GAPS trial statement need a local view: NICE still includes stockings in some pathways.
