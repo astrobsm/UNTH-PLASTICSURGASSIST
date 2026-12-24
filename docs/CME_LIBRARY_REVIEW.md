@@ -510,3 +510,74 @@ its batch script in database/content/library is regenerated and run again.
 - Several thresholds are given as ranges because guidelines differ: the base deficit trigger for damage control (minus 8 to minus 15), the transfusion rate that should trigger an unplanned relook (about 2 units an hour), the urine target in rhabdomyolysis (200–300 mL/h) and the enoxaparin regimen (40 mg once daily or 30 mg twice daily). A consultant may want these to match the local protocol.
 - Open-fracture antibiotics are left as 'follow local policy'. UNTH may prefer to name its own regimen.
 - The body is now about 10,800 words, well over the 6,000–8,000 target. It is complete enough to teach from, but it could be trimmed if slide length matters.
+
+## d2000023-0000-0000-0000-000000000023 (SURG2, batch 8): Management of Varicose Veins
+
+- Postoperative compression time (24–48 h bandage, then 1–2 weeks of stocking) and return-to-work advice vary between units. Please align them with UNTH practice.
+- The EHIT management thresholds (observe minor grades, anticoagulate major protrusion) differ between units and reporting standards. The text is deliberately general.
+- MPFF 1000 mg daily and pentoxifylline 400 mg three times daily are standard doses, but check that they match the local formulary and what is available.
+- The Nigerian epidemiology section deliberately gives no figures, because I know of no population-based data. A consultant may want to cite a local hospital series if one is trusted.
+- The SFJ position ('2.5–4 cm below and lateral to the pubic tubercle') is a range that combines textbook descriptions. Bailey & Love gives about 2.5 cm.
+- I worked from my own knowledge of these sources and did not fetch any online; the reference details (volumes, pages) are from memory and look right.
+
+## d2000058-0000-0000-0000-000000000058 (SURG2, batch 8): Molecular Dimensions of Surgery
+
+- The body is still about 11,600 words, well above the ideal 6,000–8,000. Nothing was trimmed. If the slide reader needs shorter lectures, the regenerative medicine and microbiome material is the obvious place to cut
+- MCQ q5 keys 'delay until at least 6 weeks' after bevacizumab. The label minimum is 28 days, and 6–8 weeks is common hepatobiliary practice, not a fixed rule. No option offers 28 days, so the key holds, but a consultant may prefer to reword it
+- MCQ q23: in many Nigerian centres, empirical antituberculous treatment for lymphocytic, high-protein ascites is common practice. The key (peritoneal biopsy) is best practice, but examiners from resource-limited centres may argue for option B
+- The codeine section blames ultrarapid metabolism for child deaths. This fits the regulatory position, but the article gives no local CYP2D6 frequency data
+- The statements on Nigerian colorectal cancer (young age, mucinous histology), triple-negative breast cancer and acral melanoma are qualitative, and no local figures are given
+- The tsc check was not re-run after these edits; only the vitest library test was run
+
+## d2000055-0000-0000-0000-000000000055 (SURG2, batch 8): Neck Masses in Children
+
+- The Jones and Campbell reference (Br J Surg 1962;50:302–314) was cited from memory. Check the volume and pages, or cut it to author, title and year.
+- Body length is about 11,800 words, above the 6,000–8,000 ideal. It was not trimmed, because the brief values depth and the test passes.
+- Q12 makes sclerotherapy first-line for a macrocystic lymphatic malformation in a neonate. Some centres still operate first on localised infrahyoid macrocystic lesions. The question is qualified with 'usually' and 'if it needs treatment', but a consultant may want to confirm the local practice.
+- Mumps vaccine is stated as not currently in Nigeria's routine schedule, and universal salt iodisation as having reduced goitre. Both are accurate to my knowledge but should be checked against the latest NPHCDA schedule.
+- The 4-month WHO 2022 TB regimen is presented with a referral to the current Nigerian national TB guideline. Confirm whether the NTBLCP has adopted it for children with lymph node TB.
+- Q19 relies partly on a dermoid being tethered to the skin, although the main discriminator is that it does not move with tongue protrusion. This is acceptable but slightly soft.
+
+## d2000024-0000-0000-0000-000000000024 (SURG2, batch 8): Nutrition in Surgery
+
+- The exact NRS-2002 cut-off in the ESPEN severe-risk criteria (more than 5, or 5 or more) is softened in the text, not settled. Check it against the 2017 or 2021 guideline PDF.
+- SNAP is expanded in different ways in different sources (Sepsis or Skin; Protection or Plan). Make sure it matches the Bailey and Love wording the local examiners expect.
+- Q13 (incarcerated hernia in a child with kwashiorkor): the answer, stabilise on WHO lines then herniotomy within days, is a judgement call. Some surgeons would operate at 24–48 h after reduction whatever the nutritional state.
+- Q20: some units would offer an oesophageal stent or a nasogastric tube placed under radiology rather than a gastrostomy or jejunostomy for neoadjuvant therapy. The key (radiological or surgical jejunostomy or gastrostomy) is defensible, but local practice varies.
+- IV thiamine doses for suspected Wernicke encephalopathy are deliberately left to local protocol. A consultant may want to add the UNTH regimen.
+- The kitchen-blended feed recipe has no calculated kcal/protein content. A dietitian should supply a standard local recipe with values.
+
+## d2000017-0000-0000-0000-000000000017 (SURG2, batch 8): Pelvic Fractures Management
+
+- The body is about 9,600 words, over the 6,000–8,000 ideal. I did not cut it, but a consultant may want to trim it.
+- Matching Young–Burgess types to Tile types is only approximate. LC-I is placed in Tile A in some texts and B2 in others, and the article says 'broadly'.
+- There are no doses for open-fracture antibiotics, only drug classes 'per local policy'. Confirm this matches the UNTH antibiotic policy.
+- The weights for skeletal traction and its length (6–8 weeks) in a vertically displaced injury where fixation is not possible are given only roughly. Local orthopaedic practice should confirm them.
+- The claim that the one-year death rate after a fragility pelvic fracture is close to that after hip fracture rests on 'some series' and is not cited to a specific paper.
+- The EAU urological trauma guideline is cited as 'current edition' with no year.
+
+## d2000060-0000-0000-0000-000000000060 (SURG2, batch 8): Principles of Organ Transplantation
+
+- Nigeria's first successful kidney transplant is credited to St Nicholas Hospital, Lagos, in 2000. That is the commonly cited claim, but earlier attempts at other centres have been reported, so the date and centre need local confirmation.
+- Brain death testing cites the AoMRC 2008 UK code (temperature above 34 °C, apnoea PaCO2 above 6.0 kPa with pH below 7.40). AoMRC may have issued an updated code since then, so check that the thresholds and the reference are current. Nigeria has no statutory brain death criteria; consider whether to say so explicitly.
+- Tacrolimus trough targets (about 8–12 ng/mL early, then 5–8 ng/mL) and methylprednisolone pulse doses (250–500 mg for 3 days) are typical international values. UNTH or the local transplant centre's own protocol should be checked against them.
+- Description of the National Health Act 2014 Part VI (written consent, authorised hospitals, ban on sale with penalties) is a summary, not a section-by-section citation; a consultant may wish to verify section numbers if examiners expect them.
+- The 'Practical priorities' subsection says azathioprine plus prednisolone is acceptable for some patients when cost rules out tacrolimus. This is a judgement call that the local transplant team may want to endorse or reword.
+
+## d2000056-0000-0000-0000-000000000056 (SURG2, batch 8): Principles of Radiotherapy in Surgery
+
+- The body is about 11,500 words, which is above the 6,000–8,000 ideal. Nothing was cut; it is worth deciding whether to trim it.
+- Keloid regimens (12–20 Gy in 2–4 fractions) and the haemoglobin target during radiotherapy (10–12 g/dL) differ between centres. Please check them against local UNTH and radiotherapy-centre practice.
+- The CROSS surgery interval is quoted as 4–8 weeks, and the trial protocol aimed for about 6 weeks. Long-course rectal surgery is quoted at 6–12 weeks. Both are reasonable, but practice varies.
+- The PROSPECT trial is cited as support for chemotherapy-first rectal treatment when radiotherapy is unavailable. PROSPECT tested selected mid and upper rectal tumours, with chemoradiotherapy still available when needed. Extrapolating it to low or threatened-margin tumours is not evidence-based. The article caveats this, but a consultant may want stronger wording.
+- Statements about Nigerian radiotherapy capacity (few centres, downtime, HDR availability) are deliberately qualitative. No machine counts were added.
+- The Dutch TME timing was corrected from memory to 'within 10 days of starting radiotherapy'. The STRASS citation (Lancet Oncology 2020) is named in the text but is not in the reference list. Both are worth a quick check against the source papers.
+
+## d2000053-0000-0000-0000-000000000053 (SURG2, batch 8): Scrotal Swellings and Pain
+
+- Dubin and Amelar 1970 (Fertil Steril 21(8):606–609) and the WHO 2002 filariasis document number (WHO/CDS/CPE/CEE/2002.33) are cited from memory. Please confirm the exact volume, page and document numbers.
+- BASHH epididymitis regimen: the article says ceftriaxone 1 g IM plus doxycycline. The current BASHH edition may give a different doxycycline duration (10–14 days); check before teaching it.
+- Nigerian immunisation schedule: the article says mumps vaccine is not routine. Confirm this is still true with current NPHCDA policy.
+- Fournier's gangrene antibiotics are given as combinations with no doses, by design. The UNTH antibiogram should decide the local first-line choice.
+- The claim that testicular involvement in Fournier's gangrene suggests a retroperitoneal or intra-abdominal source is a widely taught teaching point, not a strongly evidenced one.
+- Body length is now about 10,000 words of prose, above the ideal 6,000–8,000 but allowed by the brief (the minimum is 5,000). It still has 14 sections.
