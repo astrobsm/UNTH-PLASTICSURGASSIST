@@ -502,7 +502,8 @@ export default function ClinicianAssistantPage() {
       {tab === 'critical' && (
         <Suspense fallback={<p className="text-sm text-gray-500">Loading…</p>}>
           {/* With a patient selected the review prefills from and saves to their record; without one it is a standalone case. */}
-          <CriticalCareReview key={selected?.id ?? 'standalone'} patientId={selected?.id != null ? String(selected.id) : null} />
+          <CriticalCareReview key={selected?.id ?? 'standalone'} patientId={selected?.id != null ? String(selected.id) : null}
+            patientInfo={selected ? { name: `${selected.first_name || ''} ${selected.last_name || ''}`.trim(), hospitalNumber: selected.hospital_number || '' } : undefined} />
         </Suspense>
       )}
 

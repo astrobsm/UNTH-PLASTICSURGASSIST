@@ -47,6 +47,13 @@ export interface CcInput {
   clinician_question?: string;
   /** Burn size, when relevant (Parkland). */
   burn_tbsa_pct?: number | null;
+  /** Tests whose result is not available at this review (never given a value). */
+  not_available?: string[];
+  /** Tests requested at this review; they become lab orders and print on the request form. */
+  requested_tests?: { test: string; category: string; type: 'lab' | 'imaging'; priority: 'routine' | 'urgent' }[];
+  /** Lab orders made from requested_tests (test → order id, or "queued"). */
+  request_orders?: Record<string, string | number>;
+  request_note?: string;
 }
 
 // ── Output (the specification's JSON, every key always present) ────────────

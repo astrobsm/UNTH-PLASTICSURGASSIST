@@ -198,6 +198,7 @@ export const StructuredEncountersPanel: React.FC<{ patientId: string; patientLab
             </div>
             <Suspense fallback={<p className="text-sm text-gray-500">Loading…</p>}>
               <CriticalCareReview patientId={patientId}
+                patientInfo={{ name: patientLabel.split(' · ')[0], hospitalNumber: patientLabel.split(' · ')[1] }}
                 initial={form.existing ? { id: form.existing.id, version: form.existing.version, data: form.existing.data } : null}
                 canSave={!form.existing || ['draft', 'pending_review'].includes(form.existing.status)}
                 onSaved={() => { reload(); setForm(null); }} />

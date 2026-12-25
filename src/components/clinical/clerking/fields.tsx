@@ -26,7 +26,7 @@ export interface FieldChips {
   onStatus: (s: 'na' | 'requested' | undefined) => void;
 }
 
-const StatusChips: React.FC<{ chips: FieldChips; label: string }> = ({ chips, label }) => {
+export const StatusChips: React.FC<{ chips: FieldChips; label: string }> = ({ chips, label }) => {
   const chip = (on: boolean, tone: string) =>
     `px-2 py-0.5 rounded-full text-[11px] border transition ${on ? tone : 'bg-white text-gray-600 border-gray-300 hover:border-gray-500'}`;
   return (

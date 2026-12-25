@@ -11,6 +11,14 @@ import { FREQUENCIES, LAB_PANELS, MEDICATION_CATEGORIES, OTHER, ROUTES, SIGNS, S
 import type { CcInput, CcLab, CcMedication, CcReport, CcVitals } from '../../clinical/critical/types';
 import { criticalCareService, type AiReview } from '../../services/criticalCareService';
 import { CriticalReportView } from './CriticalReportView';
+import { RequestsBlock } from '../requests/RequestsBlock';
+import type { RequestItem } from '../../clinical/templates/fieldRequests';
+
+/** Lab panel → lab_orders.test_type. */
+const PANEL_CATEGORY: Record<string, string> = {
+  Haematology: 'hematology', Coagulation: 'coagulation', 'Electrolytes and renal': 'kidney_function', Liver: 'liver_function',
+  'Glucose and endocrine': 'endocrinology', Cardiac: 'cardiac_markers', 'Microbiology and serology': 'microbiology', 'Drug levels': 'drug_levels',
+};
 
 const clean = (e: any) => String(e?.message || 'Something went wrong').replace(/^\[HTTP \d+\]\s*/, '');
 const draftKey = (pid?: string | null) => `critical-care-draft:${pid || 'standalone'}`;
@@ -44,8 +52,10 @@ const Chips = ({ xs, onRemove }: { xs: string[]; onRemove: (i: number) => void }
   <div className="flex flex-wrap gap-1 mt-1">{xs.map((x, i) => <span key={i} className="text-xs bg-gray-100 rounded px-2 py-0.5 flex items-center gap-1">{x}<button type="button" onClick={() => onRemove(i)} aria-label="Remove">×</button></span>)}</div>
 );
 
-export function CriticalCareReview({ patientId, initial, onSaved, canSave = true }: {
+export function CriticalCareReview({ patientId, initial, onSaved, canSave = true, patientInfo }: {
   patientId?: string | null; initial?: { id: number; version: number; data: { input: CcInput; ai?: AiReview | null } } | null; onSaved?: () => void; canSave?: boolean;
+  /** Printed on the request form. */
+  patientInfo?: { name?: string; hospitalNumber?: string; diagnosis?: string };
 }) {
   const [input, setInput] = useState<CcInput>(() => {
     if (initial?.data?.input) return initial.data.input;
@@ -104,6 +114,22 @@ export function CriticalCareReview({ patientId, initial, onSaved, canSave = true
     const l: CcLab = { panel: labPanel, test: labTest, value: unit === 'text' ? labVal : (Number.isFinite(Number(labVal)) ? Number(labVal) : labVal), unit: unit === 'text' ? '' : unit, time: labTime || new Date().toISOString().slice(0, 16) };
     set({ labs: [...labs, l] }); setLabVal('');
   };
+  // "Request" / "Not available" act on the test chosen in the picker — no value needed.
+  const requested = input.requested_tests || [];
+  const notAvailable = input.not_available || [];
+  const requestTest = (test: string, category: string, type: 'lab' | 'imaging') => {
+    if (!test) return toast.error(type === 'imaging' ? 'Type the imaging / ECG to request' : 'Choose a test first');
+    if (requested.some(r => r.test === test)) return toast('Already requested', { icon: '🧪' });
+    set({ requested_tests: [...requested, { test, category, type, priority: 'routine' }], not_available: notAvailable.filter(x => x !== test) });
+  };
+  const markNotAvailable = () => {
+    if (!labTest) return toast.error('Choose a test first');
+    if (!notAvailable.includes(labTest)) set({ not_available: [...notAvailable, labTest] });
+  };
+  const requestItems: RequestItem[] = requested.map(r => ({
+    ...r, fields: [r.type === 'imaging' ? 'Imaging / ECG' : 'Laboratory'], keys: [r.test], orderId: input.request_orders?.[r.test],
+  }));
+
   const meds = input.medications || [];
   const [med, setMed] = useState<CcMedication & { category?: string; other?: string }>({ name: '', category: Object.keys(MEDICATION_CATEGORIES)[0] });
   const addMed = () => {
@@ -186,6 +212,18 @@ export function CriticalCareReview({ patientId, initial, onSaved, canSave = true
           <input type="datetime-local" value={labTime} onChange={e => setLabTime(e.target.value)} className={inp} />
           <button type="button" onClick={addLab} className="h-8 px-2 rounded bg-emerald-600 text-white text-sm flex items-center justify-center gap-1"><Plus className="w-4 h-4" />Add</button>
         </div>
+        <div className="flex flex-wrap gap-2 items-center">
+          <span className="text-xs text-gray-500">No result for the chosen test?</span>
+          <button type="button" onClick={() => requestTest(labTest, PANEL_CATEGORY[labPanel] || 'biochemistry', 'lab')} aria-label="Request the chosen test"
+            className="px-2 py-0.5 rounded-full text-[11px] border border-blue-400 text-blue-800 hover:bg-blue-50">🧪 Request</button>
+          <button type="button" onClick={markNotAvailable} aria-label="Mark the chosen test not available"
+            className="px-2 py-0.5 rounded-full text-[11px] border border-gray-300 text-gray-700 hover:border-gray-500">Not available</button>
+        </div>
+        {notAvailable.length > 0 && (
+          <div className="text-xs text-gray-600">Not available:
+            <Chips xs={notAvailable} onRemove={i => set({ not_available: notAvailable.filter((_, j) => j !== i) })} />
+          </div>
+        )}
         <Chips xs={labs.map(l => `${l.test} ${l.value}${l.unit ? ' ' + l.unit : ''}${l.time ? ` @ ${String(l.time).replace('T', ' ').slice(0, 16)}` : ''}`)} onRemove={i => set({ labs: labs.filter((_, j) => j !== i) })} />
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
           <input placeholder="Imaging / ECG type (e.g. ECG, CXR)" id="cc-img-type" className={inp} />
@@ -194,8 +232,22 @@ export function CriticalCareReview({ patientId, initial, onSaved, canSave = true
             const t = document.getElementById('cc-img-type') as HTMLInputElement, f = document.getElementById('cc-img-finding') as HTMLInputElement;
             if (!f.value.trim()) return; set({ imaging_ecg: [...(input.imaging_ecg || []), { type: t.value.trim() || 'Imaging', finding: f.value.trim() }] }); t.value = ''; f.value = '';
           }}>Add imaging / ECG</button>
+          <button type="button" className="h-8 px-2 rounded border border-blue-400 text-blue-800 text-sm" aria-label="Request this imaging / ECG" onClick={() => {
+            const t = document.getElementById('cc-img-type') as HTMLInputElement;
+            requestTest(t.value.trim(), 'imaging', 'imaging'); if (t.value.trim()) t.value = '';
+          }}>🧪 Request imaging / ECG</button>
         </div>
         <Chips xs={(input.imaging_ecg || []).map(x => `${x.type}: ${x.finding}`)} onRemove={i => set({ imaging_ecg: (input.imaging_ecg || []).filter((_, j) => j !== i) })} />
+        <RequestsBlock patientId={patientId} source="Critical care review" items={requestItems} note={input.request_note || ''}
+          patient={{
+            patientName: patientInfo?.name || 'Patient', hospitalNumber: patientInfo?.hospitalNumber,
+            age: input.patient.age_years != null ? `${input.patient.age_years} y` : undefined, gender: input.patient.sex || undefined,
+            diagnosis: patientInfo?.diagnosis || input.presenting_complaint || 'Critical care review',
+          }}
+          onNote={note => set({ request_note: note || undefined })}
+          onRemove={item => set({ requested_tests: requested.filter(r => r.test !== item.test) })}
+          onPriority={(item, p) => set({ requested_tests: requested.map(r => (r.test === item.test ? { ...r, priority: p } : r)) })}
+          onOrders={orders => setInput(prev => ({ ...prev, request_orders: { ...(prev.request_orders || {}), ...orders } }))} />
       </fieldset>
 
       <fieldset className="border rounded-lg p-3 space-y-2">

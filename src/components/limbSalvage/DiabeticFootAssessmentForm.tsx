@@ -27,6 +27,9 @@ import {
 import { DiabeticFootAssessment } from '../../services/diabeticFootService';
 import { patientService } from '../../services/patientService';
 import { dopplerRequestService, DopplerRequestData } from '../../services/dopplerRequestService';
+import { StatusChips } from '../clinical/clerking/fields';
+import { RequestsBlock } from '../requests/RequestsBlock';
+import type { RequestItem, RequestableTest } from '../../clinical/templates/fieldRequests';
 
 import { NutritionSummaryCard } from '../nutrition/NutritionSummaryCard';
 import { ckdEpi2021 } from '../../services/clinicianAssistant/engine/modules/renal';
@@ -229,7 +232,27 @@ export const DiabeticFootAssessmentForm: React.FC<Props> = ({
     esr: 20,
     ulcerDuration: 2,
     previousAntibioticCourses: 0,
+
+    // Results not available / requested at this assessment (see DF_REQUESTS).
+    labStatus: {} as Record<string, 'na' | 'requested'>,
+    requestPriority: {} as Record<string, 'routine' | 'urgent'>,
+    requestOrders: {} as Record<string, string | number>,
+    requestNote: '',
   });
+
+  // A result entered (or an imaging answer changed) replaces "Not available" / "Requested" on that field.
+  const prevLab = useRef<Record<string, any>>({});
+  useEffect(() => {
+    const changed = Object.keys(formData.labStatus).filter(f => f in prevLab.current && prevLab.current[f] !== (formData as any)[f] && DF_REQUESTS[f]?.clearsOnChange !== false);
+    prevLab.current = Object.fromEntries(Object.keys(DF_REQUESTS).map(f => [f, (formData as any)[f]]));
+    if (changed.length) {
+      setFormData(prev => {
+        const labStatus = { ...prev.labStatus };
+        for (const f of changed) delete labStatus[f];
+        return { ...prev, labStatus };
+      });
+    }
+  }, [formData]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const nextStep = () => {
     if (currentStep < STEPS.length) {
@@ -277,7 +300,20 @@ export const DiabeticFootAssessmentForm: React.FC<Props> = ({
         return (
           <>
             {selectedPatient?.id && <div className="mb-4"><NutritionSummaryCard patientId={selectedPatient.id} context="diabetic foot / limb salvage" /></div>}
+            <PlaceholderWarning formData={formData} />
             <Step8Results formData={formData} selectedPatient={selectedPatient} />
+            <div className="mt-4">
+              <RequestsBlock patientId={selectedPatient?.id} source="Diabetic foot / limb salvage assessment" items={dfRequestItems(formData)} note={formData.requestNote}
+                patient={{
+                  patientName: selectedPatient ? (selectedPatient.full_name || `${selectedPatient.first_name || ''} ${selectedPatient.last_name || ''}`.trim()) : 'Patient',
+                  hospitalNumber: selectedPatient?.hospital_number, age: formData.age ? `${formData.age} y` : undefined, gender: formData.gender,
+                  diagnosis: formData.hasDiabetes ? 'Diabetic foot' : 'Limb salvage assessment',
+                }}
+                onNote={note => setFormData(prev => ({ ...prev, requestNote: note }))}
+                onRemove={item => setFormData(prev => { const labStatus = { ...prev.labStatus }; for (const k of item.keys) delete labStatus[k]; return { ...prev, labStatus }; })}
+                onPriority={(item, p) => setFormData(prev => ({ ...prev, requestPriority: { ...prev.requestPriority, [item.test]: p } }))}
+                onOrders={orders => setFormData(prev => ({ ...prev, requestOrders: { ...prev.requestOrders, ...orders } }))} />
+            </div>
           </>
         );
       default:
@@ -486,6 +522,65 @@ interface Step1Props {
   selectedPatient: Patient | null;
   onChangePatient: () => void;
 }
+
+/**
+ * Fields that can be marked "Not available" and / or requested. Their values
+ * start at a placeholder (the form's starting value) that the scores use until
+ * a real result is typed in — PlaceholderWarning says so on the results step.
+ */
+const DF_REQUESTS: Record<string, { label: string; test: RequestableTest; na: boolean; clearsOnChange?: boolean }> = {
+  hba1c: { label: 'HbA1c', test: { test: 'HbA1c', category: 'endocrinology', type: 'lab' }, na: true },
+  creatinine: { label: 'Creatinine', test: { test: 'Urea, electrolytes and creatinine', category: 'kidney_function', type: 'lab' }, na: true },
+  bun: { label: 'BUN', test: { test: 'Urea, electrolytes and creatinine', category: 'kidney_function', type: 'lab' }, na: true },
+  wbc: { label: 'WBC', test: { test: 'Full blood count (FBC)', category: 'hematology', type: 'lab' }, na: true },
+  crp: { label: 'CRP', test: { test: 'C-reactive protein (CRP)', category: 'biochemistry', type: 'lab' }, na: true },
+  procalcitonin: { label: 'Procalcitonin', test: { test: 'Procalcitonin', category: 'biochemistry', type: 'lab' }, na: true },
+  lactate: { label: 'Lactate', test: { test: 'Serum lactate', category: 'biochemistry', type: 'lab' }, na: true },
+  esr: { label: 'ESR', test: { test: 'Erythrocyte sedimentation rate (ESR)', category: 'hematology', type: 'lab' }, na: true },
+  xrayFindings: { label: 'X-ray findings', test: { test: 'Foot X-ray', category: 'imaging', type: 'imaging' }, na: false },
+  mriPerformed: { label: 'MRI', test: { test: 'MRI of the foot', category: 'imaging', type: 'imaging' }, na: false },
+  doppler: { label: 'Arterial Doppler', test: { test: 'Arterial Doppler ultrasound of the lower limb', category: 'imaging', type: 'imaging' }, na: false, clearsOnChange: false },
+};
+
+const DfChips: React.FC<{ field: string; formData: any; setFormData: any }> = ({ field, formData, setFormData }) => {
+  const def = DF_REQUESTS[field];
+  const status = formData.labStatus?.[field];
+  const setStatus = (st?: 'na' | 'requested') => setFormData((prev: any) => {
+    const labStatus = { ...(prev.labStatus || {}) };
+    if (st) labStatus[field] = st; else delete labStatus[field];
+    return { ...prev, labStatus };
+  });
+  return (
+    <>
+      <StatusChips label={def.label} chips={{ na: def.na, request: def.test.test, status, onStatus: setStatus }} />
+      {status && field !== 'doppler' && <p className="text-[11px] text-amber-700 mt-0.5">The score uses the starting value until the result is entered.</p>}
+    </>
+  );
+};
+
+/** Requested fields → one request per test (creatinine and BUN are one U&E). */
+function dfRequestItems(formData: any): RequestItem[] {
+  const out = new Map<string, RequestItem>();
+  for (const [field, st] of Object.entries(formData.labStatus || {})) {
+    if (st !== 'requested' || !DF_REQUESTS[field]) continue;
+    const { label, test } = DF_REQUESTS[field];
+    const have = out.get(test.test);
+    if (have) { have.fields.push(label); have.keys.push(field); continue; }
+    out.set(test.test, { ...test, fields: [label], keys: [field], priority: formData.requestPriority?.[test.test] === 'urgent' ? 'urgent' : 'routine', orderId: formData.requestOrders?.[test.test] });
+  }
+  return [...out.values()];
+}
+
+/** The scores below still use placeholder values for these fields — say so plainly. */
+const PlaceholderWarning: React.FC<{ formData: any }> = ({ formData }) => {
+  const fields = Object.keys(formData.labStatus || {}).filter(f => f !== 'doppler' && DF_REQUESTS[f]);
+  if (!fields.length) return null;
+  return (
+    <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" data-testid="df-placeholder-warning">
+      <strong>No result yet for: {fields.map(f => DF_REQUESTS[f].label).join(', ')}.</strong> The scores below use the form&apos;s starting values for these, which are not the patient&apos;s results. Recalculate when the results arrive.
+    </div>
+  );
+};
 
 const Step1Demographics: React.FC<Step1Props> = ({ formData, setFormData, selectedPatient, onChangePatient }) => {
   return (
@@ -889,6 +984,7 @@ const Step3Comorbidities: React.FC<{ formData: any; setFormData: any }> = ({ for
               onChange={(e) => setFormData({ ...formData, hba1c: parseFloat(e.target.value) || 0 })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             />
+            <DfChips field="hba1c" formData={formData} setFormData={setFormData} />
             {formData.hba1c > 9 && (
               <p className="text-xs text-red-600 mt-1">⚠️ Poorly controlled - higher risk</p>
             )}
@@ -996,6 +1092,7 @@ const Step4RenalStatus: React.FC<{ formData: any; setFormData: any }> = ({ formD
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
               placeholder="Enter creatinine"
             />
+            <DfChips field="creatinine" formData={formData} setFormData={setFormData} />
             <p className="text-xs text-gray-500 mt-1">Normal: 0.7-1.3 mg/dL</p>
           </div>
           <div>
@@ -1006,6 +1103,7 @@ const Step4RenalStatus: React.FC<{ formData: any; setFormData: any }> = ({ formD
               onChange={(e) => setFormData({ ...formData, bun: parseInt(e.target.value) || 0 })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             />
+            <DfChips field="bun" formData={formData} setFormData={setFormData} />
             <p className="text-xs text-gray-500 mt-1">Normal: 7-20 mg/dL</p>
           </div>
           <div>
@@ -1198,6 +1296,7 @@ const Step5Sepsis: React.FC<{ formData: any; setFormData: any }> = ({ formData, 
                 formData.wbc > 12 || formData.wbc < 4 ? 'border-red-500 bg-red-50' : 'border-gray-300'
               }`}
             />
+            <DfChips field="wbc" formData={formData} setFormData={setFormData} />
             <p className="text-xs text-gray-500 mt-1">Abnormal: &gt;12 or &lt;4</p>
           </div>
         </div>
@@ -1248,6 +1347,7 @@ const Step5Sepsis: React.FC<{ formData: any; setFormData: any }> = ({ formData, 
               onChange={(e) => setFormData({ ...formData, crp: parseFloat(e.target.value) || 0 })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             />
+            <DfChips field="crp" formData={formData} setFormData={setFormData} />
             {formData.crp > 100 && <p className="text-xs text-red-600 mt-1">⚠️ Significantly elevated</p>}
           </div>
           <div>
@@ -1259,6 +1359,7 @@ const Step5Sepsis: React.FC<{ formData: any; setFormData: any }> = ({ formData, 
               onChange={(e) => setFormData({ ...formData, procalcitonin: parseFloat(e.target.value) || 0 })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             />
+            <DfChips field="procalcitonin" formData={formData} setFormData={setFormData} />
             {formData.procalcitonin > 2 && <p className="text-xs text-red-600 mt-1">⚠️ High - bacterial sepsis likely</p>}
           </div>
           <div>
@@ -1270,6 +1371,7 @@ const Step5Sepsis: React.FC<{ formData: any; setFormData: any }> = ({ formData, 
               onChange={(e) => setFormData({ ...formData, lactate: parseFloat(e.target.value) || 0 })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             />
+            <DfChips field="lactate" formData={formData} setFormData={setFormData} />
             {formData.lactate > 2 && <p className="text-xs text-red-600 mt-1">⚠️ Elevated - tissue hypoperfusion</p>}
           </div>
         </div>
@@ -1355,6 +1457,7 @@ const Step6Vascular: React.FC<{ formData: any; setFormData: any }> = ({ formData
       {/* Arterial Doppler */}
       <div className="bg-red-50 p-4 rounded-lg">
         <h4 className="font-medium text-red-900 mb-3">Arterial Doppler Findings</h4>
+        <div className="-mt-2 mb-3"><DfChips field="doppler" formData={formData} setFormData={setFormData} /></div>
         
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
           <div>
@@ -1738,6 +1841,7 @@ const Step7Osteomyelitis: React.FC<{ formData: any; setFormData: any }> = ({ for
               <option value="suspicious">Suspicious - Periosteal reaction, soft tissue swelling</option>
               <option value="definite">Definite - Cortical erosion, sequestrum</option>
             </select>
+            <DfChips field="xrayFindings" formData={formData} setFormData={setFormData} />
             <p className="text-xs text-gray-500 mt-1">Note: X-ray changes lag 2-3 weeks behind infection</p>
           </div>
           <div>
@@ -1750,6 +1854,7 @@ const Step7Osteomyelitis: React.FC<{ formData: any; setFormData: any }> = ({ for
               />
               <span className="text-sm font-medium">MRI Performed</span>
             </label>
+            <DfChips field="mriPerformed" formData={formData} setFormData={setFormData} />
             {formData.mriPerformed && (
               <select
                 value={formData.mriFinding}
@@ -1803,6 +1908,7 @@ const Step7Osteomyelitis: React.FC<{ formData: any; setFormData: any }> = ({ for
               onChange={(e) => setFormData({ ...formData, esr: parseInt(e.target.value) || 0 })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             />
+            <DfChips field="esr" formData={formData} setFormData={setFormData} />
             {formData.esr > 70 && <p className="text-xs text-red-600 mt-1">⚠️ Highly suggestive of osteomyelitis</p>}
           </div>
           <div>
