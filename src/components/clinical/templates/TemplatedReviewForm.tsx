@@ -20,6 +20,8 @@ import { PLAN_DOMAINS, REVIEW_KINDS, type PlanDomain, type PlanLine, type Review
 import { clinicalEncounterService, localDraft, type ClinicalEncounter } from '../../../services/clinicalEncounterService';
 import { QuestionGrid, Section } from '../clerking/fields';
 import { WoundPhotoMeasure } from './WoundPhotoMeasure';
+import { ScdMonitorLink } from './ScdMonitorLink';
+import { BASIS_LEGEND, SCD_ULCER_ID } from '../../../clinical/templates/scdUlcerReview';
 
 export const TEMPLATE_KINDS: ReviewKind[] = REVIEW_KINDS.map(k => k.kind);
 export const isTemplateKind = (t: string): t is ReviewKind => (TEMPLATE_KINDS as string[]).includes(t);
@@ -70,6 +72,11 @@ const TemplatePicker: React.FC<{
           </button>
         ))}
       </div>
+      <button type="button" onClick={() => onPick('wound_review', SCD_ULCER_ID)} data-testid="pick-scd-ulcer"
+        className="w-full text-left rounded-xl border border-red-200 bg-red-50/40 p-3 hover:border-red-400">
+        <span className="font-semibold text-gray-900">🩸 Sickle cell ulcer review</span>
+        <span className="block text-xs text-gray-600 mt-0.5">The unit's sickle cell leg ulcer protocol: red flags first, length × width with the Wound Monitor, ABPI-gated compression, infection, hydroxyurea and transfusion questions, meal and fluid targets.</span>
+      </button>
 
       {kind && kind !== 'wound_review' && (
         <div className="space-y-3">
@@ -182,6 +189,8 @@ interface Props {
   encounters: ClinicalEncounter[];
   existing?: ClinicalEncounter | null;
   initialKind?: ReviewKind;
+  /** Open this template straight away (e.g. the sickle cell ulcer review from its module). */
+  initialProcedureId?: string | null;
   onClose: () => void;
   onSaved: () => void;
 }
@@ -200,7 +209,7 @@ function carryForward(from: TemplateData | undefined, kind: ReviewKind): Templat
   return out;
 }
 
-export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, ctx, userName, canSign, encounters, existing, initialKind, onClose, onSaved }) => {
+export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, ctx, userName, canSign, encounters, existing, initialKind, initialProcedureId, onClose, onSaved }) => {
   const [encounter, setEncounter] = useState<ClinicalEncounter | null>(existing || null);
   const [pick, setPick] = useState<{ kind: ReviewKind; procedureId: string | null; linkedId: number | null } | null>(() =>
     existing?.data?.templateId ? { kind: existing.data.kind, procedureId: existing.data.procedureId, linkedId: existing.parent_encounter_id ?? null } : null);
@@ -225,6 +234,11 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
     setPick({ kind, procedureId, linkedId: linked?.id ?? null });
     if (restored?.data && !linked) toast('Restored your unsaved draft from this device', { icon: '💾' });
   };
+
+  // Opened for one template (a module's own review): skip the picker.
+  useEffect(() => {
+    if (!existing && !pick && initialKind && initialProcedureId !== undefined) choose(initialKind, initialProcedureId ?? null);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Post-operative day / weeks since surgery from the date of surgery.
   const surgeryDate = data?.answers?.indication?.surgery_date;
@@ -371,6 +385,10 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
                           toast.success(bed ? 'Length, width, area and tissue percentages filled from the trace — check them' : 'Length, width and area filled from the trace — check them');
                         }} />
                     )}
+                    {s.id === 'measure' && template.procedureId === SCD_ULCER_ID && (
+                      <ScdMonitorLink patientId={patientId} answers={data.answers} readOnly={readOnly}
+                        onFill={(m) => setData(d => (d ? { ...d, answers: { ...d.answers, measure: { ...(d.answers.measure || {}), ...m } } } : d))} />
+                    )}
                     <QuestionGrid questions={s.questions} answers={data.answers[s.id] || {}} onChange={(id, v) => setAns(s.id, id, v)} />
                   </Section>
                 );
@@ -391,6 +409,7 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
               <Section title="Integrated treatment plan" subtitle="Proposed from every part of the assessment — untick what does not apply, edit the wording, add your own. Investigations and urgent items join the patient's tracked plan when signed."
                 badge={<span className="text-[11px] px-2 py-0.5 rounded-full bg-green-100 text-green-800">{data.plan.filter(l => l.include).length} items</span>}>
                 <PlanEditor plan={data.plan} onChange={plan => setData(d => (d ? { ...d, plan } : d))} readOnly={readOnly} />
+                {template.procedureId === SCD_ULCER_ID && <p className="text-[11px] text-gray-500">{BASIS_LEGEND}. Draft for clinician review — the clinician examines, decides and signs.</p>}
                 <textarea rows={2} className="w-full rounded-lg border border-gray-300 px-2.5 py-2 text-sm" placeholder="Additional notes (optional)"
                   value={data.notes || ''} onChange={e => setData(d => (d ? { ...d, notes: e.target.value || undefined } : d))} />
               </Section>

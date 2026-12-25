@@ -20,6 +20,7 @@ import {
 } from './paediatric';
 import { PROCEDURE_BY_ID, type ProcedureSpec } from './procedures';
 import { WOUND_REFS, woundFlags, woundPlan, woundScores, woundSections } from './woundReview';
+import { SCD_COUNSELLING, SCD_REFS, SCD_ULCER_ID, SCD_ULCER_TITLE, scdFlags, scdPlan, scdScores, scdUlcerSections } from './scdUlcerReview';
 import {
   PLAN_DOMAINS, REVIEW_KINDS, type Answers, type ClinicalTemplate, type FlagRule, type PlanLine, type PlanRule, type ReviewKind,
   type ScoreResult, type TemplateData, type TemplateSection,
@@ -224,6 +225,20 @@ export function buildTemplate(kind: ReviewKind, procedureId: string | null, opts
   const tag = ageLabel(age);
   const sub = (s: string) => (tag ? `${s} · ${tag}` : s);
 
+  if (kind === 'wound_review' && procedureId === SCD_ULCER_ID) {
+    // The sickle cell leg ulcer protocol: its own sections, scores and plan,
+    // with its own nutrition targets (they depend on kidney function, so the
+    // generic MUST protein line is left out).
+    const scdHolistic = age.minor ? holistic : [nutritionSection(), psychSection(), counsellingSection(SCD_COUNSELLING)];
+    const scdHPlan = age.minor ? hPlan : HOLISTIC_PLAN.filter(r => !(typeof r.text === 'string' && ADULT_NUTRITION_PLAN.test(r.text)));
+    return {
+      id: `wound_review:${SCD_ULCER_ID}`, kind, procedureId: SCD_ULCER_ID, title: SCD_ULCER_TITLE,
+      subtitle: sub('Red flags first · length × width · ABPI-gated compression · meals and fluids'),
+      sections: [...scdUlcerSections(), ...scdHolistic, careConsentSection()],
+      scores: [...scdScores(age.ageYears), ...hScores], flags: [...scdFlags(age.ageYears), ...hFlags],
+      plan: [...scdPlan(age.ageYears), ...scdHPlan], references: [...SCD_REFS, ...hRefs],
+    };
+  }
   if (kind === 'wound_review') {
     return {
       id: 'wound_review', kind, procedureId: null, title: kindLabel, subtitle: sub('TIME / TIMERS · IWII infection continuum · PUSH'),
@@ -278,7 +293,7 @@ export function buildTemplate(kind: ReviewKind, procedureId: string | null, opts
 
 export function emptyTemplateData(t: ClinicalTemplate, ageYears?: number | null): TemplateData {
   const age = ageProfile(ageYears).ageYears;
-  return { version: 1, templateId: t.id, kind: t.kind, procedureId: t.procedureId, procedureLabel: t.procedureId ? PROCEDURE_BY_ID[t.procedureId]?.label : undefined, answers: {}, plan: [], ...(age !== null ? { ageYears: age } : {}) };
+  return { version: 1, templateId: t.id, kind: t.kind, procedureId: t.procedureId, procedureLabel: t.procedureId ? (PROCEDURE_BY_ID[t.procedureId]?.label ?? (t.procedureId === SCD_ULCER_ID ? SCD_ULCER_TITLE : undefined)) : undefined, answers: {}, plan: [], ...(age !== null ? { ageYears: age } : {}) };
 }
 
 /** Rebuild the template a saved review was written on — at the age it was written, not today's. */

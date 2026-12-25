@@ -805,6 +805,19 @@ export const PatientProfile: React.FC = () => {
                 >
                   <Pill className="w-4 h-4" /> Prescribe Medication
                 </button>
+                <button
+                  onClick={() => navigate(`/sickle-cell-ulcer?patientId=${id}&review=1`)}
+                  data-testid="quick-scd-review"
+                  className="w-full text-left px-3 py-2 text-sm text-rose-700 hover:bg-rose-50 rounded transition-colors flex items-center gap-2"
+                >
+                  <ClipboardCheck className="w-4 h-4" /> Sickle Cell Ulcer Review
+                </button>
+                <button
+                  onClick={() => navigate(`/sickle-cell-ulcer?patientId=${id}`)}
+                  className="w-full text-left px-3 py-2 text-sm text-rose-700 hover:bg-rose-50 rounded transition-colors flex items-center gap-2"
+                >
+                  <Heart className="w-4 h-4" /> Sickle Cell Ulcer Care (progress, meals, fluids)
+                </button>
               </div>
             </div>
           </div>
