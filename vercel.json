@@ -22,6 +22,10 @@
       "memory": 1024,
       "includeFiles": "database/content/library/**"
     },
+    "api/sickle-cell-ulcer.js": {
+      "maxDuration": 120,
+      "memory": 1024
+    },
     "api/**/*.js": {
       "maxDuration": 30,
       "memory": 1024

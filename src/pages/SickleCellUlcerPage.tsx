@@ -31,7 +31,9 @@ import { DayCard } from '../components/nutrition/MealPlanPanel';
 import { WoundTrackingPanel } from '../components/wound/WoundTrackingPanel';
 import TemplatedReviewForm from '../components/clinical/templates/TemplatedReviewForm';
 import type { Answers } from '../clinical/templates/types';
-import { SCD_ULCER_ID, scdArea, scdFluid, scdNutrition, scdProgress } from '../clinical/templates/scdUlcerReview';
+import { SCD_ULCER_ID, scdAppCalculations, scdArea, scdFluid, scdNutrition, scdProgress } from '../clinical/templates/scdUlcerReview';
+import { ScdClaudeDraft } from '../components/scdUlcer/ScdClaudeDraft';
+import { Blocks, parseBlocks } from '../components/training/slides/markdown';
 import { infectionLevel } from '../clinical/templates/woundReview';
 import { SCD_PROTOCOL_VERSION, STATUS_RESPONSE, cupSchedule, pctReduction } from '../clinical/scdUlcer/rules';
 import { AFTER_HEALING, CHEAPER_SWAPS, WEEKLY_GOALS, handoutSections, shoppingList } from '../clinical/scdUlcer/handout';
@@ -114,6 +116,7 @@ export default function SickleCellUlcerPage() {
   const loadHistory = useCallback(async () => { if (pid) setHistory(await sickleCellUlcerService.getAssessments(pid)); }, [pid]);
   useEffect(() => { void loadHistory(); }, [loadHistory]);
   const [saving, setSaving] = useState(false);
+  const [openDraft, setOpenDraft] = useState<number | null>(null);
   const savePlan = async () => {
     if (!pid) return;
     setSaving(true);
@@ -314,6 +317,16 @@ export default function SickleCellUlcerPage() {
         </div>
       </div>
 
+      {/* Claude draft, on the unit protocol verbatim */}
+      <ScdClaudeDraft patientId={pid} ageYears={ageYears} sex={ctx.sex} hasReview={!!latest}
+        answers={latest?.data?.answers || null}
+        app={latest ? scdAppCalculations(latest.data?.answers || {}, ageYears) : null}
+        trend={trend.slice(0, -1).map(({ e, a, area, p }) => ({
+          date: String(e.created_at).slice(0, 10), area_cm2: area, pain_rest: a.perfusion?.pain_rest ?? null, pain_dressing: a.perfusion?.pain_dressing ?? null,
+          exudate: a.bed?.exudate_amt ?? null, infection: infectionLevel(a), compression: a.manage?.compression ?? null, weight_kg: a.nutrition?.weight ?? null, status: p.status,
+        }))}
+        onSaved={loadHistory} />
+
       {/* 5. After healing */}
       <div className="bg-white border border-gray-200 rounded-lg p-4">
         <h2 className="font-semibold text-gray-800 mb-1 flex items-center gap-2"><HeartPulse className="h-4 w-4 text-purple-600" /> After healing — prevention starts the day it closes</h2>
@@ -329,10 +342,13 @@ export default function SickleCellUlcerPage() {
             {history.map(hh => (
               <div key={hh.id} className="flex items-center justify-between border-b border-gray-100 pb-2 last:border-0">
                 <div className="text-sm">
-                  {hh.readiness === 'Meal and fluid plan'
+                  {hh.readiness === 'Claude draft'
+                    ? <button type="button" onClick={() => setOpenDraft(openDraft === hh.id ? null : (hh.id ?? null))} className="font-medium text-violet-800 flex items-center gap-1 hover:underline"><FileText className="h-3.5 w-3.5" /> Claude draft — {hh.clinical?.task || ''}{hh.clinical?.language && hh.clinical.language !== 'English' ? ` (${hh.clinical.language})` : ''} {openDraft === hh.id ? '▲' : '▼'}</button>
+                    : hh.readiness === 'Meal and fluid plan'
                     ? <span className="font-medium text-gray-800 flex items-center gap-1"><FileText className="h-3.5 w-3.5" /> Meal and fluid plan</span>
                     : <span className="font-medium text-gray-800">Old-format score {hh.total_score}/{hh.max_score} <span className="text-gray-500">· {hh.readiness}</span></span>}
-                  <p className="text-xs text-gray-400">{hh.created_at ? new Date(hh.created_at).toLocaleString() : ''}{hh.assessed_by_name ? ` · ${hh.assessed_by_name}` : ''}</p>
+                  <p className="text-xs text-gray-400">{hh.created_at ? new Date(hh.created_at).toLocaleString() : ''}{hh.assessed_by_name ? ` · saved by ${hh.assessed_by_name}` : ''}</p>
+                  {openDraft === hh.id && hh.notes && <div className="mt-2 text-sm text-gray-800 border-l-2 border-violet-300 pl-3"><p className="text-[11px] font-semibold text-violet-900 mb-1">Draft for clinician review</p><Blocks blocks={parseBlocks(hh.notes)} /></div>}
                 </div>
                 <button onClick={async () => { if (hh.id && confirm('Delete this record?')) { await sickleCellUlcerService.deleteAssessment(hh.id); loadHistory(); } }}
                   className="text-red-400 hover:text-red-600 p-1" aria-label="Delete"><Trash2 className="h-4 w-4" /></button>

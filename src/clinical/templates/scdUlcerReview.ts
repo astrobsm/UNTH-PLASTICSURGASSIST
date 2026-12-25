@@ -416,3 +416,27 @@ export const SCD_COUNSELLING = ['Hydration plan', 'Meal plan', 'Compression and 
 
 /** The written evidence-label legend, shown under the plan. */
 export const BASIS_LEGEND = '[SCD] evidence from sickle cell patients · [General] borrowed from other wounds or general guidelines · [Judgement] expert or clinical judgement';
+
+/**
+ * The app's own numbers for one review, sent with a "Draft with Claude"
+ * request so the model recomputes them (protocol rule 4) and any disagreement
+ * shows. Nothing here is estimated: a missing input gives null.
+ */
+export function scdAppCalculations(a: Answers, ageYears: number | null) {
+  const p = scdProgress(a);
+  const nut = scdNutrition(a, ageYears);
+  const fl = scdFluid(a, ageYears);
+  const abpi = affectedAbpi(a);
+  return {
+    protocol: SCD_PROTOCOL_VERSION,
+    area_cm2_length_x_width: scdArea(a),
+    percent_reduction_from_first: p.fromFirst,
+    percent_reduction_from_previous: p.fromPrevious,
+    progress_status: p.status, progress_reasons: p.reasons,
+    abpi_ulcer_leg: abpi, compression: compressionAdvice(abpi).text,
+    red_flags: scdRedFlags(a),
+    kidney_status: scdKidney(a),
+    nutrition: nut.withheld ? { withheld: nut.withheld } : { energy: nut.kcal?.arithmetic ?? null, protein: nut.protein?.arithmetic ?? 'no raised protein target', warnings: nut.warnings },
+    fluid: fl.target ? { range_l: `${fl.target.low}–${fl.target.high}`, start_l: fl.target.start, cups_250ml: fl.target.cups250, arithmetic: fl.target.arithmetic } : { withheld: fl.withheld },
+  };
+}

@@ -22,6 +22,13 @@ export interface SickleCellUlcerAssessment {
   meal_plan?: any[];
 }
 
+export type ScdDraftTask = 'NEW' | 'PLAN' | 'REVIEW' | 'MEALS' | 'FLUIDS' | 'PREVENT' | 'HANDOUT';
+export interface ScdDraftRequest {
+  patient_id: string; task: ScdDraftTask; language?: string; age_years?: number | null; sex?: string | null;
+  answers?: Record<string, any>; app?: Record<string, any>; trend?: any[]; note?: string;
+}
+export interface ScdDraftResponse { draft: string; model: string; prompt_version: string; deidentified: boolean; task: ScdDraftTask }
+
 class SickleCellUlcerService {
   async getAssessments(patientId: string | number): Promise<SickleCellUlcerAssessment[]> {
     try {
@@ -39,6 +46,16 @@ class SickleCellUlcerService {
       body: JSON.stringify(payload),
     });
     return data.assessment || null;
+  }
+
+  /**
+   * "Draft with Claude": the unit protocol as the system prompt, this case as
+   * the message. Online only (never queued); the server allows up to 120 s.
+   */
+  async draftWithClaude(body: ScdDraftRequest): Promise<ScdDraftResponse> {
+    return apiClient.request('/sickle-cell-ulcer?action=draft', {
+      method: 'POST', body: JSON.stringify(body), noQueue: true, timeout: 125000,
+    } as any);
   }
 
   async deleteAssessment(id: number): Promise<void> {
