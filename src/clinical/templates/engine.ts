@@ -25,6 +25,7 @@ import {
   PLAN_DOMAINS, REVIEW_KINDS, type Answers, type ClinicalTemplate, type FlagRule, type PlanLine, type PlanRule, type ReviewKind,
   type ScoreResult, type TemplateData, type TemplateSection,
 } from './types';
+import { collectRequests, documented, statusSummary } from './fieldRequests';
 
 // ── sections that depend on the kind ──────────────────────────────────────
 
@@ -332,7 +333,7 @@ export function templateFlags(t: ClinicalTemplate, a: Answers): TemplateFlag[] {
   return out;
 }
 
-export function completeness(t: ClinicalTemplate, a: Answers): { done: number; total: number; missing: { section: string; label: string }[] } {
+export function completeness(t: ClinicalTemplate, a: Answers, status?: TemplateData['fieldStatus']): { done: number; total: number; missing: { section: string; label: string }[] } {
   const missing: { section: string; label: string }[] = [];
   let total = 0;
   for (const s of t.sections) {
@@ -340,7 +341,8 @@ export function completeness(t: ClinicalTemplate, a: Answers): { done: number; t
     for (const q of s.questions) {
       if (!q.required || !isVisible(q, sa)) continue;
       total++;
-      if (!answered(sa[q.id])) missing.push({ section: s.title, label: q.label });
+      // "Not available" and "Requested" document the field without a value.
+      if (!documented(q, s.id, sa, status)) missing.push({ section: s.title, label: q.label });
     }
   }
   return { done: total - missing.length, total, missing };
@@ -412,7 +414,10 @@ export function templateNarrative(t: ClinicalTemplate, data: TemplateData, opts:
     lines.push('');
   }
   if (data.notes) lines.push('ADDITIONAL NOTES', `  ${data.notes}`, '');
-  const c = completeness(t, a);
+  const st = statusSummary(t, data);
+  if (st.requested.length) lines.push(`Requested (result awaited): ${st.requested.join('; ')}`, '');
+  if (st.notAvailable.length) lines.push(`Not available: ${st.notAvailable.join('; ')}`, '');
+  const c = completeness(t, a, data.fieldStatus);
   if (c.missing.length) lines.push(`Not documented (${c.missing.length}): ${c.missing.map(m => m.label).join('; ')}`, '');
   lines.push(`Basis: ${t.references.join('; ')}`);
   return lines.join('\n');
@@ -430,7 +435,9 @@ export function templateSummary(t: ClinicalTemplate, data: TemplateData) {
     healing_factors: healingFactors(a),
     plan: data.plan.filter(l => l.include).map(l => ({ domain: l.domain, text: l.text, priority: l.priority || null })),
     impression: data.impression || null,
-    completeness: (() => { const c = completeness(t, a); return { done: c.done, total: c.total }; })(),
+    completeness: (() => { const c = completeness(t, a, data.fieldStatus); return { done: c.done, total: c.total }; })(),
+    requested_tests: collectRequests(t, data).map(r => r.test),
+    not_available: statusSummary(t, data).notAvailable,
   };
 }
 

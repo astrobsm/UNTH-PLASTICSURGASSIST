@@ -127,6 +127,17 @@ export interface TemplateData {
   ageYears?: number | null;
   /** Linked encounter (e.g. the pre-op a post-op review follows). */
   linkedEncounterId?: number | null;
+  /**
+   * Fields marked "Not available" or "Requested", keyed `section.question`.
+   * Kept beside the answers so a missing value is never stored as a number.
+   */
+  fieldStatus?: Record<string, 'na' | 'requested'>;
+  /** Urgency chosen per requested test (by test name); routine when absent. */
+  requestPriority?: Record<string, 'routine' | 'urgent'>;
+  /** Lab orders created from the requested tests (test name → order id, or "queued"). */
+  requestOrders?: Record<string, string | number>;
+  /** Clinical note printed on the request form. */
+  requestNote?: string;
 }
 
 export type { Suggestion };

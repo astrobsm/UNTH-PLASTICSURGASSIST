@@ -10,6 +10,7 @@ import { sanitizePdfDocument } from '../../utils/pdfSafeText';
 import { PDF_INSTITUTION, newJsPDF } from '../../utils/pdfUtils';
 import { completeness, computeScores, templateFlags } from './engine';
 import { PLAN_DOMAINS, type ClinicalTemplate, type TemplateData } from './types';
+import { statusSummary } from './fieldRequests';
 
 export interface PdfMeta {
   patientName: string;
@@ -118,7 +119,16 @@ export function buildTemplatePdf(t: ClinicalTemplate, data: TemplateData, meta: 
   }
   if (data.notes) { heading('ADDITIONAL NOTES'); table([['Notes', data.notes]]); }
 
-  const c = completeness(t, a);
+  const st = statusSummary(t, data);
+  if (st.requested.length || st.notAvailable.length) {
+    heading('RESULTS NOT AVAILABLE AT THIS REVIEW');
+    table([
+      ...(st.requested.length ? [['Requested (result awaited)', st.requested.join('; ')]] : []),
+      ...(st.notAvailable.length ? [['Not available', st.notAvailable.join('; ')]] : []),
+    ]);
+  }
+
+  const c = completeness(t, a, data.fieldStatus);
   if (c.missing.length) {
     ensure(10);
     doc.setFontSize(7.5); doc.setTextColor(120, 120, 120);

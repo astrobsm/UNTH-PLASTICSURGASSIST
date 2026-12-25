@@ -13,7 +13,41 @@ type Answers = Record<string, any>;
 const isRed = (q: Question, v: any) =>
   !!q.redFlags && (Array.isArray(v) ? v : [v]).some(x => q.redFlags!.includes(String(x)));
 
-export const QuestionField: React.FC<{ q: Question; value: any; onChange: (v: any) => void }> = ({ q, value, onChange }) => {
+/**
+ * "Not available" / "Request" chips under a value field (templated reviews).
+ * The value stays blank; the status is kept beside the answers.
+ */
+export interface FieldChips {
+  status?: 'na' | 'requested';
+  /** Show "Not available" (measurements and results, not history or plan). */
+  na: boolean;
+  /** The test "Request" asks for, or null when the field is not a lab / imaging test. */
+  request: string | null;
+  onStatus: (s: 'na' | 'requested' | undefined) => void;
+}
+
+const StatusChips: React.FC<{ chips: FieldChips; label: string }> = ({ chips, label }) => {
+  const chip = (on: boolean, tone: string) =>
+    `px-2 py-0.5 rounded-full text-[11px] border transition ${on ? tone : 'bg-white text-gray-600 border-gray-300 hover:border-gray-500'}`;
+  return (
+    <span className="flex flex-wrap items-center gap-1.5 mt-1">
+      {chips.na && (
+        <button type="button" aria-pressed={chips.status === 'na'} aria-label={`${label}: not available`}
+          onClick={() => chips.onStatus(chips.status === 'na' ? undefined : 'na')}
+          className={chip(chips.status === 'na', 'bg-gray-600 text-white border-gray-600')}>Not available</button>
+      )}
+      {chips.request && (
+        <button type="button" aria-pressed={chips.status === 'requested'} aria-label={`${label}: request ${chips.request}`} title={`Request: ${chips.request}`}
+          onClick={() => chips.onStatus(chips.status === 'requested' ? undefined : 'requested')}
+          className={chip(chips.status === 'requested', 'bg-blue-600 text-white border-blue-600')}>
+          {chips.status === 'requested' ? '🧪 Requested' : '🧪 Request'}
+        </button>
+      )}
+    </span>
+  );
+};
+
+export const QuestionField: React.FC<{ q: Question; value: any; onChange: (v: any) => void; chips?: FieldChips }> = ({ q, value, onChange, chips }) => {
   const red = isRed(q, value);
   const answered = value !== undefined && value !== null && value !== '' && !(Array.isArray(value) && value.length === 0);
   const base = `w-full rounded-lg border px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 ${red ? 'border-red-400 bg-red-50 text-red-800' : answered ? 'border-green-300 bg-white' : 'border-gray-300 bg-white'}`;
@@ -51,7 +85,8 @@ export const QuestionField: React.FC<{ q: Question; value: any; onChange: (v: an
   } else if (q.type === 'number') {
     control = (
       <div className="flex items-center gap-2">
-        <input type="number" inputMode="decimal" className={base} value={value ?? ''} placeholder={q.placeholder}
+        <input type="number" inputMode="decimal" className={base} value={value ?? ''}
+          placeholder={chips?.status === 'na' ? 'Not available' : chips?.status === 'requested' ? 'Requested — result awaited' : q.placeholder}
           onChange={e => onChange(e.target.value === '' ? undefined : Number(e.target.value))} />
         {q.unit && <span className="text-xs text-gray-500 whitespace-nowrap">{q.unit}</span>}
       </div>
@@ -68,15 +103,16 @@ export const QuestionField: React.FC<{ q: Question; value: any; onChange: (v: an
         {q.label}{red && ' ⚠'}
       </span>
       {control}
+      {chips && (chips.na || chips.request) && <StatusChips chips={chips} label={q.label} />}
       {q.hint && <span className="block text-[11px] text-gray-400 mt-0.5">{q.hint}</span>}
     </label>
   );
 };
 
-export const QuestionGrid: React.FC<{ questions: Question[]; answers: Answers; onChange: (id: string, v: any) => void }> = ({ questions, answers, onChange }) => (
+export const QuestionGrid: React.FC<{ questions: Question[]; answers: Answers; onChange: (id: string, v: any) => void; chipsFor?: (q: Question) => FieldChips | undefined }> = ({ questions, answers, onChange, chipsFor }) => (
   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
     {questions.filter(q => isVisible(q, answers)).map(q => (
-      <QuestionField key={q.id} q={q} value={answers[q.id]} onChange={v => onChange(q.id, v)} />
+      <QuestionField key={q.id} q={q} value={answers[q.id]} onChange={v => onChange(q.id, v)} chips={chipsFor?.(q)} />
     ))}
   </div>
 );

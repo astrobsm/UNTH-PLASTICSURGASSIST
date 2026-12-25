@@ -19,6 +19,12 @@ export interface InvestigationRequestData {
   requestDate: Date;
   clinicalIndication?: string;
   urgency?: 'routine' | 'urgent' | 'stat';
+  /**
+   * Request-form layout (tests requested at a review): Priority and "For"
+   * columns instead of Frequency / Target value. Rows wrap and the table
+   * continues on a new page.
+   */
+  requestRows?: Array<{ name: string; type: string; priority: 'routine' | 'urgent'; note?: string }>;
 }
 
 class InvestigationPdfService {
@@ -298,6 +304,9 @@ class InvestigationPdfService {
     doc.text('INVESTIGATIONS REQUESTED', margin, yPos);
     yPos += 8;
 
+    if (data.requestRows) {
+      yPos = this.requestTable(doc, data.requestRows, margin, maxWidth, yPos, clean);
+    } else {
     // Table Header
     doc.setFillColor(PDF_COLORS.primary.r, PDF_COLORS.primary.g, PDF_COLORS.primary.b);
     doc.setTextColor(255, 255, 255);
@@ -331,13 +340,15 @@ class InvestigationPdfService {
       doc.text(inv.target_value || '-', margin + 155, yPos);
       yPos += 8;
     });
+    }
 
     yPos += 10;
+    if (yPos > doc.internal.pageSize.getHeight() - 45) { doc.addPage(); yPos = 20; }
 
     // Summary
     doc.setFontSize(PDF_FONT_SIZES.body);
     doc.setFont('times', 'bold');
-    doc.text(`Total Investigations: ${data.investigations.length}`, margin, yPos);
+    doc.text(`Total Investigations: ${data.requestRows ? data.requestRows.length : data.investigations.length}`, margin, yPos);
     yPos += 15;
 
     // Signatures
@@ -359,6 +370,45 @@ class InvestigationPdfService {
     const sanitizedPatientName = (data.patientName || 'Unknown_Patient').replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_]/g, '');
     const filename = `Investigation_Request_${sanitizedPatientName}_${format(new Date(), 'yyyy-MM-dd')}.pdf`;
     doc.save(filename);
+  }
+
+  /** The request-form table: wraps long names and notes, continues on a new page. */
+  private requestTable(doc: any, rows: NonNullable<InvestigationRequestData['requestRows']>, margin: number, maxWidth: number, yPos: number, clean: (t?: string | null) => string): number {
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const col = { n: margin + 2, name: margin + 10, type: margin + 92, pri: margin + 112, note: margin + 132 };
+    const header = () => {
+      doc.setFillColor(PDF_COLORS.primary.r, PDF_COLORS.primary.g, PDF_COLORS.primary.b);
+      doc.setTextColor(255, 255, 255);
+      doc.rect(margin, yPos, maxWidth, 8, 'F');
+      doc.setFont('times', 'bold');
+      doc.setFontSize(9);
+      doc.text('#', col.n, yPos + 6);
+      doc.text('Investigation', col.name, yPos + 6);
+      doc.text('Type', col.type, yPos + 6);
+      doc.text('Priority', col.pri, yPos + 6);
+      doc.text('For', col.note, yPos + 6);
+      yPos += 12;
+      doc.setTextColor(0, 0, 0);
+      doc.setFont('times', 'normal');
+      doc.setFontSize(9);
+    };
+    header();
+    rows.forEach((r, i) => {
+      const name = doc.splitTextToSize(clean(r.name), col.type - col.name - 3);
+      const note = doc.splitTextToSize(clean(r.note || '-'), margin + maxWidth - col.note - 2);
+      const h = Math.max(name.length, note.length) * 4 + 3;
+      if (yPos + h > pageHeight - 20) { doc.addPage(); yPos = 20; header(); }
+      if (i % 2 === 0) { doc.setFillColor(248, 248, 248); doc.rect(margin, yPos - 4, maxWidth, h, 'F'); }
+      doc.text(`${i + 1}`, col.n, yPos);
+      doc.text(name, col.name, yPos);
+      doc.text(r.type, col.type, yPos);
+      if (r.priority === 'urgent') { doc.setFont('times', 'bold'); doc.setTextColor(185, 28, 28); }
+      doc.text(r.priority === 'urgent' ? 'URGENT' : 'Routine', col.pri, yPos);
+      doc.setFont('times', 'normal'); doc.setTextColor(0, 0, 0);
+      doc.text(note, col.note, yPos);
+      yPos += h;
+    });
+    return yPos;
   }
 }
 

@@ -22,6 +22,13 @@ import { QuestionGrid, Section } from '../clerking/fields';
 import { WoundPhotoMeasure } from './WoundPhotoMeasure';
 import { ScdMonitorLink } from './ScdMonitorLink';
 import { BASIS_LEGEND, SCD_ULCER_ID } from '../../../clinical/templates/scdUlcerReview';
+import type { Question } from '../../../clinical/clerking/types';
+import {
+  canMarkNotAvailable, collectRequests, fieldStatus, requestOpen, requestableFor, statusKey, valueClearsStatus, type RequestItem,
+} from '../../../clinical/templates/fieldRequests';
+import type { FieldChips } from '../clerking/fields';
+import { RequestedTestsPanel } from './RequestedTestsPanel';
+import { createReviewRequests, printReviewRequestForm } from '../../../services/reviewRequestService';
 
 export const TEMPLATE_KINDS: ReviewKind[] = REVIEW_KINDS.map(k => k.kind);
 export const isTemplateKind = (t: string): t is ReviewKind => (TEMPLATE_KINDS as string[]).includes(t);
@@ -264,17 +271,85 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
   }, [data, draftKey, patientId, readOnly]);
 
   function setAns(section: string, id: string, v: any) {
-    setData(d => (d ? { ...d, answers: { ...d.answers, [section]: { ...(d.answers[section] || {}), [id]: v } } } : d));
+    setData(d => {
+      if (!d) return d;
+      const next = { ...d, answers: { ...d.answers, [section]: { ...(d.answers[section] || {}), [id]: v } } };
+      // A result typed in replaces "Not available" / "Requested".
+      const key = statusKey(section, id);
+      if (valueClearsStatus(v) && d.fieldStatus?.[key]) {
+        const { [key]: _gone, ...rest } = d.fieldStatus;
+        next.fieldStatus = rest;
+      }
+      return next;
+    });
   }
+
+  function setStatus(keys: string[], s: 'na' | 'requested' | undefined) {
+    setData(d => {
+      if (!d) return d;
+      const fs = { ...(d.fieldStatus || {}) };
+      for (const k of keys) { if (s) fs[k] = s; else delete fs[k]; }
+      return { ...d, fieldStatus: fs };
+    });
+  }
+
+  const chipsFor = (sectionId: string) => (q: Question): FieldChips | undefined => {
+    if (!data) return undefined;
+    const v = data.answers[sectionId]?.[q.id];
+    const req = requestableFor(q);
+    const na = canMarkNotAvailable(q) && (v === undefined || v === null || v === '');
+    const request = req && requestOpen(q, v) ? req.test : null;
+    if (!na && !request) return undefined;
+    return { na, request, status: fieldStatus(q, sectionId, v, data.fieldStatus), onStatus: s => setStatus([statusKey(sectionId, q.id)], s) };
+  };
+
+  const requests = useMemo(() => (template && data ? collectRequests(template, data) : []), [template, data]);
+  const [requesting, setRequesting] = useState(false);
+  const diagnosis = () => String(data?.answers?.indication?.diagnosis || data?.answers?.wound_hx?.aetiology || template?.title || '');
+  const toReview = (items: RequestItem[]) => items.map(i => ({ test: i.test, category: i.category, type: i.type, priority: i.priority, fields: i.fields, orderId: i.orderId }));
+
+  const printRequests = async (items: RequestItem[] = requests) => {
+    if (!items.length) return;
+    try {
+      await printReviewRequestForm(
+        { patientName: meta.patientName, hospitalNumber: meta.hospitalNumber, age: ctx.ageYears != null ? `${ctx.ageYears} y` : undefined, gender: ctx.sex || undefined, diagnosis: diagnosis() },
+        toReview(items), { requestedBy: userName, note: data?.requestNote });
+    } catch {
+      toast.error('Could not make the request form PDF');
+    }
+  };
+
+  /** Create lab orders for the tests not yet sent, print the form, and return the review data with the order ids. */
+  const createRequests = async (): Promise<TemplateData | null> => {
+    if (!template || !data) return null;
+    const pending = requests.filter(r => !r.orderId);
+    if (!pending.length) { await printRequests(); return data; }
+    setRequesting(true);
+    try {
+      const { orders, failed } = await createReviewRequests(patientId, toReview(pending), template.title, data.requestNote);
+      const next: TemplateData = { ...data, requestOrders: { ...(data.requestOrders || {}), ...orders } };
+      setData(next);
+      const made = Object.keys(orders).length;
+      const queued = Object.values(orders).filter(o => o === 'queued').length;
+      if (made) toast.success(queued ? `${made} request(s) saved — ${queued} will send when the network is back` : `${made} lab / imaging request(s) created`);
+      if (failed.length) toast.error(`Not created: ${failed.map(f => `${f.test} (${f.error})`).join('; ')}`);
+      await printRequests(collectRequests(template, next));
+      return next;
+    } finally {
+      setRequesting(false);
+    }
+  };
 
   const scores = useMemo(() => (template && data ? computeScores(template, data.answers) : []), [template, data?.answers]);
   const flags = useMemo(() => (template && data ? templateFlags(template, data.answers) : []), [template, data?.answers]);
-  const comp = useMemo(() => (template && data ? completeness(template, data.answers) : { done: 0, total: 0, missing: [] }), [template, data?.answers]);
+  const comp = useMemo(() => (template && data ? completeness(template, data.answers, data.fieldStatus) : { done: 0, total: 0, missing: [] }), [template, data?.answers, data?.fieldStatus]);
   const sectionMissing = (id: string, title: string) => comp.missing.filter(m => m.section === title).length;
   const urgent = flags.filter(f => f.severity === 'urgent');
   const meta = patientMetaFromLabel(patientLabel, ctx);
+  const current = data;
 
-  const save = async () => {
+  const save = async (override?: TemplateData) => {
+    const data = override || current;
     if (!template || !data || !pick) return null;
     setSaving(true);
     try {
@@ -298,7 +373,12 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
   const submit = async () => {
     if (comp.missing.length && !window.confirm(`${comp.missing.length} required item(s) are not documented:\n\n${comp.missing.slice(0, 12).map(m => `• ${m.label}`).join('\n')}${comp.missing.length > 12 ? '\n…' : ''}\n\nThey will be recorded as "not documented". Submit anyway?`)) return;
     if (data && !data.plan.some(l => l.include) && !window.confirm('The treatment plan is empty. Submit anyway?')) return;
-    const saved = await save();
+    let toSave: TemplateData | undefined;
+    const pending = requests.filter(r => !r.orderId);
+    if (pending.length && window.confirm(`${pending.length} test(s) were marked "Request":\n\n${pending.map(r => `• ${r.test}`).join('\n')}\n\nOK — create the requests and print the request form for the patient.\nCancel — submit without creating them (they stay recorded as requested in the note).`)) {
+      toSave = (await createRequests()) || undefined;
+    }
+    const saved = await save(toSave);
     if (!saved) return;
     setSaving(true);
     try {
@@ -332,6 +412,7 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
             </p>
           </div>
           <div className="flex gap-2 shrink-0">
+            {template && requests.length > 0 && <button type="button" onClick={() => printRequests()} title="Print the request form for the requested tests" className="px-3 py-1.5 text-sm rounded-lg border border-blue-300 text-blue-800">🧪 Request form</button>}
             {template && <button type="button" onClick={pdf} className="px-3 py-1.5 text-sm rounded-lg border border-gray-300">⬇ PDF</button>}
             <button type="button" onClick={onClose} className="px-3 py-1.5 text-sm rounded-lg border">Close</button>
           </div>
@@ -389,7 +470,7 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
                       <ScdMonitorLink patientId={patientId} answers={data.answers} readOnly={readOnly}
                         onFill={(m) => setData(d => (d ? { ...d, answers: { ...d.answers, measure: { ...(d.answers.measure || {}), ...m } } } : d))} />
                     )}
-                    <QuestionGrid questions={s.questions} answers={data.answers[s.id] || {}} onChange={(id, v) => setAns(s.id, id, v)} />
+                    <QuestionGrid questions={s.questions} answers={data.answers[s.id] || {}} onChange={(id, v) => setAns(s.id, id, v)} chipsFor={readOnly ? undefined : chipsFor(s.id)} />
                   </Section>
                 );
               })}
@@ -399,6 +480,15 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
                   <h4 className="text-sm font-semibold text-red-800 mb-1">⚠ Alerts ({flags.length})</h4>
                   <ul className="text-sm text-red-800 list-disc pl-5 space-y-0.5">{flags.map((f, i) => <li key={i} className={f.severity === 'urgent' ? 'font-semibold' : ''}>{f.text}</li>)}</ul>
                 </div>
+              )}
+
+              {requests.length > 0 && (
+                <RequestedTestsPanel items={requests} note={data.requestNote || ''} readOnly={readOnly} busy={requesting}
+                  onRemove={i => setStatus(i.keys, undefined)}
+                  onPriority={(i, p) => setData(d => (d ? { ...d, requestPriority: { ...(d.requestPriority || {}), [i.test]: p } } : d))}
+                  onNote={note => setData(d => (d ? { ...d, requestNote: note || undefined } : d))}
+                  onCreateAndPrint={async () => { const next = await createRequests(); if (next && encounter) await save(next); }}
+                  onPrint={() => printRequests()} />
               )}
 
               <Section title="Impression">
