@@ -13,6 +13,15 @@
  *   [Judgement] expert or clinical judgement
  */
 
+import { childEnergy, childProtein, hollidaySegar, maternalExtras, OBSTETRIC_SIGNOFF, PAEDIATRIC_SIGNOFF } from '../nutrition/ageBands';
+
+/**
+ * Children and pregnancy/breastfeeding: the protocol (rule 7) gives no
+ * numbers. Owner's decision 25 Dec 2026: show the all-ages engine's targets,
+ * marked for specialist confirmation. These do not come from the protocol.
+ */
+export const SCD_AGE_BAND_NOTE = 'From the all-ages nutrition engine, not the protocol';
+
 export const SCD_PROTOCOL_VERSION = 'Sickle cell leg ulcer protocol v1.0 (24 Dec 2026; review after 1 Feb 2027)';
 
 export type Basis = '[SCD]' | '[General]' | '[Judgement]';
@@ -140,6 +149,7 @@ export interface NutritionInput {
   rapidMajorWeightLoss?: boolean;
   ironOverload?: boolean;
   g6pdDeficient?: boolean;
+  sex?: 'male' | 'female' | null;
 }
 export interface NutritionTargets {
   kcal: { low: number; high: number; plan: number; arithmetic: string } | null;
@@ -150,7 +160,12 @@ export interface NutritionTargets {
   withheld: string | null;
   /** A meal plan may be generated (energy and protein both set). */
   canPlanMeals: boolean;
+  /** Set for children and pregnancy/breastfeeding: the targets need specialist confirmation. */
+  specialist?: string | null;
 }
+
+/** Sickle cell disease raises resting energy 10–20% in studies (Singhal 1993, Buchowski 2002); no guideline gives a figure. */
+export const SCD_CHILD_ENERGY_UPLIFT = { plan: 1.1, high: 1.2 };
 
 export function kidneyStatusOf(answer: string | null | undefined, egfr: number | null | undefined, albuminuria?: boolean): KidneyStatus {
   if (/^yes/i.test(String(answer || '')) || (egfr != null && egfr > 0 && egfr < 60) || albuminuria) return 'disease';
@@ -168,19 +183,44 @@ export function nutritionTargets(i: NutritionInput): NutritionTargets {
   if (bmi != null && bmi >= 30) warnings.push(`BMI ${bmi}: ask the clinician or dietitian which weight to use for the calculations`);
   if (i.ironOverload) warnings.push('Iron overload: no iron or vitamin C supplements without advice; do not cut protein foods without a dietitian');
   if (i.g6pdDeficient) warnings.push('G6PD deficient: avoid fava (broad) beans — ordinary Nigerian brown and white beans are different');
-  if (!elig.ok) return { kcal: null, protein: null, bmi, warnings, withheld: elig.reason, canPlanMeals: false };
-  if (!w) return { kcal: null, protein: null, bmi, warnings, withheld: 'Weight not provided — targets are per kg; weigh the patient', canPlanMeals: false };
-  const kcal = { low: Math.round(w * 30), high: Math.round(w * 35), plan: Math.round(w * 32.5), arithmetic: `${w} kg × 30–35 kcal/kg = ${Math.round(w * 30)}–${Math.round(w * 35)} kcal/day` };
+  if (!w) return { kcal: null, protein: null, bmi, warnings, withheld: elig.ok ? 'Weight not provided — targets are per kg; weigh the patient' : `${elig.reason} — and no weight recorded`, canPlanMeals: false };
+  const minor = !elig.adult;
+  if (minor && (i.ageYears == null || i.ageYears < 1)) return { kcal: null, protein: null, bmi, warnings, withheld: 'Under 1 year — specialist plan', canPlanMeals: false };
+  const specialist = minor ? PAEDIATRIC_SIGNOFF : elig.pregnantOrBreastfeeding ? OBSTETRIC_SIGNOFF : null;
+  const pregnancyText = String(i.pregnancy || '');
+  const maternal = elig.pregnantOrBreastfeeding ? maternalExtras({ pregnant: /pregnant/i.test(pregnancyText), lactating: /breastfeed/i.test(pregnancyText) }) : null;
+  let kcal: NonNullable<NutritionTargets['kcal']>;
+  if (minor) {
+    const fao = childEnergy({ ageYears: i.ageYears, sex: i.sex ?? null }, w).find(o => o.id === 'fao_child');
+    if (!fao) return { kcal: null, protein: null, bmi, warnings, withheld: elig.reason, canPlanMeals: false };
+    const u = SCD_CHILD_ENERGY_UPLIFT;
+    kcal = { low: fao.value, high: Math.round(fao.value * u.high), plan: Math.round(fao.value * u.plan),
+      arithmetic: `${fao.method} = ${fao.value} kcal/day (FAO/WHO/UNU 2004); +10–20% for sickle cell [Judgement] = ${fao.value}–${Math.round(fao.value * u.high)} kcal/day. ${SCD_AGE_BAND_NOTE}` };
+    if (!i.sex) warnings.push('Sex not recorded — boys’ energy values used');
+  } else {
+    const add = maternal?.kcal ?? 0;
+    kcal = { low: Math.round(w * 30) + add, high: Math.round(w * 35) + add, plan: Math.round(w * 32.5) + add,
+      arithmetic: `${w} kg × 30–35 kcal/kg = ${Math.round(w * 30)}–${Math.round(w * 35)} kcal/day${maternal ? ` + ${add} kcal (${maternal.label}, FAO/WHO/UNU 2004). ${SCD_AGE_BAND_NOTE}` : ''}` };
+  }
+  if (specialist) warnings.push(specialist);
   if (i.kidney === 'disease') {
     warnings.push('Kidney disease, eGFR below 60 or albuminuria: no raised protein target — dietitian or nephrology advice, including potassium and phosphate');
-    return { kcal, protein: null, bmi, warnings, withheld: null, canPlanMeals: false };
+    return { kcal, protein: null, bmi, warnings, withheld: null, canPlanMeals: false, specialist };
   }
   if (i.kidney === 'unknown') {
     warnings.push('Kidney function unknown: balanced meals without a raised protein target until the creatinine / eGFR result is back');
-    return { kcal, protein: null, bmi, warnings, withheld: null, canPlanMeals: false };
+    return { kcal, protein: null, bmi, warnings, withheld: null, canPlanMeals: false, specialist };
   }
-  const protein = { low: Math.round(w * 1.25), high: Math.round(w * 1.5), plan: Math.round(w * 1.375), arithmetic: `${w} kg × 1.25–1.5 g/kg = ${Math.round(w * 1.25)}–${Math.round(w * 1.5)} g/day, over 3 meals and 1–2 snacks`, raised: true };
-  return { kcal, protein, bmi, warnings, withheld: null, canPlanMeals: true };
+  let protein: NonNullable<NutritionTargets['protein']>;
+  if (minor) {
+    const p = childProtein({ ageYears: i.ageYears, sex: i.sex ?? null }, w, true)!;
+    protein = { low: p.low, high: p.high, plan: p.value, arithmetic: `${w} kg × ${p.perKg} g/kg = ${p.value} g/day (${p.method}). ${SCD_AGE_BAND_NOTE}`, raised: true };
+  } else {
+    const add = maternal?.proteinG ?? 0;
+    protein = { low: Math.round(w * 1.25 + add), high: Math.round(w * 1.5 + add), plan: Math.round(w * 1.375 + add),
+      arithmetic: `${w} kg × 1.25–1.5 g/kg = ${Math.round(w * 1.25)}–${Math.round(w * 1.5)} g/day${maternal ? ` + ${add} g (${maternal.label}, WHO 2007)` : ''}, over 3 meals and 1–2 snacks`, raised: true };
+  }
+  return { kcal, protein, bmi, warnings, withheld: null, canPlanMeals: true, specialist };
 }
 
 // ── Hydration (section 10) ─────────────────────────────────────────────
@@ -206,15 +246,29 @@ export interface FluidTarget {
   arithmetic: string;
   cups250: number; bottles500: number;
   vsUsual: string | null;
+  /** Set for children and pregnancy/breastfeeding: needs specialist confirmation. */
+  specialist?: string | null;
 }
 export interface FluidResult { target: FluidTarget | null; withheld: string | null }
+
+/** Children under 45 kg: Holliday–Segar maintenance to 1.5 × maintenance for sickle cell [Judgement]. */
+export const SCD_CHILD_FLUID_HIGH = 1.5;
 
 export function fluidTarget(i: FluidInput): FluidResult {
   const elig = numbersAllowed(i.ageYears, i.pregnancy);
   if (i.restrictionReasons.length) return { target: null, withheld: `Do not set a target — ask the clinician for an individual limit (${i.restrictionReasons.join(', ')})` };
-  if (!elig.ok) return { target: null, withheld: elig.reason };
   const w = Number(i.weightKg) > 0 ? Number(i.weightKg) : null;
   if (!w) return { target: null, withheld: 'Weight not provided — the fluid range is read from body weight' };
+  const usual0 = Number(i.usualLitres) > 0 ? Number(i.usualLitres) : null;
+  const specialist = !elig.adult ? PAEDIATRIC_SIGNOFF : elig.pregnantOrBreastfeeding ? OBSTETRIC_SIGNOFF : null;
+  if (!elig.adult && (i.ageYears == null || i.ageYears < 1)) return { target: null, withheld: 'Under 1 year — specialist plan' };
+  if (!elig.adult && w < 45) {
+    const hs = hollidaySegar(w) / 1000;
+    const low = r1(hs), high = r1(hs * SCD_CHILD_FLUID_HIGH);
+    const vsUsual = usual0 == null ? null : usual0 >= low ? `Drinks about ${usual0} L now — at or above the starting level; keep it there` : `Drinks about ${usual0} L now — ${r1(low - usual0)} L short; increase gradually`;
+    return { target: { low, high, start: low, arithmetic: `${w} kg: Holliday–Segar maintenance ${low} L/day (100/50/20 mL/kg) to ${SCD_CHILD_FLUID_HIGH} × maintenance ${high} L/day for sickle cell [Judgement]. ${SCD_AGE_BAND_NOTE}`,
+      cups250: Math.ceil((low * 1000) / 250), bottles500: Math.ceil((low * 1000) / 500), vsUsual, specialist }, withheld: null };
+  }
   if (w < 45 || w > 75) return { target: null, withheld: `Weight ${w} kg is outside the 45–75 kg table — ask the clinician to set the target` };
   const t = CHOP_FLUID_TABLE;
   let lo = t[0], hi = t[t.length - 1];
@@ -231,7 +285,13 @@ export function fluidTarget(i: FluidInput): FluidResult {
   const vsUsual = usual == null ? null
     : usual >= low ? `Drinks about ${usual} L now — already within or above the starting level; keep it there`
       : `Drinks about ${usual} L now — ${r1(low - usual)} L short of the starting level; increase gradually (about one extra 250 mL cup a day each few days), not all at once`;
-  return { target: { low, high, start, arithmetic, cups250: Math.ceil((start * 1000) / 250), bottles500: Math.ceil((start * 1000) / 500), vsUsual }, withheld: null };
+  if (elig.pregnantOrBreastfeeding) {
+    const extra = /breastfeed/i.test(String(i.pregnancy || '')) ? 0.7 : 0.3;
+    const lo2 = r1(low + extra), hi2 = r1(high + extra);
+    return { target: { low: lo2, high: hi2, start: lo2, arithmetic: `${arithmetic}; + ${extra} L for ${extra > 0.5 ? 'breastfeeding' : 'pregnancy'} (EFSA 2010). ${SCD_AGE_BAND_NOTE}`,
+      cups250: Math.ceil((lo2 * 1000) / 250), bottles500: Math.ceil((lo2 * 1000) / 500), vsUsual, specialist }, withheld: null };
+  }
+  return { target: { low, high, start, arithmetic, cups250: Math.ceil((start * 1000) / 250), bottles500: Math.ceil((start * 1000) / 500), vsUsual, specialist }, withheld: null };
 }
 
 /** Spread the cups from waking to evening, never a large volume at once. */

@@ -6,6 +6,7 @@
  */
 import type { NutritionConfig } from './config';
 import type { Calc, Goal, NutritionInputs } from './types';
+import { ageBandOf, isChildBand, OBSTETRIC_SIGNOFF, PAEDIATRIC_SIGNOFF, type AgeBand } from './ageBands';
 
 const r0 = (x: number) => Math.round(x);
 const r1 = (x: number) => Math.round(x * 10) / 10;
@@ -15,14 +16,23 @@ const pos = (x: number | null | undefined): x is number => typeof x === 'number'
 export interface Body { kg: number | null; heightCm: number | null; bmi: number | null; ibw: number | null; adjbw: number | null }
 
 // ── Scope ───────────────────────────────────────────────────────────────────
-export function scopeOf(i: NutritionInputs): { inScope: boolean; reasons: string[] } {
+/**
+ * What the engine can calculate. Children from 6 months, pregnancy and
+ * breastfeeding are in scope with age-band figures that carry a specialist
+ * sign-off; infants under 6 months (exclusive breastfeeding), dialysis and
+ * parenteral nutrition stay with the specialist.
+ */
+export function scopeOf(i: NutritionInputs): { inScope: boolean; reasons: string[]; signoff: string[]; band: AgeBand | null } {
   const reasons: string[] = [];
-  if (i.ageYears != null && i.ageYears < 18) reasons.push('Patient under 18 years');
-  if (i.pregnant) reasons.push('Pregnancy');
-  if (i.lactating) reasons.push('Lactation');
+  const signoff: string[] = [];
+  const band = ageBandOf(i);
+  if (i.ageYears === 0 && i.ageMonths == null) reasons.push('Infant — record the age in months (the plan starts at 6 months)');
+  else if (band === 'infant_under6m') reasons.push('Infant under 6 months — exclusive breastfeeding; specialist plan');
+  if (isChildBand(band) && band !== 'infant_under6m') signoff.push(PAEDIATRIC_SIGNOFF);
+  if (i.pregnant || i.lactating) signoff.push(OBSTETRIC_SIGNOFF);
   if (i.dialysis) reasons.push('Dialysis-dependent renal failure');
   if (i.parenteral) reasons.push('Parenteral nutrition');
-  return { inScope: reasons.length === 0, reasons };
+  return { inScope: reasons.length === 0, reasons, signoff, band };
 }
 export const OUT_OF_SCOPE_NOTICE = 'Specialist dietitian/physician input required';
 

@@ -54,16 +54,34 @@ export function NutritionAssessmentForm({ patientId, ctx, measurements, previous
   };
 
   const yes = (v: any) => !!v;
+  const age = a.ageMonths != null ? a.ageMonths / 12 : ctx.ageYears ?? null;
+  const isChild = age != null && age < 18;
+  const under5 = age != null && age < 5;
   return (
     <div className="space-y-3">
       {rec && <p className="text-sm">Editing <StatusBadge status={rec.status} /> assessment from {new Date(rec.created_at).toLocaleString()}</p>}
-      <Section title="Scope" hint="Children, pregnancy, lactation, dialysis and parenteral nutrition are outside this tool and need specialist input.">
+      <Section title="Scope" hint="Children from 6 months, pregnancy and breastfeeding get age-band targets marked for specialist sign-off. Infants under 6 months, dialysis and parenteral nutrition need specialist input.">
+        {(isChild || ctx.ageYears == null) && <Num label="Age in months (children under 2)" unit="months" value={a.ageMonths} onChange={v => set('ageMonths', v)} />}
         <Check label="Pregnant" value={a.pregnant} onChange={v => set('pregnant', v)} />
-        <Check label="Lactating" value={a.lactating} onChange={v => set('lactating', v)} />
+        {a.pregnant && <Sel label="Trimester" value={a.trimester ? String(a.trimester) as '1' | '2' | '3' : undefined} options={[['1', '1st'], ['2', '2nd'], ['3', '3rd']]} onChange={v => set('trimester', v ? Number(v) as 1 | 2 | 3 : null)} />}
+        <Check label="Breastfeeding (mother)" value={a.lactating} onChange={v => set('lactating', v)} />
+        {a.lactating && <Num label="Baby's age" unit="months" value={a.lactationMonths} onChange={v => set('lactationMonths', v)} />}
         <Check label="Dialysis-dependent" value={a.dialysis} onChange={v => set('dialysis', v)} />
         <Check label="On parenteral nutrition" value={a.parenteral} onChange={v => set('parenteral', v)} />
         <Sel label="Reference population (equations)" value={a.population} options={[['black', 'Black African (default)'], ['white', 'White']]} onChange={v => set('population', v)} />
       </Section>
+
+      {isChild && (
+        <Section title="Child growth and malnutrition" hint="Read z-scores from the WHO growth chart. Severe acute malnutrition switches the plan to therapeutic feeds (F-75/F-100/RUTF) for consultant review.">
+          {age != null && age < 1 && <Sel label="Infant feeding" value={a.breastfed === false ? 'no' : a.breastfed ? 'yes' : undefined} options={[['yes', 'Breastfed'], ['no', 'Not breastfed']]} onChange={v => set('breastfed', v ? v === 'yes' : null)} />}
+          {under5 ? <Num label="Weight-for-height z-score" unit="SD" value={a.whz} onChange={v => set('whz', v)} />
+            : <Num label="BMI-for-age z-score" unit="SD" value={a.bmiForAgeZ} onChange={v => set('bmiForAgeZ', v)} />}
+          <Sel label="Bilateral pitting oedema" value={a.oedema} options={[['none', 'None'], ['mild', '+ feet/ankles'], ['moderate', '++ legs, hands'], ['severe', '+++ generalised']]} onChange={v => set('oedema', v)} />
+          <Check label="Danger sign or medical complication" value={a.dangerSign} onChange={v => set('dangerSign', v)} />
+          <Sel label="RUTF appetite test" value={a.appetiteTest ?? undefined} options={[['pass', 'Passed'], ['fail', 'Failed']]} onChange={v => set('appetiteTest', v ?? null)} />
+          <Sel label="Therapeutic feeding phase" value={a.samPhase} options={[['stabilisation', 'Stabilisation (F-75)'], ['transition', 'Transition'], ['rehabilitation', 'Rehabilitation (F-100/RUTF)']]} onChange={v => set('samPhase', v)} />
+        </Section>
+      )}
 
       <Section title="Clinical state">
         <Check label="ICU / HDU" value={a.icu} onChange={v => set('icu', v)} />
@@ -98,7 +116,7 @@ export function NutritionAssessmentForm({ patientId, ctx, measurements, previous
       <Section title="Weight and body composition" hint="Weights, heights, MUAC, calf, grip and labs are taken from the Measurements tab, the vitals chart and lab orders.">
         <Sel label="Weight today" value={a.weightMethod === 'unavailable' ? 'unavailable' : undefined} options={[['unavailable', 'Cannot be weighed — estimate']]} onChange={v => set('weightMethod', v as any)} />
         <Num label="Unplanned weight loss in 3–6 months (if no weight history)" unit="%" value={a.weightLossPct3to6m} onChange={v => set('weightLossPct3to6m', v)} />
-        <Sel label="Oedema" value={a.oedema} options={[['none', 'None'], ['mild', 'Mild'], ['moderate', 'Moderate'], ['severe', 'Severe']]} onChange={v => set('oedema', v)} />
+        {!isChild && <Sel label="Oedema" value={a.oedema} options={[['none', 'None'], ['mild', 'Mild'], ['moderate', 'Moderate'], ['severe', 'Severe']]} onChange={v => set('oedema', v)} />}
         <Sel label="Ascites" value={a.ascites} options={[['none', 'None'], ['mild', 'Mild'], ['moderate', 'Moderate'], ['severe', 'Severe']]} onChange={v => set('ascites', v)} />
         <Sel label="Muscle mass (clinical / US)" value={a.muscleMass} options={[['normal', 'Normal'], ['mild_moderate', 'Mild–moderate deficit'], ['severe', 'Severe deficit']]} onChange={v => set('muscleMass', v)} />
         <label className="text-sm col-span-2"><span className="text-gray-600">Amputations</span>

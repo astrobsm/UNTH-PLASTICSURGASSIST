@@ -53,7 +53,16 @@ export interface PlannerOptions {
   days?: number;
   /** Rotation seed (e.g. patient id) so two patients do not get identical weeks. */
   seed?: string;
+  /**
+   * Age group from the age-band engine. Infants get food-safety exclusions
+   * (no honey, whole nuts, tea/coffee, fried or hard foods); children get
+   * smaller portions through portionFactor.
+   */
+  ageGroup?: PlannerAgeGroup;
+  /** Multiplies every standard, minimum and maximum portion (1 = adult). */
+  portionFactor?: number;
 }
+export type PlannerAgeGroup = 'infant' | 'young_child' | 'child' | 'adolescent' | 'adult' | 'older';
 
 export type Slot = 'breakfast' | 'mid_morning' | 'lunch' | 'afternoon' | 'dinner' | 'evening';
 const SLOT_SHARE: Record<Slot, keyof NutritionConfig['mealSplit']['value']> = {
@@ -123,6 +132,13 @@ function excluded(c: Candidate, o: PlannerOptions): string | null {
   if (rel.some(r => /vegan/.test(r)) && /milk|egg/.test(t)) return 'vegan';
   if (rel.some(r => /no beef|hindu/.test(r)) && /beef/.test(t)) return 'no beef';
   if (rel.some(r => /no pork|halal|muslim/.test(r)) && /pork|bacon|ham\b/.test(t)) return 'no pork';
+  if (o.ageGroup === 'infant') {
+    if (/honey/.test(t)) return 'infant: no honey under 12 months';
+    if (/\b(tea|coffee|cola|soft drink|malt drink)\b/.test(t)) return 'infant: no tea, coffee or sugary drinks';
+    if ((c.food && /groundnut|tiger nut|cashew|coconut|kola|\bnut/.test(t) && !/paste|butter/.test(t)) || /roasted corn|popcorn|chin chin|biscuit/.test(t)) return 'infant: choking risk (whole nuts, hard pieces)';
+    if (c.recipe && has(c.recipe.tags, 'fried')) return 'infant: fried food';
+    if (/pepper soup|\bsuya\b|seasoning|bouillon|salted fish|stockfish/.test(t)) return 'infant: salty or very spicy';
+  }
   const tx = o.texture || 'normal';
   if (tx !== 'normal') {
     if (c.recipe && has(c.recipe.tags, 'fried')) return 'texture';
@@ -151,21 +167,26 @@ interface LpItem {
 
 function lpItemFor(c: Candidate, slot: Slot, o: PlannerOptions, cfg: NutritionConfig, idx: number): LpItem {
   const goal = o.goal || 'maintain';
-  const ps = cfg.portionScale.value;
+  const f0 = o.portionFactor && o.portionFactor > 0 ? o.portionFactor : 1;
+  const ps0 = cfg.portionScale.value;
+  // Infants: a wide range (10–60% of an adult serving) so a few dishes can carry 200–700 kcal; portionFactor sets the usual serving.
+  const infant = o.ageGroup === 'infant';
+  const ps = infant ? { min: 0.1, max: 0.6, swallowMax: 0.6 } : { min: ps0.min * f0, max: ps0.max * f0, swallowMax: ps0.swallowMax * f0 };
   const costW = (tier?: string | null) => (tier === 'high' ? 0.3 : tier === 'medium' ? 0.1 : 0);
   if (c.recipe) {
     const r = c.recipe;
     const dense = has(r.tags, 'energy_dense'), swallow = r.category === 'swallow', veg = has(r.tags, 'vegetable');
     return {
       key: `r${r.id}_${slot}_${idx}`, slot, kind: 'recipe', recipe: r, per: recipeNutrients(r).perPortion,
-      min: ps.min, max: swallow ? ps.swallowMax : ps.max, std: 1, int: false,
+      min: ps.min, max: swallow ? ps.swallowMax : ps.max, std: f0, int: false,
       up: goal === 'lose' && (swallow || dense) ? 3 : goal === 'lose' && veg ? 0.5 : 1,
       down: goal === 'gain' && (dense || swallow) ? 3 : 1, cost: 0,
     };
   }
   const f = c.food!;
   const unit = num(f.unit_g);
-  const minG = num(f.min_portion_g) ?? 50, maxG = num(f.max_portion_g) ?? Math.max(minG * 3, 150);
+  const minG0 = num(f.min_portion_g) ?? 50, maxG0 = num(f.max_portion_g) ?? Math.max(minG0 * 3, 150);
+  const minG = minG0 * (infant ? 0.2 : f0), maxG = maxG0 * (infant ? 0.6 : f0);
   const dense = has(f.tags, 'energy_dense');
   if (unit && unit > 0) {
     const min = Math.max(1, Math.ceil(minG / unit - 1e-9)), max = Math.max(min, Math.floor(maxG / unit + 1e-9));
@@ -215,6 +236,24 @@ function buildMenus(cat: Catalog, o: PlannerOptions, cfg: NutritionConfig, days:
   for (let d = 0; d < days; d++) {
     const m: { slot: Slot; c: Candidate }[] = [];
     const add = (slot: Slot, c: Candidate | null) => { if (c) m.push({ slot, c }); };
+    if (o.ageGroup === 'infant') {
+      // Breast milk carries most of the day: a porridge, one soft meal (two from about 300 kcal), and fruit.
+      add('breakfast', pick(breakfasts, d));
+      const soft = mains.filter(c => has(c.recipe!.tags, 'one_pot') || has(c.recipe!.tags, 'legume'));
+      const meal = (slot: Slot, k: number) => {
+        // No twice-a-week cap for infants: few dishes are soft enough, and repetition is normal at this age.
+        if (soft.length) add(slot, pick(soft, d + k));
+        else if (swallows.length && soups.length) { add(slot, pick(swallows, d + k)); add(slot, pick(soups, d + k, c => c.recipe!.name)); }
+      };
+      meal('lunch', 0);
+      if (o.targets.kcal >= 250) meal('dinner', 3);
+      add('mid_morning', pick(fruits, d));
+      // Not breastfed (the whole day from food and milk): two more milk or porridge feeds (WHO 2005: 4–5 meals, 200–400 mL milk).
+      if (o.targets.kcal >= 500) { add('afternoon', pick<Candidate>(dairy.length ? dairy : breakfasts, d + 1)); add('evening', pick(breakfasts, d + 2)); }
+      menus.push(m);
+      continue;
+    }
+    const onePiece = o.ageGroup === 'young_child';
     // Breakfast: a breakfast dish; a liquid one is paired with a solid, a sauce with a staple.
     const b = pick(breakfasts, d, c => c.recipe!.name);
     add('breakfast', b);
@@ -225,7 +264,7 @@ function buildMenus(cat: Catalog, o: PlannerOptions, cfg: NutritionConfig, days:
       add('lunch', pick(swallows, d));
       add('lunch', pick(soups, d, c => c.recipe!.name));
     } else add('lunch', pick(mains, d, c => c.recipe!.name));
-    add('lunch', pick(proteins, 2 * d));
+    if (!onePiece) add('lunch', pick(proteins, 2 * d));
     // Dinner: a main; rice gets a stew; plus a protein piece.
     const mn = pick(mains, d + 3, c => c.recipe!.name) || pick(swallows, d + 1);
     add('dinner', mn);
@@ -241,6 +280,8 @@ function buildMenus(cat: Catalog, o: PlannerOptions, cfg: NutritionConfig, days:
     menus.push(m);
   }
   for (const [n, why] of excludedNames) if (why !== 'texture' && why !== 'budget') warnings.push(`${n} excluded (${why})`);
+  if (o.ageGroup === 'infant') warnings.push('Infant: breast milk continues on demand alongside these foods; no added salt, sugar or seasoning cubes; foods mashed or pureed to the stated texture');
+  if (o.portionFactor && o.portionFactor !== 1) warnings.push(`Child portions: about ${Math.round(o.portionFactor * 100)}% of an adult serving`);
   if ((o.texture || 'normal') !== 'normal') warnings.push(`Texture-modified diet (${o.texture!.replace('_', ' ')}): the kitchen must prepare dishes to the prescribed IDDSI level`);
   return { menus, warnings };
 }
@@ -286,7 +327,7 @@ function solveDay(items: LpItem[], kcal: number, protein: number, t: PlannerTarg
   return r as Record<string, number> & { feasible: boolean };
 }
 
-function diagnose(items: LpItem[], kcal: number, protein: number, t: PlannerTargets, frac: number, cfg: NutritionConfig) {
+function diagnose(items: LpItem[], kcal: number, protein: number, t: PlannerTargets, frac: number, cfg: NutritionConfig, base: Group[] = []) {
   const groups: Group[] = ['protein', 'energy_min', 'energy_max', 'carb', 'sodium', 'potassium', 'phosphate', 'meal_split', 'portion_limits'];
   const fixes: Group[] = [];
   let firstSolution: any = null;
@@ -295,7 +336,7 @@ function diagnose(items: LpItem[], kcal: number, protein: number, t: PlannerTarg
     if (g === 'sodium' && !t.sodiumMaxMg) continue;
     if (g === 'potassium' && !t.potassiumMaxMg) continue;
     if (g === 'phosphate' && !t.phosphateMaxMg) continue;
-    const r = solveDay(items, kcal, protein, t, frac, cfg, [g]);
+    const r = solveDay(items, kcal, protein, t, frac, cfg, [...base, g]);
     if (r.feasible) { fixes.push(g); firstSolution ??= { r, g }; }
   }
   return { fixes, firstSolution };
@@ -419,10 +460,12 @@ export function generateMealPlan(cat: Catalog, o: PlannerOptions, cfg: Nutrition
       lps.push({ key: `ons_${d}`, slot: 'afternoon', kind: 'ons', ons: o.ons, per: { energy_kcal: o.ons.kcal, protein_g: o.ons.proteinG },
         min: 0, max: o.ons.maxServings, std: 0, int: true, up: 4, down: 0, cost: 0 });
     }
-    let r = solveDay(lps, dayKcal, dayProtein, o.targets, frac, cfg);
+    // Infants: breast milk is the rest of the day, so the adult meal split does not apply.
+    const base: Group[] = o.ageGroup === 'infant' ? ['meal_split'] : [];
+    let r = solveDay(lps, dayKcal, dayProtein, o.targets, frac, cfg, base);
     let relaxed: string[] | undefined;
     if (!r.feasible) {
-      const dg = diagnose(lps, dayKcal, dayProtein, o.targets, frac, cfg);
+      const dg = diagnose(lps, dayKcal, dayProtein, o.targets, frac, cfg, base);
       if (dg.fixes.length) dg.fixes.forEach(g => suggestions.add(SUGGEST[g]));
       else suggestions.add('No single relaxation makes this day feasible — dietitian review required');
       if (dg.firstSolution) { r = dg.firstSolution.r; relaxed = [dg.firstSolution.g]; }

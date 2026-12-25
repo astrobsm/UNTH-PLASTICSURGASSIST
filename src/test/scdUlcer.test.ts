@@ -47,7 +47,7 @@ describe('sickle cell ulcer protocol — arithmetic', () => {
     expect(compressionAdvice(0.9).text).toMatch(/30–40 mmHg/);
   });
 
-  it('fluid: the CHOP table, interpolated, only from 45 to 75 kg, never with a restriction, never for a minor or in pregnancy', () => {
+  it('fluid: the CHOP table, interpolated, only from 45 to 75 kg, never with a restriction, age-band targets for a minor or in pregnancy (marked for sign-off)', () => {
     expect(fluidTarget({ weightKg: 45, restrictionReasons: [] }).target).toMatchObject({ low: 2.0, high: 3.0, start: 2.0, cups250: 8 });
     expect(fluidTarget({ weightKg: 75, restrictionReasons: [] }).target).toMatchObject({ low: 2.8, high: 4.1 });
     const t60 = fluidTarget({ weightKg: 60, restrictionReasons: [] }).target!;
@@ -57,8 +57,16 @@ describe('sickle cell ulcer protocol — arithmetic', () => {
     expect(fluidTarget({ weightKg: 44, restrictionReasons: [] }).withheld).toMatch(/outside the 45–75 kg/);
     expect(fluidTarget({ weightKg: 80, restrictionReasons: [] }).target).toBeNull();
     expect(fluidTarget({ weightKg: 60, restrictionReasons: ['Heart failure'] }).withheld).toMatch(/individual limit/);
-    expect(fluidTarget({ weightKg: 60, ageYears: 15, restrictionReasons: [] }).target).toBeNull();
-    expect(fluidTarget({ weightKg: 60, pregnancy: 'Pregnant', restrictionReasons: [] }).target).toBeNull();
+    const teen = fluidTarget({ weightKg: 60, ageYears: 15, restrictionReasons: [] }).target!;
+    expect(teen.specialist).toMatch(/paediatric/i);
+    const child = fluidTarget({ weightKg: 20, ageYears: 6, restrictionReasons: [] }).target!;
+    expect(child.low).toBe(1.5);      // Holliday–Segar 1000 + 500
+    expect(child.high).toBe(2.3);     // × 1.5 = 2.25
+    expect(child.specialist).toMatch(/paediatric/i);
+    expect(fluidTarget({ weightKg: 20, ageYears: 6, restrictionReasons: ['Heart failure'] }).target).toBeNull();
+    const preg = fluidTarget({ weightKg: 60, pregnancy: 'Pregnant', restrictionReasons: [] }).target!;
+    expect(preg.low).toBe(2.7);
+    expect(preg.specialist).toMatch(/obstetric/i);
     expect(fluidTarget({ weightKg: 60, pregnancy: 'Not pregnant or breastfeeding', restrictionReasons: [] }).target).not.toBeNull();
     expect(fluidTarget({ weightKg: null, restrictionReasons: [] }).withheld).toMatch(/Weight not provided/);
     expect(fluidTarget({ weightKg: 60, restrictionReasons: [], usualLitres: 1.5 }).target!.vsUsual).toMatch(/gradually/);
@@ -83,8 +91,18 @@ describe('sickle cell ulcer protocol — arithmetic', () => {
     const unk = nutritionTargets({ weightKg: 60, kidney: 'unknown' });
     expect(unk.protein).toBeNull();
     expect(unk.kcal).not.toBeNull();
-    expect(nutritionTargets({ weightKg: 40, kidney: 'normal', ageYears: 12 }).withheld).toMatch(/Under 18/);
-    expect(nutritionTargets({ weightKg: 60, kidney: 'normal', pregnancy: 'Breastfeeding' }).withheld).toMatch(/Pregnant or breastfeeding/);
+    const kid = nutritionTargets({ weightKg: 40, kidney: 'normal', ageYears: 12, sex: 'female' });
+    expect(kid.withheld).toBeNull();
+    expect(kid.kcal!.low).toBe(52 * 40);            // FAO girls 12–13 y, moderate
+    expect(kid.kcal!.plan).toBe(Math.round(52 * 40 * 1.1));
+    expect(kid.protein!.plan).toBe(60);              // 1.5 g/kg illness floor
+    expect(kid.specialist).toMatch(/paediatric/i);
+    expect(kid.canPlanMeals).toBe(true);
+    const bf = nutritionTargets({ weightKg: 60, kidney: 'normal', pregnancy: 'Breastfeeding' });
+    expect(bf.kcal!.low).toBe(1800 + 505);
+    expect(bf.protein!.low).toBe(75 + 19);
+    expect(bf.specialist).toMatch(/obstetric/i);
+    expect(nutritionTargets({ weightKg: 8, kidney: 'normal', ageYears: 0 }).withheld).toMatch(/Under 1 year/);
     expect(nutritionTargets({ weightKg: 38, heightCm: 160, kidney: 'normal' }).warnings.join(' ')).toMatch(/Refeeding/);  // BMI 14.8
     expect(nutritionTargets({ weightKg: 60, kidney: 'normal', g6pdDeficient: true }).warnings.join(' ')).toMatch(/fava/);
     expect(kidneyStatusOf('No', 45)).toBe('disease');   // an eGFR under 60 overrides "No"

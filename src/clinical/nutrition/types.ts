@@ -57,12 +57,27 @@ export interface SgaInput {
 
 export interface NutritionInputs {
   ageYears?: number | null;
+  /** Age in months — needed for infants (6–12 months); wins over ageYears when given. */
+  ageMonths?: number | null;
   sex?: Sex | null;
   population?: Population;
   ward?: string;
   diagnosis?: string;
   pregnant?: boolean;
   lactating?: boolean;
+  trimester?: 1 | 2 | 3 | null;
+  /** Months since birth of the breastfed baby (extra energy falls after 6 months). */
+  lactationMonths?: number | null;
+  /** Infant: still breastfed (default assumed yes). */
+  breastfed?: boolean | null;
+  /** Child: weight-for-height/length z-score from the WHO chart, entered by the clinician. */
+  whz?: number | null;
+  /** Child 5 years and over: BMI-for-age z-score from the WHO 2007 chart. */
+  bmiForAgeZ?: number | null;
+  /** Child with SAM: IMCI danger sign or medical complication. */
+  dangerSign?: boolean;
+  appetiteTest?: 'pass' | 'fail' | null;
+  samPhase?: 'stabilisation' | 'transition' | 'rehabilitation';
   dialysis?: boolean;
   parenteral?: boolean;
 

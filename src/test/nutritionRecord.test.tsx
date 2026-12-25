@@ -48,7 +48,12 @@ describe('record helpers', () => {
     expect(o.targets.sodiumMaxMg).toBe(2000);
     expect(o.dailyKcal?.[0]).toBe(r.refeeding.schedule[0].kcal);
     expect(o.dailyKcal).toHaveLength(7);
-    expect(plannerOptionsFrom(assessNutrition({ ageYears: 16, sex: 'male', heightCm: 170, weightKg: 60 }), 'x')).toBeNull();
+    expect(plannerOptionsFrom(assessNutrition({ ageYears: 0, ageMonths: 4, sex: 'male', heightCm: 60, weightKg: 6 }), 'x')).toBeNull();
+    expect(plannerOptionsFrom(assessNutrition({ dialysis: true, ageYears: 50, sex: 'male', heightCm: 170, weightKg: 60 }), 'x')).toBeNull();
+    // A 16-year-old now gets adolescent targets with child portions
+    const teen = plannerOptionsFrom(assessNutrition({ ageYears: 16, sex: 'male', heightCm: 170, weightKg: 60 }), 'x')!;
+    expect(teen.ageGroup).toBe('adolescent');
+    expect(teen.portionFactor).toBeGreaterThan(0.3);
   });
 });
 

@@ -121,7 +121,7 @@ describe('nutrition engine — components', () => {
   });
 
   it('out-of-scope patients get no targets and the specialist notice', () => {
-    for (const x of [{ ageYears: 16 }, { pregnant: true }, { dialysis: true }, { parenteral: true }]) {
+    for (const x of [{ ageYears: 0, ageMonths: 4 }, { ageYears: 0 }, { dialysis: true }, { parenteral: true }]) {
       const a = assessNutrition({ sex: 'female', ageYears: 30, heightCm: 160, weightKg: 60, ...x });
       expect(a.scope.inScope).toBe(false);
       expect(a.scope.notice).toBe('Specialist dietitian/physician input required');

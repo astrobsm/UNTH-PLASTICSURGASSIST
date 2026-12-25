@@ -1,3 +1,4 @@
+import { monthsUnder2 } from '../clinical/nutrition/ageBands';
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { db } from '../db/database';
@@ -485,6 +486,7 @@ export const PatientProfile: React.FC = () => {
             hospitalNumber={hospitalNumber}
             ctx={{
               ageYears: calculateAge(patient?.dob || patient?.date_of_birth),
+              ageMonths: monthsUnder2(patient?.dob || patient?.date_of_birth),
               sex: (patient as any)?.sex || patient?.gender || null,
               ward: admissionStatus?.ward || null,
               diagnosis: (patient as any)?.primary_diagnosis || null,

@@ -3,6 +3,7 @@ export * from './types';
 export * from './anthropometry';
 export * from './screening';
 export * from './requirements';
+export * from './ageBands';
 export * from './monitoring';
 export * from './assess';
 export { NUTRITION_CONFIG } from './config';

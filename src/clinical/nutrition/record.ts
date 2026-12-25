@@ -8,11 +8,13 @@ import type { NutritionConfig } from './config';
 import { assessNutrition, type NutritionAssessment } from './assess';
 import { inputsFromMeasurements, latestByKind, seriesOf, type StoredMeasurement } from './fromRecord';
 import { diffAssessments, monitoringAlerts, scheduleFor, type MonitoringSeries, type Point } from './monitoring';
-import type { PlannerOptions } from './planner';
+import type { PlannerAgeGroup, PlannerOptions } from './planner';
+import { ageInMonths, type AgeBand } from './ageBands';
 import type { NutritionInputs } from './types';
 
 export interface PatientContext {
   ageYears?: number | null;
+  ageMonths?: number | null;
   sex?: string | null;
   allergies?: string | null;
   ward?: string | null;
@@ -34,6 +36,7 @@ export function buildInputs(measurements: StoredMeasurement[], answers: Partial<
   if (allergies.length && !dietary.allergies?.length) dietary.allergies = allergies;
   return {
     ageYears: ctx.ageYears ?? null,
+    ...(ctx.ageMonths != null ? { ageMonths: ctx.ageMonths } : {}),
     sex: normaliseSex(ctx.sex),
     ward: ctx.ward || undefined,
     diagnosis: ctx.diagnosis || undefined,
@@ -139,8 +142,18 @@ export function patientStatus(record: { measurements: StoredMeasurement[]; intak
 /** Planner options from a stored assessment result and the dietary answers. */
 export function plannerOptionsFrom(result: NutritionAssessment, seed: string, ons?: PlannerOptions['ons'], cfg: NutritionConfig = NUTRITION_CONFIG): PlannerOptions | null {
   if (!result?.scope?.inScope || !result.targets?.kcal || !result.targets?.proteinG) return null;
+  if (result.sam?.present) return null;
   const i = result.inputs || {};
   const diet = i.dietary || {};
+  const age = plannerAgeOf((result.scope as any).band ?? null, ageInMonths(i));
+  const comp = result.complementary;
+  if (comp) {
+    return {
+      targets: { kcal: comp.kcal, proteinG: Math.max(1, comp.proteinG) }, goal: 'maintain', baseKcal: null, startWeightKg: null,
+      texture: diet.texture && diet.texture !== 'normal' ? diet.texture : comp.texture, allergies: diet.allergies, religious: diet.religious, budget: diet.budget, mealsBy: diet.mealsBy,
+      ons: null, seed, ageGroup: 'infant', portionFactor: age.portionFactor(comp.kcal), snacks: 2,
+    };
+  }
   const sodium = i.heartFailure || i.ckd ? cfg.sodiumRestrictedMg.value : null;
   const schedule = result.refeeding?.schedule?.length ? result.refeeding.schedule.map(d => d.kcal) : undefined;
   return {
@@ -153,7 +166,24 @@ export function plannerOptionsFrom(result: NutritionAssessment, seed: string, on
     goal: result.goal?.goal ?? 'maintain',
     baseKcal: result.goal?.baseKcal ?? null,
     startWeightKg: result.weight?.value ?? null,
-    texture: diet.texture, allergies: diet.allergies, religious: diet.religious, budget: diet.budget, mealsBy: diet.mealsBy,
+    texture: diet.texture ?? age.texture, allergies: diet.allergies, religious: diet.religious, budget: diet.budget, mealsBy: diet.mealsBy,
     ons: ons ?? null, seed,
+    ...(age.group !== 'adult' ? { ageGroup: age.group } : {}),
+    ...(age.group !== 'adult' && age.group !== 'older' ? { portionFactor: age.portionFactor(result.targets.kcal) } : {}),
   };
+}
+
+/**
+ * Planner settings for an age band. Children's portions scale with their
+ * energy target against a 2,000 kcal adult day (30–100%); a child under 2
+ * gets soft food by default.
+ */
+export function plannerAgeOf(band: AgeBand | null, months: number | null): { group: PlannerAgeGroup; texture?: PlannerOptions['texture']; portionFactor: (kcal: number) => number } {
+  const scale = (kcal: number) => Math.round(Math.min(1, Math.max(0.3, kcal / 2000)) * 100) / 100;
+  // Infants: the usual serving (the planner allows 10–60% of an adult serving around it).
+  if (band === 'infant_6_12m' || band === 'infant_under6m') return { group: 'infant', portionFactor: (kcal: number) => Math.round(Math.min(0.35, Math.max(0.1, kcal / 2000)) * 100) / 100 };
+  if (band === 'child_1_9') return { group: months != null && months < 48 ? 'young_child' : 'child', texture: months != null && months < 24 ? 'soft' : undefined, portionFactor: scale };
+  if (band === 'adolescent_10_17') return { group: 'adolescent', portionFactor: scale };
+  if (band === 'older') return { group: 'older', portionFactor: () => 1 };
+  return { group: 'adult', portionFactor: () => 1 };
 }

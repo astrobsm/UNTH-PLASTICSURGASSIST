@@ -91,12 +91,15 @@ export function MealPlanPanel({ patientId, assessment, plans, canApprove, canDra
 
   if (!assessment) return <p className="text-sm text-gray-600">Complete a nutrition assessment first — the plan is built from its targets.</p>;
   if (!result?.scope?.inScope) return <p className="text-sm text-red-700">{result?.scope?.notice || 'Out of scope'} — no meal plan is generated.</p>;
+  if (result?.sam?.present) return <p className="text-sm text-red-700" data-testid="sam-no-plan">Severe acute malnutrition — the child is fed with therapeutic feeds (see the assessment), not a food plan, until recovery.</p>;
   return (
     <div className="space-y-3">
       <div className="bg-gray-50 border rounded-lg p-3 space-y-2">
         <div className="text-sm">Targets from the {assessment.status.replace('_', ' ')} assessment of {new Date(assessment.created_at).toLocaleDateString()}:
           <b> {opts?.targets.kcal} kcal</b>, <b>{opts?.targets.proteinG} g protein</b>{opts?.targets.carbMaxG ? `, carbohydrate ≤ ${opts.targets.carbMaxG} g` : ''}{opts?.targets.sodiumMaxMg ? `, sodium < ${opts.targets.sodiumMaxMg} mg` : ''}{opts?.dailyKcal ? ' · refeeding schedule applied' : ''}.
-          {assessment.status !== 'approved' && <span className="text-amber-700"> The assessment is not yet approved.</span>}</div>
+          {assessment.status !== 'approved' && <span className="text-amber-700"> The assessment is not yet approved.</span>}
+          {result?.complementary && <span className="block text-emerald-800">Infant: these are the complementary-food targets; breast milk continues on demand.</span>}
+          {!!result?.scope?.signoff?.length && <span className="block text-amber-800">⚠ {result.scope.signoff.join(' · ')}</span>}</div>
         <div className="grid grid-cols-2 md:grid-cols-5 gap-2 items-end">
           <Txt label="Oral nutritional supplement (optional)" placeholder="product name" value={ons.name} onChange={v => setOns({ ...ons, name: v })} />
           <Num label="ONS energy" unit="kcal/serving" value={ons.kcal} onChange={v => setOns({ ...ons, kcal: v })} />

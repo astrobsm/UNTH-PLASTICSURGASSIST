@@ -36,6 +36,8 @@ import { ScdClaudeDraft } from '../components/scdUlcer/ScdClaudeDraft';
 import { Blocks, parseBlocks } from '../components/training/slides/markdown';
 import { infectionLevel } from '../clinical/templates/woundReview';
 import { SCD_PROTOCOL_VERSION, STATUS_RESPONSE, cupSchedule, pctReduction } from '../clinical/scdUlcer/rules';
+import { ageBandOf } from '../clinical/nutrition/ageBands';
+import { plannerAgeOf } from '../clinical/nutrition/record';
 import { AFTER_HEALING, CHEAPER_SWAPS, WEEKLY_GOALS, handoutSections, shoppingList } from '../clinical/scdUlcer/handout';
 
 const RED_FLAG_TABLE: [string, string][] = [
@@ -104,10 +106,14 @@ export default function SickleCellUlcerPage() {
   useEffect(() => { setInputs(planInputsFrom(latest?.data?.answers)); }, [latest?.id]);
   const setIn = (s: string, k: string, v: any) => setInputs(a => ({ ...a, [s]: { ...(a[s] || {}), [k]: v } }));
   const numIn = (s: string, k: string) => (inputs[s]?.[k] ?? '') as any;
-  const nut = useMemo(() => scdNutrition(inputs, ageYears), [inputs, ageYears]);
+  const nut = useMemo(() => scdNutrition(inputs, ageYears, ctx.sex), [inputs, ageYears, ctx.sex]);
+  const planAge = useMemo(() => {
+    const p = plannerAgeOf(ageBandOf({ ageYears }), ageYears != null ? ageYears * 12 : null);
+    return p.group === 'adult' || p.group === 'older' || !nut.kcal ? {} : { ageGroup: p.group, portionFactor: p.portionFactor(nut.kcal.plan), ...(p.texture ? { texture: p.texture } : {}) };
+  }, [ageYears, nut.kcal?.plan]); // eslint-disable-line react-hooks/exhaustive-deps
   const fl = useMemo(() => scdFluid(inputs, ageYears), [inputs, ageYears]);
   const [planSeed, setPlanSeed] = useState(0);
-  const { plan: mealPlan, error: mealError } = useQuickPlan(nut.kcal?.plan ?? 0, nut.protein?.plan ?? 0, { seed: `scd-${pid}-${planSeed}` }, nut.canPlanMeals);
+  const { plan: mealPlan, error: mealError } = useQuickPlan(nut.kcal?.plan ?? 0, nut.protein?.plan ?? 0, { seed: `scd-${pid}-${planSeed}`, ...planAge }, nut.canPlanMeals);
   const shopping = useMemo(() => shoppingList(mealPlan), [mealPlan]);
   const cups = fl.target ? cupSchedule(fl.target.cups250) : [];
 
@@ -182,7 +188,7 @@ export default function SickleCellUlcerPage() {
         <span className="font-medium text-gray-800">{patientName}</span>
         {hosp && <span className="text-gray-500">· {hosp}</span>}
         {ageYears != null && <span className="text-gray-500">· {ageYears} y</span>}
-        {ageYears != null && ageYears < 18 && <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">Under 18: no calculated doses or targets — specialist input</span>}
+        {ageYears != null && ageYears < 18 && <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">Under 18: no calculated medicine doses; food and fluid targets need paediatric confirmation</span>}
       </div>
 
       {/* 1. Red flags */}
@@ -270,7 +276,7 @@ export default function SickleCellUlcerPage() {
                 <li>{nut.protein ? `Protein: ${nut.protein.arithmetic}` : 'Protein: no raised target (kidneys) — balanced meals'}</li>
               </ul>
             ) : null}
-            {nut.warnings.map(w => <p key={w} className="text-xs text-amber-800 mt-1">⚠ {w}</p>)}
+            {nut.warnings.map(w => <p key={w} className="text-xs text-amber-800 mt-1" data-testid={w === nut.specialist ? 'scd-specialist' : undefined}>⚠ {w}</p>)}
             <p className="text-[11px] text-gray-500 mt-1">No validated energy or protein target exists for sickle cell ulcers; these are starting points. Food first — supplements only for proven or likely deficiency.</p>
           </div>
           <div className="rounded-lg bg-cyan-50 border border-cyan-200 p-3 text-sm">
@@ -280,6 +286,7 @@ export default function SickleCellUlcerPage() {
                 <p className="text-cyan-900">{fl.target.low}–{fl.target.high} L/day. {fl.target.arithmetic}.</p>
                 <p className="text-cyan-900 mt-1">Start at <b>{fl.target.start} L</b>: {fl.target.cups250} cups of 250 mL, or {fl.target.bottles500} sachets / bottles of 500 mL.</p>
                 {fl.target.vsUsual && <p className="text-xs text-cyan-800 mt-1">{fl.target.vsUsual}.</p>}
+                {fl.target.specialist && <p className="text-xs text-amber-800 mt-1">⚠ {fl.target.specialist}</p>}
                 <p className="text-xs text-cyan-900 mt-1">Cups: {cups.map(c => `${c.time} ×${c.cups}`).join(' · ')}</p>
                 <p className="text-[11px] text-gray-600 mt-1">More in hot weather, physical work, fever, vomiting, diarrhoea or a heavily draining ulcer (ORS for vomiting or diarrhoea; ask for an amount if losses are large). Pale urine does not prove good hydration in sickle cell disease. Never force large volumes quickly.</p>
               </>
@@ -297,7 +304,7 @@ export default function SickleCellUlcerPage() {
           ) : mealError ? <p className="text-sm text-red-700">{mealError === 'empty' ? 'The food database has no recipes yet.' : mealError}</p>
             : !mealPlan ? <Loader2 className="h-5 w-5 animate-spin text-green-600" /> : (
             <div className="space-y-3">
-              <p className="text-xs text-gray-600">Built to about {nut.kcal!.plan} kcal and {nut.protein!.plan} g protein a day (the middle of each range) from WAFCT 2019 values — {mealPlan.weekly.daysWithinTolerance}/{mealPlan.days.length} days within target. Values are approximate.</p>
+              <p className="text-xs text-gray-600">Built to about {nut.kcal!.plan} kcal and {nut.protein!.plan} g protein a day ({nut.specialist ? 'the planned figure — needs specialist confirmation' : 'the middle of each range'}) from WAFCT 2019 values — {mealPlan.weekly.daysWithinTolerance}/{mealPlan.days.length} days within target. Values are approximate.</p>
               {mealPlan.days.map(d => <DayCard key={d.day} d={d} igbo={false} />)}
               <div className="grid sm:grid-cols-3 gap-3 text-xs">
                 <div><p className="font-semibold text-gray-700 mb-1">Shopping list (week)</p><ul className="space-y-0.5">{shopping.slice(0, 25).map(s => <li key={s.name}>{s.name} — {s.grams >= 1000 ? `${(s.grams / 1000).toFixed(1)} kg` : `${s.grams} g`}</li>)}</ul></div>

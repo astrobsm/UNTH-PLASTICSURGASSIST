@@ -193,8 +193,12 @@ export const scdRedFlags = (a: Answers) => redFlags({
   systemic: sysFlags(a), limb: limbFlags(a), abpi: affectedAbpi(a), hb: n(a, TESTS, 'hb'), baselineHb: n(a, PT, 'baseline_hb'), deepUlcer: deep(a),
 });
 
-/** The age is passed in: a minor or a pregnant patient gets no calculated targets. */
-export const scdNutrition = (a: Answers, ageYears?: number | null) => nutritionTargets({
+/**
+ * The age is passed in: a child or a pregnant/breastfeeding patient gets the
+ * all-ages engine's targets, marked for specialist confirmation.
+ */
+export const scdNutrition = (a: Answers, ageYears?: number | null, sex?: string | null) => nutritionTargets({
+  sex: /^f/i.test(String(sex || '')) ? 'female' : /^m/i.test(String(sex || '')) ? 'male' : null,
   weightKg: weight(a), heightCm: height(a), ageYears, pregnancy: ans(a, PT, 'pregnancy'), kidney: scdKidney(a), egfr: egfr(a),
   littleIntakeOver5Days: has(a, 'nutrition', 'acute', 'Yes'), rapidMajorWeightLoss: has(a, 'nutrition', 'wt_loss', '> 10%'),
   ironOverload: has(a, PT, 'history', 'Iron overload'), g6pdDeficient: has(a, PT, 'g6pd', 'Deficient'),
@@ -221,15 +225,15 @@ const withAge = (ageYears: number | null) => ({
       if (t.withheld) return { value: 'No target', band: t.withheld, tone: 'warn' as const };
       if (!t.kcal) return null;
       return t.protein
-        ? { value: `${t.kcal.low}–${t.kcal.high} kcal · ${t.protein.low}–${t.protein.high} g protein`, band: 'per day [General]', tone: 'info' as const, detail: `${t.kcal.arithmetic}; ${t.protein.arithmetic}` }
-        : { value: `${t.kcal.low}–${t.kcal.high} kcal`, band: 'no raised protein target (kidneys)', tone: 'warn' as const, detail: t.kcal.arithmetic };
+        ? { value: `${t.kcal.low}–${t.kcal.high} kcal · ${t.protein.low}–${t.protein.high} g protein`, band: t.specialist ? `per day — ${t.specialist}` : 'per day [General]', tone: t.specialist ? 'warn' as const : 'info' as const, detail: `${t.kcal.arithmetic}; ${t.protein.arithmetic}` }
+        : { value: `${t.kcal.low}–${t.kcal.high} kcal`, band: `no raised protein target (kidneys)${t.specialist ? ` — ${t.specialist}` : ''}`, tone: 'warn' as const, detail: t.kcal.arithmetic };
     } } as ScoreDef,
   fluid: { id: 'scd_fluid', label: 'Fluid target', reference: "Children's Hospital of Philadelphia table — consensus, not trials [General]",
     compute: (a: Answers) => {
       if (weight(a) == null && !fluidLimits(a).length && !ans(a, PT, 'pregnancy')) return null;
       const f = scdFluid(a, ageYears);
       if (!f.target) return { value: 'No target', band: f.withheld || '', tone: 'warn' as const };
-      return { value: `${f.target.low}–${f.target.high} L/day`, band: `start at ${f.target.start} L (${f.target.cups250} cups of 250 mL)`, tone: 'info' as const, detail: f.target.arithmetic };
+      return { value: `${f.target.low}–${f.target.high} L/day`, band: `start at ${f.target.start} L (${f.target.cups250} cups of 250 mL)${f.target.specialist ? ` — ${f.target.specialist}` : ''}`, tone: f.target.specialist ? 'warn' as const : 'info' as const, detail: f.target.arithmetic };
     } } as ScoreDef,
 });
 
@@ -308,7 +312,7 @@ export const scdFlags = (ageYears: number | null): FlagRule[] => {
     { severity: 'warning', text: 'Ulcer over 8 cm² or already over 9 weeks old — refer early [Judgement]', when: (a) => (scdArea(a) ?? 0) > 8 || (n(a, W, 'duration_wk') ?? 0) > 9 },
     { severity: 'warning', text: 'Still open at 12 weeks — joint decision by wound care, haematology, vascular, plastic surgery and pain teams', when: (a) => (n(a, MSR, 'weeks_since_first') ?? n(a, W, 'duration_wk') ?? 0) >= 12 && !has(a, W, 'trajectory', 'Healed') },
     { severity: 'warning', text: 'Kidney function unknown — no raised protein target, and question NSAIDs, until the creatinine / eGFR is back', when: (a) => scdKidney(a) === 'unknown' && !!ans(a, PT, 'kidney') },
-    { severity: 'warning', text: 'Under 18, pregnant or breastfeeding — no calculated doses or targets; specialist input', when: (a) => !numbersAllowed(ageYears, ans(a, PT, 'pregnancy')).ok },
+    { severity: 'warning', text: 'Under 18, pregnant or breastfeeding — no calculated medicine doses; the nutrition and fluid targets shown need paediatric/obstetric specialist confirmation', when: (a) => !numbersAllowed(ageYears, ans(a, PT, 'pregnancy')).ok },
     { severity: 'warning', text: 'Before any medicine: G6PD status unknown', when: (a) => has(a, PT, 'g6pd', 'Unknown') },
   );
   return flags;
