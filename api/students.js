@@ -46,7 +46,9 @@ export default async function handler(req, res) {
     }
 
     // ── Admin endpoints ──
-    const adminRoles = ['admin', 'consultant', 'senior_registrar'];
+    // super_admin was missing, so a super-admin got "Forbidden" on every
+    // student-management screen.
+    const adminRoles = ['admin', 'super_admin', 'consultant', 'senior_registrar'];
     if (adminRoles.includes(auth.user.role)) {
       if (method === 'GET' && !action) return await listStudents(url.searchParams, res);
       if (method === 'GET' && action === 'overview') return await getStudentsOverview(res);
@@ -620,6 +622,10 @@ async function ensureLevelColumns() {
  */
 async function getMyGroup(studentId, res) {
   await ensureGroupTables();
+  // Both are added lazily elsewhere; a student who has not yet chosen a
+  // posting (or a database never signed out) must still see their group.
+  await ensureLevelColumns();
+  await ensureSignOutColumns();
 
   const me = (await query(
     `SELECT id, full_name, group_number, surgery_level, posting_start, posting_end
@@ -828,6 +834,23 @@ async function autoAssignPatients(studentId) {
 // ═══════════════════════════════════════════════════════════════════════════
 // STUDENT: DASHBOARD
 // ═══════════════════════════════════════════════════════════════════════════
+// The patients table names these gender, date_of_birth and ward; is_active and
+// merged_into exist only once a merge has run. These queries once asked for
+// p.ward_id, p.sex, p.dob and p.deleted, none of which exist, so every student
+// dashboard failed with a 500 and showed nothing (24 Dec 2026). Reading the
+// optional ones through to_jsonb(p) cannot fail whichever columns are present;
+// the output keeps the field names the screens already use.
+const PATIENT_FIELDS = `
+  p.first_name, p.last_name, p.full_name, p.bed_number,
+  p.ward AS ward_id,
+  COALESCE(to_jsonb(p)->>'gender', to_jsonb(p)->>'sex') AS sex,
+  COALESCE(to_jsonb(p)->>'date_of_birth', to_jsonb(p)->>'dob') AS dob,
+  to_jsonb(p)->>'consultant_in_charge' AS consultant_in_charge,
+  to_jsonb(p)->>'patient_type' AS patient_type`;
+// A merged-away or deactivated patient is not offered for assignment.
+const PATIENT_IS_LIVE = `COALESCE((to_jsonb(p)->>'is_active')::boolean, true)
+    AND (to_jsonb(p)->>'merged_into') IS NULL`;
+
 async function getStudentDashboard(studentId, res) {
   const student = await query(
     'SELECT id, full_name, email, university, matric_number, posting_start, posting_end FROM students WHERE id = $1',
@@ -837,8 +860,7 @@ async function getStudentDashboard(studentId, res) {
   if (student.rows.length === 0) return res.status(404).json({ error: 'Student not found' });
 
   const patients = await query(`
-    SELECT spa.patient_id, spa.hospital_number, spa.assigned_at,
-           p.first_name, p.last_name, p.ward_id, p.bed_number, p.sex, p.dob
+    SELECT spa.patient_id, spa.hospital_number, spa.assigned_at, ${PATIENT_FIELDS}
     FROM student_patient_assignments spa
     LEFT JOIN patients p ON p.id::text = spa.patient_id
     WHERE spa.student_id = $1 AND spa.is_active = true
@@ -885,9 +907,7 @@ async function getStudentDashboard(studentId, res) {
 // ═══════════════════════════════════════════════════════════════════════════
 async function getStudentPatients(studentId, res) {
   const result = await query(`
-    SELECT spa.patient_id, spa.hospital_number, spa.assigned_at,
-           p.first_name, p.last_name, p.full_name, p.ward_id, p.bed_number, p.sex, p.dob,
-           p.consultant_in_charge, p.patient_type
+    SELECT spa.patient_id, spa.hospital_number, spa.assigned_at, ${PATIENT_FIELDS}
     FROM student_patient_assignments spa
     LEFT JOIN patients p ON p.id::text = spa.patient_id
     WHERE spa.student_id = $1 AND spa.is_active = true
@@ -1177,7 +1197,7 @@ async function getStudentDetail(studentId, res) {
   };
 
   const patients = await safeRows(`
-    SELECT spa.*, p.first_name, p.last_name, p.ward_id, p.bed_number
+    SELECT spa.*, p.first_name, p.last_name, p.ward AS ward_id, p.bed_number
     FROM student_patient_assignments spa
     LEFT JOIN patients p ON p.id::text = spa.patient_id
     WHERE spa.student_id = $1 AND spa.is_active = true
@@ -1418,10 +1438,9 @@ async function getAvailablePatients(params, res) {
   const search = params.get('search') || '';
 
   let sql = `
-    SELECT p.id, p.hospital_number, p.first_name, p.last_name, p.full_name, 
-           p.ward_id, p.bed_number, p.sex
+    SELECT p.id, p.hospital_number, ${PATIENT_FIELDS}
     FROM patients p
-    WHERE p.deleted IS NOT TRUE
+    WHERE ${PATIENT_IS_LIVE}
   `;
   const values = [];
   let paramIndex = 1;

@@ -131,7 +131,9 @@ async function levelFor(user, isStudent) {
   if (!isStudent) return normalizeLevel(user.training_level || user.role);
 
   const row = (await query(
-    'SELECT surgery_level FROM students WHERE id = $1', [user.id],
+    // Through to_jsonb so a database where no student has yet chosen a
+    // posting (the column is added on first choice) reads "not set", not a 500.
+    `SELECT to_jsonb(s)->>'surgery_level' AS surgery_level FROM students s WHERE id = $1`, [user.id],
   )).rows[0];
   return row?.surgery_level || null;
 }
