@@ -149,7 +149,7 @@ export function plannerOptionsFrom(result: NutritionAssessment, seed: string, on
   const comp = result.complementary;
   if (comp) {
     return {
-      targets: { kcal: comp.kcal, proteinG: Math.max(1, comp.proteinG) }, goal: 'maintain', baseKcal: null, startWeightKg: null,
+      targets: { kcal: comp.kcal, proteinG: Math.max(1, comp.proteinG), proteinMaxG: proteinCapFor('infant', comp.kcal, comp.proteinG) }, goal: 'maintain', baseKcal: null, startWeightKg: null,
       texture: diet.texture && diet.texture !== 'normal' ? diet.texture : comp.texture, allergies: diet.allergies, religious: diet.religious, budget: diet.budget, mealsBy: diet.mealsBy,
       ons: null, seed, ageGroup: 'infant', portionFactor: age.portionFactor(comp.kcal), snacks: 2,
     };
@@ -161,6 +161,7 @@ export function plannerOptionsFrom(result: NutritionAssessment, seed: string, on
       kcal: result.targets.kcal, proteinG: result.targets.proteinG,
       carbMaxG: i.diabetes ? Math.round((result.targets.kcal * cfg.diabetesCarbMaxPct.value) / 100 / 4) : null,
       sodiumMaxMg: sodium,
+      proteinMaxG: proteinCapFor(age.group, result.targets.kcal, result.targets.proteinG),
     },
     dailyKcal: schedule ? Array.from({ length: 7 }, (_, d) => schedule[Math.min(d, schedule.length - 1)]) : undefined,
     goal: result.goal?.goal ?? 'maintain',
@@ -171,6 +172,17 @@ export function plannerOptionsFrom(result: NutritionAssessment, seed: string, on
     ...(age.group !== 'adult' ? { ageGroup: age.group } : {}),
     ...(age.group !== 'adult' && age.group !== 'older' ? { portionFactor: age.portionFactor(result.targets.kcal) } : {}),
   };
+}
+
+/**
+ * Protein upper limit for infants and children under 4: 15% of energy
+ * (Nordic Nutrition Recommendations 2023 — high early protein intake is
+ * linked to faster weight gain and later obesity). Never below the target.
+ */
+export const YOUNG_CHILD_PROTEIN_MAX_PCT = 15;
+export function proteinCapFor(group: PlannerAgeGroup, kcal: number, proteinG: number): number | null {
+  if (group !== 'infant' && group !== 'young_child') return null;
+  return Math.max(Math.ceil(proteinG * 1.1), Math.round((kcal * YOUNG_CHILD_PROTEIN_MAX_PCT) / 100 / 4));
 }
 
 /**

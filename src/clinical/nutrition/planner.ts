@@ -27,6 +27,8 @@ import { addNutrients, nutrientsOf, purchaseWeight, recipeNutrients, roundNutrie
 export interface PlannerTargets {
   kcal: number;
   proteinG: number;
+  /** Upper limit on protein (young children: 15% of energy). */
+  proteinMaxG?: number | null;
   carbMaxG?: number | null;
   sodiumMaxMg?: number | null;
   potassiumMaxMg?: number | null;
@@ -253,7 +255,7 @@ function buildMenus(cat: Catalog, o: PlannerOptions, cfg: NutritionConfig, days:
       menus.push(m);
       continue;
     }
-    const onePiece = o.ageGroup === 'young_child';
+    const noPieces = o.ageGroup === 'young_child';
     // Breakfast: a breakfast dish; a liquid one is paired with a solid, a sauce with a staple.
     const b = pick(breakfasts, d, c => c.recipe!.name);
     add('breakfast', b);
@@ -264,12 +266,13 @@ function buildMenus(cat: Catalog, o: PlannerOptions, cfg: NutritionConfig, days:
       add('lunch', pick(swallows, d));
       add('lunch', pick(soups, d, c => c.recipe!.name));
     } else add('lunch', pick(mains, d, c => c.recipe!.name));
-    if (!onePiece) add('lunch', pick(proteins, 2 * d));
+    if (!noPieces) add('lunch', pick(proteins, 2 * d));
     // Dinner: a main; rice gets a stew; plus a protein piece.
     const mn = pick(mains, d + 3, c => c.recipe!.name) || pick(swallows, d + 1);
     add('dinner', mn);
     if (mn?.recipe && has(mn.recipe.tags, 'rice') && !has(mn.recipe.tags, 'one_pot') && mn.recipe.name.toLowerCase().includes('boiled')) add('dinner', pick(sides.filter(s => has(s.recipe!.tags, 'sauce')), d));
-    add('dinner', pick(proteins, 2 * d + 1));
+    // Under 4: no separate meat/fish piece (a whole piece cannot be scaled down); the dishes carry the protein.
+    if (!noPieces) add('dinner', pick(proteins, 2 * d + 1));
     // Snacks: fruit daily; energy-dense addition when gaining.
     add('mid_morning', pick(fruits, d));
     if (o.goal === 'gain') add('afternoon', pick(dense.length ? dense : dairy, d) || pick(fruits, d + 1));
@@ -287,7 +290,7 @@ function buildMenus(cat: Catalog, o: PlannerOptions, cfg: NutritionConfig, days:
 }
 
 // ── LP ──────────────────────────────────────────────────────────────────────
-type Group = 'energy_min' | 'energy_max' | 'protein' | 'carb' | 'sodium' | 'potassium' | 'phosphate' | 'meal_split' | 'portion_limits';
+type Group = 'energy_min' | 'energy_max' | 'protein' | 'protein_max' | 'carb' | 'sodium' | 'potassium' | 'phosphate' | 'meal_split' | 'portion_limits';
 
 function solveDay(items: LpItem[], kcal: number, protein: number, t: PlannerTargets, frac: number, cfg: NutritionConfig, drop: Group[] = []) {
   // Solve to slightly inside each limit, so rounding to 5 g / whole units has room to land.
@@ -296,6 +299,7 @@ function solveDay(items: LpItem[], kcal: number, protein: number, t: PlannerTarg
   if (!drop.includes('energy_min')) C.kcal = { ...(C.kcal || {}), min: kcal * (1 - tol) };
   if (!drop.includes('energy_max')) C.kcal = { ...(C.kcal || {}), max: kcal * (1 + tol) };
   if (!drop.includes('protein')) C.protein = { min: protein * 1.02 };
+  if (t.proteinMaxG && !drop.includes('protein_max')) C.protein = { ...(C.protein || {}), max: Math.max(protein * 1.05, t.proteinMaxG * frac * 0.97) };
   if (t.carbMaxG && !drop.includes('carb')) C.carb = { max: t.carbMaxG * frac * 0.97 };
   if (t.sodiumMaxMg && !drop.includes('sodium')) C.na = { max: t.sodiumMaxMg };
   if (t.potassiumMaxMg && !drop.includes('potassium')) C.k = { max: t.potassiumMaxMg };
@@ -328,11 +332,12 @@ function solveDay(items: LpItem[], kcal: number, protein: number, t: PlannerTarg
 }
 
 function diagnose(items: LpItem[], kcal: number, protein: number, t: PlannerTargets, frac: number, cfg: NutritionConfig, base: Group[] = []) {
-  const groups: Group[] = ['protein', 'energy_min', 'energy_max', 'carb', 'sodium', 'potassium', 'phosphate', 'meal_split', 'portion_limits'];
+  const groups: Group[] = ['protein', 'protein_max', 'energy_min', 'energy_max', 'carb', 'sodium', 'potassium', 'phosphate', 'meal_split', 'portion_limits'];
   const fixes: Group[] = [];
   let firstSolution: any = null;
   for (const g of groups) {
     if (g === 'carb' && !t.carbMaxG) continue;
+    if (g === 'protein_max' && !t.proteinMaxG) continue;
     if (g === 'sodium' && !t.sodiumMaxMg) continue;
     if (g === 'potassium' && !t.potassiumMaxMg) continue;
     if (g === 'phosphate' && !t.phosphateMaxMg) continue;
@@ -344,6 +349,7 @@ function diagnose(items: LpItem[], kcal: number, protein: number, t: PlannerTarg
 
 const SUGGEST: Record<Group, string> = {
   protein: 'Protein target cannot be met with realistic portions — add an oral nutritional supplement or extra protein foods (eggs, fish, milk)',
+  protein_max: 'Protein upper limit cannot be kept with these dishes — use smaller meat, fish or egg portions and more staple, vegetable and fruit',
   energy_min: 'Energy target is above what realistic portions provide — add energy-dense additions, an oral nutritional supplement or enteral feeding',
   energy_max: 'Energy target is below the minimum portions of the chosen dishes — reduce the number of items or use smaller snacks',
   carb: 'The carbohydrate limit is too tight for these dishes — review the diabetic carbohydrate cap with the physician',
@@ -397,9 +403,10 @@ function totalsOf(items: PlanItem[]) { return addNutrients(...items.map(i => i.n
  * and under the carbohydrate cap. Works to a 1-unit margin inside each limit
  * so the final rounding of totals can never cross one.
  */
-function settle(items: PlanItem[], lps: Map<string, LpItem>, kcal: number, protein: number, carbMax: number | null, cfg: NutritionConfig) {
+function settle(items: PlanItem[], lps: Map<string, LpItem>, kcal: number, protein: number, carbMax: number | null, cfg: NutritionConfig, proteinMax: number | null = null) {
   const tol = cfg.energyTolerancePct.value / 100, step = cfg.roundingG.value;
   const lo = kcal * (1 - tol) + 1, hi = kcal * (1 + tol) - 1, pMin = protein + 0.5, cMax = carbMax != null ? carbMax - 1 : Infinity;
+  const pMax = proteinMax != null ? Math.max(pMin + 1, proteinMax - 1) : Infinity;
   const flexible = items.filter(i => i.kind !== 'ons' && !i.units);
   const density = (i: PlanItem) => ({ kcal: (i.nutrients.energy_kcal ?? 0) / i.servedG, prot: (i.nutrients.protein_g ?? 0) / i.servedG, carb: (i.nutrients.carb_g ?? 0) / i.servedG });
   const limits = (i: PlanItem) => {
@@ -416,9 +423,9 @@ function settle(items: PlanItem[], lps: Map<string, LpItem>, kcal: number, prote
   for (let n = 0; n < 400; n++) {
     const t = totalsOf(items);
     const e = t.energy_kcal ?? 0, p = t.protein_g ?? 0, c = t.carb_g ?? 0;
-    if (e >= lo && e <= hi && p >= pMin && c <= cMax) break;
-    // Direction: too much energy or carbohydrate → shrink; otherwise grow.
-    const up = !(e > hi || c > cMax);
+    if (e >= lo && e <= hi && p >= pMin && c <= cMax && p <= pMax) break;
+    // Direction: too much energy, carbohydrate or protein → shrink; otherwise grow.
+    const up = !(e > hi || c > cMax || p > pMax);
     let best: PlanItem | null = null, score = -Infinity;
     for (const i of flexible) {
       const d = density(i), L = limits(i);
@@ -427,13 +434,13 @@ function settle(items: PlanItem[], lps: Map<string, LpItem>, kcal: number, prote
       let s: number;
       if (up) {
         // Grow what fixes the shortfall without breaking the energy ceiling or carb cap.
-        if (e + d.kcal * step > hi || c + d.carb * step > cMax) continue;
+        if (e + d.kcal * step > hi || c + d.carb * step > cMax || p + d.prot * step > pMax) continue;
         s = p < pMin ? d.prot / Math.max(d.kcal, 0.01) : d.kcal - d.carb;
       } else {
         // Shrink what removes the excess without dropping protein or energy below their floors.
         if (p - d.prot * step < pMin && p >= pMin) continue;
         if (e - d.kcal * step < lo && e <= hi) continue;
-        s = c > cMax ? d.carb - d.prot : d.kcal - d.prot * 4;
+        s = p > pMax ? d.prot * 10 - d.kcal / 10 : c > cMax ? d.carb - d.prot : d.kcal - d.prot * 4;
       }
       if (s > score) { score = s; best = i; }
     }
@@ -474,7 +481,8 @@ export function generateMealPlan(cat: Catalog, o: PlannerOptions, cfg: Nutrition
     const items = r.feasible
       ? lps.map(l => ({ l, x: Number(r[l.key] ?? 0) })).filter(({ l, x }) => x > 1e-6 || l.kind !== 'ons').map(({ l, x }) => realise(l, x, cfg, measures)).filter(i => i.kind !== 'ons' || (i.units?.n ?? 0) > 0)
       : [];
-    if (items.length && !relaxed) settle(items, lpMap, dayKcal, dayProtein, o.targets.carbMaxG ? o.targets.carbMaxG * frac : null, cfg);
+    const dayProteinMax = o.targets.proteinMaxG ? Math.max(dayProtein + 2, Math.round(o.targets.proteinMaxG * frac)) : null;
+    if (items.length && !relaxed) settle(items, lpMap, dayKcal, dayProtein, o.targets.carbMaxG ? o.targets.carbMaxG * frac : null, cfg, dayProteinMax);
     items.forEach(i => { i.nutrients = roundNutrients(i.nutrients); });
     const totals = roundNutrients(totalsOf(items));
     const violations: string[] = [];
@@ -483,6 +491,7 @@ export function generateMealPlan(cat: Catalog, o: PlannerOptions, cfg: Nutrition
     else {
       if (e < dayKcal * (1 - tol) || e > dayKcal * (1 + tol)) violations.push(`Energy ${e} kcal outside ${Math.round(dayKcal * (1 - tol))}–${Math.round(dayKcal * (1 + tol))}`);
       if (p < dayProtein) violations.push(`Protein ${p} g below ${dayProtein} g`);
+      if (dayProteinMax != null && p > dayProteinMax + 0.5) violations.push(`Protein ${p} g above the ${dayProteinMax} g limit`);
       if (o.targets.carbMaxG && (totals.carb_g ?? 0) > o.targets.carbMaxG * frac + 0.5) violations.push(`Carbohydrate ${totals.carb_g} g above ${Math.round(o.targets.carbMaxG * frac)} g`);
       if (o.targets.sodiumMaxMg && (totals.na_mg ?? 0) > o.targets.sodiumMaxMg) violations.push(`Sodium ${totals.na_mg} mg above ${o.targets.sodiumMaxMg} mg (excludes added salt)`);
       if (o.targets.potassiumMaxMg && (totals.k_mg ?? 0) > o.targets.potassiumMaxMg) violations.push(`Potassium above ${o.targets.potassiumMaxMg} mg`);

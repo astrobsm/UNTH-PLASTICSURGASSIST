@@ -10,7 +10,7 @@ import {
   monthsUnder2, rutfSachets, samOf, PAEDIATRIC_SIGNOFF, OBSTETRIC_SIGNOFF,
 } from '../clinical/nutrition/ageBands';
 import { assessNutrition } from '../clinical/nutrition/assess';
-import { plannerOptionsFrom } from '../clinical/nutrition/record';
+import { plannerOptionsFrom, proteinCapFor } from '../clinical/nutrition/record';
 import { generateMealPlan } from '../clinical/nutrition/planner';
 import { seedCatalog } from './nutritionCatalog';
 
@@ -225,10 +225,25 @@ describe('the planner, by age', () => {
       expect(plan.days[0].items.length).toBeLessThanOrEqual(8);
     }
   });
-  it('a toddler gets one protein piece a day', () => {
-    const a = assessNutrition({ ageYears: 2, sex: 'male', weightKg: 12, heightCm: 86 });
-    const plan = generateMealPlan(cat, plannerOptionsFrom(a, 't')!);
-    for (const d of plan.days) expect(d.items.filter(i => i.units && /piece/i.test(i.units.label) && i.slot === 'lunch').length).toBe(0);
+  it('under 4: protein capped at 15% of energy, no separate meat/fish pieces, targets still met', () => {
+    expect(proteinCapFor('young_child', 800, 11)).toBe(30);
+    expect(proteinCapFor('young_child', 800, 40)).toBe(44);   // never below the target
+    expect(proteinCapFor('child', 1400, 20)).toBeNull();
+    for (const [age, kg, seed] of [[1, 10, 'a'], [2, 12, 'b'], [3, 14, 'c'], [3, 15, 'd']] as const) {
+      const a = assessNutrition({ ageYears: age, sex: 'female', weightKg: kg, heightCm: 85 });
+      const o = plannerOptionsFrom(a, seed)!;
+      expect(o.targets.proteinMaxG).toBe(Math.round(a.targets.kcal! * 0.15 / 4));
+      const plan = generateMealPlan(cat, o);
+      expect(plan.weekly.daysWithinTolerance, `${age} y`).toBeGreaterThanOrEqual(6);
+      for (const d of plan.days) {
+        expect(d.totals.protein_g ?? 0, `${age} y day ${d.day}`).toBeLessThanOrEqual(o.targets.proteinMaxG! + 0.5);
+        expect(d.items.filter(i => i.units && /piece/i.test(i.units.label)).length).toBe(0);
+      }
+    }
+  });
+  it('the planner reports a protein-limit breach', () => {
+    const plan = generateMealPlan(cat, { targets: { kcal: 1500, proteinG: 20, proteinMaxG: 21 }, seed: 'x', days: 1 });
+    expect(plan.days[0].withinTolerance === false || (plan.days[0].totals.protein_g ?? 0) <= 21.5).toBe(true);
   });
   it('infant plans leave out honey, whole nuts and fried food', () => {
     const plan = generateMealPlan(cat, { targets: { kcal: 300, proteinG: 4 }, ageGroup: 'infant', portionFactor: 0.3, texture: 'minced_moist', seed: 'i' });
