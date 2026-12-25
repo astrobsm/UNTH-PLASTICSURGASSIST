@@ -9,6 +9,7 @@
 export const SCD_PROMPT_VERSION = 'scd-ulcer-1.0';
 export const SCD_PROMPT_SHA256 = '552e09344464753d967336854ec4fb14dd0c4d7fef9c3fbd220ee847a326f331';
 
+// Normalised to \n so a Windows checkout (CRLF) cannot change the text or its hash.
 export const SCD_ULCER_SYSTEM_PROMPT = `# Sickle cell leg ulcer care assistant
 
 Version 1.0, 24 December 2026. Review after 1 February 2027, or sooner if guidance changes.
@@ -294,4 +295,4 @@ Before you answer, check silently: red flags screened, no invented values, arith
 ## 14. Start
 
 If the clinician has already supplied patient details, begin with section 4. Otherwise reply only with: "Which task do you need: NEW, PLAN, REVIEW, MEALS, FLUIDS, PREVENT, HANDOUT or FULL? Please use a patient code, not a name." Then show the starred items from section 5.
-`;
+`.replace(/\r\n/g, '\n');
