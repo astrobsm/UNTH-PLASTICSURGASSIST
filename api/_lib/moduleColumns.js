@@ -36,6 +36,30 @@ export const MODULE_COLUMNS = {
     postoperative_plan: J,
     postoperative_note: J,
   },
+  // Limb salvage (diabetic foot) assessments: the original table held only the
+  // grades, ABI and risk; every section of the assessment was dropped on sync.
+  // Additive only, approved by the owner 25 Dec 2026.
+  diabetic_foot_assessments: {
+    sync_key: 'VARCHAR(120)',
+    texas_grade: 'INTEGER',
+    total_score: 'INTEGER',
+    limb_salvage_probability: 'INTEGER',
+    recommended_intervention: 'VARCHAR(80)',
+    detailed_recommendations: JA,
+    monitoring_plan: J,
+    demographics: J,
+    comorbidities: J,
+    renal_status: J,
+    sepsis_assessment: J,
+    arterial_doppler: J,
+    venous_doppler: J,
+    osteomyelitis: J,
+    sinbad_score: J,
+    /** The whole form as entered (blank results stay null), scores, and requested tests. */
+    assessment_data: J,
+    reviewed_by: 'VARCHAR(255)',
+    review_date: 'TIMESTAMP',
+  },
 };
 
 const done = new Set();

@@ -930,18 +930,24 @@ async function fetchDiabeticFoot(patientId: string): Promise<TimelineEvent[]> {
   const events: TimelineEvent[] = [];
   try {
     const assessments = await diabeticFootService.getPatientAssessments(patientId);
-    for (const a of assessments) {
+    for (const a0 of assessments) {
+      // getPatientAssessments returns the mapped (camelCase) assessment.
+      const a: any = a0;
+      const wagner = a.wagnerGrade?.grade ?? a.wagner_grade ?? 'N/A';
+      const wifi = a.wifiClassification?.score ?? a.wifi_score ?? 'N/A';
+      const texas = a.texasClassification?.stage ?? a.texas_stage ?? 'N/A';
+      const risk = String(a.riskCategory || a.risk_category || '').replace(/_/g, ' ');
       events.push({
-        id: `df_${(a as any).id || (a as any).created_at}`,
+        id: `df_${a.id || a.created_at}`,
         type: 'diabetic_foot',
-        date: safeDate((a as any).assessment_date || (a as any).created_at),
-        title: `Diabetic Foot Assessment — Wagner Grade ${(a as any).wagner_grade ?? 'N/A'}`,
-        subtitle: `WIfI Score: ${(a as any).wifi_score ?? 'N/A'}`,
-        description: `Wagner Grade: ${(a as any).wagner_grade ?? 'N/A'}. Texas Stage: ${(a as any).texas_stage ?? 'N/A'}. WIfI: ${(a as any).wifi_score ?? 'N/A'}. Risk: ${(a as any).risk_category || 'N/A'}`,
-        details: a as any,
-        author: (a as any).assessed_by,
-        severity: ((a as any).risk_category || '').toLowerCase().includes('high') ? 'critical' : 'normal',
-        tags: ['diabetic foot', (a as any).risk_category || ''].filter(Boolean),
+        date: safeDate(a.assessmentDate || a.assessment_date || a.createdAt || a.created_at),
+        title: `Diabetic Foot Assessment — Wagner Grade ${wagner}`,
+        subtitle: `WIfI Score: ${wifi}${a.totalScore != null ? ` · Limb salvage score ${a.totalScore}` : ''}`,
+        description: `Wagner Grade: ${wagner}. Texas Stage: ${texas}. WIfI: ${wifi}. Risk: ${risk || 'N/A'}${a.assessmentData?.notProvided?.length ? `. Not provided: ${a.assessmentData.notProvided.join(', ')}` : ''}`,
+        details: a,
+        author: a.assessedBy || a.assessed_by,
+        severity: /high|critical/i.test(risk) ? 'critical' : 'normal',
+        tags: ['diabetic foot', risk].filter(Boolean),
       });
     }
   } catch { /* ignore */ }

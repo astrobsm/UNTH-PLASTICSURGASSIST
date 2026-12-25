@@ -783,7 +783,17 @@ class DataSyncService {
               }
             }
           } else {
-            await table.put(merged(null));
+            // The server id is taken locally by a DIFFERENT record (created on
+            // this device, or another record with its own sync_key): keep both
+            // rather than overwrite it. Only where the local key is an
+            // autoincrement number, so the new row can take a fresh id.
+            const clash = typeof serverItem.id === 'number' && table.schema?.primKey?.auto ? await table.get(serverItem.id) : null;
+            if (clash) {
+              const { id: _serverPk, ...rest } = serverItem;
+              await table.add({ ...rest, serverId: serverItem.id, synced: true });
+            } else {
+              await table.put(merged(null));
+            }
             mergedCount++;
           }
 
@@ -894,6 +904,19 @@ class DataSyncService {
    */
   private async findLocalItem(table: any, serverItem: any): Promise<any | null> {
     try {
+      // 0. The record's own durable identity. A row pushed through the generic
+      //    /sync/push is marked synced but never learns its server id, so
+      //    without this its pull came back as a duplicate — or, where the
+      //    server id equals an unrelated local id, overwrote that row.
+      if (serverItem.sync_key) {
+        try {
+          const bySyncKey = await table.filter((item: any) => item.sync_key === serverItem.sync_key).first();
+          if (bySyncKey) return bySyncKey;
+        } catch {
+          // Ignore filter errors
+        }
+      }
+
       // 1. Explicit server identity. Unambiguous, so it is tried FIRST.
       if (serverItem.id) {
         try {
@@ -917,7 +940,9 @@ class DataSyncService {
         const byId = await table.get(serverItem.id);
         if (byId) {
           const isLocalOnly = byId.synced === false && !byId.serverId;
-          if (!isLocalOnly) return byId;
+          // Two different records that happen to share an id number.
+          const otherRecord = !!(serverItem.sync_key && byId.sync_key && byId.sync_key !== serverItem.sync_key);
+          if (!isLocalOnly && !otherRecord) return byId;
         }
       }
 

@@ -24,7 +24,8 @@ import {
   TestTube,
   Camera as CameraIcon,
 } from 'lucide-react';
-import { DiabeticFootAssessment } from '../../services/diabeticFootService';
+import type { DiabeticFootAssessment, RecommendedIntervention, RiskCategory } from '../../services/diabeticFootService';
+import { useAuthStore } from '../../store/authStore';
 import { patientService } from '../../services/patientService';
 import { dopplerRequestService, DopplerRequestData } from '../../services/dopplerRequestService';
 import { StatusChips } from '../clinical/clerking/fields';
@@ -172,13 +173,14 @@ export const DiabeticFootAssessmentForm: React.FC<Props> = ({
     obesity: false,
     anemia: false,
     malignancy: false,
-    hba1c: 7.0,
+    // Laboratory results start EMPTY: a blank is "not provided" and scores no points — never a guessed normal value.
+    hba1c: null as number | null,
     bloodSugarControl: 'moderate' as 'good' | 'moderate' | 'poor',
     
     // Step 4: Renal Status
-    creatinine: 1.0,
-    bun: 15,
-    egfr: 90,
+    creatinine: null as number | null,
+    bun: null as number | null,
+    egfr: null as number | null,
     dialysisDependent: false,
     dialysisType: 'hemodialysis' as 'hemodialysis' | 'peritoneal',
     dialysisVintage: 0,
@@ -187,12 +189,12 @@ export const DiabeticFootAssessmentForm: React.FC<Props> = ({
     temperature: 37.0,
     heartRate: 80,
     respiratoryRate: 16,
-    wbc: 8.0,
+    wbc: null as number | null,
     alteredMentation: false,
     systolicBP: 120,
-    crp: 5,
-    procalcitonin: 0.1,
-    lactate: 1.0,
+    crp: null as number | null,
+    procalcitonin: null as number | null,
+    lactate: null as number | null,
     fever: false,
     chills: false,
     localCellulitis: false,
@@ -224,12 +226,12 @@ export const DiabeticFootAssessmentForm: React.FC<Props> = ({
     probeToBone: false,
     visibleBone: false,
     sausageToe: false,
-    xrayFindings: 'normal' as 'normal' | 'suspicious' | 'definite',
+    xrayFindings: '' as '' | 'normal' | 'suspicious' | 'definite',
     mriPerformed: false,
     mriFinding: 'negative' as 'negative' | 'suspicious' | 'positive',
     boneBiopsyPerformed: false,
     boneBiopsyResult: 'negative' as 'negative' | 'positive',
-    esr: 20,
+    esr: null as number | null,
     ulcerDuration: 2,
     previousAntibioticCourses: 0,
 
@@ -266,11 +268,22 @@ export const DiabeticFootAssessmentForm: React.FC<Props> = ({
     }
   };
 
+  const { user } = useAuthStore();
   const handleSubmit = async () => {
+    if (!selectedPatient?.id) {
+      alert('Choose the patient first (step 1) — the assessment is saved to the patient\'s record.');
+      setCurrentStep(1);
+      setShowPatientSelector(true);
+      return;
+    }
+    const pending = dfRequestItems(formData).filter(i => !i.orderId);
+    if (pending.length && !window.confirm(`${pending.length} test(s) are marked "Request" but the requests have not been created:\n\n${pending.map(i => `• ${i.test}`).join('\n')}\n\nUse "Create requests and print" on this page first, or press OK to save without creating them (they stay recorded as requested).`)) return;
     setIsSubmitting(true);
-    // TODO: Build full assessment and calculate scores
-    console.log('Submitting:', formData);
-    setIsSubmitting(false);
+    try {
+      await onSave(buildDfAssessment(formData, String(selectedPatient.id), user?.full_name || user?.name || 'unknown'));
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const renderStepContent = () => {
@@ -524,9 +537,9 @@ interface Step1Props {
 }
 
 /**
- * Fields that can be marked "Not available" and / or requested. Their values
- * start at a placeholder (the form's starting value) that the scores use until
- * a real result is typed in — PlaceholderWarning says so on the results step.
+ * Fields that can be marked "Not available" and / or requested. They start
+ * empty; a blank result scores no points and is listed as "not provided" on
+ * the Results step (PlaceholderWarning).
  */
 const DF_REQUESTS: Record<string, { label: string; test: RequestableTest; na: boolean; clearsOnChange?: boolean }> = {
   hba1c: { label: 'HbA1c', test: { test: 'HbA1c', category: 'endocrinology', type: 'lab' }, na: true },
@@ -553,7 +566,7 @@ const DfChips: React.FC<{ field: string; formData: any; setFormData: any }> = ({
   return (
     <>
       <StatusChips label={def.label} chips={{ na: def.na, request: def.test.test, status, onStatus: setStatus }} />
-      {status && field !== 'doppler' && <p className="text-[11px] text-amber-700 mt-0.5">The score uses the starting value until the result is entered.</p>}
+      {status && field !== 'doppler' && <p className="text-[11px] text-amber-700 mt-0.5">Not counted in the score until the result is entered.</p>}
     </>
   );
 };
@@ -571,16 +584,27 @@ function dfRequestItems(formData: any): RequestItem[] {
   return [...out.values()];
 }
 
-/** The scores below still use placeholder values for these fields — say so plainly. */
+/** Results with no value: they score no points, so the total may understate the risk. */
+export function dfMissingResults(formData: any): { field: string; label: string; status?: 'na' | 'requested' }[] {
+  return Object.keys(DF_REQUESTS)
+    .filter(f => f !== 'doppler' && f !== 'mriPerformed' && !(f === 'hba1c' && !formData.hasDiabetes))
+    .filter(f => (f === 'xrayFindings' ? !formData.xrayFindings : !has(formData[f])))
+    .map(f => ({ field: f, label: DF_REQUESTS[f].label, status: formData.labStatus?.[f] }));
+}
+
 const PlaceholderWarning: React.FC<{ formData: any }> = ({ formData }) => {
-  const fields = Object.keys(formData.labStatus || {}).filter(f => f !== 'doppler' && DF_REQUESTS[f]);
-  if (!fields.length) return null;
+  const missing = dfMissingResults(formData);
+  if (!missing.length) return null;
+  const tag = (m: ReturnType<typeof dfMissingResults>[number]) => `${m.label}${m.status === 'requested' ? ' (requested)' : m.status === 'na' ? ' (not available)' : ''}`;
   return (
     <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" data-testid="df-placeholder-warning">
-      <strong>No result yet for: {fields.map(f => DF_REQUESTS[f].label).join(', ')}.</strong> The scores below use the form&apos;s starting values for these, which are not the patient&apos;s results. Recalculate when the results arrive.
+      <strong>Not provided: {missing.map(tag).join(', ')}.</strong> These score no points, so the total below may understate the risk. Enter the results when they arrive and save again.
     </div>
   );
 };
+
+/** A real number was entered (blank lab fields are null and score nothing). */
+const has = (v: any): v is number => typeof v === 'number' && Number.isFinite(v);
 
 const Step1Demographics: React.FC<Step1Props> = ({ formData, setFormData, selectedPatient, onChangePatient }) => {
   return (
@@ -651,7 +675,7 @@ const Step1Demographics: React.FC<Step1Props> = ({ formData, setFormData, select
             </button>
             <button
               type="button"
-              onClick={() => setFormData({ ...formData, hasDiabetes: false, diabetesDuration: 0, hba1c: 5.5, bloodSugarControl: 'good' })}
+              onClick={() => setFormData({ ...formData, hasDiabetes: false, diabetesDuration: 0, hba1c: null, bloodSugarControl: 'good' })}
               className={`flex-1 px-3 py-2 text-sm font-medium rounded-lg border-2 transition-colors ${!formData.hasDiabetes ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'}`}
             >
               No — Non-diabetic
@@ -980,12 +1004,12 @@ const Step3Comorbidities: React.FC<{ formData: any; setFormData: any }> = ({ for
             <input
               type="number"
               step="0.1"
-              value={formData.hba1c}
-              onChange={(e) => setFormData({ ...formData, hba1c: parseFloat(e.target.value) || 0 })}
+              value={formData.hba1c ?? ''}
+              onChange={(e) => setFormData({ ...formData, hba1c: e.target.value === '' ? null : (Number.isFinite(parseFloat(e.target.value)) ? parseFloat(e.target.value) : null) })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             />
             <DfChips field="hba1c" formData={formData} setFormData={setFormData} />
-            {formData.hba1c > 9 && (
+            {(has(formData.hba1c) && formData.hba1c > 9) && (
               <p className="text-xs text-red-600 mt-1">⚠️ Poorly controlled - higher risk</p>
             )}
           </div>
@@ -1016,7 +1040,9 @@ const Step4RenalStatus: React.FC<{ formData: any; setFormData: any }> = ({ formD
 
   // Auto-calculate eGFR when creatinine, age, gender, or weight changes
   React.useEffect(() => {
-    if (formData.creatinine > 0 && formData.age > 0) {
+    if (!has(formData.creatinine)) {
+      if (formData.egfr !== null) setFormData((prev: any) => ({ ...prev, egfr: null }));
+    } else if (formData.creatinine > 0 && formData.age > 0) {
       const calculatedEGFR = calculateEGFR(formData.creatinine, formData.age, formData.gender, formData.weight);
       if (calculatedEGFR !== formData.egfr) {
         setFormData((prev: any) => ({ ...prev, egfr: calculatedEGFR }));
@@ -1025,7 +1051,8 @@ const Step4RenalStatus: React.FC<{ formData: any; setFormData: any }> = ({ formD
   }, [formData.creatinine, formData.age, formData.gender, formData.weight]);
 
   // Calculate CKD Stage based on eGFR
-  const getCKDStage = (egfr: number) => {
+  const getCKDStage = (egfr: number | null) => {
+    if (!has(egfr)) return { stage: 0, label: 'Not available — no creatinine result', color: 'gray' };
     if (egfr >= 90) return { stage: 1, label: 'Stage 1 - Normal', color: 'green' };
     if (egfr >= 60) return { stage: 2, label: 'Stage 2 - Mild decrease', color: 'yellow' };
     if (egfr >= 45) return { stage: 3, label: 'Stage 3a - Mild to moderate decrease', color: 'orange' };
@@ -1087,8 +1114,8 @@ const Step4RenalStatus: React.FC<{ formData: any; setFormData: any }> = ({ formD
             <input
               type="number"
               step="0.01"
-              value={formData.creatinine}
-              onChange={(e) => setFormData({ ...formData, creatinine: parseFloat(e.target.value) || 0 })}
+              value={formData.creatinine ?? ''}
+              onChange={(e) => setFormData({ ...formData, creatinine: e.target.value === '' ? null : (Number.isFinite(parseFloat(e.target.value)) ? parseFloat(e.target.value) : null) })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
               placeholder="Enter creatinine"
             />
@@ -1099,8 +1126,8 @@ const Step4RenalStatus: React.FC<{ formData: any; setFormData: any }> = ({ formD
             <label className="block text-sm font-medium text-gray-700 mb-1">BUN (mg/dL)</label>
             <input
               type="number"
-              value={formData.bun}
-              onChange={(e) => setFormData({ ...formData, bun: parseInt(e.target.value) || 0 })}
+              value={formData.bun ?? ''}
+              onChange={(e) => setFormData({ ...formData, bun: e.target.value === '' ? null : (Number.isFinite(parseFloat(e.target.value)) ? parseFloat(e.target.value) : null) })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             />
             <DfChips field="bun" formData={formData} setFormData={setFormData} />
@@ -1111,7 +1138,7 @@ const Step4RenalStatus: React.FC<{ formData: any; setFormData: any }> = ({ formD
             <div className="relative">
               <input
                 type="number"
-                value={formData.egfr}
+                value={formData.egfr ?? ''}
                 className="w-full border border-green-400 rounded-lg px-3 py-2 bg-green-50 font-semibold"
                 readOnly
               />
@@ -1147,7 +1174,7 @@ const Step4RenalStatus: React.FC<{ formData: any; setFormData: any }> = ({ formD
           <span className="text-lg font-bold">{ckd.label}</span>
         </div>
         <div className="mt-2 text-sm">
-          <p className="font-medium">eGFR: {formData.egfr} mL/min/1.73m²</p>
+          <p className="font-medium">eGFR: {has(formData.egfr) ? `${formData.egfr} mL/min/1.73m²` : 'not available'}</p>
         </div>
         {ckd.stage >= 4 && (
           <p className="text-sm mt-2 text-red-700">
@@ -1219,7 +1246,7 @@ const Step5Sepsis: React.FC<{ formData: any; setFormData: any }> = ({ formData, 
     formData.temperature > 38 || formData.temperature < 36,
     formData.heartRate > 90,
     formData.respiratoryRate > 20,
-    formData.wbc > 12 || formData.wbc < 4
+    (has(formData.wbc) && (formData.wbc > 12 || formData.wbc < 4))
   ].filter(Boolean).length;
 
   // Calculate qSOFA Score
@@ -1290,10 +1317,10 @@ const Step5Sepsis: React.FC<{ formData: any; setFormData: any }> = ({ formData, 
             <input
               type="number"
               step="0.1"
-              value={formData.wbc}
-              onChange={(e) => setFormData({ ...formData, wbc: parseFloat(e.target.value) || 8 })}
+              value={formData.wbc ?? ''}
+              onChange={(e) => setFormData({ ...formData, wbc: e.target.value === '' ? null : (Number.isFinite(parseFloat(e.target.value)) ? parseFloat(e.target.value) : null) })}
               className={`w-full border rounded-lg px-3 py-2 ${
-                formData.wbc > 12 || formData.wbc < 4 ? 'border-red-500 bg-red-50' : 'border-gray-300'
+                (has(formData.wbc) && (formData.wbc > 12 || formData.wbc < 4)) ? 'border-red-500 bg-red-50' : 'border-gray-300'
               }`}
             />
             <DfChips field="wbc" formData={formData} setFormData={setFormData} />
@@ -1343,36 +1370,36 @@ const Step5Sepsis: React.FC<{ formData: any; setFormData: any }> = ({ formData, 
             <label className="block text-sm font-medium text-gray-700 mb-1">CRP (mg/L)</label>
             <input
               type="number"
-              value={formData.crp}
-              onChange={(e) => setFormData({ ...formData, crp: parseFloat(e.target.value) || 0 })}
+              value={formData.crp ?? ''}
+              onChange={(e) => setFormData({ ...formData, crp: e.target.value === '' ? null : (Number.isFinite(parseFloat(e.target.value)) ? parseFloat(e.target.value) : null) })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             />
             <DfChips field="crp" formData={formData} setFormData={setFormData} />
-            {formData.crp > 100 && <p className="text-xs text-red-600 mt-1">⚠️ Significantly elevated</p>}
+            {(has(formData.crp) && formData.crp > 100) && <p className="text-xs text-red-600 mt-1">⚠️ Significantly elevated</p>}
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Procalcitonin (ng/mL)</label>
             <input
               type="number"
               step="0.01"
-              value={formData.procalcitonin}
-              onChange={(e) => setFormData({ ...formData, procalcitonin: parseFloat(e.target.value) || 0 })}
+              value={formData.procalcitonin ?? ''}
+              onChange={(e) => setFormData({ ...formData, procalcitonin: e.target.value === '' ? null : (Number.isFinite(parseFloat(e.target.value)) ? parseFloat(e.target.value) : null) })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             />
             <DfChips field="procalcitonin" formData={formData} setFormData={setFormData} />
-            {formData.procalcitonin > 2 && <p className="text-xs text-red-600 mt-1">⚠️ High - bacterial sepsis likely</p>}
+            {(has(formData.procalcitonin) && formData.procalcitonin > 2) && <p className="text-xs text-red-600 mt-1">⚠️ High - bacterial sepsis likely</p>}
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Lactate (mmol/L)</label>
             <input
               type="number"
               step="0.1"
-              value={formData.lactate}
-              onChange={(e) => setFormData({ ...formData, lactate: parseFloat(e.target.value) || 0 })}
+              value={formData.lactate ?? ''}
+              onChange={(e) => setFormData({ ...formData, lactate: e.target.value === '' ? null : (Number.isFinite(parseFloat(e.target.value)) ? parseFloat(e.target.value) : null) })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             />
             <DfChips field="lactate" formData={formData} setFormData={setFormData} />
-            {formData.lactate > 2 && <p className="text-xs text-red-600 mt-1">⚠️ Elevated - tissue hypoperfusion</p>}
+            {(has(formData.lactate) && formData.lactate > 2) && <p className="text-xs text-red-600 mt-1">⚠️ Elevated - tissue hypoperfusion</p>}
           </div>
         </div>
       </div>
@@ -1767,8 +1794,8 @@ const Step7Osteomyelitis: React.FC<{ formData: any; setFormData: any }> = ({ for
     if (formData.mriFinding === 'positive') score += 4;
     else if (formData.mriFinding === 'suspicious') score += 2;
     if (formData.boneBiopsyResult === 'positive') score += 5;
-    if (formData.esr > 70) score += 2;
-    else if (formData.esr > 40) score += 1;
+    if ((has(formData.esr) && formData.esr > 70)) score += 2;
+    else if ((has(formData.esr) && formData.esr > 40)) score += 1;
     if (formData.ulcerDuration > 6) score += 2;
     
     if (formData.boneBiopsyResult === 'positive') return { label: 'Confirmed', color: 'red' };
@@ -1837,6 +1864,7 @@ const Step7Osteomyelitis: React.FC<{ formData: any; setFormData: any }> = ({ for
               onChange={(e) => setFormData({ ...formData, xrayFindings: e.target.value })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             >
+              <option value="">— not done / no result —</option>
               <option value="normal">Normal - No bony changes</option>
               <option value="suspicious">Suspicious - Periosteal reaction, soft tissue swelling</option>
               <option value="definite">Definite - Cortical erosion, sequestrum</option>
@@ -1904,12 +1932,12 @@ const Step7Osteomyelitis: React.FC<{ formData: any; setFormData: any }> = ({ for
             <label className="block text-sm font-medium text-gray-700 mb-1">ESR (mm/hr)</label>
             <input
               type="number"
-              value={formData.esr}
-              onChange={(e) => setFormData({ ...formData, esr: parseInt(e.target.value) || 0 })}
+              value={formData.esr ?? ''}
+              onChange={(e) => setFormData({ ...formData, esr: e.target.value === '' ? null : (Number.isFinite(parseFloat(e.target.value)) ? parseFloat(e.target.value) : null) })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             />
             <DfChips field="esr" formData={formData} setFormData={setFormData} />
-            {formData.esr > 70 && <p className="text-xs text-red-600 mt-1">⚠️ Highly suggestive of osteomyelitis</p>}
+            {(has(formData.esr) && formData.esr > 70) && <p className="text-xs text-red-600 mt-1">⚠️ Highly suggestive of osteomyelitis</p>}
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Ulcer Duration (weeks)</label>
@@ -1966,14 +1994,8 @@ const Step7Osteomyelitis: React.FC<{ formData: any; setFormData: any }> = ({ for
 };
 
 // Step 8: Results & Recommendations
-const Step8Results: React.FC<{ formData: any; selectedPatient: any }> = ({ formData, selectedPatient }) => {
-  const [consentFile, setConsentFile] = useState<File | null>(null);
-  const [consentPreview, setConsentPreview] = useState<string | null>(null);
-  const [consentUploaded, setConsentUploaded] = useState(false);
-  const [generatingLab, setGeneratingLab] = useState(false);
-  const [generatingCounselling, setGeneratingCounselling] = useState(false);
-  const consentInputRef = useRef<HTMLInputElement>(null);
-
+/** Scores, risk category and recommendations — shown on the Results step and saved with the assessment. */
+export function dfResults(formData: any) {
   // Calculate all component scores
   const calculateScores = () => {
     let totalScore = 0;
@@ -2009,16 +2031,16 @@ const Step8Results: React.FC<{ formData: any; selectedPatient: any }> = ({ formD
     if (formData.coronaryArteryDisease) comorbScore += 8;
     if (formData.peripheralVascularDisease) comorbScore += 10;
     if (formData.previousAmputation) comorbScore += 15;
-    if (formData.hba1c > 10) comorbScore += 15;
-    else if (formData.hba1c > 8) comorbScore += 8;
+    if ((has(formData.hba1c) && formData.hba1c > 10)) comorbScore += 15;
+    else if ((has(formData.hba1c) && formData.hba1c > 8)) comorbScore += 8;
     breakdown.push({ category: 'Comorbidities', score: comorbScore, maxScore: 80 });
     totalScore += comorbScore;
 
     // Renal (max 55)
     let renalScore = 0;
-    if (formData.egfr < 15) renalScore += 35;
-    else if (formData.egfr < 30) renalScore += 25;
-    else if (formData.egfr < 60) renalScore += 15;
+    if ((has(formData.egfr) && formData.egfr < 15)) renalScore += 35;
+    else if ((has(formData.egfr) && formData.egfr < 30)) renalScore += 25;
+    else if ((has(formData.egfr) && formData.egfr < 60)) renalScore += 15;
     if (formData.dialysisDependent) renalScore += 20;
     breakdown.push({ category: 'Renal Status', score: renalScore, maxScore: 55 });
     totalScore += renalScore;
@@ -2029,13 +2051,13 @@ const Step8Results: React.FC<{ formData: any; selectedPatient: any }> = ({ formD
       formData.temperature > 38 || formData.temperature < 36,
       formData.heartRate > 90,
       formData.respiratoryRate > 20,
-      formData.wbc > 12 || formData.wbc < 4
+      (has(formData.wbc) && (formData.wbc > 12 || formData.wbc < 4))
     ].filter(Boolean).length;
     sepsisScore += sirsCount * 5;
     if (formData.alteredMentation) sepsisScore += 10;
     if (formData.systolicBP < 100) sepsisScore += 10;
     if (formData.crepitus) sepsisScore += 20;
-    if (formData.crp > 100) sepsisScore += 15;
+    if ((has(formData.crp) && formData.crp > 100)) sepsisScore += 15;
     breakdown.push({ category: 'Sepsis Assessment', score: sepsisScore, maxScore: 70 });
     totalScore += sepsisScore;
 
@@ -2108,7 +2130,7 @@ const Step8Results: React.FC<{ formData: any; selectedPatient: any }> = ({ formD
       formData.temperature > 38 || formData.temperature < 36,
       formData.heartRate > 90,
       formData.respiratoryRate > 20,
-      formData.wbc > 12 || formData.wbc < 4
+      (has(formData.wbc) && (formData.wbc > 12 || formData.wbc < 4))
     ].filter(Boolean).length;
     
     if (sirsCount >= 2) {
@@ -2134,7 +2156,7 @@ const Step8Results: React.FC<{ formData: any; selectedPatient: any }> = ({ formD
     }
 
     // Glycemic control
-    if (formData.hba1c > 9) {
+    if ((has(formData.hba1c) && formData.hba1c > 9)) {
       recs.push('Optimize glycemic control - endocrinology consultation recommended');
     }
 
@@ -2153,6 +2175,90 @@ const Step8Results: React.FC<{ formData: any; selectedPatient: any }> = ({ formD
   };
 
   const recommendations = getRecommendations();
+
+  return { totalScore, breakdown, risk, recommendations };
+}
+
+const RISK_BY_COLOUR: Record<string, RiskCategory> = {
+  green: 'low_risk_limb_salvage_likely', yellow: 'moderate_risk_limb_salvage_possible',
+  orange: 'high_risk_consider_amputation', red: 'critical_amputation_recommended',
+};
+const INTERVENTION_KEY: Record<string, RecommendedIntervention> = {
+  'Conservative Management': 'conservative_management', 'Wound Care & Debridement': 'wound_care_debridement',
+  'Ray/Transmetatarsal Amputation': 'ray_amputation', 'Below-Knee Amputation': 'below_knee_amputation', 'Above-Knee Amputation': 'above_knee_amputation',
+};
+
+/**
+ * The saved assessment: each section as entered (a blank result stays null —
+ * "not provided", never a made-up normal), the scores and recommendations the
+ * Results step showed, and the whole form with any requested tests.
+ */
+export function buildDfAssessment(formData: any, patientId: string, assessedBy: string): DiabeticFootAssessment {
+  const r = dfResults(formData);
+  const part = (name: string) => r.breakdown.find(b => b.category === name)?.score ?? 0;
+  const f = formData;
+  const abi = f.affectedSide === 'right' ? f.abiRight : f.abiLeft;
+  const now = new Date();
+  return {
+    id: '' as any, patientId, assessmentDate: now, assessedBy,
+    demographics: { age: f.age, gender: f.gender, diabetesType: f.diabetesType, diabetesDuration: f.diabetesDuration, smokingStatus: f.smokingStatus, ambulatoryStatus: f.ambulatoryStatus, hasDiabetes: f.hasDiabetes } as any,
+    wagnerGrade: { grade: f.wagnerGrade } as any,
+    texasClassification: { grade: f.texasGrade, stage: f.texasStage } as any,
+    wifiClassification: { wound: f.wifiWound, ischemia: f.wifiIschemia, footInfection: f.wifiInfection, score: (f.wifiWound || 0) + (f.wifiIschemia || 0) + (f.wifiInfection || 0) } as any,
+    sinbadScore: undefined as any,
+    comorbidities: {
+      hypertension: f.hypertension, coronaryArteryDisease: f.coronaryArteryDisease, congestiveHeartFailure: f.congestiveHeartFailure,
+      cerebrovascularDisease: f.cerebrovascularDisease, peripheralVascularDisease: f.peripheralVascularDisease, chronicKidneyDisease: f.chronicKidneyDisease,
+      dialysis: f.dialysis, retinopathy: f.retinopathy, neuropathy: f.neuropathy, previousAmputation: f.previousAmputation, immunosuppression: f.immunosuppression,
+      malnutrition: f.malnutrition, obesity: f.obesity, anemia: f.anemia, malignancy: f.malignancy,
+      hba1c: f.hba1c, recentBloodSugarControl: f.bloodSugarControl, score: part('Comorbidities'),
+    } as any,
+    renalStatus: { creatinine: f.creatinine, bun: f.bun, egfr: f.egfr, dialysisDependent: f.dialysisDependent, dialysisType: f.dialysisType, dialysisVintage: f.dialysisVintage, score: part('Renal Status') } as any,
+    sepsisAssessment: {
+      temperature: f.temperature, heartRate: f.heartRate, respiratoryRate: f.respiratoryRate, wbc: f.wbc, alteredMentation: f.alteredMentation, systolicBP: f.systolicBP,
+      crp: f.crp, procalcitonin: f.procalcitonin, lactate: f.lactate, fever: f.fever, chills: f.chills, localCellulitis: f.localCellulitis, lymphangitis: f.lymphangitis,
+      purulentDischarge: f.purulentDischarge, crepitus: f.crepitus, foulSmell: f.foulSmell, score: part('Sepsis Assessment'),
+    } as any,
+    arterialDoppler: {
+      abiRight: f.abiRight, abiLeft: f.abiLeft, affectedSideABI: abi, toePressure: f.toePressure, waveformType: f.waveformType, dorsalisPedis: f.dorsalisPedis,
+      posteriorTibial: f.posteriorTibial, peroneal: f.peroneal, stenosisPresent: f.stenosisPresent, stenosisLocation: f.stenosisLocation, stenosisSeverity: f.stenosisSeverity,
+      vesselCalcification: f.vesselCalcification, incompressibleVessels: f.incompressibleVessels, score: part('Arterial Assessment'),
+    } as any,
+    venousDoppler: { dvtPresent: f.dvtPresent, chronicVenousInsufficiency: f.chronicVenousInsufficiency, venousReflux: f.venousReflux, edemaGrade: f.edemaGrade } as any,
+    osteomyelitis: {
+      probeToBone: f.probeToBone, visibleBone: f.visibleBone, sausageToe: f.sausageToe, xrayFindings: f.xrayFindings || null, mriPerformed: f.mriPerformed,
+      mriFinding: f.mriPerformed ? f.mriFinding : null, boneBiopsyPerformed: f.boneBiopsyPerformed, boneBiopsyResult: f.boneBiopsyPerformed ? f.boneBiopsyResult : null,
+      esr: f.esr, crp: f.crp, ulcerDuration: f.ulcerDuration, previousAntibioticCourses: f.previousAntibioticCourses, score: part('Osteomyelitis'),
+    } as any,
+    totalScore: r.totalScore,
+    riskCategory: RISK_BY_COLOUR[r.risk.color] || 'moderate_risk_limb_salvage_possible',
+    limbSalvageProbability: r.risk.probability,
+    recommendedIntervention: INTERVENTION_KEY[r.risk.intervention] || 'wound_care_debridement',
+    detailedRecommendations: r.recommendations,
+    monitoringPlan: {
+      followUpFrequency: r.totalScore >= 200 ? 'Daily until stable' : r.totalScore >= 100 ? 'Every 2-3 days' : r.totalScore >= 50 ? 'Weekly' : 'Bi-weekly',
+      requiredTests: dfRequestItems(f).map(i => i.test), woundCareProtocol: [], offloadingRecommendations: [], nutritionalSupport: [], glycemicControl: [], rehabilitationPlan: [],
+      vasculaConsult: has(abi) && abi < 0.7, infectedDiseaseConsult: !!(f.probeToBone || f.crepitus), nephologyConsult: !!f.dialysisDependent,
+    },
+    status: 'completed',
+    notes: undefined,
+    createdAt: now, updatedAt: now,
+    assessmentData: {
+      form: f, scores: r.breakdown, totalScore: r.totalScore, risk: r.risk,
+      notProvided: dfMissingResults(f).map(m => m.label),
+    },
+  } as DiabeticFootAssessment;
+}
+
+const Step8Results: React.FC<{ formData: any; selectedPatient: any }> = ({ formData, selectedPatient }) => {
+  const [consentFile, setConsentFile] = useState<File | null>(null);
+  const [consentPreview, setConsentPreview] = useState<string | null>(null);
+  const [consentUploaded, setConsentUploaded] = useState(false);
+  const [generatingLab, setGeneratingLab] = useState(false);
+  const [generatingCounselling, setGeneratingCounselling] = useState(false);
+  const consentInputRef = useRef<HTMLInputElement>(null);
+
+  const { totalScore, breakdown, risk, recommendations } = dfResults(formData);
 
   return (
     <div className="space-y-6">
@@ -2246,7 +2352,7 @@ const Step8Results: React.FC<{ formData: any; selectedPatient: any }> = ({ formD
               {(formData.affectedSide === 'right' ? formData.abiRight : formData.abiLeft) < 0.7 && <li>Vascular Surgery</li>}
               {(formData.probeToBone || formData.crepitus) && <li>Infectious Disease</li>}
               {formData.dialysisDependent && <li>Nephrology</li>}
-              {formData.hba1c > 9 && <li>Endocrinology</li>}
+              {(has(formData.hba1c) && formData.hba1c > 9) && <li>Endocrinology</li>}
             </ul>
           </div>
         </div>

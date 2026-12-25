@@ -66,7 +66,18 @@ export interface DiabeticFootAssessment {
   notes?: string;
   createdAt: Date;
   updatedAt: Date;
+  /** Durable identity for the server upsert (a UUID, never the local id — local ids repeat across devices). */
+  syncKey?: string;
+  /** The whole form as entered (blank results stay null), the scores, and the tests requested. */
+  assessmentData?: Record<string, any>;
 }
+
+/** A JSON column read back from the device (a string) or from the server (already an object). */
+const fromJson = <T,>(v: any, fallback: T): T => {
+  if (v === null || v === undefined || v === '') return fallback;
+  if (typeof v !== 'string') return v as T;
+  try { return JSON.parse(v) as T; } catch { return fallback; }
+};
 
 export interface PatientDemographics {
   age: number;
@@ -1104,8 +1115,13 @@ class DiabeticFootService {
     try {
       const { db } = await import('../db/database');
       
+      const syncKey = assessment.syncKey
+        || ((typeof crypto !== 'undefined' && 'randomUUID' in crypto) ? crypto.randomUUID() : `dfa-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
       const dataToSave = {
         ...assessment,
+        sync_key: syncKey,
+        assessment_data: assessment.assessmentData ? JSON.stringify(assessment.assessmentData) : undefined,
+        synced: false,
         // Flatten for database storage
         patient_id: assessment.patientId,
         assessment_date: assessment.assessmentDate,
@@ -1139,13 +1155,35 @@ class DiabeticFootService {
         updated_at: new Date()
       };
 
-      if (assessment.id) {
-        await db.diabetic_foot_assessments.update(assessment.id, dataToSave);
+      // camelCase copies of the sections are not stored: the snake_case columns
+      // above are what the server keeps, and the sync converts camelCase keys
+      // to the same names.
+      for (const k of ['assessmentData', 'syncKey', 'wagnerGrade', 'texasClassification', 'wifiClassification', 'sinbadScore']) delete (dataToSave as any)[k];
+
+      const isNew = !assessment.id;
+      let localId: number;
+      if (!isNew) {
+        localId = Number(assessment.id);
+        await db.diabetic_foot_assessments.update(localId, dataToSave);
       } else {
-        const id = await db.diabetic_foot_assessments.add(dataToSave);
-        assessment.id = String(id);
+        // An empty id must not reach add(): Dexie would store the row under
+        // the key '' instead of numbering it, and the next new one would clash.
+        delete (dataToSave as any).id;
+        localId = await db.diabetic_foot_assessments.add(dataToSave) as number;
+        assessment.id = String(localId);
       }
-      
+      assessment.syncKey = syncKey;
+
+      // Queue for the server so the assessment reaches every device (the
+      // generic /sync/push upserts on sync_key). A failed queue must not lose
+      // the save that already happened on this device.
+      try {
+        const { syncService } = await import('../db/syncService');
+        await syncService.queueAction(isNew ? 'create' : 'update', 'diabetic_foot_assessments', localId, { ...dataToSave, id: localId });
+      } catch (e) {
+        console.warn('Diabetic foot assessment saved on this device; queueing for the server failed:', e);
+      }
+
       return assessment;
     } catch (error) {
       console.error('Error saving diabetic foot assessment:', error);
@@ -1161,7 +1199,7 @@ class DiabeticFootService {
       const { db } = await import('../db/database');
       const records = await db.diabetic_foot_assessments.toArray();
       
-      return records.map(this.mapRecordToAssessment);
+      return records.map(r => this.mapRecordToAssessment(r));
     } catch (error) {
       console.error('Error fetching diabetic foot assessments:', error);
       throw error;
@@ -1176,10 +1214,11 @@ class DiabeticFootService {
       const { db } = await import('../db/database');
       const records = await db.diabetic_foot_assessments
         .where('patient_id')
-        .equals(patientId)
+        // Saved here as text; pulled from the server as a number.
+        .anyOf(Number.isFinite(Number(patientId)) ? [String(patientId), Number(patientId)] : [String(patientId)])
         .toArray();
       
-      return records.map(this.mapRecordToAssessment);
+      return records.map(r => this.mapRecordToAssessment(r));
     } catch (error) {
       console.error('Error fetching patient diabetic foot assessments:', error);
       throw error;
@@ -1225,31 +1264,33 @@ class DiabeticFootService {
       patientId: record.patient_id,
       assessmentDate: new Date(record.assessment_date),
       assessedBy: record.assessed_by,
-      demographics: record.demographics ? JSON.parse(record.demographics) : {},
-      wagnerGrade: record.wagner_grade !== undefined ? this.calculateWagnerScore(record.wagner_grade) : undefined,
-      texasClassification: record.texas_grade !== undefined && record.texas_stage 
+      demographics: fromJson(record.demographics, {}),
+      wagnerGrade: record.wagner_grade != null ? this.calculateWagnerScore(record.wagner_grade) : undefined,
+      texasClassification: record.texas_grade != null && record.texas_stage 
         ? this.calculateTexasScore(record.texas_grade, record.texas_stage) 
         : undefined,
-      wifiClassification: record.wifi_wound !== undefined 
+      wifiClassification: record.wifi_wound != null 
         ? this.calculateWIfIScore(record.wifi_wound, record.wifi_ischemia, record.wifi_infection)
         : undefined,
-      sinbadScore: record.sinbad_score ? JSON.parse(record.sinbad_score) : undefined,
-      comorbidities: record.comorbidities ? JSON.parse(record.comorbidities) : {},
-      renalStatus: record.renal_status ? JSON.parse(record.renal_status) : {},
-      sepsisAssessment: record.sepsis_assessment ? JSON.parse(record.sepsis_assessment) : {},
-      arterialDoppler: record.arterial_doppler ? JSON.parse(record.arterial_doppler) : {},
-      venousDoppler: record.venous_doppler ? JSON.parse(record.venous_doppler) : {},
-      osteomyelitis: record.osteomyelitis ? JSON.parse(record.osteomyelitis) : {},
+      sinbadScore: fromJson(record.sinbad_score, undefined),
+      comorbidities: fromJson(record.comorbidities, {}),
+      renalStatus: fromJson(record.renal_status, {}),
+      sepsisAssessment: fromJson(record.sepsis_assessment, {}),
+      arterialDoppler: fromJson(record.arterial_doppler, {}),
+      venousDoppler: fromJson(record.venous_doppler, {}),
+      osteomyelitis: fromJson(record.osteomyelitis, {}),
       totalScore: record.total_score,
       riskCategory: record.risk_category,
       limbSalvageProbability: record.limb_salvage_probability,
       recommendedIntervention: record.recommended_intervention,
-      detailedRecommendations: record.detailed_recommendations ? JSON.parse(record.detailed_recommendations) : [],
-      monitoringPlan: record.monitoring_plan ? JSON.parse(record.monitoring_plan) : {},
+      detailedRecommendations: fromJson(record.detailed_recommendations, []),
+      monitoringPlan: fromJson(record.monitoring_plan, {}),
       status: record.status,
       reviewedBy: record.reviewed_by,
       reviewDate: record.review_date ? new Date(record.review_date) : undefined,
       notes: record.notes,
+      syncKey: record.sync_key || undefined,
+      assessmentData: fromJson(record.assessment_data, undefined),
       createdAt: new Date(record.created_at),
       updatedAt: new Date(record.updated_at)
     } as DiabeticFootAssessment;

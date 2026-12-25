@@ -10,10 +10,10 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 
 const saveOrQueue = vi.fn();
 vi.mock('../services/apiClient', () => ({ apiClient: { saveOrQueue: (...a: any[]) => saveOrQueue(...a), get: vi.fn(async () => ({})) }, default: {} }));
-const pdf = vi.fn(async () => {});
+const pdf = vi.fn(async (_d: any) => {});
 vi.mock('../services/investigationPdfService', () => ({ investigationPdfService: { generateInvestigationRequestPDF: (d: any) => pdf(d) } }));
-const save = vi.fn(async () => ({ id: 5, version: 1 }));
-vi.mock('../services/criticalCareService', () => ({ criticalCareService: { aiReview: vi.fn(), save: (...a: any[]) => save(...(a as [])), prefillFromRecord: vi.fn() } }));
+const save = vi.fn(async (..._a: any[]) => ({ id: 5, version: 1 }));
+vi.mock('../services/criticalCareService', () => ({ criticalCareService: { aiReview: vi.fn(), save: (...a: any[]) => save(...a), prefillFromRecord: vi.fn() } }));
 vi.mock('../services/patientService', () => ({
   patientService: { getAllPatients: vi.fn(async () => [{ id: 9, first_name: 'Test', last_name: 'Patient', hospital_number: 'PT-000009', gender: 'male' }]) },
 }));
@@ -80,10 +80,14 @@ describe('diabetic foot assessment', () => {
     fireEvent.click(screen.getByLabelText('Lactate: not available'));
     fireEvent.click(screen.getByText('Osteomyelitis'));
     fireEvent.click(screen.getByLabelText('X-ray findings: request Foot X-ray'));
-    expect(screen.getAllByText(/score uses the starting value/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Not counted in the score/).length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByText('Results'));
-    expect(screen.getByTestId('df-placeholder-warning').textContent).toContain('Creatinine, BUN, CRP, Lactate, X-ray findings');
+    const warn = screen.getByTestId('df-placeholder-warning').textContent!;
+    expect(warn).toContain('Creatinine (requested), BUN (requested)');
+    expect(warn).toContain('CRP (requested)');
+    expect(warn).toContain('Lactate (not available)');
+    expect(warn).toContain('WBC,');
     const panel = screen.getByTestId('requested-tests');
     expect(panel.textContent).toContain('Tests requested (3)');
     expect(panel.textContent).toContain('For: Creatinine, BUN');
@@ -94,6 +98,28 @@ describe('diabetic foot assessment', () => {
       ['9', 'Urea, electrolytes and creatinine'], ['9', 'C-reactive protein (CRP)'], ['9', 'Foot X-ray'],
     ]);
     expect(((pdf.mock.calls[0] as any[])[0]).hospitalNumber).toBe('PT-000009');
+  });
+
+  it('lab fields start blank, and Save Assessment hands the whole assessment to the page', async () => {
+    const onSave = vi.fn();
+    render(<DiabeticFootAssessmentForm patientId="9" onSave={onSave} onCancel={() => {}} />);
+    await waitFor(() => expect(screen.getAllByText(/PT-000009|Test Patient/).length).toBeGreaterThan(0));
+    fireEvent.click(screen.getByText('Sepsis'));
+    const crp = screen.getByLabelText('CRP: request C-reactive protein (CRP)').closest('div')!.querySelector('input[type=number]') as HTMLInputElement;
+    expect(crp.value).toBe('');
+    fireEvent.change(crp, { target: { value: '140' } });
+    fireEvent.click(screen.getByText('Results'));
+    expect(screen.getByTestId('df-placeholder-warning').textContent).not.toContain('CRP');
+    fireEvent.click(screen.getByText('Save Assessment'));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    const a = onSave.mock.calls[0][0];
+    expect(a.patientId).toBe('9');
+    expect(a.assessedBy).toBe('Dr Test');
+    expect(a.sepsisAssessment.crp).toBe(140);
+    expect(a.sepsisAssessment.wbc).toBeNull();
+    expect(a.renalStatus.egfr).toBeNull();
+    expect(a.assessmentData.notProvided).toContain('WBC');
+    expect(a.status).toBe('completed');
   });
 
   it('a result entered clears the request on that field', async () => {
