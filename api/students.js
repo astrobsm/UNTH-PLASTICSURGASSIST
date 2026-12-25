@@ -840,9 +840,17 @@ async function autoAssignPatients(studentId) {
 // dashboard failed with a 500 and showed nothing (24 Dec 2026). Reading the
 // optional ones through to_jsonb(p) cannot fail whichever columns are present;
 // the output keeps the field names the screens already use.
+// Ward and bed live on the admission (the ward census reads them there); the
+// patient row's own ward/bed_number are usually blank, which showed students
+// "Ward: N/A  Bed: N/A" (25 Dec 2026). The current admission wins, then the
+// patient row.
+const CURRENT_ADMISSION = `FROM admissions a
+    WHERE a.patient_id::text = p.id::text AND a.status IN ('active', 'admitted')
+    ORDER BY a.admission_date DESC NULLS LAST, a.id DESC LIMIT 1`;
 const PATIENT_FIELDS = `
-  p.first_name, p.last_name, p.full_name, p.bed_number,
-  p.ward AS ward_id,
+  p.first_name, p.last_name, p.full_name,
+  COALESCE((SELECT NULLIF(a.ward, '') ${CURRENT_ADMISSION}), NULLIF(p.ward, '')) AS ward_id,
+  COALESCE((SELECT NULLIF(a.bed_number, '') ${CURRENT_ADMISSION}), NULLIF(p.bed_number, '')) AS bed_number,
   COALESCE(to_jsonb(p)->>'gender', to_jsonb(p)->>'sex') AS sex,
   COALESCE(to_jsonb(p)->>'date_of_birth', to_jsonb(p)->>'dob') AS dob,
   to_jsonb(p)->>'consultant_in_charge' AS consultant_in_charge,
@@ -1197,7 +1205,7 @@ async function getStudentDetail(studentId, res) {
   };
 
   const patients = await safeRows(`
-    SELECT spa.*, p.first_name, p.last_name, p.ward AS ward_id, p.bed_number
+    SELECT spa.*, ${PATIENT_FIELDS}
     FROM student_patient_assignments spa
     LEFT JOIN patients p ON p.id::text = spa.patient_id
     WHERE spa.student_id = $1 AND spa.is_active = true

@@ -80,11 +80,23 @@ describe.skipIf(!URL)('student routes against the production patients schema (re
       date_of_birth DATE, gender VARCHAR(20), ward VARCHAR(100), bed_number VARCHAR(50),
       patient_type VARCHAR(50) DEFAULT 'primary', consulting_unit VARCHAR(255),
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`);
+    await client.query(`CREATE TABLE admissions (
+      id SERIAL PRIMARY KEY, patient_id INTEGER REFERENCES patients(id), admission_date TIMESTAMP DEFAULT now(),
+      ward VARCHAR(100), bed_number VARCHAR(50), status VARCHAR(50) DEFAULT 'admitted')`);
+    // Odd patients look like production: ward/bed blank on the patient row and
+    // held on the admission (students saw "Ward: N/A  Bed: N/A", 25 Dec 2026).
+    // A newer discharged admission must not win over the current one.
     for (let i = 1; i <= 7; i++) {
+      const onRow = i % 2 === 0;
       await client.query(
         `INSERT INTO patients (hospital_number, first_name, last_name, date_of_birth, gender, ward, bed_number)
-         VALUES ($1, $2, 'Testpatient', '1980-01-01', 'Female', 'Ward ${i}', '${i}')`,
-        [`TEST-${i}`, `Fictional${i}`]);
+         VALUES ($1, $2, 'Testpatient', '1980-01-01', 'Female', $3, $4)`,
+        [`TEST-${i}`, `Fictional${i}`, onRow ? `Ward ${i}` : null, onRow ? `${i}` : null]);
+      if (!onRow) {
+        await client.query(`INSERT INTO admissions (patient_id, admission_date, ward, bed_number, status)
+          VALUES ($1, now() - interval '3 days', $2, $3, 'admitted'),
+                 ($1, now() - interval '1 day', 'Old Ward', '99', 'discharged')`, [i, `Ward ${i}`, `${i}`]);
+      }
     }
     db.client = client as unknown as typeof db.client;
     warn = vi.spyOn(console, 'warn').mockImplementation((...a: unknown[]) => { problems.push(`warn: ${a.join(' ')}`); });
@@ -133,6 +145,11 @@ describe.skipIf(!URL)('student routes against the production patients schema (re
     const mine = await call('GET', '/my-patients', student());
     expect(mine.statusCode, JSON.stringify(mine.body)).toBe(200);
     expect(mine.body).toHaveLength(n);
+    for (const p of mine.body) {
+      expect(p.ward_id, JSON.stringify(p)).toMatch(/^Ward \d$/);
+      expect(p.bed_number, JSON.stringify(p)).toMatch(/^\d$/);
+    }
+    expect(mine.body.some((p: { ward_id: string; patient_id: string }) => Number(p.patient_id) % 2 === 1)).toBe(true);
   });
 
   it('every other student route answers without a server error', async () => {
