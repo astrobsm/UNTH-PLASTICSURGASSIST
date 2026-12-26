@@ -186,12 +186,12 @@ export const DiabeticFootAssessmentForm: React.FC<Props> = ({
     dialysisVintage: 0,
     
     // Step 5: Sepsis
-    temperature: 37.0,
-    heartRate: 80,
-    respiratoryRate: 16,
+    temperature: null as number | null,
+    heartRate: null as number | null,
+    respiratoryRate: null as number | null,
     wbc: null as number | null,
     alteredMentation: false,
-    systolicBP: 120,
+    systolicBP: null as number | null,
     crp: null as number | null,
     procalcitonin: null as number | null,
     lactate: null as number | null,
@@ -204,10 +204,10 @@ export const DiabeticFootAssessmentForm: React.FC<Props> = ({
     foulSmell: false,
     
     // Step 6: Vascular
-    abiRight: 1.0,
-    abiLeft: 1.0,
+    abiRight: null as number | null,
+    abiLeft: null as number | null,
     affectedSide: 'right' as 'right' | 'left',
-    toePressure: 60,
+    toePressure: null as number | null,
     waveformType: 'triphasic' as 'triphasic' | 'biphasic' | 'monophasic' | 'absent',
     dorsalisPedis: 'normal' as 'normal' | 'reduced' | 'absent',
     posteriorTibial: 'normal' as 'normal' | 'reduced' | 'absent',
@@ -589,8 +589,16 @@ export function dfMissingResults(formData: any): { field: string; label: string;
   return Object.keys(DF_REQUESTS)
     .filter(f => f !== 'doppler' && f !== 'mriPerformed' && !(f === 'hba1c' && !formData.hasDiabetes))
     .filter(f => (f === 'xrayFindings' ? !formData.xrayFindings : !has(formData[f])))
-    .map(f => ({ field: f, label: DF_REQUESTS[f].label, status: formData.labStatus?.[f] }));
+    .map(f => ({ field: f, label: DF_REQUESTS[f].label, status: formData.labStatus?.[f] as 'na' | 'requested' | undefined }))
+    .concat(DF_READINGS
+      .filter(([f]) => !has(f === 'abi' ? (formData.affectedSide === 'left' ? formData.abiLeft : formData.abiRight) : formData[f]))
+      .map(([f, label]) => ({ field: f, label: f === 'abi' ? `${label} (${formData.affectedSide === 'left' ? 'left' : 'right'})` : label, status: undefined })));
 }
+
+/** Bedside readings that feed the score; a blank one scores nothing. */
+const DF_READINGS: [string, string][] = [
+  ['temperature', 'Temperature'], ['heartRate', 'Heart rate'], ['respiratoryRate', 'Respiratory rate'], ['systolicBP', 'Systolic BP'], ['abi', 'ABI'],
+];
 
 const PlaceholderWarning: React.FC<{ formData: any }> = ({ formData }) => {
   const missing = dfMissingResults(formData);
@@ -605,6 +613,13 @@ const PlaceholderWarning: React.FC<{ formData: any }> = ({ formData }) => {
 
 /** A real number was entered (blank lab fields are null and score nothing). */
 const has = (v: any): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** Input text → number, or null when blank/unreadable (never a made-up normal value). */
+const blankOr = (text: string, int: boolean): number | null => {
+  if (text.trim() === '') return null;
+  const n = int ? parseInt(text, 10) : parseFloat(text);
+  return Number.isFinite(n) ? n : null;
+};
 
 const Step1Demographics: React.FC<Step1Props> = ({ formData, setFormData, selectedPatient, onChangePatient }) => {
   return (
@@ -1243,17 +1258,17 @@ const Step4RenalStatus: React.FC<{ formData: any; setFormData: any }> = ({ formD
 const Step5Sepsis: React.FC<{ formData: any; setFormData: any }> = ({ formData, setFormData }) => {
   // Calculate SIRS Score
   const sirsScore = [
-    formData.temperature > 38 || formData.temperature < 36,
-    formData.heartRate > 90,
-    formData.respiratoryRate > 20,
+    (has(formData.temperature) && (formData.temperature > 38 || formData.temperature < 36)),
+    (has(formData.heartRate) && formData.heartRate > 90),
+    (has(formData.respiratoryRate) && formData.respiratoryRate > 20),
     (has(formData.wbc) && (formData.wbc > 12 || formData.wbc < 4))
   ].filter(Boolean).length;
 
   // Calculate qSOFA Score
   const qsofaScore = [
     formData.alteredMentation,
-    formData.systolicBP < 100,
-    formData.respiratoryRate >= 22
+    (has(formData.systolicBP) && formData.systolicBP < 100),
+    (has(formData.respiratoryRate) && formData.respiratoryRate >= 22)
   ].filter(Boolean).length;
 
   const getSepsisLikelihood = () => {
@@ -1278,10 +1293,10 @@ const Step5Sepsis: React.FC<{ formData: any; setFormData: any }> = ({ formData, 
             <input
               type="number"
               step="0.1"
-              value={formData.temperature}
-              onChange={(e) => setFormData({ ...formData, temperature: parseFloat(e.target.value) || 37 })}
+              value={formData.temperature ?? ''}
+              onChange={(e) => setFormData({ ...formData, temperature: blankOr(e.target.value, false) })}
               className={`w-full border rounded-lg px-3 py-2 ${
-                formData.temperature > 38 || formData.temperature < 36 
+                has(formData.temperature) && (formData.temperature > 38 || formData.temperature < 36)
                   ? 'border-red-500 bg-red-50' 
                   : 'border-gray-300'
               }`}
@@ -1292,10 +1307,10 @@ const Step5Sepsis: React.FC<{ formData: any; setFormData: any }> = ({ formData, 
             <label className="block text-sm font-medium text-gray-700 mb-1">Heart Rate (bpm)</label>
             <input
               type="number"
-              value={formData.heartRate}
-              onChange={(e) => setFormData({ ...formData, heartRate: parseInt(e.target.value) || 80 })}
+              value={formData.heartRate ?? ''}
+              onChange={(e) => setFormData({ ...formData, heartRate: blankOr(e.target.value, true) })}
               className={`w-full border rounded-lg px-3 py-2 ${
-                formData.heartRate > 90 ? 'border-red-500 bg-red-50' : 'border-gray-300'
+                has(formData.heartRate) && formData.heartRate > 90 ? 'border-red-500 bg-red-50' : 'border-gray-300'
               }`}
             />
             <p className="text-xs text-gray-500 mt-1">Abnormal: &gt;90 bpm</p>
@@ -1304,10 +1319,10 @@ const Step5Sepsis: React.FC<{ formData: any; setFormData: any }> = ({ formData, 
             <label className="block text-sm font-medium text-gray-700 mb-1">Respiratory Rate (/min)</label>
             <input
               type="number"
-              value={formData.respiratoryRate}
-              onChange={(e) => setFormData({ ...formData, respiratoryRate: parseInt(e.target.value) || 16 })}
+              value={formData.respiratoryRate ?? ''}
+              onChange={(e) => setFormData({ ...formData, respiratoryRate: blankOr(e.target.value, true) })}
               className={`w-full border rounded-lg px-3 py-2 ${
-                formData.respiratoryRate > 20 ? 'border-red-500 bg-red-50' : 'border-gray-300'
+                has(formData.respiratoryRate) && formData.respiratoryRate > 20 ? 'border-red-500 bg-red-50' : 'border-gray-300'
               }`}
             />
             <p className="text-xs text-gray-500 mt-1">Abnormal: &gt;20/min</p>
@@ -1347,16 +1362,16 @@ const Step5Sepsis: React.FC<{ formData: any; setFormData: any }> = ({ formData, 
             <label className="block text-sm font-medium text-gray-700 mb-1">Systolic BP (mmHg)</label>
             <input
               type="number"
-              value={formData.systolicBP}
-              onChange={(e) => setFormData({ ...formData, systolicBP: parseInt(e.target.value) || 120 })}
+              value={formData.systolicBP ?? ''}
+              onChange={(e) => setFormData({ ...formData, systolicBP: blankOr(e.target.value, true) })}
               className={`w-full border rounded-lg px-3 py-2 ${
-                formData.systolicBP < 100 ? 'border-red-500 bg-red-50' : 'border-gray-300'
+                has(formData.systolicBP) && formData.systolicBP < 100 ? 'border-red-500 bg-red-50' : 'border-gray-300'
               }`}
             />
             <p className="text-xs text-gray-500 mt-1">Abnormal: &lt;100 mmHg</p>
           </div>
           <div className="text-sm text-gray-600 p-2">
-            <p>RR ≥22 (from above): {formData.respiratoryRate >= 22 ? '✓ Yes' : '✗ No'}</p>
+            <p>RR ≥22 (from above): {!has(formData.respiratoryRate) ? '— not entered' : formData.respiratoryRate >= 22 ? '✓ Yes' : '✗ No'}</p>
           </div>
         </div>
         <p className="mt-3 font-medium">qSOFA Score: {qsofaScore}/3 {qsofaScore >= 2 && '⚠️'}</p>
@@ -1475,7 +1490,7 @@ const Step6Vascular: React.FC<{ formData: any; setFormData: any }> = ({ formData
     return { label: 'Severe PAD / Critical Limb Ischemia', color: 'red', note: 'Urgent vascular consult' };
   };
 
-  const abiResult = getABIInterpretation(affectedABI);
+  const abiResult = has(affectedABI) ? getABIInterpretation(affectedABI) : { label: 'not entered (scores nothing)', color: 'gray', note: '' };
 
   return (
     <div className="space-y-6">
@@ -1492,8 +1507,8 @@ const Step6Vascular: React.FC<{ formData: any; setFormData: any }> = ({ formData
             <input
               type="number"
               step="0.01"
-              value={formData.abiRight}
-              onChange={(e) => setFormData({ ...formData, abiRight: parseFloat(e.target.value) || 0 })}
+              value={formData.abiRight ?? ''}
+              onChange={(e) => setFormData({ ...formData, abiRight: blankOr(e.target.value, false) })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             />
           </div>
@@ -1502,8 +1517,8 @@ const Step6Vascular: React.FC<{ formData: any; setFormData: any }> = ({ formData
             <input
               type="number"
               step="0.01"
-              value={formData.abiLeft}
-              onChange={(e) => setFormData({ ...formData, abiLeft: parseFloat(e.target.value) || 0 })}
+              value={formData.abiLeft ?? ''}
+              onChange={(e) => setFormData({ ...formData, abiLeft: blankOr(e.target.value, false) })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             />
           </div>
@@ -1524,9 +1539,10 @@ const Step6Vascular: React.FC<{ formData: any; setFormData: any }> = ({ formData
           abiResult.color === 'red' ? 'bg-red-200' :
           abiResult.color === 'orange' ? 'bg-orange-200' :
           abiResult.color === 'yellow' ? 'bg-yellow-200' :
+          abiResult.color === 'gray' ? 'bg-gray-100' :
           'bg-green-200'
         }`}>
-          <p className="font-medium">Affected Side ABI: {affectedABI.toFixed(2)} - {abiResult.label}</p>
+          <p className="font-medium">Affected Side ABI: {has(affectedABI) ? affectedABI.toFixed(2) + ' - ' : ''}{abiResult.label}</p>
           {abiResult.note && <p className="text-sm mt-1">{abiResult.note}</p>}
         </div>
 
@@ -1535,11 +1551,11 @@ const Step6Vascular: React.FC<{ formData: any; setFormData: any }> = ({ formData
             <label className="block text-sm font-medium text-gray-700 mb-1">Toe Pressure (mmHg)</label>
             <input
               type="number"
-              value={formData.toePressure}
-              onChange={(e) => setFormData({ ...formData, toePressure: parseInt(e.target.value) || 0 })}
+              value={formData.toePressure ?? ''}
+              onChange={(e) => setFormData({ ...formData, toePressure: blankOr(e.target.value, true) })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             />
-            {formData.toePressure < 30 && (
+            {has(formData.toePressure) && formData.toePressure < 30 && (
               <p className="text-xs text-red-600 mt-1">⚠️ Critical ischemia (&lt;30 mmHg)</p>
             )}
           </div>
@@ -1691,7 +1707,7 @@ const Step6Vascular: React.FC<{ formData: any; setFormData: any }> = ({ formData
       </div>
 
       {/* Vascular Summary */}
-      {(affectedABI < 0.5 || formData.waveformType === 'absent') && (
+      {((has(affectedABI) && affectedABI < 0.5) || formData.waveformType === 'absent') && (
         <div className="bg-red-100 border-2 border-red-500 p-4 rounded-lg">
           <p className="text-red-800 font-bold">⚠️ Critical Limb Ischemia Detected</p>
           <ul className="text-sm text-red-700 mt-2 list-disc list-inside">
@@ -1756,7 +1772,7 @@ const Step6Vascular: React.FC<{ formData: any; setFormData: any }> = ({ formData
                     perforators: true
                   }
                 },
-                urgency: affectedABI < 0.5 ? 'urgent' : 'routine',
+                urgency: has(affectedABI) && affectedABI < 0.5 ? 'urgent' : 'routine',
                 additionalNotes: formData.waveformType === 'absent' ? 'Absent pedal pulses noted. Critical limb ischemia suspected.' : undefined,
                 requestDate: new Date()
               };
@@ -2048,14 +2064,14 @@ export function dfResults(formData: any) {
     // Sepsis (max ~70)
     let sepsisScore = 0;
     const sirsCount = [
-      formData.temperature > 38 || formData.temperature < 36,
-      formData.heartRate > 90,
-      formData.respiratoryRate > 20,
+      (has(formData.temperature) && (formData.temperature > 38 || formData.temperature < 36)),
+      (has(formData.heartRate) && formData.heartRate > 90),
+      (has(formData.respiratoryRate) && formData.respiratoryRate > 20),
       (has(formData.wbc) && (formData.wbc > 12 || formData.wbc < 4))
     ].filter(Boolean).length;
     sepsisScore += sirsCount * 5;
     if (formData.alteredMentation) sepsisScore += 10;
-    if (formData.systolicBP < 100) sepsisScore += 10;
+    if (has(formData.systolicBP) && formData.systolicBP < 100) sepsisScore += 10;
     if (formData.crepitus) sepsisScore += 20;
     if ((has(formData.crp) && formData.crp > 100)) sepsisScore += 15;
     breakdown.push({ category: 'Sepsis Assessment', score: sepsisScore, maxScore: 70 });
@@ -2064,7 +2080,8 @@ export function dfResults(formData: any) {
     // Arterial (max ~60)
     let arterialScore = 0;
     const abi = formData.affectedSide === 'right' ? formData.abiRight : formData.abiLeft;
-    if (abi < 0.4) arterialScore += 40;
+    if (!has(abi)) { /* ABI not entered: scores nothing */ }
+    else if (abi < 0.4) arterialScore += 40;
     else if (abi < 0.6) arterialScore += 25;
     else if (abi < 0.8) arterialScore += 15;
     if (formData.waveformType === 'absent') arterialScore += 20;
@@ -2127,9 +2144,9 @@ export function dfResults(formData: any) {
     }
     
     const sirsCount = [
-      formData.temperature > 38 || formData.temperature < 36,
-      formData.heartRate > 90,
-      formData.respiratoryRate > 20,
+      (has(formData.temperature) && (formData.temperature > 38 || formData.temperature < 36)),
+      (has(formData.heartRate) && formData.heartRate > 90),
+      (has(formData.respiratoryRate) && formData.respiratoryRate > 20),
       (has(formData.wbc) && (formData.wbc > 12 || formData.wbc < 4))
     ].filter(Boolean).length;
     
@@ -2139,7 +2156,9 @@ export function dfResults(formData: any) {
 
     // Vascular
     const abi = formData.affectedSide === 'right' ? formData.abiRight : formData.abiLeft;
-    if (abi < 0.5) {
+    if (!has(abi)) {
+      // no ABI entered: no vascular recommendation from it
+    } else if (abi < 0.5) {
       recs.push('Critical limb ischemia - urgent vascular surgery consultation for revascularization');
     } else if (abi < 0.7) {
       recs.push('Consider vascular assessment for potential revascularization');
@@ -2349,7 +2368,7 @@ const Step8Results: React.FC<{ formData: any; selectedPatient: any }> = ({ formD
           <div>
             <p className="font-medium">Consults Required:</p>
             <ul className="list-disc list-inside">
-              {(formData.affectedSide === 'right' ? formData.abiRight : formData.abiLeft) < 0.7 && <li>Vascular Surgery</li>}
+              {has(formData.affectedSide === 'right' ? formData.abiRight : formData.abiLeft) && (formData.affectedSide === 'right' ? formData.abiRight : formData.abiLeft) < 0.7 && <li>Vascular Surgery</li>}
               {(formData.probeToBone || formData.crepitus) && <li>Infectious Disease</li>}
               {formData.dialysisDependent && <li>Nephrology</li>}
               {(has(formData.hba1c) && formData.hba1c > 9) && <li>Endocrinology</li>}

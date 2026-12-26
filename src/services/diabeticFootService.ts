@@ -612,7 +612,9 @@ class DiabeticFootService {
     
     // ABI scoring
     const abi = arterial.affectedSideABI;
-    if (abi < 0.4) {
+    if (abi == null || !Number.isFinite(abi)) {
+      interpretation = 'ABI not entered';
+    } else if (abi < 0.4) {
       score += 40;
       interpretation = 'Severe arterial insufficiency - critical limb ischemia';
     } else if (abi < 0.6) {
@@ -661,7 +663,7 @@ class DiabeticFootService {
     if (arterial.incompressibleVessels) score += 15;
     
     // Toe pressure
-    if (arterial.toePressure !== undefined) {
+    if (arterial.toePressure != null) {
       if (arterial.toePressure < 30) score += 30;
       else if (arterial.toePressure < 50) score += 15;
       else if (arterial.toePressure < 70) score += 5;

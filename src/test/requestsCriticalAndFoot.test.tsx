@@ -122,6 +122,26 @@ describe('diabetic foot assessment', () => {
     expect(a.status).toBe('completed');
   });
 
+  it('vitals and ABI start blank, and the ABI box says it is not entered', async () => {
+    render(<DiabeticFootAssessmentForm patientId="9" onSave={() => {}} onCancel={() => {}} />);
+    fireEvent.click(screen.getByText('Sepsis'));
+    const field = (label: string) => screen.getByText(label).parentElement!.querySelector('input') as HTMLInputElement;
+    for (const l of ['Temperature (°C)', 'Heart Rate (bpm)', 'Respiratory Rate (/min)', 'Systolic BP (mmHg)']) expect(field(l).value).toBe('');
+    expect(screen.getByText(/SIRS Score: 0\/4/)).toBeTruthy();
+    fireEvent.change(field('Heart Rate (bpm)'), { target: { value: '120' } });
+    fireEvent.change(field('Temperature (°C)'), { target: { value: '39.2' } });
+    expect(screen.getByText(/SIRS Score: 2\/4/)).toBeTruthy();
+    fireEvent.change(field('Heart Rate (bpm)'), { target: { value: '' } });
+    expect(field('Heart Rate (bpm)').value).toBe('');
+    expect(screen.getByText(/SIRS Score: 1\/4/)).toBeTruthy();
+    fireEvent.click(screen.getByText('Vascular'));
+    for (const l of ['ABI - Right', 'ABI - Left', 'Toe Pressure (mmHg)']) expect(field(l).value).toBe('');
+    expect(screen.getByText(/Affected Side ABI: not entered/)).toBeTruthy();
+    expect(screen.queryByText(/Critical Limb Ischemia Detected/)).toBeNull();
+    fireEvent.click(screen.getByText('Results'));
+    expect(screen.getByTestId('df-placeholder-warning').textContent).toMatch(/Heart rate, Respiratory rate, Systolic BP, ABI \(right\)/); // temperature was entered above
+  });
+
   it('a result entered clears the request on that field', async () => {
     render(<DiabeticFootAssessmentForm patientId="9" onSave={() => {}} onCancel={() => {}} />);
     fireEvent.click(screen.getByText('Sepsis'));

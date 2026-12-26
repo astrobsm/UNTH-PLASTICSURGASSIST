@@ -48,6 +48,24 @@ describe('blank results score nothing', () => {
     expect(m.find(x => x.field === 'crp')!.status).toBe('requested');
     expect(dfMissingResults({ ...blankForm(), hasDiabetes: false }).map(x => x.field)).not.toContain('hba1c');
   });
+
+  it('blank vitals and ABI score nothing and are listed as not provided', () => {
+    const f = { ...blankForm(), temperature: null, heartRate: null, respiratoryRate: null, systolicBP: null, abiRight: null, abiLeft: 0.45, affectedSide: 'right' };
+    const r = dfResults(f);
+    const part = (n: string) => r.breakdown.find(b => b.category === n)!.score;
+    expect(part('Sepsis Assessment')).toBe(0);
+    expect(part('Arterial Assessment')).toBe(0); // left ABI is low, but the right foot is affected
+    expect(r.recommendations.join(' ')).not.toMatch(/limb ischemia|vascular assessment/i);
+    expect(dfMissingResults(f).map(x => x.label)).toEqual(expect.arrayContaining(['Temperature', 'Heart rate', 'Respiratory rate', 'Systolic BP', 'ABI (right)']));
+    // Real readings still count.
+    const r2 = dfResults({ ...f, temperature: 39, heartRate: 110, systolicBP: 90, abiRight: 0.35 });
+    const p2 = (n: string) => r2.breakdown.find(b => b.category === n)!.score;
+    expect(p2('Sepsis Assessment')).toBe(2 * 5 + 10);
+    expect(p2('Arterial Assessment')).toBe(40);
+    const a = buildDfAssessment(f, '12', 'Dr Test');
+    expect(a.sepsisAssessment.temperature).toBeNull();
+    expect(a.arterialDoppler.affectedSideABI).toBeNull();
+  });
 });
 
 describe('Save Assessment', () => {
