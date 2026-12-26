@@ -276,6 +276,12 @@ export const DiabeticFootAssessmentForm: React.FC<Props> = ({
       setShowPatientSelector(true);
       return;
     }
+    const required = dfRequiredMissing(formData);
+    if (required.length) {
+      alert(`Before saving, choose: ${required.map(m => `${m.label} (step ${m.step})`).join(', ')}.`);
+      setCurrentStep(required[0].step);
+      return;
+    }
     const pending = dfRequestItems(formData).filter(i => !i.orderId);
     if (pending.length && !window.confirm(`${pending.length} test(s) are marked "Request" but the requests have not been created:\n\n${pending.map(i => `• ${i.test}`).join('\n')}\n\nUse "Create requests and print" on this page first, or press OK to save without creating them (they stay recorded as requested).`)) return;
     setIsSubmitting(true);
@@ -313,6 +319,7 @@ export const DiabeticFootAssessmentForm: React.FC<Props> = ({
         return (
           <>
             {selectedPatient?.id && <div className="mb-4"><NutritionSummaryCard patientId={selectedPatient.id} context="diabetic foot / limb salvage" /></div>}
+            <RequiredNotice formData={formData} />
             <PlaceholderWarning formData={formData} />
             <Step8Results formData={formData} selectedPatient={selectedPatient} />
             <div className="mt-4">
@@ -609,6 +616,24 @@ const DF_CHOICES: [string, string, string?][] = [
 export const affectedSideAbi = (f: any): number | null =>
   f.affectedSide === 'right' ? (f.abiRight ?? null) : f.affectedSide === 'left' ? (f.abiLeft ?? null) : null;
 
+/** Choices Save Assessment will not go without (owner's rule, 26 Dec 2026). */
+export function dfRequiredMissing(formData: any): { field: string; label: string; step: number }[] {
+  const out: { field: string; label: string; step: number }[] = [];
+  if (!has(formData.wagnerGrade)) out.push({ field: 'wagnerGrade', label: 'Wagner grade', step: 2 });
+  if (formData.affectedSide !== 'right' && formData.affectedSide !== 'left') out.push({ field: 'affectedSide', label: 'Affected side', step: 6 });
+  return out;
+}
+
+const RequiredNotice: React.FC<{ formData: any }> = ({ formData }) => {
+  const missing = dfRequiredMissing(formData);
+  if (!missing.length) return null;
+  return (
+    <div className="mb-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800" data-testid="df-required-missing" role="alert">
+      <strong>Required before saving:</strong> {missing.map(m => `${m.label} (step ${m.step})`).join(', ')}.
+    </div>
+  );
+};
+
 /** Bedside readings that feed the score; a blank one scores nothing. */
 const DF_READINGS: [string, string][] = [
   ['temperature', 'Temperature'], ['heartRate', 'Heart rate'], ['respiratoryRate', 'Respiratory rate'], ['systolicBP', 'Systolic BP'], ['abi', 'ABI'],
@@ -783,7 +808,7 @@ const Step2WoundGrade: React.FC<{ formData: any; setFormData: any }> = ({ formDa
       
       {/* Wagner Classification */}
       <div className="bg-blue-50 p-4 rounded-lg">
-        <h4 className="font-medium text-blue-900 mb-3">Wagner Classification</h4>
+        <h4 className="font-medium text-blue-900 mb-3">Wagner Classification <span className="text-red-600 text-sm font-normal">(required)</span></h4>
         <select
           value={formData.wagnerGrade ?? ''}
           onChange={(e) => setFormData({ ...formData, wagnerGrade: e.target.value === '' ? null : parseInt(e.target.value, 10) })}
@@ -1549,7 +1574,7 @@ const Step6Vascular: React.FC<{ formData: any; setFormData: any }> = ({ formData
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Affected Side</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Affected Side <span className="text-red-600 font-normal">(required)</span></label>
             <select
               value={formData.affectedSide ?? ''}
               onChange={(e) => setFormData({ ...formData, affectedSide: e.target.value })}

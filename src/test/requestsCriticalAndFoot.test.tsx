@@ -110,10 +110,25 @@ describe('diabetic foot assessment', () => {
     fireEvent.change(crp, { target: { value: '140' } });
     fireEvent.click(screen.getByText('Results'));
     expect(screen.getByTestId('df-placeholder-warning').textContent).not.toContain('CRP');
+    // Wagner grade and affected side are required: Save refuses and goes to the first one missing.
+    expect(screen.getByTestId('df-required-missing').textContent).toMatch(/Wagner grade \(step 2\), Affected side \(step 6\)/);
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
+    fireEvent.click(screen.getByText('Save Assessment'));
+    expect(alertSpy).toHaveBeenCalledWith(expect.stringMatching(/Wagner grade.*Affected side/));
+    expect(onSave).not.toHaveBeenCalled();
+    const wagner = screen.getByText(/^Wagner Classification/).parentElement!.querySelector('select') as HTMLSelectElement;
+    fireEvent.change(wagner, { target: { value: '2' } });
+    fireEvent.click(screen.getByText('Vascular'));
+    fireEvent.change(screen.getByText(/^Affected Side/, { selector: 'label' }).parentElement!.querySelector('select')!, { target: { value: 'left' } });
+    fireEvent.click(screen.getByText('Results'));
+    expect(screen.queryByTestId('df-required-missing')).toBeNull();
     fireEvent.click(screen.getByText('Save Assessment'));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
+    alertSpy.mockRestore();
     const a = onSave.mock.calls[0][0];
     expect(a.patientId).toBe('9');
+    expect(a.wagnerGrade.grade).toBe(2);
+    expect(a.arterialDoppler.affectedSide ?? a.assessmentData.form.affectedSide).toBe('left');
     expect(a.assessedBy).toBe('Dr Test');
     expect(a.sepsisAssessment.crp).toBe(140);
     expect(a.sepsisAssessment.wbc).toBeNull();
@@ -145,7 +160,7 @@ describe('diabetic foot assessment', () => {
   it('every dropdown can be left on not assessed, and the Doppler ones start there', async () => {
     const { container } = render(<DiabeticFootAssessmentForm patientId="9" onSave={() => {}} onCancel={() => {}} />);
     fireEvent.click(screen.getByText('Vascular'));
-    const field = (label: string) => screen.getByText(label).parentElement!.querySelector('select') as HTMLSelectElement;
+    const field = (label: string) => screen.getByText(new RegExp('^' + label), { selector: 'label' }).parentElement!.querySelector('select') as HTMLSelectElement;
     for (const l of ['Waveform Type', 'Dorsalis Pedis', 'Posterior Tibial', 'Peroneal', 'Affected Side']) {
       expect(field(l).value).toBe('');
       expect(field(l).options[0].textContent).toMatch(/not (assessed|recorded)/);

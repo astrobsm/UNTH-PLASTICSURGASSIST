@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 const queueAction = vi.fn(async () => {});
 vi.mock('../db/syncService', () => ({ syncService: { queueAction: (...a: any[]) => (queueAction as any)(...a) } }));
 
-import { buildDfAssessment, dfMissingResults, dfResults } from '../components/limbSalvage/DiabeticFootAssessmentForm';
+import { buildDfAssessment, dfMissingResults, dfRequiredMissing, dfResults } from '../components/limbSalvage/DiabeticFootAssessmentForm';
 import { diabeticFootService } from '../services/diabeticFootService';
 import { db } from '../db/database';
 import { dataSyncService } from '../services/dataSyncService';
@@ -65,6 +65,15 @@ describe('blank results score nothing', () => {
     const a = buildDfAssessment(f, '12', 'Dr Test');
     expect(a.sepsisAssessment.temperature).toBeNull();
     expect(a.arterialDoppler.affectedSideABI).toBeNull();
+  });
+});
+
+describe('required before saving', () => {
+  it('Wagner grade and affected side', () => {
+    expect(dfRequiredMissing(blankForm())).toEqual([]);
+    expect(dfRequiredMissing({ ...blankForm(), wagnerGrade: 0 })).toEqual([]); // grade 0 is a real answer
+    expect(dfRequiredMissing({ ...blankForm(), wagnerGrade: null, affectedSide: '' }).map(m => [m.field, m.step]))
+      .toEqual([['wagnerGrade', 2], ['affectedSide', 6]]);
   });
 });
 
