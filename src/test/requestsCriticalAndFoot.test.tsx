@@ -139,7 +139,23 @@ describe('diabetic foot assessment', () => {
     expect(screen.getByText(/Affected Side ABI: not entered/)).toBeTruthy();
     expect(screen.queryByText(/Critical Limb Ischemia Detected/)).toBeNull();
     fireEvent.click(screen.getByText('Results'));
-    expect(screen.getByTestId('df-placeholder-warning').textContent).toMatch(/Heart rate, Respiratory rate, Systolic BP, ABI \(right\)/); // temperature was entered above
+    expect(screen.getByTestId('df-placeholder-warning').textContent).toMatch(/Heart rate, Respiratory rate, Systolic BP, ABI \(affected side not chosen\)/); // temperature was entered above
+  });
+
+  it('every dropdown can be left on not assessed, and the Doppler ones start there', async () => {
+    const { container } = render(<DiabeticFootAssessmentForm patientId="9" onSave={() => {}} onCancel={() => {}} />);
+    fireEvent.click(screen.getByText('Vascular'));
+    const field = (label: string) => screen.getByText(label).parentElement!.querySelector('select') as HTMLSelectElement;
+    for (const l of ['Waveform Type', 'Dorsalis Pedis', 'Posterior Tibial', 'Peroneal', 'Affected Side']) {
+      expect(field(l).value).toBe('');
+      expect(field(l).options[0].textContent).toMatch(/not (assessed|recorded)/);
+    }
+    fireEvent.change(field('Waveform Type'), { target: { value: 'absent' } });
+    expect(screen.getByText(/Critical Limb Ischemia Detected/)).toBeTruthy();
+    fireEvent.change(field('Waveform Type'), { target: { value: '' } });
+    expect(screen.queryByText(/Critical Limb Ischemia Detected/)).toBeNull();
+    fireEvent.click(screen.getByText('Wound Grade'));
+    for (const s of Array.from(container.querySelectorAll('select'))) expect(s.value).toBe('');
   });
 
   it('a result entered clears the request on that field', async () => {

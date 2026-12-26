@@ -68,6 +68,28 @@ describe('blank results score nothing', () => {
   });
 });
 
+describe('dropdowns left on "not assessed"', () => {
+  it('score nothing, are listed, and are saved as not assessed', () => {
+    const f = { ...blankForm(), smokingStatus: '', wagnerGrade: null, texasGrade: null, texasStage: '', wifiWound: null, wifiIschemia: null, wifiInfection: null,
+      affectedSide: '', abiRight: 0.3, abiLeft: 0.3, waveformType: '', mriPerformed: true, mriFinding: '', boneBiopsyPerformed: false, boneBiopsyResult: '' };
+    const r = dfResults(f);
+    const part = (n: string) => r.breakdown.find(b => b.category === n)!.score;
+    expect(part('Arterial Assessment')).toBe(0); // no side chosen, so no affected-side ABI
+    expect(part('Wagner Grade')).toBe(0);
+    expect(part('WIfI Classification')).toBe(0);
+    const labels = dfMissingResults(f).map(x => x.label);
+    expect(labels).toEqual(expect.arrayContaining(['Wagner grade (not assessed)', 'Doppler waveform (not assessed)', 'Affected side (not assessed)', 'MRI finding (not assessed)', 'ABI (affected side not chosen)']));
+    expect(labels).not.toContain('Bone biopsy result (not assessed)'); // biopsy not done
+    const a = buildDfAssessment(f, '12', 'Dr Test');
+    expect(a.wagnerGrade.grade).toBeNull();
+    expect(a.arterialDoppler.waveformType).toBe('');
+    expect(a.arterialDoppler.affectedSideABI).toBeNull();
+    // Choosing values still scores.
+    const r2 = dfResults({ ...f, affectedSide: 'left', waveformType: 'absent' });
+    expect(r2.breakdown.find(b => b.category === 'Arterial Assessment')!.score).toBe(40 + 20);
+  });
+});
+
 describe('Save Assessment', () => {
   it('builds the whole assessment, saves it on the device and queues it for the server', async () => {
     const a = buildDfAssessment({ ...blankForm(), wbc: 14 }, '12', 'Dr Test');

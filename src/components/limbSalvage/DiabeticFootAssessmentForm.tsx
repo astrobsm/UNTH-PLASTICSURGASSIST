@@ -135,21 +135,21 @@ export const DiabeticFootAssessmentForm: React.FC<Props> = ({
   const [formData, setFormData] = useState({
     // Step 1: Demographics
     age: 0,
-    gender: 'male' as 'male' | 'female',
+    gender: '' as '' | 'male' | 'female',
     weight: 70, // Weight in kg for eGFR calculation
     hasDiabetes: true,
-    diabetesType: 'type2' as 'type1' | 'type2',
+    diabetesType: '' as '' | 'type1' | 'type2',
     diabetesDuration: 0,
-    smokingStatus: 'never' as 'current' | 'former' | 'never',
-    ambulatoryStatus: 'ambulatory' as 'ambulatory' | 'limited' | 'non-ambulatory',
+    smokingStatus: '' as '' | 'current' | 'former' | 'never',
+    ambulatoryStatus: '' as '' | 'ambulatory' | 'limited' | 'non-ambulatory',
     
     // Step 2: Wound Classification
-    wagnerGrade: 0 as 0 | 1 | 2 | 3 | 4 | 5,
-    texasGrade: 0 as 0 | 1 | 2 | 3,
-    texasStage: 'A' as 'A' | 'B' | 'C' | 'D',
-    wifiWound: 0 as 0 | 1 | 2 | 3,
-    wifiIschemia: 0 as 0 | 1 | 2 | 3,
-    wifiInfection: 0 as 0 | 1 | 2 | 3,
+    wagnerGrade: null as 0 | 1 | 2 | 3 | 4 | 5 | null,
+    texasGrade: null as 0 | 1 | 2 | 3 | null,
+    texasStage: '' as '' | 'A' | 'B' | 'C' | 'D',
+    wifiWound: null as 0 | 1 | 2 | 3 | null,
+    wifiIschemia: null as 0 | 1 | 2 | 3 | null,
+    wifiInfection: null as 0 | 1 | 2 | 3 | null,
     sinbadSite: 0 as 0 | 1,
     sinbadIschemia: 0 as 0 | 1,
     sinbadNeuropathy: 0 as 0 | 1,
@@ -175,14 +175,14 @@ export const DiabeticFootAssessmentForm: React.FC<Props> = ({
     malignancy: false,
     // Laboratory results start EMPTY: a blank is "not provided" and scores no points — never a guessed normal value.
     hba1c: null as number | null,
-    bloodSugarControl: 'moderate' as 'good' | 'moderate' | 'poor',
+    bloodSugarControl: '' as '' | 'good' | 'moderate' | 'poor',
     
     // Step 4: Renal Status
     creatinine: null as number | null,
     bun: null as number | null,
     egfr: null as number | null,
     dialysisDependent: false,
-    dialysisType: 'hemodialysis' as 'hemodialysis' | 'peritoneal',
+    dialysisType: '' as '' | 'hemodialysis' | 'peritoneal',
     dialysisVintage: 0,
     
     // Step 5: Sepsis
@@ -206,21 +206,21 @@ export const DiabeticFootAssessmentForm: React.FC<Props> = ({
     // Step 6: Vascular
     abiRight: null as number | null,
     abiLeft: null as number | null,
-    affectedSide: 'right' as 'right' | 'left',
+    affectedSide: '' as '' | 'right' | 'left',
     toePressure: null as number | null,
-    waveformType: 'triphasic' as 'triphasic' | 'biphasic' | 'monophasic' | 'absent',
-    dorsalisPedis: 'normal' as 'normal' | 'reduced' | 'absent',
-    posteriorTibial: 'normal' as 'normal' | 'reduced' | 'absent',
-    peroneal: 'normal' as 'normal' | 'reduced' | 'absent',
+    waveformType: '' as '' | 'triphasic' | 'biphasic' | 'monophasic' | 'absent',
+    dorsalisPedis: '' as '' | 'normal' | 'reduced' | 'absent',
+    posteriorTibial: '' as '' | 'normal' | 'reduced' | 'absent',
+    peroneal: '' as '' | 'normal' | 'reduced' | 'absent',
     stenosisPresent: false,
     stenosisLocation: '',
-    stenosisSeverity: 'mild' as 'mild' | 'moderate' | 'severe' | 'occlusion',
+    stenosisSeverity: '' as '' | 'mild' | 'moderate' | 'severe' | 'occlusion',
     vesselCalcification: false,
     incompressibleVessels: false,
     dvtPresent: false,
     chronicVenousInsufficiency: false,
     venousReflux: false,
-    edemaGrade: 0 as 0 | 1 | 2 | 3,
+    edemaGrade: null as 0 | 1 | 2 | 3 | null,
     
     // Step 7: Osteomyelitis
     probeToBone: false,
@@ -228,9 +228,9 @@ export const DiabeticFootAssessmentForm: React.FC<Props> = ({
     sausageToe: false,
     xrayFindings: '' as '' | 'normal' | 'suspicious' | 'definite',
     mriPerformed: false,
-    mriFinding: 'negative' as 'negative' | 'suspicious' | 'positive',
+    mriFinding: '' as '' | 'negative' | 'suspicious' | 'positive',
     boneBiopsyPerformed: false,
-    boneBiopsyResult: 'negative' as 'negative' | 'positive',
+    boneBiopsyResult: '' as '' | 'negative' | 'positive',
     esr: null as number | null,
     ulcerDuration: 2,
     previousAntibioticCourses: 0,
@@ -591,9 +591,23 @@ export function dfMissingResults(formData: any): { field: string; label: string;
     .filter(f => (f === 'xrayFindings' ? !formData.xrayFindings : !has(formData[f])))
     .map(f => ({ field: f, label: DF_REQUESTS[f].label, status: formData.labStatus?.[f] as 'na' | 'requested' | undefined }))
     .concat(DF_READINGS
-      .filter(([f]) => !has(f === 'abi' ? (formData.affectedSide === 'left' ? formData.abiLeft : formData.abiRight) : formData[f]))
-      .map(([f, label]) => ({ field: f, label: f === 'abi' ? `${label} (${formData.affectedSide === 'left' ? 'left' : 'right'})` : label, status: undefined })));
+      .filter(([f]) => !has(f === 'abi' ? affectedSideAbi(formData) : formData[f]))
+      .map(([f, label]) => ({ field: f, label: f === 'abi' ? (formData.affectedSide ? `${label} (${formData.affectedSide})` : `${label} (affected side not chosen)`) : label, status: undefined })))
+    .concat(DF_CHOICES
+      .filter(([f, , when]) => (!when || formData[when]) && (formData[f] === '' || formData[f] == null))
+      .map(([f, label]) => ({ field: f, label: `${label} (not assessed)`, status: undefined })));
 }
+
+/** Dropdowns that feed the score; one left on "not assessed" scores nothing. [field, label, only-when flag] */
+const DF_CHOICES: [string, string, string?][] = [
+  ['smokingStatus', 'Smoking status'], ['wagnerGrade', 'Wagner grade'], ['texasGrade', 'Texas grade'], ['texasStage', 'Texas stage'],
+  ['wifiWound', 'WIfI wound'], ['wifiIschemia', 'WIfI ischaemia'], ['wifiInfection', 'WIfI foot infection'], ['affectedSide', 'Affected side'],
+  ['waveformType', 'Doppler waveform'], ['mriFinding', 'MRI finding', 'mriPerformed'], ['boneBiopsyResult', 'Bone biopsy result', 'boneBiopsyPerformed'],
+];
+
+/** ABI of the affected side, or null when no side is chosen or no ABI entered. */
+export const affectedSideAbi = (f: any): number | null =>
+  f.affectedSide === 'right' ? (f.abiRight ?? null) : f.affectedSide === 'left' ? (f.abiLeft ?? null) : null;
 
 /** Bedside readings that feed the score; a blank one scores nothing. */
 const DF_READINGS: [string, string][] = [
@@ -668,10 +682,11 @@ const Step1Demographics: React.FC<Step1Props> = ({ formData, setFormData, select
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Gender</label>
           <select
-            value={formData.gender}
+            value={formData.gender ?? ''}
             onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
             className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-primary-500"
           >
+            <option value="">— not recorded —</option>
             <option value="male">Male</option>
             <option value="female">Female</option>
           </select>
@@ -706,10 +721,11 @@ const Step1Demographics: React.FC<Step1Props> = ({ formData, setFormData, select
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Diabetes Type</label>
               <select
-                value={formData.diabetesType}
+                value={formData.diabetesType ?? ''}
                 onChange={(e) => setFormData({ ...formData, diabetesType: e.target.value })}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-primary-500"
               >
+                <option value="">— not recorded —</option>
                 <option value="type1">Type 1</option>
                 <option value="type2">Type 2</option>
               </select>
@@ -730,10 +746,11 @@ const Step1Demographics: React.FC<Step1Props> = ({ formData, setFormData, select
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Smoking Status</label>
           <select
-            value={formData.smokingStatus}
+            value={formData.smokingStatus ?? ''}
             onChange={(e) => setFormData({ ...formData, smokingStatus: e.target.value })}
             className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-primary-500"
           >
+            <option value="">— not recorded —</option>
             <option value="never">Never Smoked</option>
             <option value="former">Former Smoker</option>
             <option value="current">Current Smoker</option>
@@ -743,10 +760,11 @@ const Step1Demographics: React.FC<Step1Props> = ({ formData, setFormData, select
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Ambulatory Status</label>
           <select
-            value={formData.ambulatoryStatus}
+            value={formData.ambulatoryStatus ?? ''}
             onChange={(e) => setFormData({ ...formData, ambulatoryStatus: e.target.value })}
             className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-primary-500"
           >
+            <option value="">— not recorded —</option>
             <option value="ambulatory">Fully Ambulatory</option>
             <option value="limited">Limited Mobility</option>
             <option value="non-ambulatory">Non-Ambulatory</option>
@@ -767,10 +785,11 @@ const Step2WoundGrade: React.FC<{ formData: any; setFormData: any }> = ({ formDa
       <div className="bg-blue-50 p-4 rounded-lg">
         <h4 className="font-medium text-blue-900 mb-3">Wagner Classification</h4>
         <select
-          value={formData.wagnerGrade}
-          onChange={(e) => setFormData({ ...formData, wagnerGrade: parseInt(e.target.value) })}
+          value={formData.wagnerGrade ?? ''}
+          onChange={(e) => setFormData({ ...formData, wagnerGrade: e.target.value === '' ? null : parseInt(e.target.value, 10) })}
           className="w-full border border-gray-300 rounded-lg px-3 py-2"
         >
+          <option value="">— not assessed —</option>
           <option value={0}>Grade 0 - Pre-ulcerative lesion, healed ulcer, or bony deformity</option>
           <option value={1}>Grade 1 - Superficial ulcer without subcutaneous tissue involvement</option>
           <option value={2}>Grade 2 - Deep ulcer exposing bone, tendon, or joint</option>
@@ -787,10 +806,11 @@ const Step2WoundGrade: React.FC<{ formData: any; setFormData: any }> = ({ formDa
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Grade</label>
             <select
-              value={formData.texasGrade}
-              onChange={(e) => setFormData({ ...formData, texasGrade: parseInt(e.target.value) })}
+              value={formData.texasGrade ?? ''}
+              onChange={(e) => setFormData({ ...formData, texasGrade: e.target.value === '' ? null : parseInt(e.target.value, 10) })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             >
+              <option value="">— not assessed —</option>
               <option value={0}>Grade 0 - Pre/post-ulcerative, epithelialized</option>
               <option value={1}>Grade 1 - Superficial, not to tendon/capsule/bone</option>
               <option value={2}>Grade 2 - Penetrates to tendon or capsule</option>
@@ -800,10 +820,11 @@ const Step2WoundGrade: React.FC<{ formData: any; setFormData: any }> = ({ formDa
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Stage</label>
             <select
-              value={formData.texasStage}
+              value={formData.texasStage ?? ''}
               onChange={(e) => setFormData({ ...formData, texasStage: e.target.value })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             >
+              <option value="">— not assessed —</option>
               <option value="A">Stage A - No infection or ischemia</option>
               <option value="B">Stage B - Infection present</option>
               <option value="C">Stage C - Ischemia present</option>
@@ -820,10 +841,11 @@ const Step2WoundGrade: React.FC<{ formData: any; setFormData: any }> = ({ formDa
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Wound (W)</label>
             <select
-              value={formData.wifiWound}
-              onChange={(e) => setFormData({ ...formData, wifiWound: parseInt(e.target.value) })}
+              value={formData.wifiWound ?? ''}
+              onChange={(e) => setFormData({ ...formData, wifiWound: e.target.value === '' ? null : parseInt(e.target.value, 10) })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             >
+              <option value="">— not assessed —</option>
               <option value={0}>0 - No ulcer/gangrene</option>
               <option value={1}>1 - Small shallow ulcer</option>
               <option value={2}>2 - Deeper ulcer, exposed bone</option>
@@ -833,10 +855,11 @@ const Step2WoundGrade: React.FC<{ formData: any; setFormData: any }> = ({ formDa
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Ischemia (I)</label>
             <select
-              value={formData.wifiIschemia}
-              onChange={(e) => setFormData({ ...formData, wifiIschemia: parseInt(e.target.value) })}
+              value={formData.wifiIschemia ?? ''}
+              onChange={(e) => setFormData({ ...formData, wifiIschemia: e.target.value === '' ? null : parseInt(e.target.value, 10) })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             >
+              <option value="">— not assessed —</option>
               <option value={0}>0 - ABI ≥0.80</option>
               <option value={1}>1 - ABI 0.6-0.79</option>
               <option value={2}>2 - ABI 0.4-0.59</option>
@@ -846,10 +869,11 @@ const Step2WoundGrade: React.FC<{ formData: any; setFormData: any }> = ({ formDa
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">foot Infection (fI)</label>
             <select
-              value={formData.wifiInfection}
-              onChange={(e) => setFormData({ ...formData, wifiInfection: parseInt(e.target.value) })}
+              value={formData.wifiInfection ?? ''}
+              onChange={(e) => setFormData({ ...formData, wifiInfection: e.target.value === '' ? null : parseInt(e.target.value, 10) })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             >
+              <option value="">— not assessed —</option>
               <option value={0}>0 - No infection</option>
               <option value={1}>1 - Mild (local, skin only)</option>
               <option value={2}>2 - Moderate (deeper tissue)</option>
@@ -1031,10 +1055,11 @@ const Step3Comorbidities: React.FC<{ formData: any; setFormData: any }> = ({ for
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Recent Blood Sugar Control</label>
             <select
-              value={formData.bloodSugarControl}
+              value={formData.bloodSugarControl ?? ''}
               onChange={(e) => setFormData({ ...formData, bloodSugarControl: e.target.value })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             >
+              <option value="">— not recorded —</option>
               <option value="good">Good (FBS 80-130 mg/dL consistently)</option>
               <option value="moderate">Moderate (Variable control)</option>
               <option value="poor">Poor (Frequent hyperglycemia)</option>
@@ -1057,7 +1082,7 @@ const Step4RenalStatus: React.FC<{ formData: any; setFormData: any }> = ({ formD
   React.useEffect(() => {
     if (!has(formData.creatinine)) {
       if (formData.egfr !== null) setFormData((prev: any) => ({ ...prev, egfr: null }));
-    } else if (formData.creatinine > 0 && formData.age > 0) {
+    } else if (formData.creatinine > 0 && formData.age > 0 && formData.gender) {
       const calculatedEGFR = calculateEGFR(formData.creatinine, formData.age, formData.gender, formData.weight);
       if (calculatedEGFR !== formData.egfr) {
         setFormData((prev: any) => ({ ...prev, egfr: calculatedEGFR }));
@@ -1217,10 +1242,11 @@ const Step4RenalStatus: React.FC<{ formData: any; setFormData: any }> = ({ formD
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Dialysis Type</label>
                 <select
-                  value={formData.dialysisType}
+                  value={formData.dialysisType ?? ''}
                   onChange={(e) => setFormData({ ...formData, dialysisType: e.target.value })}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2"
                 >
+                  <option value="">— not recorded —</option>
                   <option value="hemodialysis">Hemodialysis</option>
                   <option value="peritoneal">Peritoneal Dialysis</option>
                 </select>
@@ -1480,7 +1506,7 @@ const Step5Sepsis: React.FC<{ formData: any; setFormData: any }> = ({ formData, 
 
 // Step 6: Vascular Assessment
 const Step6Vascular: React.FC<{ formData: any; setFormData: any }> = ({ formData, setFormData }) => {
-  const affectedABI = formData.affectedSide === 'right' ? formData.abiRight : formData.abiLeft;
+  const affectedABI = affectedSideAbi(formData);
   
   const getABIInterpretation = (abi: number) => {
     if (abi > 1.3) return { label: 'Non-compressible (calcified vessels)', color: 'orange', note: 'Use toe pressures' };
@@ -1525,10 +1551,11 @@ const Step6Vascular: React.FC<{ formData: any; setFormData: any }> = ({ formData
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Affected Side</label>
             <select
-              value={formData.affectedSide}
+              value={formData.affectedSide ?? ''}
               onChange={(e) => setFormData({ ...formData, affectedSide: e.target.value })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             >
+              <option value="">— not recorded —</option>
               <option value="right">Right</option>
               <option value="left">Left</option>
             </select>
@@ -1562,10 +1589,11 @@ const Step6Vascular: React.FC<{ formData: any; setFormData: any }> = ({ formData
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Waveform Type</label>
             <select
-              value={formData.waveformType}
+              value={formData.waveformType ?? ''}
               onChange={(e) => setFormData({ ...formData, waveformType: e.target.value })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             >
+              <option value="">— not assessed —</option>
               <option value="triphasic">Triphasic (Normal)</option>
               <option value="biphasic">Biphasic (Mild disease)</option>
               <option value="monophasic">Monophasic (Moderate-severe)</option>
@@ -1578,10 +1606,11 @@ const Step6Vascular: React.FC<{ formData: any; setFormData: any }> = ({ formData
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Dorsalis Pedis</label>
             <select
-              value={formData.dorsalisPedis}
+              value={formData.dorsalisPedis ?? ''}
               onChange={(e) => setFormData({ ...formData, dorsalisPedis: e.target.value })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             >
+              <option value="">— not assessed —</option>
               <option value="normal">Normal</option>
               <option value="reduced">Reduced</option>
               <option value="absent">Absent</option>
@@ -1590,10 +1619,11 @@ const Step6Vascular: React.FC<{ formData: any; setFormData: any }> = ({ formData
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Posterior Tibial</label>
             <select
-              value={formData.posteriorTibial}
+              value={formData.posteriorTibial ?? ''}
               onChange={(e) => setFormData({ ...formData, posteriorTibial: e.target.value })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             >
+              <option value="">— not assessed —</option>
               <option value="normal">Normal</option>
               <option value="reduced">Reduced</option>
               <option value="absent">Absent</option>
@@ -1602,10 +1632,11 @@ const Step6Vascular: React.FC<{ formData: any; setFormData: any }> = ({ formData
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Peroneal</label>
             <select
-              value={formData.peroneal}
+              value={formData.peroneal ?? ''}
               onChange={(e) => setFormData({ ...formData, peroneal: e.target.value })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             >
+              <option value="">— not assessed —</option>
               <option value="normal">Normal</option>
               <option value="reduced">Reduced</option>
               <option value="absent">Absent</option>
@@ -1625,10 +1656,11 @@ const Step6Vascular: React.FC<{ formData: any; setFormData: any }> = ({ formData
           </label>
           {formData.stenosisPresent && (
             <select
-              value={formData.stenosisSeverity}
+              value={formData.stenosisSeverity ?? ''}
               onChange={(e) => setFormData({ ...formData, stenosisSeverity: e.target.value })}
               className="border border-gray-300 rounded-lg px-3 py-2"
             >
+              <option value="">— not assessed —</option>
               <option value="mild">Mild (&lt;50%)</option>
               <option value="moderate">Moderate (50-70%)</option>
               <option value="severe">Severe (&gt;70%)</option>
@@ -1694,10 +1726,11 @@ const Step6Vascular: React.FC<{ formData: any; setFormData: any }> = ({ formData
         <div className="mt-4">
           <label className="block text-sm font-medium text-gray-700 mb-1">Edema Grade</label>
           <select
-            value={formData.edemaGrade}
-            onChange={(e) => setFormData({ ...formData, edemaGrade: parseInt(e.target.value) })}
+            value={formData.edemaGrade ?? ''}
+            onChange={(e) => setFormData({ ...formData, edemaGrade: e.target.value === '' ? null : parseInt(e.target.value, 10) })}
             className="w-full border border-gray-300 rounded-lg px-3 py-2"
           >
+            <option value="">— not assessed —</option>
             <option value={0}>Grade 0 - No edema</option>
             <option value={1}>Grade 1 - Mild, pitting ≤2mm</option>
             <option value={2}>Grade 2 - Moderate, pitting 2-4mm</option>
@@ -1732,14 +1765,14 @@ const Step6Vascular: React.FC<{ formData: any; setFormData: any }> = ({ formData
                 patientName: formData.patientName || '_________________________________',
                 hospitalNumber: formData.hospitalNumber || '_______________',
                 dateOfBirth: formData.dateOfBirth || '_______________',
-                gender: formData.gender || 'male',
+                gender: formData.gender || 'not recorded',
                 ward: formData.ward || 'Plastic Surgery',
                 bedNumber: formData.bedNumber,
                 requestingPhysician: formData.assessedBy || '_________________________________',
                 designation: 'Plastic Surgery Unit',
-                clinicalDiagnosis: `Diabetic Foot - Wagner Grade ${formData.wagnerGrade || 'N/A'}`,
+                clinicalDiagnosis: `Diabetic Foot - Wagner Grade ${formData.wagnerGrade ?? 'not assessed'}`,
                 reasonForRequest: 'Vascular assessment for limb salvage evaluation. Please assess arterial and venous circulation to determine revascularization needs.',
-                relevantHistory: `Diabetes Type: ${formData.diabetesType || 'Type 2'}, Duration: ${formData.diabetesDuration || 'N/A'} years. ${formData.peripheralVascularDisease ? 'Known PVD. ' : ''}${formData.smokingStatus === 'current' ? 'Current smoker.' : ''}`,
+                relevantHistory: `Diabetes Type: ${formData.diabetesType || 'not recorded'}, Duration: ${formData.diabetesDuration || 'N/A'} years. ${formData.peripheralVascularDisease ? 'Known PVD. ' : ''}${formData.smokingStatus === 'current' ? 'Current smoker.' : ''}`,
                 examinationType: 'both',
                 arterialAssessment: {
                   abiRequired: true,
@@ -1901,10 +1934,11 @@ const Step7Osteomyelitis: React.FC<{ formData: any; setFormData: any }> = ({ for
             <DfChips field="mriPerformed" formData={formData} setFormData={setFormData} />
             {formData.mriPerformed && (
               <select
-                value={formData.mriFinding}
+                value={formData.mriFinding ?? ''}
                 onChange={(e) => setFormData({ ...formData, mriFinding: e.target.value })}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2"
               >
+                <option value="">— not assessed —</option>
                 <option value="negative">Negative - No bone marrow edema</option>
                 <option value="suspicious">Suspicious - Non-specific changes</option>
                 <option value="positive">Positive - Bone marrow edema, cortical destruction</option>
@@ -1929,10 +1963,11 @@ const Step7Osteomyelitis: React.FC<{ formData: any; setFormData: any }> = ({ for
           </label>
           {formData.boneBiopsyPerformed && (
             <select
-              value={formData.boneBiopsyResult}
+              value={formData.boneBiopsyResult ?? ''}
               onChange={(e) => setFormData({ ...formData, boneBiopsyResult: e.target.value })}
               className="border border-gray-300 rounded-lg px-3 py-2"
             >
+              <option value="">— not assessed —</option>
               <option value="negative">Negative - No organisms/inflammation</option>
               <option value="positive">Positive - Culture positive or histologic osteomyelitis</option>
             </select>
@@ -2031,12 +2066,12 @@ export function dfResults(formData: any) {
 
     // Wagner Grade (max 50)
     const wagnerScores = [0, 5, 10, 20, 30, 50];
-    const wagnerScore = wagnerScores[formData.wagnerGrade] || 0;
+    const wagnerScore = has(formData.wagnerGrade) ? wagnerScores[formData.wagnerGrade] || 0 : 0;
     breakdown.push({ category: 'Wagner Grade', score: wagnerScore, maxScore: 50 });
     totalScore += wagnerScore;
 
     // WIfI (max 45)
-    const wifiScore = (formData.wifiWound + formData.wifiIschemia + formData.wifiInfection) * 5;
+    const wifiScore = ((formData.wifiWound ?? 0) + (formData.wifiIschemia ?? 0) + (formData.wifiInfection ?? 0)) * 5;
     breakdown.push({ category: 'WIfI Classification', score: wifiScore, maxScore: 45 });
     totalScore += wifiScore;
 
@@ -2079,7 +2114,7 @@ export function dfResults(formData: any) {
 
     // Arterial (max ~60)
     let arterialScore = 0;
-    const abi = formData.affectedSide === 'right' ? formData.abiRight : formData.abiLeft;
+    const abi = affectedSideAbi(formData);
     if (!has(abi)) { /* ABI not entered: scores nothing */ }
     else if (abi < 0.4) arterialScore += 40;
     else if (abi < 0.6) arterialScore += 25;
@@ -2122,7 +2157,7 @@ export function dfResults(formData: any) {
       category: 'High Risk - Consider Amputation',
       color: 'orange',
       probability: 40,
-      intervention: formData.wagnerGrade >= 4 ? 'Below-Knee Amputation' : 'Ray/Transmetatarsal Amputation'
+      intervention: has(formData.wagnerGrade) && formData.wagnerGrade >= 4 ? 'Below-Knee Amputation' : 'Ray/Transmetatarsal Amputation'
     };
     return {
       category: 'Critical - Amputation Recommended',
@@ -2155,7 +2190,7 @@ export function dfResults(formData: any) {
     }
 
     // Vascular
-    const abi = formData.affectedSide === 'right' ? formData.abiRight : formData.abiLeft;
+    const abi = affectedSideAbi(formData);
     if (!has(abi)) {
       // no ABI entered: no vascular recommendation from it
     } else if (abi < 0.5) {
@@ -2180,7 +2215,7 @@ export function dfResults(formData: any) {
     }
 
     // Wagner-specific
-    if (formData.wagnerGrade >= 3) {
+    if (has(formData.wagnerGrade) && formData.wagnerGrade >= 3) {
       recs.push('Deep infection/gangrene - surgical debridement required');
     }
 
@@ -2216,7 +2251,7 @@ export function buildDfAssessment(formData: any, patientId: string, assessedBy: 
   const r = dfResults(formData);
   const part = (name: string) => r.breakdown.find(b => b.category === name)?.score ?? 0;
   const f = formData;
-  const abi = f.affectedSide === 'right' ? f.abiRight : f.abiLeft;
+  const abi = affectedSideAbi(f);
   const now = new Date();
   return {
     id: '' as any, patientId, assessmentDate: now, assessedBy,
@@ -2368,7 +2403,7 @@ const Step8Results: React.FC<{ formData: any; selectedPatient: any }> = ({ formD
           <div>
             <p className="font-medium">Consults Required:</p>
             <ul className="list-disc list-inside">
-              {has(formData.affectedSide === 'right' ? formData.abiRight : formData.abiLeft) && (formData.affectedSide === 'right' ? formData.abiRight : formData.abiLeft) < 0.7 && <li>Vascular Surgery</li>}
+              {has(affectedSideAbi(formData)) && (affectedSideAbi(formData)) < 0.7 && <li>Vascular Surgery</li>}
               {(formData.probeToBone || formData.crepitus) && <li>Infectious Disease</li>}
               {formData.dialysisDependent && <li>Nephrology</li>}
               {(has(formData.hba1c) && formData.hba1c > 9) && <li>Endocrinology</li>}
@@ -2890,7 +2925,7 @@ async function generateCounsellingAndConsentPDF(
     };
 
     addWrapped(
-      `Your Wound Grade: Wagner Grade ${formData.wagnerGrade} — ${wagnerExplanations[formData.wagnerGrade] || 'Assessment recorded.'}`,
+      has(formData.wagnerGrade) ? `Your Wound Grade: Wagner Grade ${formData.wagnerGrade} — ${wagnerExplanations[formData.wagnerGrade] || 'Assessment recorded.'}` : 'Your wound grade was not recorded at this assessment.',
       margin, pw - 2 * margin, 9
     );
     y += 4;
