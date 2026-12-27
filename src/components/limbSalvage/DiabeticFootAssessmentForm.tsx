@@ -1085,7 +1085,7 @@ const Step3Comorbidities: React.FC<{ formData: any; setFormData: any }> = ({ for
               className="w-full border border-gray-300 rounded-lg px-3 py-2"
             >
               <option value="">— not recorded —</option>
-              <option value="good">Good (FBS 80-130 mg/dL consistently)</option>
+              <option value="good">Good (fasting glucose 4.4–7.2 mmol/L consistently)</option>
               <option value="moderate">Moderate (Variable control)</option>
               <option value="poor">Poor (Frequent hyperglycemia)</option>
             </select>
@@ -2057,7 +2057,7 @@ const Step7Osteomyelitis: React.FC<{ formData: any; setFormData: any }> = ({ for
           <div className="mt-3 text-sm">
             <p className="font-medium text-red-800">Management Recommendations:</p>
             <ul className="list-disc list-inside text-red-700 mt-1">
-              <li>6-week course of targeted IV antibiotics</li>
+              <li>Antibiotics guided by bone culture: 6 weeks if no bone is resected, about 3 weeks after a minor amputation with residual infected bone; IV then oral once stable (IWGDF / IDSA 2023)</li>
               <li>Consider surgical debridement of infected bone</li>
               <li>ID consult for antibiotic selection</li>
               <li>Ray amputation may be required for digital osteomyelitis</li>
@@ -2226,7 +2226,7 @@ export function dfResults(formData: any) {
 
     // Osteomyelitis
     if (formData.probeToBone || formData.visibleBone || formData.boneBiopsyResult === 'positive') {
-      recs.push('Osteomyelitis likely - 6-week course of IV antibiotics, consider surgical debridement');
+      recs.push('Osteomyelitis likely — bone biopsy for culture; antibiotics 6 weeks without bone resection (about 3 weeks after resection with residual infected bone), IV then oral; consider surgical debridement');
     }
 
     // Renal

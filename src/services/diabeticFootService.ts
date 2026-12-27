@@ -874,7 +874,7 @@ class DiabeticFootService {
     // Osteomyelitis management
     if (assessment.osteomyelitis?.osteomyelitisLikelihood === 'confirmed' ||
         assessment.osteomyelitis?.osteomyelitisLikelihood === 'probable') {
-      recommendations.push('Osteomyelitis confirmed/probable: 6-week course of targeted IV antibiotics required');
+      recommendations.push('Osteomyelitis confirmed/probable: bone biopsy for culture first; antibiotics for 6 weeks if no bone is resected, about 3 weeks after a minor amputation that leaves infected bone, and only a few days if all infected bone is removed — IV at first, oral once stable and the organism is known (IWGDF / IDSA 2023)');
       recommendations.push('Consider bone biopsy for culture and sensitivity if not already done');
       
       if (assessment.osteomyelitis.probeTosBone && assessment.wagnerGrade?.grade && assessment.wagnerGrade.grade <= 3) {
@@ -934,7 +934,7 @@ class DiabeticFootService {
     // Lifestyle modifications
     recommendations.push('Absolute smoking cessation required - counsel on nicotine replacement therapy');
     recommendations.push('Nutritional optimization: Ensure adequate protein intake (1.5g/kg/day) and micronutrients');
-    recommendations.push('Blood glucose optimization: Aim for fasting glucose 80-130 mg/dL');
+    recommendations.push('Blood glucose: target 6–10 mmol/L while infected (capillary glucose before meals and at bedtime); avoid hypoglycaemia (below 4 mmol/L)');
     
     // Generate monitoring plan
     const monitoringPlan = this.generateMonitoringPlan(assessment, riskCategory);
@@ -1027,10 +1027,10 @@ class DiabeticFootService {
     
     // Glycemic control
     plan.glycemicControl = [
-      'Blood glucose monitoring 4 times daily',
-      'Target fasting glucose: 80-130 mg/dL',
-      'Target HbA1c: < 7%',
-      'Avoid hypoglycemia (< 70 mg/dL)'
+      'Capillary blood glucose before meals and at bedtime',
+      'Target 6–10 mmol/L while in hospital and infected',
+      'Target HbA1c: individualised, usually below 7% (53 mmol/mol)',
+      'Avoid hypoglycaemia (below 4 mmol/L)'
     ];
     
     if (assessment.comorbidities?.hba1c && assessment.comorbidities.hba1c > 9) {
@@ -1046,7 +1046,7 @@ class DiabeticFootService {
         assessment.sepsisAssessment?.sepsisLikelihood === 'definite' ||
         assessment.osteomyelitis?.osteomyelitisLikelihood === 'confirmed') {
       plan.infectedDiseaseConsult = true;
-      plan.antibioticTherapy = 'IV antibiotics per ID recommendations - typical duration 4-6 weeks for osteomyelitis';
+      plan.antibioticTherapy = 'Antibiotics guided by bone / deep tissue culture, IV then oral once stable — 6 weeks for osteomyelitis without bone resection, about 3 weeks after a minor amputation with residual infected bone (IWGDF / IDSA 2023)';
     }
     
     // Rehabilitation

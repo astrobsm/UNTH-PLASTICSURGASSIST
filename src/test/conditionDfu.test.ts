@@ -252,3 +252,15 @@ describe('limb salvage or amputation — the Limb Salvage pathway, reused', () =
     expect(planText(a)).toMatch(/provisional until assessed/);
   });
 });
+
+describe('the Limb Salvage pathway text follows IWGDF / IDSA 2023', () => {
+  it('no 6-week IV-only rule and no mg/dL glucose targets', () => {
+    let a = set(base(), 'dfu_ulcer', { wagner: '3 — deep ulcer with abscess, osteomyelitis or septic arthritis', depth: 'Deep — bone or joint', probe: 'Positive — bone felt' });
+    a = set(a, 'dfu_inf', { local: ['Swelling or induration', 'Local warmth'], deep: ['Osteomyelitis'], xray: 'Osteomyelitis changes' });
+    const r = dfuLimbSalvage(set(a, 'dfu_dm', { egfr: 85 }), 55)!;
+    const all = r.recommendations.join('\n');
+    expect(all).not.toMatch(/mg\/dL|6-week course of targeted IV/);
+    expect(all).toMatch(/6 weeks if no bone is resected, about 3 weeks after a minor amputation/);
+    expect(all).toMatch(/target 6–10 mmol\/L/);
+  });
+});
