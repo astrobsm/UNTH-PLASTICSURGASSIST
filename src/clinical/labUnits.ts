@@ -26,6 +26,8 @@ export interface UnitOption {
   fromField: (v: number) => number;
   /** Rarely printed: selectable, but never the magnitude guess for a unitless value. */
   noGuess?: boolean;
+  /** Decimals kept when this unit is the field unit (else the spec's). */
+  decimals?: number;
 }
 
 export interface LabFieldSpec {
@@ -41,6 +43,11 @@ export interface LabFieldSpec {
   analyteKey?: string;
   /** Test-name pattern, for tests the engine has no analyte for. */
   namePattern?: RegExp;
+  /**
+   * The unit, by label, when the printed unit alone is ambiguous and the test
+   * name settles it ("Urea 40 mg/dL" vs "BUN 19 mg/dL"). Null to fall through.
+   */
+  pickUnit?: (testName: string, unitKey: string) => string | null;
 }
 
 const SUP: Record<string, string> = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9' };
@@ -52,8 +59,8 @@ export function unitKey(raw: string | null | undefined): string {
   return normaliseUnitToken(s);
 }
 
-const linear = (unit: string, factor: number, tokens: string[]): UnitOption => ({
-  unit, tokens, toField: v => v * factor, fromField: v => v / factor,
+const linear = (unit: string, factor: number, tokens: string[], decimals?: number): UnitOption => ({
+  unit, tokens, toField: v => v * factor, fromField: v => v / factor, ...(decimals != null ? { decimals } : {}),
 });
 
 // HbA1c: IFCC mmol/mol ↔ NGSP % is affine, not a multiple (NGSP = 0.0915 × IFCC + 2.15).
@@ -70,23 +77,23 @@ const COUNT = ['10^9/l', '10^3/ul', 'k/ul', 'th/ul', '10^3/mm3'];
 export const LAB_FIELDS: Record<string, LabFieldSpec> = {
   creat: {
     label: 'Creatinine', analyteKey: 'creatinine', decimals: 0, plausible: [10, 2500],
-    options: [linear('µmol/L', 1, UMOL), linear('mg/dL', 88.4, MGDL), { ...linear('mmol/L', 1000, MMOLL), noGuess: true }],
+    options: [linear('µmol/L', 1, UMOL), linear('mg/dL', 88.4, MGDL, 2), { ...linear('mmol/L', 1000, MMOLL, 3), noGuess: true }],
   },
   glucose: {
     label: 'Glucose', analyteKey: 'glucose', decimals: 1, plausible: [0.5, 60],
-    options: [linear('mmol/L', 1, MMOLL), linear('mg/dL', 1 / 18.016, MGDL)],
+    options: [linear('mmol/L', 1, MMOLL), linear('mg/dL', 1 / 18.016, MGDL, 0)],
   },
   hb: {
     label: 'Haemoglobin', analyteKey: 'hb', decimals: 1, plausible: [1.5, 25],
-    options: [linear('g/dL', 1, ['g/dl', 'gm/dl', 'g%', 'gm%']), linear('g/L', 0.1, ['g/l', 'gm/l']), { ...linear('mmol/L', 1.611, MMOLL), noGuess: true }],
+    options: [linear('g/dL', 1, ['g/dl', 'gm/dl', 'g%', 'gm%']), linear('g/L', 0.1, ['g/l', 'gm/l'], 0), { ...linear('mmol/L', 1.611, MMOLL), noGuess: true }],
   },
   albumin: {
     label: 'Albumin', analyteKey: 'albumin', decimals: 0, plausible: [5, 65],
-    options: [linear('g/L', 1, ['g/l', 'gm/l']), linear('g/dL', 10, ['g/dl', 'gm/dl', 'g%', 'gm%'])],
+    options: [linear('g/L', 1, ['g/l', 'gm/l']), linear('g/dL', 10, ['g/dl', 'gm/dl', 'g%', 'gm%'], 1)],
   },
   crp: {
     label: 'CRP', analyteKey: 'crp', decimals: 1, plausible: [0, 700],
-    options: [linear('mg/L', 1, ['mg/l', 'ug/ml']), linear('mg/dL', 10, MGDL)],
+    options: [linear('mg/L', 1, ['mg/l', 'ug/ml']), linear('mg/dL', 10, MGDL, 2)],
   },
   wbc: {
     label: 'White cell count', analyteKey: 'wbc', decimals: 1, plausible: [0.1, 300],
@@ -98,7 +105,7 @@ export const LAB_FIELDS: Record<string, LabFieldSpec> = {
   },
   lactate: {
     label: 'Lactate', analyteKey: 'lactate', decimals: 1, plausible: [0.2, 30],
-    options: [linear('mmol/L', 1, MMOLL), linear('mg/dL', 0.111, MGDL)],
+    options: [linear('mmol/L', 1, MMOLL), linear('mg/dL', 0.111, MGDL, 0)],
   },
   // Sodium is univalent: 1 mEq/L is 1 mmol/L.
   na: {
@@ -107,27 +114,39 @@ export const LAB_FIELDS: Record<string, LabFieldSpec> = {
   },
   bili: {
     label: 'Bilirubin', analyteKey: 'bilirubinTotal', decimals: 0, plausible: [1, 1000],
-    options: [linear('µmol/L', 1, UMOL), linear('mg/dL', 17.1, MGDL)],
+    options: [linear('µmol/L', 1, UMOL), linear('mg/dL', 17.1, MGDL, 1)],
   },
   ferritin: {
     label: 'Ferritin', analyteKey: 'ferritin', decimals: 0, plausible: [1, 100000],
     options: [linear('µg/L', 1, ['ug/l']), linear('ng/mL', 1, ['ng/ml'])],
   },
+  // Blood urea nitrogen in mg/dL (the Limb Salvage form). Urea in mmol/L is
+  // the same number of moles: 1 mmol/L = 2.801 mg/dL of urea nitrogen; urea
+  // in mg/dL carries 28/60 of its weight as nitrogen.
+  bun: {
+    label: 'BUN / urea', analyteKey: 'urea', decimals: 0, plausible: [1, 300],
+    options: [linear('mg/dL (BUN)', 1, MGDL), linear('mmol/L (urea)', 2.801, MMOLL, 1), linear('mg/dL (urea)', 28 / 60, [], 0)],
+    pickUnit: (name, k) => (k === 'mg/dl' || k === 'mg%') && /urea/i.test(name) && !/nitrogen|\bbun\b/i.test(name) ? 'mg/dL (urea)' : null,
+  },
+  procalcitonin: {
+    label: 'Procalcitonin', analyteKey: 'procalcitonin', decimals: 2, plausible: [0, 1000],
+    options: [linear('ng/mL', 1, ['ng/ml']), linear('µg/L', 1, ['ug/l'])],
+  },
   hba1c: {
     label: 'HbA1c', namePattern: /\bhb\s*a1c\b|\ba1c\b|glycated|glycosylated/i, decimals: 1, plausible: [3, 20],
-    options: [linear('%', 1, ['%', 'ngsp%', '%ngsp', 'dcct%']), HBA1C_MMOL],
+    options: [linear('%', 1, ['%', 'ngsp%', '%ngsp', 'dcct%']), { ...HBA1C_MMOL, decimals: 0 }],
   },
   hct: {
     label: 'Haematocrit', analyteKey: 'hct', decimals: 0, plausible: [8, 75],
-    options: [linear('%', 1, ['%']), linear('L/L', 100, ['l/l'])],
+    options: [linear('%', 1, ['%']), linear('L/L', 100, ['l/l'], 2)],
   },
   vitd: {
     label: 'Vitamin D', namePattern: /vitamin\s*d|25\s*-?\s*(oh|hydroxy)|calcidiol/i, decimals: 0, plausible: [3, 500],
-    options: [linear('nmol/L', 1, ['nmol/l']), linear('ng/mL', 2.496, ['ng/ml', 'ug/l'])],
+    options: [linear('nmol/L', 1, ['nmol/l']), linear('ng/mL', 2.496, ['ng/ml', 'ug/l'], 0)],
   },
   zinc: {
     label: 'Zinc', namePattern: /\bzinc\b|\bzn\b/i, decimals: 1, plausible: [2, 50],
-    options: [linear('µmol/L', 1, UMOL), linear('µg/dL', 0.153, ['ug/dl', 'mcg/dl'])],
+    options: [linear('µmol/L', 1, UMOL), linear('µg/dL', 0.153, ['ug/dl', 'mcg/dl'], 0)],
   },
   // Single-unit tests: no dropdown, but "Fill from lab results" still offers them.
   cd4: {
@@ -157,19 +176,38 @@ export const LAB_FIELDS: Record<string, LabFieldSpec> = {
 };
 
 /** Review question ids that are the same test under another name. */
-const ALIASES: Record<string, string> = { rbs: 'glucose', hb_burn: 'hb', hb_post: 'hb' };
+const ALIASES: Record<string, string> = { rbs: 'glucose', hb_burn: 'hb', hb_post: 'hb', creatinine: 'creat' };
 
 /**
- * The lab spec for a review question, or null. The question's own unit must be
- * the spec's field unit — a field that happens to share an id but is written
- * in another unit is left alone rather than converted wrongly.
+ * The same test with another of its units as the field unit: creatinine held
+ * in mg/dL (Limb Salvage) offers µmol/L as the alternative, and so on.
+ */
+export function rebase(spec: LabFieldSpec, field: UnitOption): LabFieldSpec {
+  if (field === spec.options[0]) return spec;
+  const options = [field, ...spec.options.filter(o => o !== field)].map(o => ({
+    ...o,
+    toField: (v: number) => field.fromField(o.toField(v)),
+    fromField: (v: number) => o.fromField(field.toField(v)),
+  }));
+  return {
+    ...spec, options, decimals: field.decimals ?? spec.decimals,
+    plausible: [field.fromField(spec.plausible[0]), field.fromField(spec.plausible[1])],
+  };
+}
+
+/**
+ * The lab spec for a field, or null. The field's own unit must be one of the
+ * test's units (the spec is rebased onto it) — a field that happens to share
+ * an id but is written in some other unit is left alone, not converted wrongly.
  */
 export function labSpecFor(q: { id: string; type?: string; unit?: string }): LabFieldSpec | null {
   if (q.type && q.type !== 'number') return null;
   const spec = LAB_FIELDS[ALIASES[q.id] || q.id];
   if (!spec) return null;
   const k = unitKey(q.unit);
-  return spec.options[0].tokens.includes(k) || unitKey(spec.options[0].unit) === k ? spec : null;
+  if (!k) return null;
+  const field = spec.options.find(o => unitKey(o.unit) === k) || spec.options.find(o => o.tokens.includes(k));
+  return field ? rebase(spec, field) : null;
 }
 
 /** Does this spec show a unit dropdown? Single-unit tests do not. */
@@ -308,7 +346,8 @@ export function buildFillCandidates(
       if (isPercentFor(spec, row.unit || '')) continue;
       const rawValue = numberOf(row.value);
       if (rawValue == null) continue;
-      let option = recogniseUnit(spec, row.unit);
+      const picked = spec.pickUnit?.(row.testName, unitKey(row.unit));
+      let option = (picked && optionFor(spec, picked)) || recogniseUnit(spec, row.unit);
       let unitStatus: FillCandidate['unitStatus'] = 'recognised';
       if (!option && !unitKey(row.unit)) {
         option = guessUnit(spec, rawValue);

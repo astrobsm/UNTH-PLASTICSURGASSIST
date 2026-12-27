@@ -169,3 +169,34 @@ describe('the note records the unit the report used', () => {
     expect(templateNarrative(t, data, { patientLabel: 'Test Patient', author: 'Dr Test' })).toContain('Creatinine: 106 µmol/L (reported as 1.2 mg/dL)');
   });
 });
+
+describe('fields held in another unit of the test (Limb Salvage)', () => {
+  it('rebases creatinine onto mg/dL with µmol/L as the alternative', () => {
+    const s = labSpecFor({ id: 'creatinine', type: 'number', unit: 'mg/dL' })!;
+    expect(s.options[0].unit).toBe('mg/dL');
+    expect(toFieldValue(s, 106, optionFor(s, 'µmol/L')!)).toBe(1.2);
+    expect(s.decimals).toBe(2);
+    expect(guessUnit(s, 1.2)?.unit).toBe('mg/dL');
+    expect(guessUnit(s, 110)?.unit).toBe('µmol/L');
+  });
+
+  it('BUN: urea mmol/L converts, and "mg/dL" follows the test name', () => {
+    const s = labSpecFor({ id: 'bun', type: 'number', unit: 'mg/dL' })!;
+    expect(toFieldValue(s, 7, optionFor(s, 'mmol/L (urea)')!)).toBe(20);
+    const fields = [{ section: 'df', question: { id: 'bun', label: 'BUN', type: 'number', unit: 'mg/dL' } }];
+    const urea = buildFillCandidates(fields, [{ testName: 'Serum urea', value: 43, unit: 'mg/dL', origin: 'Lab result', date: '2026-12-20' }]);
+    expect(urea[0].option?.unit).toBe('mg/dL (urea)');
+    expect(urea[0].fieldValue).toBe(20);
+    const bun = buildFillCandidates(fields, [{ testName: 'BUN', value: 20, unit: 'mg/dL', origin: 'Lab result', date: '2026-12-20' }]);
+    expect(bun[0].option?.unit).toBe('mg/dL (BUN)');
+    expect(bun[0].fieldValue).toBe(20);
+    const si = buildFillCandidates(fields, [{ testName: 'Urea', value: 7.1, unit: 'mmol/L', origin: 'Lab result', date: '2026-12-20' }]);
+    expect(si[0].fieldValue).toBe(20);
+  });
+
+  it('every Limb Salvage lab field has a spec in its own unit', () => {
+    for (const [id, unit] of [['hba1c', '%'], ['creatinine', 'mg/dL'], ['bun', 'mg/dL'], ['wbc', '×10⁹/L'], ['crp', 'mg/L'], ['procalcitonin', 'ng/mL'], ['lactate', 'mmol/L'], ['esr', 'mm/hr']]) {
+      expect(labSpecFor({ id, type: 'number', unit }), id).not.toBeNull();
+    }
+  });
+});

@@ -29,6 +29,9 @@ import { useAuthStore } from '../../store/authStore';
 import { patientService } from '../../services/patientService';
 import { dopplerRequestService, DopplerRequestData } from '../../services/dopplerRequestService';
 import { StatusChips } from '../clinical/clerking/fields';
+import { LabValueInput } from '../clinical/LabValueInput';
+import { LabFillPanel, type LabFill } from '../clinical/templates/LabFillPanel';
+import { labSpecFor } from '../../clinical/labUnits';
 import { RequestsBlock } from '../requests/RequestsBlock';
 import type { RequestItem, RequestableTest } from '../../clinical/templates/fieldRequests';
 
@@ -236,6 +239,8 @@ export const DiabeticFootAssessmentForm: React.FC<Props> = ({
     previousAntibioticCourses: 0,
 
     // Results not available / requested at this assessment (see DF_REQUESTS).
+    // Lab values entered in another unit than the field's: { unit, entered, source } by field.
+    labUnits: {} as Record<string, { unit: string; entered: number; source?: string }>,
     labStatus: {} as Record<string, 'na' | 'requested'>,
     requestPriority: {} as Record<string, 'routine' | 'urgent'>,
     requestOrders: {} as Record<string, string | number>,
@@ -290,6 +295,35 @@ export const DiabeticFootAssessmentForm: React.FC<Props> = ({
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const applyLabFills = (fills: LabFill[]) => {
+    setFormData((prev: any) => {
+      const next: any = { ...prev, labUnits: { ...(prev.labUnits || {}) } };
+      for (const f of fills) {
+        const def = DF_LAB_FIELDS.find(d => d.id === f.questionId);
+        const spec = def && labSpecFor({ id: def.id, type: 'number', unit: def.unit });
+        const opt = spec && spec.options.find(o => o.unit === f.unit);
+        if (!spec || !opt) continue;
+        const v = Math.round(opt.toField(f.entered) * 10 ** spec.decimals) / 10 ** spec.decimals;
+        next[def!.id] = v;
+        next.labUnits[def!.id] = { unit: f.unit, entered: f.entered, source: f.source };
+      }
+      return next;
+    });
+  };
+
+  const labFillPanel = () => {
+    if (!selectedPatient?.id || currentStep < 3 || currentStep > 7) return null;
+    const name = selectedPatient.full_name || `${selectedPatient.first_name || ''} ${selectedPatient.last_name || ''}`.trim();
+    const fields = DF_LAB_FIELDS.filter(d => d.id !== 'hba1c' || formData.hasDiabetes)
+      .map(d => ({ section: 'df', question: { id: d.id, label: d.label, type: 'number', unit: d.unit } }));
+    return (
+      <div className="mb-4">
+        <LabFillPanel patientId={String(selectedPatient.id)} patientLabel={`${name} · ${selectedPatient.hospital_number || ''}`}
+          fields={fields} answers={{ df: formData as any }} onFill={applyLabFills} />
+      </div>
+    );
   };
 
   const renderStepContent = () => {
@@ -390,6 +424,7 @@ export const DiabeticFootAssessmentForm: React.FC<Props> = ({
 
       {/* Step Content */}
       <div className="p-6 min-h-[400px]">
+        {labFillPanel()}
         {renderStepContent()}
       </div>
 
@@ -577,6 +612,31 @@ const DfChips: React.FC<{ field: string; formData: any; setFormData: any }> = ({
     </>
   );
 };
+
+/**
+ * A lab result with the report's unit picked beside it. The form keeps the
+ * value in the unit its scores were written for (creatinine and BUN mg/dL,
+ * HbA1c %, …); labUnits keeps what was typed, in the report's unit.
+ */
+const DfLab: React.FC<{ field: string; unit: string; label: string; formData: any; setFormData: any; className?: string; placeholder?: string }> = ({ field, unit, label, formData, setFormData, className, placeholder }) => {
+  const spec = labSpecFor({ id: field, type: 'number', unit });
+  if (!spec) return null;
+  return (
+    <LabValueInput spec={spec} value={formData[field]} entry={formData.labUnits?.[field]} label={label} className={className} placeholder={placeholder}
+      onChange={(v, entry) => setFormData((prev: any) => {
+        const labUnits = { ...(prev.labUnits || {}) };
+        if (entry) labUnits[field] = entry; else delete labUnits[field];
+        return { ...prev, [field]: v, labUnits };
+      })} />
+  );
+};
+
+/** The Limb Salvage lab fields "Fill from lab results" and "Scan a lab report" can fill, in the form's units. */
+const DF_LAB_FIELDS: { id: string; label: string; unit: string }[] = [
+  { id: 'hba1c', label: 'HbA1c', unit: '%' }, { id: 'creatinine', label: 'Serum creatinine', unit: 'mg/dL' },
+  { id: 'bun', label: 'BUN', unit: 'mg/dL' }, { id: 'wbc', label: 'WBC', unit: '×10⁹/L' }, { id: 'crp', label: 'CRP', unit: 'mg/L' },
+  { id: 'procalcitonin', label: 'Procalcitonin', unit: 'ng/mL' }, { id: 'lactate', label: 'Lactate', unit: 'mmol/L' }, { id: 'esr', label: 'ESR', unit: 'mm/hr' },
+];
 
 /** Requested fields → one request per test (creatinine and BUN are one U&E). */
 function dfRequestItems(formData: any): RequestItem[] {
@@ -1064,14 +1124,8 @@ const Step3Comorbidities: React.FC<{ formData: any; setFormData: any }> = ({ for
         <h4 className="font-medium text-yellow-900 mb-3">Glycemic Control</h4>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">HbA1c (%)</label>
-            <input
-              type="number"
-              step="0.1"
-              value={formData.hba1c ?? ''}
-              onChange={(e) => setFormData({ ...formData, hba1c: e.target.value === '' ? null : (Number.isFinite(parseFloat(e.target.value)) ? parseFloat(e.target.value) : null) })}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2"
-            />
+            <label className="block text-sm font-medium text-gray-700 mb-1">HbA1c</label>
+            <DfLab field="hba1c" unit="%" label="HbA1c" formData={formData} setFormData={setFormData} className="w-full border border-gray-300 rounded-lg px-3 py-2" />
             <DfChips field="hba1c" formData={formData} setFormData={setFormData} />
             {(has(formData.hba1c) && formData.hba1c > 9) && (
               <p className="text-xs text-red-600 mt-1">⚠️ Poorly controlled - higher risk</p>
@@ -1175,26 +1229,14 @@ const Step4RenalStatus: React.FC<{ formData: any; setFormData: any }> = ({ formD
         <h4 className="font-medium text-blue-900 mb-3">Laboratory Values</h4>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Serum Creatinine (mg/dL)</label>
-            <input
-              type="number"
-              step="0.01"
-              value={formData.creatinine ?? ''}
-              onChange={(e) => setFormData({ ...formData, creatinine: e.target.value === '' ? null : (Number.isFinite(parseFloat(e.target.value)) ? parseFloat(e.target.value) : null) })}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2"
-              placeholder="Enter creatinine"
-            />
+            <label className="block text-sm font-medium text-gray-700 mb-1">Serum Creatinine</label>
+            <DfLab field="creatinine" unit="mg/dL" label="Serum creatinine" formData={formData} setFormData={setFormData} className="w-full border border-gray-300 rounded-lg px-3 py-2" placeholder="Enter creatinine" />
             <DfChips field="creatinine" formData={formData} setFormData={setFormData} />
             <p className="text-xs text-gray-500 mt-1">Normal: 0.7-1.3 mg/dL</p>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">BUN (mg/dL)</label>
-            <input
-              type="number"
-              value={formData.bun ?? ''}
-              onChange={(e) => setFormData({ ...formData, bun: e.target.value === '' ? null : (Number.isFinite(parseFloat(e.target.value)) ? parseFloat(e.target.value) : null) })}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2"
-            />
+            <label className="block text-sm font-medium text-gray-700 mb-1">BUN / urea</label>
+            <DfLab field="bun" unit="mg/dL" label="BUN" formData={formData} setFormData={setFormData} className="w-full border border-gray-300 rounded-lg px-3 py-2" />
             <DfChips field="bun" formData={formData} setFormData={setFormData} />
             <p className="text-xs text-gray-500 mt-1">Normal: 7-20 mg/dL</p>
           </div>
@@ -1379,16 +1421,10 @@ const Step5Sepsis: React.FC<{ formData: any; setFormData: any }> = ({ formData, 
             <p className="text-xs text-gray-500 mt-1">Abnormal: &gt;20/min</p>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">WBC (×10⁹/L)</label>
-            <input
-              type="number"
-              step="0.1"
-              value={formData.wbc ?? ''}
-              onChange={(e) => setFormData({ ...formData, wbc: e.target.value === '' ? null : (Number.isFinite(parseFloat(e.target.value)) ? parseFloat(e.target.value) : null) })}
-              className={`w-full border rounded-lg px-3 py-2 ${
+            <label className="block text-sm font-medium text-gray-700 mb-1">WBC</label>
+            <DfLab field="wbc" unit="×10⁹/L" label="WBC" formData={formData} setFormData={setFormData} className={`w-full border rounded-lg px-3 py-2 ${
                 (has(formData.wbc) && (formData.wbc > 12 || formData.wbc < 4)) ? 'border-red-500 bg-red-50' : 'border-gray-300'
-              }`}
-            />
+              }`} />
             <DfChips field="wbc" formData={formData} setFormData={setFormData} />
             <p className="text-xs text-gray-500 mt-1">Abnormal: &gt;12 or &lt;4</p>
           </div>
@@ -1433,37 +1469,20 @@ const Step5Sepsis: React.FC<{ formData: any; setFormData: any }> = ({ formData, 
         <h4 className="font-medium text-blue-900 mb-3">Inflammatory Markers</h4>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">CRP (mg/L)</label>
-            <input
-              type="number"
-              value={formData.crp ?? ''}
-              onChange={(e) => setFormData({ ...formData, crp: e.target.value === '' ? null : (Number.isFinite(parseFloat(e.target.value)) ? parseFloat(e.target.value) : null) })}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2"
-            />
+            <label className="block text-sm font-medium text-gray-700 mb-1">CRP</label>
+            <DfLab field="crp" unit="mg/L" label="CRP" formData={formData} setFormData={setFormData} className="w-full border border-gray-300 rounded-lg px-3 py-2" />
             <DfChips field="crp" formData={formData} setFormData={setFormData} />
             {(has(formData.crp) && formData.crp > 100) && <p className="text-xs text-red-600 mt-1">⚠️ Significantly elevated</p>}
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Procalcitonin (ng/mL)</label>
-            <input
-              type="number"
-              step="0.01"
-              value={formData.procalcitonin ?? ''}
-              onChange={(e) => setFormData({ ...formData, procalcitonin: e.target.value === '' ? null : (Number.isFinite(parseFloat(e.target.value)) ? parseFloat(e.target.value) : null) })}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2"
-            />
+            <label className="block text-sm font-medium text-gray-700 mb-1">Procalcitonin</label>
+            <DfLab field="procalcitonin" unit="ng/mL" label="Procalcitonin" formData={formData} setFormData={setFormData} className="w-full border border-gray-300 rounded-lg px-3 py-2" />
             <DfChips field="procalcitonin" formData={formData} setFormData={setFormData} />
             {(has(formData.procalcitonin) && formData.procalcitonin > 2) && <p className="text-xs text-red-600 mt-1">⚠️ High - bacterial sepsis likely</p>}
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Lactate (mmol/L)</label>
-            <input
-              type="number"
-              step="0.1"
-              value={formData.lactate ?? ''}
-              onChange={(e) => setFormData({ ...formData, lactate: e.target.value === '' ? null : (Number.isFinite(parseFloat(e.target.value)) ? parseFloat(e.target.value) : null) })}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2"
-            />
+            <label className="block text-sm font-medium text-gray-700 mb-1">Lactate</label>
+            <DfLab field="lactate" unit="mmol/L" label="Lactate" formData={formData} setFormData={setFormData} className="w-full border border-gray-300 rounded-lg px-3 py-2" />
             <DfChips field="lactate" formData={formData} setFormData={setFormData} />
             {(has(formData.lactate) && formData.lactate > 2) && <p className="text-xs text-red-600 mt-1">⚠️ Elevated - tissue hypoperfusion</p>}
           </div>
