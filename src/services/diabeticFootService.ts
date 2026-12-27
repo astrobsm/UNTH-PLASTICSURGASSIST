@@ -891,9 +891,19 @@ class DiabeticFootService {
       recommendations.push('Urgent vascular surgery consultation for revascularization assessment');
       recommendations.push('Consider angiography to evaluate revascularization options');
       
+      // Source control comes before revascularisation when the foot is a threat
+      // to life: whole-foot gangrene (Wagner 5) or definite sepsis / gas. The
+      // vascular work-up then decides the level that will heal (IWGDF / ESVS 2023).
+      const sourceControlFirst = assessment.wagnerGrade?.grade === 5
+        || assessment.sepsisAssessment?.sepsisLikelihood === 'definite'
+        || !!assessment.sepsisAssessment?.crepitus;
       if (assessment.wifiClassification?.revascularizationBenefit === 'high') {
-        recommendedIntervention = 'revascularization_first';
-        recommendations.push('WIfI assessment suggests high benefit from revascularization - prioritize arterial reconstruction');
+        if (sourceControlFirst) {
+          recommendations.push('Not revascularisation first: sepsis or whole-foot gangrene needs source control (drainage, debridement or amputation) now; the vascular assessment then decides the amputation level that will heal and whether revascularisation can save a lower level');
+        } else {
+          recommendedIntervention = 'revascularization_first';
+          recommendations.push('WIfI assessment suggests high benefit from revascularization - prioritize arterial reconstruction');
+        }
       }
     }
     

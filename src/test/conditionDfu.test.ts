@@ -225,10 +225,23 @@ describe('limb salvage or amputation — the Limb Salvage pathway, reused', () =
     const d = dfuDecision(a, 72)!;
     expect(d.option).toMatch(/^Above-Knee Amputation/);
     expect(d.recommendations.length).toBeGreaterThan(3);
-    // The pathway as it stands on the Limb Salvage page: an ABPI under 0.5 with a
-    // high WIfI revascularisation benefit overrides even whole-foot gangrene.
-    // Reported to the owner, not changed here.
-    expect(dfuLimbSalvage(set(a, 'dfu_perf', { abi: 0.35 }), 72)!.intervention).toBe('revascularization_first');
+    // An ABPI under 0.5 no longer overrides source control: whole-foot gangrene
+    // with sepsis stays an amputation, with the vascular work-up deciding the level.
+    const isch = dfuLimbSalvage(set(a, 'dfu_perf', { abi: 0.35 }), 72)!;
+    expect(isch.intervention).toBe('above_knee_amputation');
+    expect(isch.recommendations.some(r => /Not revascularisation first/.test(r))).toBe(true);
+  });
+
+  it('severe ischaemia without sepsis or whole-foot gangrene: revascularisation first', () => {
+    let a = complete(base());
+    a = set(a, 'dfu_ulcer', { wagner: '4 — gangrene of the toes or forefoot', gangrene: 'Dry gangrene — toe(s)', depth: 'Deep — bone or joint' });
+    a = set(a, 'dfu_perf', { dp: 'Absent', pt: 'Absent', abi: 0.35, doppler: 'Monophasic' });
+    a = set(a, 'dfu_inf', { local: ['Swelling or induration', 'Local warmth'], erythema: '0.5–2 cm from the edge', xray: 'Normal' });
+    const r = dfuLimbSalvage(a, 66)!;
+    expect(r.intervention).toBe('revascularization_first');
+    // ...but definite sepsis puts source control first.
+    const septic = set(a, 'dfu_red', { temp: 39, hr: 120, rr: 26, wbc: 19, sbp: 95 });
+    expect(dfuLimbSalvage(septic, 66)!.intervention).not.toBe('revascularization_first');
   });
 
   it('lists what is missing and stays provisional while perfusion is unknown', () => {
