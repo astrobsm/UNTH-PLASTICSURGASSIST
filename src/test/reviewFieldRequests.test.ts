@@ -13,6 +13,7 @@ import {
   NUMBER_TESTS, SELECT_TESTS, canMarkNotAvailable, collectRequests, fieldStatus, requestableFor, statusSummary,
 } from '../clinical/templates/fieldRequests';
 import { createReviewRequests } from '../services/reviewRequestService';
+import { CONDITIONS } from '../clinical/conditions';
 
 beforeAll(async () => { await loadPdfLibrary(); });
 
@@ -27,7 +28,8 @@ describe('Not available / Request on review value fields', () => {
     const selects = new Set<string>();
     const numbers = new Set<string>();
     const all = [buildTemplate('wound_review', null), scd()];
-    for (const age of [4, 12, 40]) for (const p of PROCEDURES) for (const k of REVIEW_KINDS.map(x => x.kind).filter(k => k !== 'wound_review')) all.push(buildTemplate(k, p.id, { ageYears: age }));
+    for (const age of [4, 12, 40]) for (const p of PROCEDURES) for (const k of REVIEW_KINDS.map(x => x.kind).filter(k => k !== 'wound_review' && k !== 'condition_review')) all.push(buildTemplate(k, p.id, { ageYears: age }));
+    for (const age of [4, 12, 40]) for (const c of CONDITIONS) all.push(buildTemplate('condition_review', c.id, { ageYears: age }));
     for (const t of all) for (const s of t.sections) for (const q of s.questions) {
       if (q.type === 'select') selects.add(`${q.id}|${q.label}`);
       if (q.type === 'number') numbers.add(q.id);

@@ -127,7 +127,7 @@ export interface FactsInput {
   now?: Date;
 }
 
-const TEMPLATE_REVIEW_TYPES = ['wound_review', 'preop_review', 'postop_review', 'procedure_follow_up'];
+const TEMPLATE_REVIEW_TYPES = ['wound_review', 'preop_review', 'postop_review', 'procedure_follow_up', 'condition_review'];
 
 /** The latest usable encounter of a type (not entered in error). */
 function latestEncounter(encs: any[], type: 'initial' | 'follow_up') {

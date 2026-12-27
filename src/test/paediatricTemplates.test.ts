@@ -76,7 +76,7 @@ describe('age-aware review templates', () => {
     for (const age of [null, 0, 3, 12, 14, 16, 17, 30]) {
       for (const p of PROCEDURES) {
         for (const { kind } of REVIEW_KINDS) {
-          if (kind === 'wound_review') continue;
+          if (kind === 'wound_review' || kind === 'condition_review') continue; // condition reviews: clinicalTemplates.test
           const t = buildTemplate(kind, p.id, { ageYears: age });
           for (const s of t.sections) {
             const ids = s.questions.map(q => q.id);

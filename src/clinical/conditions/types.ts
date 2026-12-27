@@ -1,0 +1,74 @@
+/**
+ * Condition reviews — diabetic foot ulcer, pressure injury, tendon injuries
+ * and hand infection — opened from the patient's encounter record.
+ *
+ * Each is a templated review (kind 'condition_review', procedureId = the
+ * condition id), so it saves, signs, prints, requests tests and feeds the
+ * tracked plan exactly as the other reviews do. What a condition adds is its
+ * own sections, scores, alerts and plan rules, plus the answers the shared
+ * care plan (./carePlan) reads: the working diagnosis, the infection and pain
+ * state for the medicine packs, and the clinical facts the nutrition and
+ * hydration targets need.
+ *
+ * Content drafted from international guidelines (owner's choice, 27 Dec 2026)
+ * and marked for consultant sign-off until confirmed — see SIGNOFF below.
+ */
+import type { NutritionInputs } from '../nutrition/types';
+import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
+import type { AgeProfile } from '../templates/paediatric';
+import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
+
+export interface ConditionReviewDef {
+  /** Stored as the review's procedureId. */
+  id: string;
+  title: string;
+  /** Short name for buttons and lists. */
+  short: string;
+  icon: string;
+  /** One line under the title. */
+  subtitle: string;
+  /** What the review covers, shown on the picker. */
+  description: string;
+  /** The condition's own sections; the engine adds nutrition, psychological, counselling, VTE and consent. */
+  sections: (age: AgeProfile) => TemplateSection[];
+  scores: (age: AgeProfile) => ScoreDef[];
+  flags: (age: AgeProfile) => FlagRule[];
+  plan: (age: AgeProfile) => PlanRule[];
+  references: string[];
+  /** Counselling topics offered in the counselling section. */
+  counselling: string[];
+  /** Working diagnosis built from the answers so far, or null before there is enough. */
+  diagnosis: (a: Answers) => string | null;
+  /** Which antibiotic pack fits, or null when no antibiotic is indicated. */
+  infection: (a: Answers) => InfectionKind | null;
+  pain: (a: Answers) => PainSeverity | null;
+  /** Allergy text as recorded in the review (feeds the prescribing safety screen). */
+  allergies: (a: Answers) => string;
+  /** Comorbidity words for the prescribing safety screen (e.g. "CKD diabetes"). */
+  comorbidityText: (a: Answers) => string;
+  /** Clinical facts the nutrition engine uses for energy, protein and fluid. */
+  nutrition: (a: Answers) => Partial<NutritionInputs>;
+  /** Nil by mouth or fasting for theatre: parenteral routes and IV fluids. */
+  nilByMouth: (a: Answers) => boolean;
+  /** A bleeding risk that rules out an anticoagulant. */
+  bleedingRisk: (a: Answers) => boolean;
+  /** An optional decision aid shown in the care plan (DFU: limb salvage or amputation). */
+  decision?: (a: Answers, age: AgeProfile) => ConditionDecision | null;
+}
+
+export interface ConditionDecision {
+  title: string;
+  headline: string;
+  tone: 'ok' | 'warn' | 'danger';
+  /** The leading option the aid points to. */
+  option: string;
+  components: { label: string; value: string; detail: string }[];
+  recommendations: string[];
+  /** Parts not yet assessed. */
+  missing: string[];
+  provisional: boolean;
+  note: string;
+}
+
+/** Shown with every condition review until a consultant confirms the content. */
+export const SIGNOFF = 'Draft from international guidelines — awaiting consultant sign-off. Suggestions only: the clinician examines, decides and signs.';

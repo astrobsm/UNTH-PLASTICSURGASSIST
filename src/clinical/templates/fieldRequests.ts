@@ -37,7 +37,7 @@ const GLUCOSE = lab('Random blood glucose');
 
 /** Number fields that are laboratory results, by question id. */
 export const NUMBER_TESTS: Record<string, RequestableTest> = {
-  hb: FBC, hb_burn: FBC, hb_post: FBC, hct: FBC, lymph: FBC,
+  hb: FBC, hb_burn: FBC, hb_post: FBC, hct: FBC, lymph: FBC, wbc: FBC,
   esr: lab('Erythrocyte sedimentation rate (ESR)', 'hematology'),
   retic: lab('Reticulocyte count', 'hematology'),
   hbf: lab('Haemoglobin electrophoresis with HbF', 'hematology'),
@@ -80,6 +80,10 @@ export const SELECT_TESTS: Record<string, RequestableTest> = {
   'imaging|Imaging': img('X-ray of the affected hand / foot'),
   'imaging_va|Imaging': img('Doppler ultrasound of the vascular anomaly'),
   'imaging_c|Imaging': img('Ultrasound of the lesion'),
+  // Condition reviews (src/clinical/conditions).
+  'doppler|Arterial Doppler / ABPI': img('Arterial Doppler ultrasound of the lower limbs with ABPI and toe pressures'),
+  'culture|Deep tissue / bone culture': lab('Deep tissue / bone culture (M/C/S)', 'microbiology'),
+  'blood_cx|Blood cultures': lab('Blood cultures', 'microbiology'),
 };
 
 /**

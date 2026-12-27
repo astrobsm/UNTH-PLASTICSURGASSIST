@@ -33,11 +33,14 @@ import { encounterSnapshot, encounterSubmitter, investigationSnapshot, investiga
 import { generateVitalSignRecommendations, generateLabRecommendations } from '../utils/clinicalUtils';
 import { PrescriptionBuilder } from '../components/prescriptions/PrescriptionBuilder';
 import type { PrescriptionItem } from '../services/prescriptionPrintService';
+import { savePrescriptionItems } from '../services/prescriptionSaveService';
 import { PatientGraftEpisodes } from '../components/graft/PatientGraftEpisodes';
 import { ScarMonitoringPanel } from '../components/scar/ScarMonitoringPanel';
 import { PatientNutritionPanel } from '../components/nutrition/PatientNutritionPanel';
 import UnitSelect from '../components/UnitSelect';
 import { SPECIALTY_NAMES } from '../config/specialties';
+import { CONDITIONS } from '../clinical/conditions';
+import { ConditionReviewSection } from '../components/patient/ConditionReviewSection';
 import { LimbSalvageSection, LymphedemaSection, TumorBoardSection, ShoppingListSection, type ModulePatientRef } from '../components/patient/ModuleRecordSections';
 import {
   Activity, Camera, Calendar, FileText, Plus, 
@@ -57,6 +60,8 @@ const ENCOUNTER_SECTIONS = [
   { id: 'vital-signs', name: 'Vital Signs', icon: '💓' },
   { id: 'investigations', name: 'Investigations', icon: '🔬' },
   { id: 'scanned-documents', name: 'Scanned Documents', icon: '🗂️' },
+  // Condition reviews (src/clinical/conditions): each builds its own care plan as it is filled in.
+  ...CONDITIONS.map(c => ({ id: `condition:${c.id}`, name: c.title, icon: c.icon })),
   { id: 'treatment-plans', name: 'Treatment Planning', icon: '📅' },
   { id: 'prescriptions', name: 'Patient Prescriptions', icon: '💊' },
   { id: 'shopping-list', name: 'Shopping List', icon: '🛒' },
@@ -103,29 +108,8 @@ export const PatientProfile: React.FC = () => {
    */
   const savePrescription = async (items: PrescriptionItem[], notes: string) => {
     if (!items.length) return;
-    const { howToTake } = await import('../data/prescribingCatalogue');
-    const { findDrug } = await import('../data/prescribingCatalogue');
     try {
-      await apiClient.post('/prescriptions', {
-        patientId: id,
-        prescriber: user?.name,
-        prescriber_role: user?.role,
-        prescriptions: items.map(i => {
-          const drug = findDrug(i.drugId);
-          return {
-            medicationName: i.name,
-            dosage: [i.dose, i.strength].filter(Boolean).join(' '),
-            frequency: i.frequency,
-            duration: i.duration || '',
-            route: i.route,
-            instructions: [
-              drug ? howToTake(drug, i.frequency, i.route, i.duration) : '',
-              i.notes,
-              notes,
-            ].filter(Boolean).join(' '),
-          };
-        }),
-      });
+      await savePrescriptionItems(id!, items, notes, { name: user?.name, role: user?.role });
       toast.success(`${items.length} medicine${items.length === 1 ? '' : 's'} prescribed`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Could not save the prescription');
@@ -415,6 +399,14 @@ export const PatientProfile: React.FC = () => {
       altIds: [patient?.id, (patient as any)?.serverId, (patient as any)?.server_id],
       hospitalNumber: patient?.hospital_number,
     };
+    if (sectionId.startsWith('condition:')) {
+      return (
+        <ConditionReviewSection conditionId={sectionId.slice('condition:'.length)} patientId={id!}
+          patientLabel={`${patientName} · ${hospitalNumber}`}
+          ctx={{ ageYears: calculateAge(patient?.dob || patient?.date_of_birth), sex: patient?.sex || patient?.gender || null }}
+          userName={user?.name || 'Unknown'} />
+      );
+    }
     switch (sectionId) {
       case 'scanned-documents':
         return <ScannedDocumentsSection hospitalNumber={hospitalNumber} patientName={patientName} />;

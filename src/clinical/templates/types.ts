@@ -15,13 +15,14 @@
  */
 import type { Question, Suggestion } from '../clerking/types';
 
-export type ReviewKind = 'wound_review' | 'preop_review' | 'postop_review' | 'procedure_follow_up';
+export type ReviewKind = 'wound_review' | 'preop_review' | 'postop_review' | 'procedure_follow_up' | 'condition_review';
 
 export const REVIEW_KINDS: { kind: ReviewKind; label: string; short: string; description: string }[] = [
   { kind: 'wound_review', label: 'Wound care review', short: 'Wound review', description: 'Structured wound assessment (TIME / IWII), dressing plan and healing trajectory.' },
   { kind: 'preop_review', label: 'Pre-operative review', short: 'Pre-op review', description: 'Indication, fitness and optimisation, VTE risk, work-up, consent and day-of-surgery readiness.' },
   { kind: 'postop_review', label: 'Post-operative review', short: 'Post-op review', description: 'Early post-operative check: observations, analgesia, drains, wound and procedure-specific monitoring.' },
   { kind: 'procedure_follow_up', label: 'Post-operative follow-up', short: 'Follow-up', description: 'Clinic follow-up after surgery: healing, complications, function, histology and the next step.' },
+  { kind: 'condition_review', label: 'Condition review', short: 'Condition review', description: 'Diabetic foot ulcer and the other condition modules: assessment with the full care plan (medicines, meals, fluids, DVT prophylaxis).' },
 ];
 
 /** A question in a template. `required` items count towards completeness. */
@@ -138,6 +139,23 @@ export interface TemplateData {
   requestOrders?: Record<string, string | number>;
   /** Clinical note printed on the request form. */
   requestNote?: string;
+  /**
+   * Medicines the clinician ticked in the quick packs of a condition review —
+   * suggestions until prescribed. `prescribedAt` records when they were sent
+   * to the prescription builder and saved.
+   */
+  medications?: ReviewMedication[];
+  prescribedAt?: string;
+}
+
+export interface ReviewMedication {
+  pack: 'antibiotics' | 'analgesia' | 'vte';
+  name: string;
+  dosage: string;
+  route: string;
+  frequency: string;
+  duration: string;
+  notes: string;
 }
 
 export type { Suggestion };

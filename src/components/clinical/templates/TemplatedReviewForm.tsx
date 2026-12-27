@@ -29,6 +29,9 @@ import {
 import type { FieldChips } from '../clerking/fields';
 import { RequestedTestsPanel } from './RequestedTestsPanel';
 import { createReviewRequests, printReviewRequestForm } from '../../../services/reviewRequestService';
+import { CONDITIONS, CONDITION_BY_ID } from '../../../clinical/conditions';
+import { conditionDiagnosis } from '../../../clinical/templates/engine';
+import ConditionCarePlan from '../conditions/ConditionCarePlan';
 
 export const TEMPLATE_KINDS: ReviewKind[] = REVIEW_KINDS.map(k => k.kind);
 export const isTemplateKind = (t: string): t is ReviewKind => (TEMPLATE_KINDS as string[]).includes(t);
@@ -37,7 +40,8 @@ const TONE: Record<string, string> = {
   ok: 'bg-green-50 border-green-200 text-green-800', info: 'bg-blue-50 border-blue-200 text-blue-800',
   warn: 'bg-amber-50 border-amber-300 text-amber-900', danger: 'bg-red-50 border-red-300 text-red-800',
 };
-const ICON: Record<ReviewKind, string> = { wound_review: '🩹', preop_review: '📋', postop_review: '🛏️', procedure_follow_up: '📅' };
+const ICON: Record<ReviewKind, string> = { wound_review: '🩹', preop_review: '📋', postop_review: '🛏️', procedure_follow_up: '📅', condition_review: '🩺' };
+const iconOf = (kind: ReviewKind, procedureId: string | null) => (kind === 'condition_review' && procedureId && CONDITION_BY_ID[procedureId]?.icon) || ICON[kind];
 
 export function patientMetaFromLabel(patientLabel: string, ctx: PatientContext) {
   const [name, hosp] = patientLabel.split(' · ');
@@ -71,7 +75,7 @@ const TemplatePicker: React.FC<{
   return (
     <div className="space-y-4">
       <div className="grid sm:grid-cols-2 gap-2">
-        {REVIEW_KINDS.map(k => (
+        {REVIEW_KINDS.filter(k => k.kind !== 'condition_review').map(k => (
           <button key={k.kind} type="button" onClick={() => (k.kind === 'wound_review' ? onPick('wound_review', null) : setKind(k.kind))}
             className={`text-left rounded-xl border p-3 transition ${kind === k.kind ? 'border-green-600 bg-green-50 ring-2 ring-green-200' : 'border-gray-200 bg-white hover:border-green-400'}`}>
             <span className="font-semibold text-gray-900">{ICON[k.kind]} {k.label}</span>
@@ -84,6 +88,13 @@ const TemplatePicker: React.FC<{
         <span className="font-semibold text-gray-900">🩸 Sickle cell ulcer review</span>
         <span className="block text-xs text-gray-600 mt-0.5">The unit's sickle cell leg ulcer protocol: red flags first, length × width with the Wound Monitor, ABPI-gated compression, infection, hydroxyurea and transfusion questions, meal and fluid targets.</span>
       </button>
+      {CONDITIONS.map(c => (
+        <button key={c.id} type="button" onClick={() => onPick('condition_review', c.id)} data-testid={`pick-condition-${c.id}`}
+          className="w-full text-left rounded-xl border border-emerald-200 bg-emerald-50/40 p-3 hover:border-emerald-500">
+          <span className="font-semibold text-gray-900">{c.icon} {c.title}</span>
+          <span className="block text-xs text-gray-600 mt-0.5">{c.description}</span>
+        </button>
+      ))}
 
       {kind && kind !== 'wound_review' && (
         <div className="space-y-3">
@@ -305,7 +316,9 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
 
   const requests = useMemo(() => (template && data ? collectRequests(template, data) : []), [template, data]);
   const [requesting, setRequesting] = useState(false);
-  const diagnosis = () => String(data?.answers?.indication?.diagnosis || data?.answers?.wound_hx?.aetiology || template?.title || '');
+  const diagnosis = () => String((template && data ? conditionDiagnosis(template, data.answers) : null) || data?.answers?.indication?.diagnosis || data?.answers?.wound_hx?.aetiology || template?.title || '');
+  const conditionDef = template?.kind === 'condition_review' && template.procedureId ? CONDITION_BY_ID[template.procedureId] : undefined;
+  const workingDx = useMemo(() => (template && data ? conditionDiagnosis(template, data.answers) : null), [template, data?.answers]);
   const toReview = (items: RequestItem[]) => items.map(i => ({ test: i.test, category: i.category, type: i.type, priority: i.priority, fields: i.fields, orderId: i.orderId }));
 
   const printRequests = async (items: RequestItem[] = requests) => {
@@ -406,7 +419,7 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
       <div className="bg-gray-50 w-full sm:max-w-5xl sm:rounded-2xl shadow-xl flex flex-col h-[100dvh] max-h-[100dvh] sm:h-auto sm:max-h-[95vh] min-h-0">
         <div className="bg-white border-b px-4 py-3 sm:rounded-t-2xl flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-lg font-bold text-gray-900 truncate">{template ? `${ICON[template.kind]} ${template.title}` : 'New clinical review'}</h2>
+            <h2 className="text-lg font-bold text-gray-900 truncate">{template ? `${iconOf(template.kind, template.procedureId)} ${template.title}` : 'New clinical review'}</h2>
             <p className="text-xs text-gray-500 truncate">
               {patientLabel}{template && <> · {template.subtitle}</>}{encounter && <> · <span className="font-medium">{encounter.status.replace('_', ' ')}</span></>}
             </p>
@@ -439,6 +452,7 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
                   ))}
                 </div>
               )}
+              {workingDx && <p className="text-xs text-gray-800" data-testid="working-diagnosis"><span className="font-semibold text-emerald-800">Working diagnosis:</span> {workingDx}</p>}
               {urgent.length > 0 && (
                 <div className="rounded-lg bg-red-600 text-white text-xs px-3 py-1.5 space-y-0.5">
                   {urgent.map((f, i) => <p key={i}>⚠ {f.text}</p>)}
@@ -495,6 +509,13 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
                 <textarea rows={2} className="w-full rounded-lg border border-gray-300 px-2.5 py-2 text-sm" placeholder="Your clinical impression in one or two sentences"
                   value={data.impression || ''} onChange={e => setData(d => (d ? { ...d, impression: e.target.value || undefined } : d))} />
               </Section>
+
+              {conditionDef && (
+                <Section title="Care plan" subtitle="Builds as you go: diagnosis, medicines to prescribe, 7-day meal plan, hydration and DVT prophylaxis. Every item is also a line of the treatment plan below.">
+                  <ConditionCarePlan def={conditionDef} data={data} patientId={patientId} patientMeta={meta} ctx={ctx} userName={userName} readOnly={readOnly}
+                    onChange={patch => setData(d => (d ? { ...d, ...patch } : d))} />
+                </Section>
+              )}
 
               <Section title="Integrated treatment plan" subtitle="Proposed from every part of the assessment — untick what does not apply, edit the wording, add your own. Investigations and urgent items join the patient's tracked plan when signed."
                 badge={<span className="text-[11px] px-2 py-0.5 rounded-full bg-green-100 text-green-800">{data.plan.filter(l => l.include).length} items</span>}>

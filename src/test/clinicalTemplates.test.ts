@@ -7,10 +7,12 @@ import { buildTemplatePdf } from '../clinical/templates/pdf';
 import { mustOf } from '../clinical/templates/holistic';
 import { capriniOf, news2Of } from '../clinical/templates/common';
 import { ENCOUNTER_TYPES } from '../../api/_lib/clinicalEncounters.js';
+import { CONDITIONS } from '../clinical/conditions';
 
 beforeAll(async () => { await loadPdfLibrary(); }); // the app warms it after start-up
 
-const kinds = REVIEW_KINDS.map(k => k.kind).filter(k => k !== 'wound_review');
+// Condition reviews take a condition id, not a surgical procedure — swept below.
+const kinds = REVIEW_KINDS.map(k => k.kind).filter(k => k !== 'wound_review' && k !== 'condition_review');
 
 describe('clinical review templates', () => {
   it('every procedure × review kind builds, with unique ids and the holistic sections', () => {
@@ -35,6 +37,31 @@ describe('clinical review templates', () => {
       expect(() => computeScores(t, {})).not.toThrow();
       expect(() => buildPlan(t, {}, [])).not.toThrow();
       expect(() => templateNarrative(t, { ...d, plan: buildPlan(t, {}, []) }, { patientLabel: 'X', author: 'Y' })).not.toThrow();
+      expect(t.references.length).toBeGreaterThan(2);
+    }
+  });
+
+  it('every condition review builds at every age, with unique ids, the holistic sections and rules that never throw', () => {
+    for (const c of CONDITIONS) for (const age of [null, 0, 3, 12, 14, 16, 17, 30, 80]) {
+      const t = buildTemplate('condition_review', c.id, { ageYears: age });
+      const ids = t.sections.map(s => s.id);
+      expect(new Set(ids).size, `${t.id} section ids`).toBe(ids.length);
+      const full: Record<string, Record<string, any>> = {};
+      for (const s of t.sections) {
+        const qids = s.questions.map(q => q.id);
+        expect(new Set(qids).size, `${t.id}/${s.id} question ids`).toBe(qids.length);
+        full[s.id] = {};
+        for (const q of s.questions) {
+          if (q.type === 'select' || q.type === 'multiselect') expect(q.options?.length, `${t.id}/${q.id}`).toBeGreaterThan(1);
+          for (const rf of q.redFlags || []) expect(q.options, `${t.id}/${q.id} red flag "${rf}"`).toContain(rf);
+          if (q.showIf) expect(qids, `${t.id}/${q.id} showIf`).toContain(q.showIf.q);
+          full[s.id][q.id] = q.type === 'number' ? 1 : q.type === 'multiselect' ? [q.options![1] ?? q.options![0]] : q.options ? q.options[q.options.length - 1] : 'x';
+        }
+      }
+      for (const must of ['nutrition', 'psych', 'counselling', 'care_consent']) expect(ids, `${t.id} age ${age}`).toContain(must);
+      for (const a of [{}, full]) {
+        expect(() => { computeScores(t, a); templateFlags(t, a); buildPlan(t, a, []); completeness(t, a); templateSummary(t, { ...emptyTemplateData(t), answers: a, plan: buildPlan(t, a, []) }); }, `${t.id} age ${age}`).not.toThrow();
+      }
       expect(t.references.length).toBeGreaterThan(2);
     }
   });

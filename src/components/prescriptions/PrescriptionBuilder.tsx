@@ -44,17 +44,19 @@ interface Props {
   prescriber: { name: string; role?: string };
   /** Persists the finished prescription; printing works without it. */
   onSave?: (items: PrescriptionItem[], notes: string) => Promise<void> | void;
+  /** Medicines to start the sheet with (e.g. a review's suggestions) — every field stays editable. */
+  initialItems?: PrescriptionItem[];
 }
 
 const FREQUENCIES: DrugFrequency[] = [
   'stat', 'od', 'bd', 'tds', 'qds', 'q6h', 'q8h', 'q12h', 'nocte', 'mane', 'prn', 'weekly',
 ];
 
-export function PrescriptionBuilder({ patient, prescriber, onSave }: Props) {
+export function PrescriptionBuilder({ patient, prescriber, onSave, initialItems }: Props) {
   const [group, setGroup] = useState<PrescribingGroup | null>(null);
   const [query, setQuery] = useState('');
   const [picking, setPicking] = useState<BNFDrug | null>(null);
-  const [items, setItems] = useState<PrescriptionItem[]>([]);
+  const [items, setItems] = useState<PrescriptionItem[]>(() => initialItems ?? []);
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   // Nothing is saved or printed until the patient's safety screen is done and

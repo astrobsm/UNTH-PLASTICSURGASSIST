@@ -20,6 +20,8 @@ import {
 } from './paediatric';
 import { PROCEDURE_BY_ID, type ProcedureSpec } from './procedures';
 import { WOUND_REFS, woundFlags, woundPlan, woundScores, woundSections } from './woundReview';
+import { CONDITION_BY_ID } from '../conditions';
+import { carePlanRules } from '../conditions/carePlan';
 import { SCD_COUNSELLING, SCD_REFS, SCD_ULCER_ID, SCD_ULCER_TITLE, scdFlags, scdPlan, scdScores, scdUlcerSections } from './scdUlcerReview';
 import {
   PLAN_DOMAINS, REVIEW_KINDS, type Answers, type ClinicalTemplate, type FlagRule, type PlanLine, type PlanRule, type ReviewKind,
@@ -67,7 +69,7 @@ const careConsentSection = (): TemplateSection => ({
 });
 
 const PROC_SECTION_TITLE: Record<ReviewKind, string> = {
-  wound_review: '', preop_review: 'Procedure-specific assessment', postop_review: 'Procedure-specific monitoring', procedure_follow_up: 'Procedure-specific outcome',
+  wound_review: '', preop_review: 'Procedure-specific assessment', postop_review: 'Procedure-specific monitoring', procedure_follow_up: 'Procedure-specific outcome', condition_review: '',
 };
 const procSection = (kind: ReviewKind, spec: ProcedureSpec, age: AgeProfile): TemplateSection | null => {
   const qs = childProcedureQuestions(kind === 'preop_review' ? spec.preop : kind === 'postop_review' ? spec.postop : spec.followUp, age);
@@ -240,6 +242,26 @@ export function buildTemplate(kind: ReviewKind, procedureId: string | null, opts
       plan: [...scdPlan(age.ageYears), ...scdHPlan], references: [...SCD_REFS, ...hRefs],
     };
   }
+  if (kind === 'condition_review') {
+    // A condition module (diabetic foot ulcer, …): its own sections, scores and
+    // plan, then the shared care plan (nutrition, hydration, DVT, medicines),
+    // the holistic sections and consent. Nutrition targets come from the
+    // nutrition engine, so the generic MUST protein line is left out.
+    const def = procedureId ? CONDITION_BY_ID[procedureId] : undefined;
+    if (!def) throw new Error(`Unknown condition: ${procedureId}`);
+    const condHolistic = age.minor
+      ? [childNutritionSection(), age.under13 ? childPsychSection() : adolescentPsychSection(), childCounsellingSection(def.counselling)]
+      : [nutritionSection(), psychSection(), counsellingSection(def.counselling)];
+    const condHPlan = age.minor ? hPlan : HOLISTIC_PLAN.filter(r => !(typeof r.text === 'string' && ADULT_NUTRITION_PLAN.test(r.text)));
+    return {
+      id: `condition_review:${def.id}`, kind, procedureId: def.id, title: def.title, subtitle: sub(def.subtitle),
+      sections: [...def.sections(age), ...condHolistic, age.under16 ? childVteSection() : vteSection(), careConsentSection()],
+      scores: [...def.scores(age), ...(age.under16 ? [] : [capriniScore]), ...hScores],
+      flags: [...def.flags(age), ...hFlags],
+      plan: [...def.plan(age), ...carePlanRules(def, age), ...condHPlan],
+      references: [...def.references, ...hRefs],
+    };
+  }
   if (kind === 'wound_review') {
     return {
       id: 'wound_review', kind, procedureId: null, title: kindLabel, subtitle: sub('TIME / TIMERS · IWII infection continuum · PUSH'),
@@ -294,7 +316,7 @@ export function buildTemplate(kind: ReviewKind, procedureId: string | null, opts
 
 export function emptyTemplateData(t: ClinicalTemplate, ageYears?: number | null): TemplateData {
   const age = ageProfile(ageYears).ageYears;
-  return { version: 1, templateId: t.id, kind: t.kind, procedureId: t.procedureId, procedureLabel: t.procedureId ? (PROCEDURE_BY_ID[t.procedureId]?.label ?? (t.procedureId === SCD_ULCER_ID ? SCD_ULCER_TITLE : undefined)) : undefined, answers: {}, plan: [], ...(age !== null ? { ageYears: age } : {}) };
+  return { version: 1, templateId: t.id, kind: t.kind, procedureId: t.procedureId, procedureLabel: t.procedureId ? (PROCEDURE_BY_ID[t.procedureId]?.label ?? (t.procedureId === SCD_ULCER_ID ? SCD_ULCER_TITLE : CONDITION_BY_ID[t.procedureId]?.title)) : undefined, answers: {}, plan: [], ...(age !== null ? { ageYears: age } : {}) };
 }
 
 /** Rebuild the template a saved review was written on — at the age it was written, not today's. */
@@ -423,12 +445,18 @@ export function templateNarrative(t: ClinicalTemplate, data: TemplateData, opts:
   return lines.join('\n');
 }
 
+/** A condition review's working diagnosis from its answers (null for the other reviews). */
+export function conditionDiagnosis(t: Pick<ClinicalTemplate, 'kind' | 'procedureId'>, a: Answers): string | null {
+  if (t.kind !== 'condition_review' || !t.procedureId) return null;
+  try { return CONDITION_BY_ID[t.procedureId]?.diagnosis(a) ?? null; } catch { return null; }
+}
+
 /** Summary saved with the encounter (list labels, scribe, outcomes). */
 export function templateSummary(t: ClinicalTemplate, data: TemplateData) {
   const a = data.answers;
   return {
     template: t.id, title: t.title, kind: t.kind, procedure: data.procedureLabel || null,
-    diagnosis: ans(a, 'indication', 'diagnosis') || ans(a, 'wound_hx', 'aetiology') || null,
+    diagnosis: conditionDiagnosis(t, a) || ans(a, 'indication', 'diagnosis') || ans(a, 'wound_hx', 'aetiology') || null,
     surgery_date: ans(a, 'indication', 'surgery_date') || null,
     scores: computeScores(t, a).map(s => ({ label: s.label, value: s.result.value, band: s.result.band })),
     red_flags: templateFlags(t, a).map(f2 => f2.text),
