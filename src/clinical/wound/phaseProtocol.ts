@@ -57,10 +57,13 @@ export function detectPhase(a: Answers): PhaseCall {
   const prev = n(a, 'measure', 'prev_area');
   let weeks: number | null = null;
   for (const s of DURATION_SECTIONS) { const w = n(a, s, 'duration_wk'); if (w != null) { weeks = w; break; } }
-  const spreading = (() => {
-    const v = ans(a, 'infection', 'spreading');
-    return Array.isArray(v) ? v.some((x: string) => x !== 'None') : false;
-  })();
+  const list = (s: string, q: string): string[] => { const v = ans(a, s, q); return Array.isArray(v) ? v.map(String) : v ? [String(v)] : []; };
+  // Spreading infection, in whichever section the review records it: the wound
+  // review's IWII continuum, the diabetic foot's IWGDF section, or the red flags.
+  const spreading = list('infection', 'spreading').some(x => x !== 'None')
+    || ans(a, 'dfu_inf', 'erythema') === 'More than 2 cm from the edge'
+    || list('dfu_inf', 'deep').some(x => /abscess|fasciitis|lymphangitis/i.test(x))
+    || ['dfu_red', 'pi_red'].some(s => list(s, 'emergency').some(x => /crepitus|spreading|gangrene|abscess|necrosis|sepsis/i.test(x)));
   const grew = area != null && prev != null && prev > 0 && area > prev * 1.1;
   const stalled = area != null && prev != null && prev > 0 && Math.abs(area - prev) <= prev * 0.1;
 

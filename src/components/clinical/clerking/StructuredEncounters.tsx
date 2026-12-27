@@ -13,7 +13,7 @@ import type { PatientContext } from '../../../clinical/clerking/engine';
 import { clinicalEncounterService, localDraft, type ClinicalEncounter, type PatientEncounters, type TrackedPlanItem, type TrackedProblem } from '../../../services/clinicalEncounterService';
 import InitialEncounterForm from './InitialEncounterForm';
 import FollowUpEncounterForm from './FollowUpEncounterForm';
-import TemplatedReviewForm, { exportEncounterPdf, isTemplateKind } from '../templates/TemplatedReviewForm';
+import TemplatedReviewForm, { exportEncounterFullPdf, exportEncounterPdf, isTemplateKind } from '../templates/TemplatedReviewForm';
 import { REVIEW_KINDS } from '../../../clinical/templates/types';
 
 const CriticalCareReview = lazy(() => import('../../critical/CriticalCareReview'));
@@ -155,7 +155,8 @@ export const StructuredEncountersPanel: React.FC<{ patientId: string; patientLab
                     <div className="flex gap-1">
                       <button type="button" onClick={() => setViewing(viewing === e.id ? null : e.id)} className="px-2 py-1 text-xs rounded border">{viewing === e.id ? 'Hide' : 'View note'}</button>
                       {isTemplateKind(e.encounter_type) && e.data?.templateId && (
-                        <button type="button" onClick={() => exportEncounterPdf(e, patientLabel, ctx)} className="px-2 py-1 text-xs rounded border">PDF</button>
+                        <><button type="button" onClick={() => exportEncounterPdf(e, patientLabel, ctx)} title="Care plan summary" className="px-2 py-1 text-xs rounded border">PDF</button>
+                        <button type="button" onClick={() => exportEncounterFullPdf(e, patientLabel, ctx)} title="Every answer, score and guideline basis" className="px-2 py-1 text-xs rounded border text-gray-600">Full</button></>
                       )}
                       {e.encounter_type === 'wound_ai_review' && !['draft', 'pending_review'].includes(e.status) && (
                         <button type="button" onClick={() => openExisting(e)} className="px-2 py-1 text-xs rounded border">Open review</button>

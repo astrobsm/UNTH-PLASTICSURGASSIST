@@ -41,7 +41,10 @@ describe('TemplatedReviewForm', () => {
     expect(payload.data.templateId).toBe('preop_review:diabetic_foot');
     expect(payload.suggestions.some((s: any) => s.kind === 'investigation' && s.decision === 'accepted')).toBe(true);
     expect(payload.summary.title).toMatch(/Pre-operative review/);
-    expect(payload.narrative).toMatch(/INTEGRATED TREATMENT PLAN/);
+    // The saved note is the structured summary (no guideline references).
+    expect(payload.narrative).toMatch(/PRESENTING COMPLAINT/);
+    expect(payload.narrative).toMatch(/INVESTIGATIONS/);
+    expect(payload.narrative).not.toMatch(/Basis:/);
   });
 
   it('opens the wound care review directly', () => {

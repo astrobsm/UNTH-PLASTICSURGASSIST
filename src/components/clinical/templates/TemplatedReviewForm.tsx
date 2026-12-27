@@ -12,7 +12,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import type { PatientContext } from '../../../clinical/clerking/engine';
 import {
-  buildPlan, buildTemplate, completeness, computeScores, daysSince, emptyTemplateData, planSuggestions, templateFlags, templateForData, templateNarrative, templateSummary,
+  buildPlan, buildTemplate, completeness, computeScores, daysSince, emptyTemplateData, planSuggestions, templateFlags, templateForData, templateSummary,
 } from '../../../clinical/templates/engine';
 import { downloadTemplatePdf } from '../../../clinical/templates/pdf';
 import { PROCEDURE_BY_ID, PROCEDURE_GROUPS, searchProcedures } from '../../../clinical/templates/procedures';
@@ -38,6 +38,12 @@ import { isVisible } from '../../../clinical/clerking/engine';
 import { LabFillPanel, type LabFill } from './LabFillPanel';
 import { ReviewMedicines } from './ReviewMedicines';
 import { reviewFacts, syncDiabeticPack } from '../../../clinical/templates/reviewMedicines';
+import { careSummary, summaryNarrative } from '../../../clinical/templates/careSummary';
+import { buildSummaryPdf, pdfFileName } from '../../../clinical/templates/summaryPdf';
+import type { PdfMeta } from '../../../clinical/templates/pdf';
+import { isWoundReview } from '../../../clinical/wound/phaseProtocol';
+import { loadPdfLibrary } from '../../../utils/pdfUtils';
+import { DressingProtocolPanel } from './DressingProtocolPanel';
 
 export const TEMPLATE_KINDS: ReviewKind[] = REVIEW_KINDS.map(k => k.kind);
 export const isTemplateKind = (t: string): t is ReviewKind => (TEMPLATE_KINDS as string[]).includes(t);
@@ -55,15 +61,45 @@ export function patientMetaFromLabel(patientLabel: string, ctx: PatientContext) 
   return { patientName: name || patientLabel, hospitalNumber: hosp, ageSex: ageSex || undefined };
 }
 
-/** Export any saved templated encounter to PDF (used from the encounter list too). */
-export function exportEncounterPdf(e: ClinicalEncounter, patientLabel: string, ctx: PatientContext) {
+/**
+ * The review's main PDF: the structured care-plan summary with the 7-day meal
+ * plan (when the targets can be set and the food database loads). The meal
+ * plan is optional — the summary prints without it rather than failing.
+ */
+export async function downloadSummaryPdf(t: ReturnType<typeof templateForData>, data: TemplateData, meta: PdfMeta) {
+  try { await loadPdfLibrary(); } catch { toast.error('Could not download the PDF tool. Check the connection and try again.'); return; }
+  let mealPlan = null;
+  const opts = careSummary(t, data).mealOptions;
+  if (opts) {
+    try {
+      const [{ loadCatalog }, { generateMealPlan }] = await Promise.all([import('../../nutrition/QuickMealPlan'), import('../../../clinical/nutrition/planner')]);
+      const cat = await loadCatalog();
+      if (cat.recipes.length) mealPlan = generateMealPlan(cat as any, opts);
+    } catch { /* printed without the meal plan */ }
+  }
+  buildSummaryPdf(t, data, meta, { mealPlan }).save(pdfFileName(meta, `${t.title}_summary`));
+}
+
+const encounterPdfArgs = (e: ClinicalEncounter, patientLabel: string, ctx: PatientContext) => {
   const d = e.data as TemplateData;
-  if (!d?.templateId || !isTemplateKind(e.encounter_type)) return;
-  const t = templateForData(d);
-  downloadTemplatePdf(t, { ...d, plan: d.plan || [] }, {
+  if (!d?.templateId || !isTemplateKind(e.encounter_type)) return null;
+  const meta: PdfMeta = {
     ...patientMetaFromLabel(patientLabel, ctx), author: e.created_by_name || 'unknown', status: e.status,
     signedBy: e.signed_by_name, signedAt: e.signed_at, when: new Date(e.created_at),
-  });
+  };
+  return { t: templateForData(d), d: { ...d, plan: d.plan || [] }, meta };
+};
+
+/** Export a saved templated encounter's summary PDF (used from the encounter lists). */
+export function exportEncounterPdf(e: ClinicalEncounter, patientLabel: string, ctx: PatientContext) {
+  const x = encounterPdfArgs(e, patientLabel, ctx);
+  if (x) void downloadSummaryPdf(x.t, x.d, x.meta);
+}
+
+/** The full record of a saved encounter: every answer, score and guideline basis. */
+export function exportEncounterFullPdf(e: ClinicalEncounter, patientLabel: string, ctx: PatientContext) {
+  const x = encounterPdfArgs(e, patientLabel, ctx);
+  if (x) downloadTemplatePdf(x.t, x.d, x.meta);
 }
 
 // ── Picker ────────────────────────────────────────────────────────────────
@@ -145,6 +181,7 @@ const TemplatePicker: React.FC<{
 
 const PlanEditor: React.FC<{ plan: PlanLine[]; onChange: (p: PlanLine[]) => void; readOnly: boolean }> = ({ plan, onChange, readOnly }) => {
   const [domain, setDomain] = useState<PlanDomain>('Surgical / wound management');
+  const [showWhy, setShowWhy] = useState(false);
   const [txt, setTxt] = useState('');
   const set = (id: string, patch: Partial<PlanLine>) => onChange(plan.map(l => (l.id === id ? { ...l, ...patch } : l)));
   const add = () => {
@@ -154,6 +191,11 @@ const PlanEditor: React.FC<{ plan: PlanLine[]; onChange: (p: PlanLine[]) => void
   };
   return (
     <div className="space-y-3">
+      {plan.some(l => l.why) && (
+        <label className="flex items-center gap-1.5 text-[11px] text-gray-500">
+          <input type="checkbox" checked={showWhy} onChange={e => setShowWhy(e.target.checked)} /> Show the guideline source of each line
+        </label>
+      )}
       {PLAN_DOMAINS.map(d => {
         const ls = plan.filter(l => l.domain === d);
         if (!ls.length) return null;
@@ -170,7 +212,7 @@ const PlanEditor: React.FC<{ plan: PlanLine[]; onChange: (p: PlanLine[]) => void
                     <span className="text-[11px] text-gray-500">
                       {l.priority === 'urgent' && <span className="text-red-700 font-semibold mr-1">URGENT</span>}
                       {l.kind === 'investigation' && <span className="mr-1">🔬 investigation</span>}
-                      {l.source === 'clinician' ? 'added by clinician' : l.why || ''}
+                      {l.source === 'clinician' ? 'added by clinician' : showWhy ? l.why || '' : ''}
                       {l.edited && l.source === 'template' && ' · edited'}
                     </span>
                   </div>
@@ -436,7 +478,7 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
     if (!template || !data || !pick) return null;
     setSaving(true);
     try {
-      const narrative = templateNarrative(template, data, { patientLabel, author: userName });
+      const narrative = summaryNarrative(template, data, { patientLabel, author: userName });
       const saved = await clinicalEncounterService.save({
         id: encounter?.id, version: encounter?.version, patient_id: patientId, encounter_type: pick.kind,
         parent_encounter_id: pick.linkedId ?? data.linkedEncounterId ?? null,
@@ -477,10 +519,10 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
     }
   };
 
-  const pdf = () => {
-    if (!template || !data) return;
-    downloadTemplatePdf(template, data, { ...meta, author: encounter?.created_by_name || userName, status: encounter?.status || 'draft', signedBy: encounter?.signed_by_name, signedAt: encounter?.signed_at });
-  };
+  const pdfMeta = (): PdfMeta => ({ ...meta, author: encounter?.created_by_name || userName, status: encounter?.status || 'draft', signedBy: encounter?.signed_by_name, signedAt: encounter?.signed_at });
+  const pdf = () => { if (template && data) void downloadSummaryPdf(template, data, pdfMeta()); };
+  const fullPdf = () => { if (template && data) downloadTemplatePdf(template, data, pdfMeta()); };
+  const wound = !!template && isWoundReview(template.sections.map(s => s.id));
 
   const preops = encounters.filter(e => e.encounter_type === 'preop_review' && e.status !== 'entered_in_error');
 
@@ -496,7 +538,8 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
           </div>
           <div className="flex gap-2 shrink-0">
             {template && requests.length > 0 && <button type="button" onClick={() => printRequests()} title="Print the request form for the requested tests" className="px-3 py-1.5 text-sm rounded-lg border border-blue-300 text-blue-800">🧪 Request form</button>}
-            {template && <button type="button" onClick={pdf} className="px-3 py-1.5 text-sm rounded-lg border border-gray-300">⬇ PDF</button>}
+            {template && <button type="button" onClick={pdf} title="Care plan summary: complaint, findings, diagnosis, investigations, medicines, nutrition and meal plan, DVT, pressure care, dressing" data-testid="summary-pdf" className="px-3 py-1.5 text-sm rounded-lg border border-gray-300">⬇ Summary PDF</button>}
+            {template && <button type="button" onClick={fullPdf} title="Every answer, score and guideline basis" data-testid="full-pdf" className="hidden sm:inline-block px-3 py-1.5 text-sm rounded-lg border border-gray-300 text-gray-600">Full record</button>}
             <button type="button" onClick={onClose} className="px-3 py-1.5 text-sm rounded-lg border">Close</button>
           </div>
         </div>
@@ -598,6 +641,14 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
                 </Section>
               )}
 
+              {wound && (
+                <Section title="Dressing protocol" subtitle="For the wound's phase (extension, transition, repair or indolent): edit the steps and the materials list, approve, then export."
+                  badge={data.dressing?.approvedAt ? <span className="text-[11px] px-2 py-0.5 rounded-full bg-green-100 text-green-800">approved</span> : data.dressing ? <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">to approve</span> : undefined}>
+                  <DressingProtocolPanel data={data} reviewTitle={template.title} meta={meta} userName={userName} readOnly={readOnly}
+                    onChange={patch => setData(d => (d ? { ...d, ...patch } : d))} />
+                </Section>
+              )}
+
               <Section title="Integrated treatment plan" subtitle="Proposed from every part of the assessment — untick what does not apply, edit the wording, add your own. Investigations and urgent items join the patient's tracked plan when signed."
                 badge={<span className="text-[11px] px-2 py-0.5 rounded-full bg-green-100 text-green-800">{data.plan.filter(l => l.include).length} items</span>}>
                 <PlanEditor plan={data.plan} onChange={plan => setData(d => (d ? { ...d, plan } : d))} readOnly={readOnly} />
@@ -610,8 +661,12 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
                 <ul className="text-xs text-gray-600 list-disc pl-5 space-y-0.5">{template.references.map(r => <li key={r}>{r}</li>)}</ul>
               </Section>
 
-              <Section title="Note (generated)" defaultOpen={false}>
-                <pre className="whitespace-pre-wrap text-xs text-gray-800 bg-white border rounded-lg p-3 max-h-80 overflow-auto font-sans">{templateNarrative(template, data, { patientLabel, author: userName })}</pre>
+              <Section title="Care plan summary (saved as the note and printed)" defaultOpen={false}>
+                <pre className="whitespace-pre-wrap text-xs text-gray-800 bg-white border rounded-lg p-3 max-h-96 overflow-auto font-sans" data-testid="summary-preview">{summaryNarrative(template, data, { patientLabel, author: userName })}</pre>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={pdf} className="text-xs px-2.5 py-1.5 rounded border border-emerald-300 text-emerald-800">⬇ Summary PDF (with the 7-day meal plan)</button>
+                  <button type="button" onClick={fullPdf} className="text-xs px-2.5 py-1.5 rounded border border-gray-300 text-gray-600">⬇ Full record PDF</button>
+                </div>
               </Section>
             </fieldset></div>
 

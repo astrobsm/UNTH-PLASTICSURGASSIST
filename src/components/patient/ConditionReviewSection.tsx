@@ -14,7 +14,7 @@ import type { PatientContext } from '../../clinical/clerking/engine';
 import { CONDITION_BY_ID } from '../../clinical/conditions';
 import { clinicalEncounterService, localDraft, type ClinicalEncounter } from '../../services/clinicalEncounterService';
 import { useAuthStore } from '../../store/authStore';
-import TemplatedReviewForm, { exportEncounterPdf } from '../clinical/templates/TemplatedReviewForm';
+import TemplatedReviewForm, { exportEncounterFullPdf, exportEncounterPdf } from '../clinical/templates/TemplatedReviewForm';
 
 const STATUS: Record<string, string> = {
   draft: 'bg-gray-100 text-gray-700', pending_review: 'bg-amber-100 text-amber-800', signed: 'bg-green-100 text-green-800',
@@ -89,6 +89,7 @@ export function ConditionReviewSection({ conditionId, patientId, patientLabel, c
               <div className="flex gap-1.5">
                 <button type="button" onClick={() => setOpen({ existing: e })} className="px-2.5 py-1 text-xs rounded border">Open</button>
                 <button type="button" onClick={() => { try { exportEncounterPdf(e, patientLabel, ctx); } catch { toast.error('Could not make the PDF'); } }} className="px-2.5 py-1 text-xs rounded border">⬇ PDF</button>
+                <button type="button" onClick={() => { try { exportEncounterFullPdf(e, patientLabel, ctx); } catch { toast.error('Could not make the PDF'); } }} title="Every answer, score and guideline basis" className="px-2.5 py-1 text-xs rounded border text-gray-600">Full record</button>
               </div>
             </li>
           ))}

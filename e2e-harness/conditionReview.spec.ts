@@ -203,3 +203,59 @@ test('a wound care review builds medicines too: diabetes adds the pack, sickle c
   await expect(meds.getByTestId('prescribe-medicines')).toHaveText(/Prescribe 5 medicines/);
   if (process.env.SHOTS) await meds.screenshot({ path: `${process.env.SHOTS}/wound-medicines.png` });
 });
+
+test('wound reviews: the dressing protocol follows the phase, is approved before export, and the summary prints', async ({ page }) => {
+  await page.route(/\/api\/(?!_lib\/)/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/e2e-harness/condition-review.html');
+  const panel = page.getByTestId('dressing-protocol');
+  await panel.scrollIntoViewIfNeeded();
+  // One phase is chosen from the answers, and the unit's products are in the steps.
+  await expect(panel.locator('[aria-pressed="true"]')).toHaveCount(1);
+  await expect(panel.getByLabel('Dressing step 1')).toBeVisible();
+  await expect(panel).toContainText('Dressing materials to be provided for');
+  const export1 = panel.getByTestId('dressing-export');
+  await expect(export1).toBeDisabled();
+  // Choose the indolent phase: draft notice, edge biopsy step.
+  await panel.getByTestId('dressing-phase-indolent').click();
+  await expect(panel).toContainText('awaiting consultant sign-off');
+  const steps = await panel.locator('textarea').evaluateAll(els => els.map(e => (e as HTMLTextAreaElement).value).join('\n'));
+  expect(steps).toMatch(/biopsy the edge/);
+  // Edit a material, add one, approve, export.
+  await panel.getByLabel('Crepe bandage 6 inches quantity').fill('3');
+  await panel.getByTestId('dressing-add-material').click();
+  await panel.getByLabel('Material').last().fill('Sofratulle');
+  await panel.getByTestId('dressing-approve').click();
+  await expect(panel.getByTestId('dressing-approved')).toBeVisible();
+  await expect(export1).toBeEnabled();
+  const dl = page.waitForEvent('download');
+  await export1.click();
+  expect((await dl).suggestedFilename()).toMatch(/dressing_protocol/);
+  if (process.env.SHOTS) await (await dl).saveAs(`${process.env.SHOTS}/dressing.pdf`);
+  // Editing after approval clears it.
+  await panel.getByLabel('Sofratulle quantity').fill('2');
+  await expect(panel.getByTestId('dressing-approve')).toBeVisible();
+  await expect(export1).toBeDisabled();
+  await panel.getByTestId('dressing-approve').click();
+  if (process.env.SHOTS) await panel.screenshot({ path: `${process.env.SHOTS}/dressing-protocol.png` });
+
+  // The structured summary: the owner's sections, no references.
+  await page.getByRole('button', { name: /Care plan summary/ }).click();
+  const preview = page.getByTestId('summary-preview');
+  for (const h of ['PRESENTING COMPLAINT', 'SUMMARY OF CLINICAL FINDINGS', 'DIAGNOSIS', 'INVESTIGATIONS', 'MEDICINES', 'NUTRITION AND 7-DAY MEAL PLAN', 'DVT PROPHYLAXIS', 'PRESSURE INJURY CARE PLAN', 'DRESSING PROTOCOL']) {
+    await expect(preview).toContainText(h);
+  }
+  await expect(preview).toContainText('Sofratulle × 2 pcs');
+  await expect(preview).not.toContainText('Basis:');
+  if (process.env.SHOTS) await preview.screenshot({ path: `${process.env.SHOTS}/summary-preview.png` });
+  const dl2 = page.waitForEvent('download');
+  await page.getByTestId('summary-pdf').click();
+  expect((await dl2).suggestedFilename()).toMatch(/summary/);
+  if (process.env.SHOTS) await (await dl2).saveAs(`${process.env.SHOTS}/summary.pdf`);
+  const dl3 = page.waitForEvent('download');
+  await page.getByTestId('full-pdf').click();
+  await dl3;
+  expect(errors).toEqual([]);
+});

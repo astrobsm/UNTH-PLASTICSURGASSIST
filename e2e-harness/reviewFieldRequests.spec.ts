@@ -60,8 +60,10 @@ test('request tests from the review fields, create them and print the request fo
   await expect(panel).toContainText('Tests requested (2)');
 
   // The note records what was not available and what is awaited.
-  await page.getByText('Note (generated)').click();
-  await expect(page.getByText(/Requested \(result awaited\): Creatinine; eGFR; X-ray of the limb/)).toBeVisible();
-  await expect(page.getByText(/Not available: Temperature/)).toBeVisible();
+  await page.getByText(/Care plan summary/).click();
+  const note = page.getByTestId('summary-preview');
+  await expect(note).toContainText('Creatinine, eGFR requested, result awaited');
+  await expect(note).toContainText('X-ray of the limb — requested, result awaited');
+  await expect(note).toContainText(/Not available at this review: Temperature/);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/requests-review.png`, fullPage: false });
 });
