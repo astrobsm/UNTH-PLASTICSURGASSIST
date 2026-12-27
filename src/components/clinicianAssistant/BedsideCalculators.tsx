@@ -30,6 +30,7 @@ import {
   PressureSorePanel, MustPanel, WoundMealPlanPanel, NutritionPanel,
 } from './CalculatorPanels';
 import { QuickMealPlan } from '../nutrition/QuickMealPlan';
+import { useLabValue } from '../clinical/LabValueInput';
 
 // The BNF database is several thousand drug records. Loading it with the tab
 // would make every other calculator wait for data most of them never touch.
@@ -216,8 +217,8 @@ function Resuscitation({ weightKg }: { weightKg: number }) {
   const [rr, setRr] = useState('');
   const [temp, setTemp] = useState('');
   const [gcs, setGcs] = useState('');
-  const [wbc, setWbc] = useState('');
-  const [lactate, setLactate] = useState('');
+  const wbc = useLabValue('wbc', '×10⁹/L');
+  const lactate = useLabValue('lactate', 'mmol/L');
   const [dehydration, setDehydration] = useState<DehydrationSeverity>('moderate');
 
   const result = useMemo(() => assessSepsis(
@@ -225,8 +226,8 @@ function Resuscitation({ weightKg }: { weightKg: number }) {
       systolicBP: numOrNull(sbp), diastolicBP: numOrNull(dbp), heartRate: numOrNull(hr),
       respiratoryRate: numOrNull(rr), temperature: numOrNull(temp), gcs: numOrNull(gcs),
     },
-    { wbc: numOrNull(wbc), lactate: numOrNull(lactate) }
-  ), [sbp, dbp, hr, rr, temp, gcs, wbc, lactate]);
+    { wbc: wbc.value, lactate: lactate.value }
+  ), [sbp, dbp, hr, rr, temp, gcs, wbc.value, lactate.value]);
 
   return (
     <div className="space-y-4">
@@ -237,8 +238,8 @@ function Resuscitation({ weightKg }: { weightKg: number }) {
         <Field label="Respiratory rate"><input type="number" value={rr} onChange={e => setRr(e.target.value)} className="input" /></Field>
         <Field label="Temperature (°C)"><input type="number" step="0.1" value={temp} onChange={e => setTemp(e.target.value)} className="input" /></Field>
         <Field label="GCS"><input type="number" value={gcs} onChange={e => setGcs(e.target.value)} className="input" /></Field>
-        <Field label="WBC (×10⁹/L)"><input type="number" step="0.1" value={wbc} onChange={e => setWbc(e.target.value)} className="input" /></Field>
-        <Field label="Lactate (mmol/L)"><input type="number" step="0.1" value={lactate} onChange={e => setLactate(e.target.value)} className="input" /></Field>
+        <Field label="WBC">{wbc.input('WBC')}</Field>
+        <Field label="Lactate">{lactate.input('Lactate')}</Field>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -297,8 +298,8 @@ function Resuscitation({ weightKg }: { weightKg: number }) {
 
 function SickleCell({ weightKg }: { weightKg: number }) {
   const [pain, setPain] = useState('7');
-  const [hb, setHb] = useState('');
-  const [baseline, setBaseline] = useState('');
+  const hb = useLabValue('hb', 'g/dL');
+  const baseline = useLabValue('hb', 'g/dL');
   const [spo2, setSpo2] = useState('');
   const [temp, setTemp] = useState('');
   const [chest, setChest] = useState(false);
@@ -307,20 +308,20 @@ function SickleCell({ weightKg }: { weightKg: number }) {
   const plan = useMemo(() => sickleCrisisPlan({
     weightKg,
     painScore: num(pain),
-    haemoglobinGdL: numOrNull(hb),
-    baselineHbGdL: numOrNull(baseline),
+    haemoglobinGdL: hb.value,
+    baselineHbGdL: baseline.value,
     spo2: numOrNull(spo2),
     temperatureC: numOrNull(temp),
     chestSymptoms: chest,
     priorStroke: stroke,
-  }), [weightKg, pain, hb, baseline, spo2, temp, chest, stroke]);
+  }), [weightKg, pain, hb.value, baseline.value, spo2, temp, chest, stroke]);
 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <Field label="Pain score (0-10)"><input type="number" min="0" max="10" value={pain} onChange={e => setPain(e.target.value)} className="input" /></Field>
-        <Field label="Haemoglobin (g/dL)"><input type="number" step="0.1" value={hb} onChange={e => setHb(e.target.value)} className="input" /></Field>
-        <Field label="Baseline Hb (g/dL)"><input type="number" step="0.1" value={baseline} onChange={e => setBaseline(e.target.value)} className="input" /></Field>
+        <Field label="Haemoglobin">{hb.input('Haemoglobin')}</Field>
+        <Field label="Baseline Hb">{baseline.input('Baseline Hb')}</Field>
         <Field label="SpO₂ (%)"><input type="number" value={spo2} onChange={e => setSpo2(e.target.value)} className="input" /></Field>
         <Field label="Temperature (°C)"><input type="number" step="0.1" value={temp} onChange={e => setTemp(e.target.value)} className="input" /></Field>
       </div>

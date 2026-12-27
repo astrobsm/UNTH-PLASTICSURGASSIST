@@ -16,8 +16,11 @@ export interface UnitRule {
 }
 
 /** Strip decoration so "10^9/L", "x10*9/l" and "10e9/L" all collapse together. */
+const SUPERSCRIPT: Record<string, string> = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9' };
+
 export function normaliseUnitToken(raw: string): string {
   return raw
+    .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, (c) => SUPERSCRIPT[c])
     .toLowerCase()
     .replace(/\s+/g, '')
     .replace(/µ|μ/g, 'u')
@@ -55,7 +58,12 @@ export const UNIT_RULES: Record<string, UnitRule> = {
   plt: { canonical: 'x10^9/L', convert: { '10^9/l': 1, '10^3/ul': 1, 'k/ul': 1, 'th/ul': 1, '/mm3': 0.001, '/ul': 0.001, 'lakhs/cumm': 100 } },
   creatinine: { canonical: 'umol/L', convert: { 'umol/l': 1, 'mg/dl': 88.4, 'mg/l': 8.84, 'mmol/l': 1000 } },
   urea: { canonical: 'mmol/L', convert: { 'mmol/l': 1, 'mg/dl': 0.1665, 'g/l': 16.65 } },
-  bun: { canonical: 'mmol/L', convert: { 'mg/dl': 0.357, 'mmol/l': 1 } },
+  // BUN is reported as urea NITROGEN: 1 mg/dL BUN = 0.357 mmol/L urea (urea mg/dL is 0.1665).
+  bun: { canonical: 'mmol/L', convert: { 'mg/dl': 0.357, 'mmol/l': 1, 'mg/l': 0.0357 } },
+  // Uric acid 1 mg/dL = 59.48 umol/L; serum iron 1 ug/dL = 0.1791 umol/L. Both once
+  // borrowed the creatinine rule (x88.4), which was wrong for each.
+  uricAcid: { canonical: 'umol/L', convert: { 'umol/l': 1, 'mg/dl': 59.48, 'mg/l': 5.948, 'mmol/l': 1000 } },
+  iron: { canonical: 'umol/L', convert: { 'umol/l': 1, 'ug/dl': 0.1791, 'mcg/dl': 0.1791, 'ug/l': 0.01791, 'mg/l': 17.91 } },
   glucose: { canonical: 'mmol/L', convert: { 'mmol/l': 1, 'mg/dl': 0.0555 } },
   lactate: { canonical: 'mmol/L', convert: { 'mmol/l': 1, 'mg/dl': 0.111 } },
   bilirubinTotal: { canonical: 'umol/L', convert: { 'umol/l': 1, 'mg/dl': 17.1 } },
@@ -83,6 +91,30 @@ export const UNIT_RULES: Record<string, UnitRule> = {
   ratio: { canonical: '', convert: { '': 1, ratio: 1 } },
   antixa: { canonical: 'IU/mL', convert: { 'iu/ml': 1, 'u/ml': 1, 'iu/l': 0.001 } },
 };
+
+/**
+ * The unit rule for a row, given the name printed on the report. Urea and BUN
+ * share one analyte, but BUN in mg/dL is urea NITROGEN and converts x0.357, not
+ * x0.1665, so a row named BUN or urea nitrogen uses the bun rule.
+ */
+export function unitRuleForName(ruleKey: string, testName: string | undefined): string {
+  if (ruleKey === 'urea' && testName && /\bbun\b|urea\s*n(itrogen)?\b/i.test(testName)) return 'bun';
+  return ruleKey;
+}
+
+/**
+ * Does `ruleKey` know this unit? A unit it does not know would pass through
+ * toCanonical unconverted (CK-MB in µg/L read as U/L), so callers that take
+ * typed units can refuse it instead. Unitless rules (ratio) accept anything.
+ */
+export function unitRecognised(ruleKey: string, rawUnit: string | undefined | null): boolean {
+  const rule = UNIT_RULES[ruleKey];
+  if (!rule || ruleKey === 'ratio' || !rawUnit) return true;
+  const token = normaliseUnitToken(rawUnit);
+  if (!token || token === normaliseUnitToken(rule.canonical)) return true;
+  if (rule.convert[token] !== undefined) return true;
+  return Object.keys(rule.convert).some((k) => k && token.includes(k));
+}
 
 /**
  * Convert a raw (value, unit) pair into the canonical unit for `ruleKey`.

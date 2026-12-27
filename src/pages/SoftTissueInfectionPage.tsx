@@ -19,6 +19,8 @@ import {
 } from '../data/softTissueInfectionProtocol';
 
 import { assessSepsis } from '../services/clinicianAssistant/calculators';
+import { labSpecFor, type LabEntry } from '../clinical/labUnits';
+import { LabValueInput } from '../components/clinical/LabValueInput';
 // ============================================
 // TYPES
 // ============================================
@@ -77,6 +79,13 @@ const API_BASE = '/sti-protocol';
 // ============================================
 // MAIN COMPONENT
 // ============================================
+type LrinecKey = 'crp' | 'wbc' | 'hemoglobin' | 'sodium' | 'creatinine' | 'glucose';
+/** LRINEC inputs, in the order of LRINEC_SCORE, each in the unit its cut-offs use. */
+const LRINEC_FIELDS: { key: LrinecKey; label: string; spec: NonNullable<ReturnType<typeof labSpecFor>> }[] = ([
+  ['crp', 'CRP', 'crp', 'mg/L'], ['wbc', 'WBC', 'wbc', '×10⁹/L'], ['hemoglobin', 'Haemoglobin', 'hb', 'g/dL'],
+  ['sodium', 'Sodium', 'na', 'mmol/L'], ['creatinine', 'Creatinine', 'creat', 'µmol/L'], ['glucose', 'Glucose', 'glucose', 'mmol/L'],
+] as const).map(([key, label, id, unit]) => ({ key, label, spec: labSpecFor({ id, unit })! }));
+
 const SoftTissueInfectionPage: React.FC = () => {
   const { user } = useAuthStore();
   const [activeTab, setActiveTab] = useState<'protocol' | 'lrinec' | 'assessment' | 'assessments' | 'treatment' | 'debridement' | 'orders' | 'education' | 'cme'>('protocol');
@@ -91,9 +100,12 @@ const SoftTissueInfectionPage: React.FC = () => {
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // LRINEC Calculator State
-  const [lrinecInputs, setLrinecInputs] = useState({
-    crp: 0, wbc: 0, hemoglobin: 0, sodium: 0, creatinine: 0, glucose: 0
+  // In the units the score is written in: CRP mg/L, WBC ×10⁹/L, Hb g/dL, Na mmol/L,
+  // creatinine µmol/L, glucose mmol/L. The report's unit is picked beside each value.
+  const [lrinecInputs, setLrinecInputs] = useState<Record<LrinecKey, number | null>>({
+    crp: null, wbc: null, hemoglobin: null, sodium: null, creatinine: null, glucose: null
   });
+  const [lrinecEntries, setLrinecEntries] = useState<Partial<Record<LrinecKey, LabEntry>>>({});
   const [lrinecResult, setLrinecResult] = useState<{ score: number; risk: string; interpretation: string } | null>(null);
 
   // qSOFA State
@@ -168,25 +180,34 @@ const SoftTissueInfectionPage: React.FC = () => {
   // LRINEC CALCULATOR
   // ============================================
   const calculateLRINEC = () => {
+    // An empty value is unknown, not abnormal (an empty form once scored 4).
+    const missing = LRINEC_FIELDS.filter(f => lrinecInputs[f.key] == null).map(f => f.label);
+    if (missing.length) {
+      setLrinecResult(null);
+      setMessage({ type: 'error', text: `LRINEC needs all six values. Missing: ${missing.join(', ')}.` });
+      return;
+    }
+    const L = lrinecInputs as Record<LrinecKey, number>;
+    setMessage(m => (m?.text.startsWith('LRINEC needs') ? null : m));
     let score = 0;
     // CRP
-    if (lrinecInputs.crp >= 150) score += 4;
+    if (L.crp >= 150) score += 4;
     // WBC
-    if (lrinecInputs.wbc < 5) score += 0;
-    else if (lrinecInputs.wbc >= 5 && lrinecInputs.wbc <= 15) score += 0;
-    else if (lrinecInputs.wbc > 15 && lrinecInputs.wbc <= 25) score += 1;
-    else if (lrinecInputs.wbc > 25) score += 2;
+    if (L.wbc < 5) score += 0;
+    else if (L.wbc >= 5 && L.wbc <= 15) score += 0;
+    else if (L.wbc > 15 && L.wbc <= 25) score += 1;
+    else if (L.wbc > 25) score += 2;
     // Hemoglobin
-    if (lrinecInputs.hemoglobin > 13.5) score += 0;
-    else if (lrinecInputs.hemoglobin >= 11 && lrinecInputs.hemoglobin <= 13.5) score += 1;
-    else if (lrinecInputs.hemoglobin < 11) score += 2;
+    if (L.hemoglobin > 13.5) score += 0;
+    else if (L.hemoglobin >= 11 && L.hemoglobin <= 13.5) score += 1;
+    else if (L.hemoglobin < 11) score += 2;
     // Sodium
-    if (lrinecInputs.sodium >= 135) score += 0;
-    else if (lrinecInputs.sodium < 135) score += 2;
+    if (L.sodium >= 135) score += 0;
+    else if (L.sodium < 135) score += 2;
     // Creatinine (µmol/L)
-    if (lrinecInputs.creatinine > 141) score += 2;
+    if (L.creatinine > 141) score += 2;
     // Glucose (mmol/L)
-    if (lrinecInputs.glucose > 10) score += 1;
+    if (L.glucose > 10) score += 1;
 
     let risk = 'low';
     let interpretation = '';
@@ -817,32 +838,23 @@ const SoftTissueInfectionPage: React.FC = () => {
             <p className="text-sm text-gray-600 mb-6">Laboratory Risk Indicator for Necrotizing Fasciitis. Helps distinguish necrotizing soft tissue infection from other soft tissue infections.</p>
             
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-              {LRINEC_SCORE.map((param) => (
+              {LRINEC_SCORE.map((param, i) => {
+                const f = LRINEC_FIELDS[i];
+                return (
                 <div key={param.parameter} className="border rounded-lg p-4">
                   <label className="block text-sm font-semibold text-gray-700 mb-1">{param.parameter}</label>
-                  <p className="text-xs text-gray-500 mb-2">Unit: {param.unit}</p>
-                  <input
-                    type="number"
-                    step="0.1"
+                  <LabValueInput spec={f.spec} label={f.label} value={lrinecInputs[f.key]} entry={lrinecEntries[f.key]}
+                    usedFor="used in the score" placeholder={`Enter ${f.label}`}
                     className="w-full border rounded px-3 py-2 text-sm focus:ring-2 focus:ring-green-300 focus:border-green-500"
-                    value={lrinecInputs[param.parameter.toLowerCase().replace(/[^a-z]/g, '') as keyof typeof lrinecInputs] || ''}
-                    onChange={(e) => {
-                      const key = param.parameter === 'C-Reactive Protein' ? 'crp' :
-                                  param.parameter === 'White Blood Cell Count' ? 'wbc' :
-                                  param.parameter === 'Hemoglobin' ? 'hemoglobin' :
-                                  param.parameter === 'Sodium' ? 'sodium' :
-                                  param.parameter === 'Creatinine' ? 'creatinine' : 'glucose';
-                      setLrinecInputs(prev => ({ ...prev, [key]: parseFloat(e.target.value) || 0 }));
-                    }}
-                    placeholder={`Enter ${param.parameter}`}
-                  />
+                    onChange={(v, e) => { setLrinecInputs(prev => ({ ...prev, [f.key]: v })); setLrinecEntries(prev => ({ ...prev, [f.key]: e })); }} />
                   <div className="mt-2 text-xs text-gray-500">
-                    {param.ranges.map((r, i) => (
-                      <p key={i}>{r.range}: +{r.score} pts</p>
+                    {param.ranges.map((r, j) => (
+                      <p key={j}>{r.range} {param.unit}: +{r.score} pts</p>
                     ))}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
 
             <div className="flex flex-col md:flex-row gap-3">

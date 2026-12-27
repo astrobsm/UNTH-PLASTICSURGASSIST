@@ -17,7 +17,8 @@
  * Adrogué–Madias, DKA/HHS, shock index, S/F, SOFA, CURB-65, Child–Pugh,
  * MELD-Na, Holliday–Segar, trends, the medication review and the plan.
  */
-import { toAnalyte } from '../../services/clinicianAssistant/analyteMapping';
+import { matchAnalyte, toAnalyte } from '../../services/clinicianAssistant/analyteMapping';
+import { unitRecognised, unitRuleForName } from '../../services/clinicianAssistant/engine/units';
 import { analyse as engineAnalyse } from '../../services/clinicianAssistant/engine/analyse';
 import { emptyExtraction } from '../../services/clinicianAssistant/engine/context';
 import { emptyPatient, type Analyte, type AnalysisResult, type Finding, type PatientContext } from '../../services/clinicianAssistant/engine/types';
@@ -54,7 +55,8 @@ const EXTRA: { key: string; re: RegExp; unit: string; conv?: (v: number, u: stri
 
 interface Lab { key: string; value: number; unit: string; time: string; label: string }
 
-function readLabs(input: CcInput) {
+/** The case's labs in canonical units (exported for tests). */
+export function readLabs(input: CcInput) {
   const latest = new Map<string, Lab>();
   const series = new Map<string, Lab[]>();
   const analytes = new Map<string, Analyte>();
@@ -66,6 +68,14 @@ function readLabs(input: CcInput) {
     if (!Number.isFinite(raw)) { if (String(l.value).trim()) text[lc(l.test)] = String(l.value); continue; }
     let key: string | null = null, value = raw, unit = l.unit || '';
     if (/fio2/i.test(l.test)) { key = 'fio2'; value = raw <= 1 ? raw * 100 : raw; unit = '%'; }
+    // A unit the engine cannot convert would pass through as if it were the
+    // canonical one (CK-MB 5 µg/L read as 5 U/L) — keep it out of the calculations.
+    const def = key ? null : matchAnalyte(l.test);
+    if (def && l.unit && !unitRecognised(unitRuleForName(def.unitRule, l.test), l.unit)) {
+      implausible.push(`${l.test} ${l.value} ${l.unit} — this unit cannot be converted for ${def.label}; not used in calculations. Enter it in ${def.unit}.`);
+      text[lc(l.test)] = `${l.value} ${l.unit}`;
+      continue;
+    }
     const m = key ? null : toAnalyte(l.test, raw, l.unit || '');
     if (m?.analyte) {
       key = m.analyte.key; value = m.analyte.value; unit = m.analyte.unit;

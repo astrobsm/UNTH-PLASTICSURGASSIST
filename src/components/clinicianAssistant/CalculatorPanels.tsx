@@ -21,6 +21,7 @@ import {
 } from '../../services/clinicianAssistant/clinicalCalculators';
 import type { Sex } from '../../services/clinicianAssistant/calculators';
 import { QuickMealPlan } from '../nutrition/QuickMealPlan';
+import { useLabValue } from '../clinical/LabValueInput';
 import { burnCareService } from '../../services/burnCareService';
 import { riskAssessmentService } from '../../services/riskAssessmentService';
 
@@ -76,15 +77,16 @@ export function AcidBasePanel() {
   const [ph, setPh] = useState('');
   const [paco2, setPaco2] = useState('');
   const [unit, setUnit] = useState<'kPa' | 'mmHg'>('kPa');
-  const [hco3, setHco3] = useState('');
-  const [na, setNa] = useState('');
-  const [cl, setCl] = useState('');
-  const [alb, setAlb] = useState('');
+  const hco3 = useLabValue('hco3', 'mmol/L');
+  const na = useLabValue('na', 'mmol/L');
+  const cl = useLabValue('cl', 'mmol/L');
+  // Passed in g/dL: acidBase reads a number above 10 as g/L, so g/dL is never misread.
+  const alb = useLabValue('albumin', 'g/dL', { defaultUnit: 'g/L' });
 
   const r = useMemo(() => acidBase({
     ph: numOrNull(ph), paco2: numOrNull(paco2), paco2Unit: unit,
-    hco3: numOrNull(hco3), sodium: numOrNull(na), chloride: numOrNull(cl), albumin: numOrNull(alb),
-  }), [ph, paco2, unit, hco3, na, cl, alb]);
+    hco3: hco3.value, sodium: na.value, chloride: cl.value, albumin: alb.value,
+  }), [ph, paco2, unit, hco3.value, na.value, cl.value, alb.value]);
 
   return (
     <div className="space-y-4">
@@ -99,10 +101,10 @@ export function AcidBasePanel() {
             </select>
           </div>
         </Field>
-        <Field label="Bicarbonate (mmol/L)"><input type="number" step="0.1" value={hco3} onChange={e => setHco3(e.target.value)} className="input" /></Field>
-        <Field label="Albumin (g/dL)" hint="Corrects the gap"><input type="number" step="0.1" value={alb} onChange={e => setAlb(e.target.value)} className="input" /></Field>
-        <Field label="Sodium (mmol/L)"><input type="number" value={na} onChange={e => setNa(e.target.value)} className="input" /></Field>
-        <Field label="Chloride (mmol/L)"><input type="number" value={cl} onChange={e => setCl(e.target.value)} className="input" /></Field>
+        <Field label="Bicarbonate">{hco3.input('Bicarbonate')}</Field>
+        <Field label="Albumin" hint="Corrects the gap">{alb.input('Albumin')}</Field>
+        <Field label="Sodium">{na.input('Sodium')}</Field>
+        <Field label="Chloride">{cl.input('Chloride')}</Field>
       </div>
 
       {r.interpretation && (
@@ -144,12 +146,13 @@ export function ElectrolytePanel({
   analyte, weightKg, ageYears, sex,
 }: { analyte: 'sodium' | 'potassium'; weightKg: number; ageYears: number; sex: Sex }) {
   const cfg = ELECTROLYTES[analyte];
-  const [value, setValue] = useState('');
+  const lab = useLabValue(cfg.key, cfg.unit);
   const [severity, setSeverity] = useState<'mild' | 'moderate' | 'severe' | 'critical'>('moderate');
 
-  useEffect(() => { setValue(''); }, [analyte]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { lab.reset(); }, [analyte]);
 
-  const v = numOrNull(value);
+  const v = lab.value;
   const direction = v == null ? null : v < cfg.lowCut ? 'low' : v > cfg.highCut ? 'high' : 'normal';
 
   const plan = useMemo(() => {
@@ -167,9 +170,7 @@ export function ElectrolytePanel({
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <Field label={`${cfg.label} (${cfg.unit})`}>
-          <input type="number" step="0.1" value={value} onChange={e => setValue(e.target.value)} className="input" />
-        </Field>
+        <Field label={cfg.label}>{lab.input(cfg.label)}</Field>
         <Field label="Clinical severity" hint="Symptoms, not the number alone">
           <select value={severity} onChange={e => setSeverity(e.target.value as any)} className="input">
             <option value="mild">Mild — asymptomatic</option>
@@ -734,14 +735,15 @@ export function MustPanel({ weightKg, heightCm }: { weightKg: number; heightCm: 
 
 export function WoundMealPlanPanel({ weightKg }: { weightKg: number }) {
   const [severity, setSeverity] = useState<WoundSeverity>('moderate');
-  const [albumin, setAlbumin] = useState('');
+  // Passed in g/dL (the calculator reads a number above 10 as g/L, so g/dL is never misread).
+  const albumin = useLabValue('albumin', 'g/dL', { defaultUnit: 'g/L' });
   const [diabetes, setDiabetes] = useState(false);
   const [ckd, setCkd] = useState(false);
   const [liver, setLiver] = useState(false);
 
   const r = useMemo(() => (weightKg > 0 ? woundHealingMealPlan({
-    weightKg, severity, albuminGdL: numOrNull(albumin), diabetes, ckd, liverDisease: liver,
-  }) : null), [weightKg, severity, albumin, diabetes, ckd, liver]);
+    weightKg, severity, albuminGdL: albumin.value, diabetes, ckd, liverDisease: liver,
+  }) : null), [weightKg, severity, albumin.value, diabetes, ckd, liver]);
 
   return (
     <div className="space-y-4">
@@ -753,7 +755,7 @@ export function WoundMealPlanPanel({ weightKg }: { weightKg: number }) {
             <option value="severe">Severe, multiple or extensive</option>
           </select>
         </Field>
-        <Field label="Albumin (g/dL or g/L)" hint="Optional — g/L is converted"><input type="number" step="0.1" value={albumin} onChange={e => setAlbumin(e.target.value)} className="input" /></Field>
+        <Field label="Albumin" hint="Optional">{albumin.input('Albumin')}</Field>
       </div>
 
       <div className="flex flex-wrap gap-4 text-sm">

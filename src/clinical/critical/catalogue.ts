@@ -32,37 +32,38 @@ export const SIGNS: Record<string, string[]> = {
 /** Lab panels → tests → unit choices (SI first). Names match the engine's analyte dictionary. */
 export const LAB_PANELS: Record<string, { test: string; units: string[] }[]> = {
   Haematology: [
-    { test: 'Haemoglobin', units: ['g/L', 'g/dL'] }, { test: 'PCV', units: ['%', 'L/L'] }, { test: 'WBC', units: ['×10⁹/L'] },
-    { test: 'Neutrophils', units: ['×10⁹/L'] }, { test: 'Lymphocytes', units: ['×10⁹/L'] }, { test: 'Platelets', units: ['×10⁹/L'] },
+    { test: 'Haemoglobin', units: ['g/L', 'g/dL', 'mmol/L'] }, { test: 'PCV', units: ['%', 'L/L'] }, { test: 'WBC', units: ['×10⁹/L', '×10³/µL', 'cells/mm³'] },
+    { test: 'Neutrophils', units: ['×10⁹/L', 'cells/mm³'] }, { test: 'Lymphocytes', units: ['×10⁹/L', 'cells/mm³'] }, { test: 'Platelets', units: ['×10⁹/L', '×10³/µL', 'cells/mm³'] },
     { test: 'MCV', units: ['fL'] }, { test: 'MCH', units: ['pg'] }, { test: 'Reticulocytes', units: ['%'] }, { test: 'ESR', units: ['mm/h'] },
     { test: 'Malaria parasites', units: ['text'] }, { test: 'Sickling / genotype', units: ['text'] },
   ],
   Coagulation: [
-    { test: 'PT', units: ['s'] }, { test: 'INR', units: [''] }, { test: 'APTT', units: ['s'] }, { test: 'Fibrinogen', units: ['g/L'] },
-    { test: 'D-dimer', units: ['mg/L FEU', 'ng/mL'] }, { test: '20-minute whole blood clotting test', units: ['text'] },
+    { test: 'PT', units: ['s'] }, { test: 'INR', units: [''] }, { test: 'APTT', units: ['s'] }, { test: 'Fibrinogen', units: ['g/L', 'mg/dL'] },
+    { test: 'D-dimer', units: ['mg/L FEU', 'µg/mL', 'ng/mL'] }, { test: '20-minute whole blood clotting test', units: ['text'] },
   ],
   'Electrolytes and renal': [
-    { test: 'Sodium', units: ['mmol/L'] }, { test: 'Potassium', units: ['mmol/L'] }, { test: 'Chloride', units: ['mmol/L'] },
-    { test: 'Bicarbonate', units: ['mmol/L'] }, { test: 'Urea', units: ['mmol/L', 'mg/dL'] }, { test: 'Creatinine', units: ['µmol/L', 'mg/dL'] },
-    { test: 'Calcium', units: ['mmol/L', 'mg/dL'] }, { test: 'Ionised calcium', units: ['mmol/L'] }, { test: 'Magnesium', units: ['mmol/L', 'mg/dL'] },
+    { test: 'Sodium', units: ['mmol/L', 'mEq/L'] }, { test: 'Potassium', units: ['mmol/L', 'mEq/L'] }, { test: 'Chloride', units: ['mmol/L', 'mEq/L'] },
+    { test: 'Bicarbonate', units: ['mmol/L', 'mEq/L'] }, { test: 'Urea', units: ['mmol/L', 'mg/dL'] }, { test: 'BUN (urea nitrogen)', units: ['mg/dL', 'mmol/L'] },
+    { test: 'Creatinine', units: ['µmol/L', 'mg/dL'] },
+    { test: 'Calcium', units: ['mmol/L', 'mg/dL', 'mEq/L'] }, { test: 'Ionised calcium', units: ['mmol/L'] }, { test: 'Magnesium', units: ['mmol/L', 'mg/dL', 'mEq/L'] },
     { test: 'Phosphate', units: ['mmol/L', 'mg/dL'] }, { test: 'Uric acid', units: ['µmol/L', 'mg/dL'] },
   ],
   Liver: [
     { test: 'Total bilirubin', units: ['µmol/L', 'mg/dL'] }, { test: 'Direct bilirubin', units: ['µmol/L', 'mg/dL'] },
     { test: 'ALT', units: ['U/L'] }, { test: 'AST', units: ['U/L'] }, { test: 'ALP', units: ['U/L'] }, { test: 'GGT', units: ['U/L'] },
-    { test: 'Total protein', units: ['g/L'] }, { test: 'Albumin', units: ['g/L', 'g/dL'] },
+    { test: 'Total protein', units: ['g/L', 'g/dL'] }, { test: 'Albumin', units: ['g/L', 'g/dL'] },
   ],
   'Arterial / venous gas': [
     { test: 'pH', units: [''] }, { test: 'PaO2', units: ['kPa', 'mmHg'] }, { test: 'PaCO2', units: ['kPa', 'mmHg'] },
-    { test: 'HCO3', units: ['mmol/L'] }, { test: 'Base excess', units: ['mmol/L'] }, { test: 'Lactate', units: ['mmol/L'] },
+    { test: 'HCO3', units: ['mmol/L', 'mEq/L'] }, { test: 'Base excess', units: ['mmol/L'] }, { test: 'Lactate', units: ['mmol/L', 'mg/dL'] },
     { test: 'FiO2 at sampling', units: ['%', 'fraction'] },
   ],
   'Glucose and endocrine': [
     { test: 'Glucose', units: ['mmol/L', 'mg/dL'] }, { test: 'HbA1c', units: ['%', 'mmol/mol'] }, { test: 'Blood ketones', units: ['mmol/L'] },
     { test: 'Cortisol', units: ['nmol/L'] }, { test: 'TSH', units: ['mU/L'] }, { test: 'Free T4', units: ['pmol/L'] },
   ],
-  Cardiac: [{ test: 'Troponin', units: ['ng/L'] }, { test: 'CK-MB', units: ['U/L', 'µg/L'] }, { test: 'NT-proBNP', units: ['ng/L', 'pg/mL'] }],
-  'Inflammation and sepsis': [{ test: 'CRP', units: ['mg/L'] }, { test: 'Procalcitonin', units: ['µg/L', 'ng/mL'] }],
+  Cardiac: [{ test: 'Troponin', units: ['ng/L', 'pg/mL', 'ng/mL'] }, { test: 'CK-MB', units: ['U/L'] }, { test: 'NT-proBNP', units: ['ng/L', 'pg/mL'] }],
+  'Inflammation and sepsis': [{ test: 'CRP', units: ['mg/L', 'mg/dL'] }, { test: 'Procalcitonin', units: ['µg/L', 'ng/mL'] }],
   'Pancreas and muscle': [{ test: 'Amylase', units: ['U/L'] }, { test: 'Lipase', units: ['U/L'] }, { test: 'CK', units: ['U/L'] }, { test: 'LDH', units: ['U/L'] }],
   Osmolality: [{ test: 'Serum osmolality', units: ['mOsm/kg'] }, { test: 'Urine osmolality', units: ['mOsm/kg'] }],
   Urine: [

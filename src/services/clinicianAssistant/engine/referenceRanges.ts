@@ -235,7 +235,7 @@ export const ANALYTES: AnalyteDef[] = [
     plausible: { low: 0.1, high: 12 },
   }),
   D({
-    key: 'uricAcid', label: 'Uric Acid', module: 'renal', unitRule: 'creatinine', unit: 'umol/L',
+    key: 'uricAcid', label: 'Uric Acid', module: 'renal', unitRule: 'uricAcid', unit: 'umol/L',
     synonyms: ['uric acid', 'urate'], refMale: { low: 200, high: 430 }, refFemale: { low: 140, high: 360 },
     decimals: 0, plausible: { low: 10, high: 2000 },
   }),
@@ -442,7 +442,7 @@ export const ANALYTES: AnalyteDef[] = [
     decimals: 0, plausible: { low: 1, high: 100000 },
   }),
   D({
-    key: 'iron', label: 'Serum Iron', module: 'inflammatory', unitRule: 'creatinine', unit: 'umol/L',
+    key: 'iron', label: 'Serum Iron', module: 'inflammatory', unitRule: 'iron', unit: 'umol/L',
     synonyms: ['serum iron', 'iron'], ref: { low: 10, high: 30 }, decimals: 1, plausible: { low: 0.5, high: 200 },
   }),
   D({

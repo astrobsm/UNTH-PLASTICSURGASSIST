@@ -9,6 +9,7 @@ import { REVIEW_KINDS } from '../clinical/templates/types';
 import { CONDITIONS } from '../clinical/conditions';
 import { SCD_ULCER_ID } from '../clinical/templates/scdUlcerReview';
 import { toAnalyte } from '../services/clinicianAssistant/analyteMapping';
+import { parseLabValues } from '../services/clinicianAssistant/parse/labParser';
 
 const spec = (id: string) => LAB_FIELDS[id];
 const conv = (id: string, v: number, unit: string) => toFieldValue(spec(id), v, optionFor(spec(id), unit)!);
@@ -75,6 +76,28 @@ describe('lab unit conversion', () => {
     expect(toAnalyte('Bicarbonate', '24', 'meq/l').analyte?.value).toBe(24);
     // Calcium is divalent: mEq/L still halves.
     expect(toAnalyte('Calcium', '4.6', 'mEq/L').analyte?.value).toBe(2.3);
+  });
+
+  it('BUN in mg/dL is urea nitrogen (x0.357), urea in mg/dL is not', () => {
+    expect(toAnalyte('BUN', '20', 'mg/dL').analyte?.value).toBeCloseTo(7.14, 2);
+    expect(toAnalyte('Blood urea nitrogen', '28', 'mg/dL').analyte?.value).toBeCloseTo(10, 1);
+    expect(toAnalyte('Urea', '42', 'mg/dL').analyte?.value).toBeCloseTo(7, 1);
+    expect(toAnalyte('Urea', '7.1', 'mmol/L').analyte?.value).toBe(7.1);
+    expect(toAnalyte('BUN', '7.1', 'mmol/L').analyte?.value).toBe(7.1);
+  });
+
+  it('BUN on a scanned report converts as urea nitrogen', () => {
+    const r = parseLabValues('BUN 20 mg/dL\nUric acid 6 mg/dL', { sex: 'male' } as never, 's1', 0.9);
+    expect(r.analytes.find((x) => x.key === 'urea')?.value).toBeCloseTo(7.14, 2);
+    expect(r.analytes.find((x) => x.key === 'uricAcid')?.value).toBeCloseTo(357, 0);
+  });
+
+  it('uric acid and serum iron no longer use the creatinine factor', () => {
+    expect(toAnalyte('Uric acid', '6', 'mg/dL').analyte?.value).toBeCloseTo(357, 0);
+    expect(toAnalyte('Uric acid', '0.36', 'mmol/L').analyte?.value).toBe(360);
+    expect(toAnalyte('Serum iron', '100', 'ug/dL').analyte?.value).toBeCloseTo(17.9, 1);
+    expect(toAnalyte('Serum iron', '100', 'µg/dL').analyte?.value).toBeCloseTo(17.9, 1);
+    expect(toAnalyte('Serum iron', '18', 'umol/L').analyte?.value).toBe(18);
   });
 });
 
@@ -198,5 +221,43 @@ describe('fields held in another unit of the test (Limb Salvage)', () => {
     for (const [id, unit] of [['hba1c', '%'], ['creatinine', 'mg/dL'], ['bun', 'mg/dL'], ['wbc', '×10⁹/L'], ['crp', 'mg/L'], ['procalcitonin', 'ng/mL'], ['lactate', 'mmol/L'], ['esr', 'mm/hr']]) {
       expect(labSpecFor({ id, type: 'number', unit }), id).not.toBeNull();
     }
+  });
+});
+
+describe('critical care, nutrition and calculator fields', () => {
+  it('urea held in mmol/L offers BUN and urea in mg/dL', () => {
+    const s = labSpecFor({ id: 'urea', type: 'number', unit: 'mmol/L' })!;
+    expect(s.options[0].unit).toBe('mmol/L (urea)');
+    expect(toFieldValue(s, 28, optionFor(s, 'mg/dL (BUN)')!)).toBe(10);
+    expect(toFieldValue(s, 42, optionFor(s, 'mg/dL (urea)')!)).toBe(7);
+  });
+
+  it('a scanned BUN line is read as urea nitrogen, not urea', () => {
+    const fields = [{ section: 'n', question: { id: 'urea', label: 'Urea', type: 'number', unit: 'mmol/L' } }];
+    const c = buildFillCandidates(fields, [{ testName: 'Urea', printed: 'BUN 28 mg/dL 7-20', value: 28, unit: 'mg/dL', origin: 'Scanned report', analyteKey: 'urea' }]);
+    expect(c[0].option?.unit).toBe('mg/dL (BUN)');
+    expect(c[0].fieldValue).toBe(10);
+  });
+
+  it('electrolytes, phosphate, magnesium and prealbumin convert', () => {
+    const v = (id: string, unit: string, n: number, from: string) => {
+      const s = labSpecFor({ id, type: 'number', unit })!;
+      return toFieldValue(s, n, optionFor(s, from)!);
+    };
+    expect(v('k', 'mmol/L', 4.2, 'mEq/L')).toBe(4.2);
+    expect(v('po4', 'mmol/L', 3.1, 'mg/dL')).toBe(1);
+    expect(v('mg', 'mmol/L', 1.6, 'mEq/L')).toBe(0.8);
+    expect(v('mg', 'mmol/L', 2.4, 'mg/dL')).toBe(0.99);
+    expect(v('prealbumin', 'g/L', 15, 'mg/dL')).toBe(0.15);
+    expect(v('albumin', 'g/dL', 32, 'g/L')).toBe(3.2);
+    expect(v('hb', 'g/L', 10.5, 'g/dL')).toBe(105);
+  });
+
+  it('every nutrition lab kind except urinary urea nitrogen has a spec in its own unit', async () => {
+    const { MEASUREMENT_KINDS } = await import('../../api/_lib/data/nutritionKinds.js');
+    const missing = Object.entries(MEASUREMENT_KINDS as Record<string, { unit: string; group: string }>)
+      .filter(([id, k]) => k.group === 'lab' && id !== 'uun' && !labSpecFor({ id, type: 'number', unit: k.unit }))
+      .map(([id]) => id);
+    expect(missing).toEqual([]);
   });
 });

@@ -218,11 +218,27 @@ const ANALYTES = [
 ];
 const kindOfName = (name) => { const s = String(name || '').trim(); for (const [k, re] of ANALYTES) if (re.test(s)) return k; return null; };
 
-/** Convert common non-SI reports to the units MEASUREMENT_KINDS uses. */
-export function toSI(kind, value, unit = '') {
-  const u = String(unit).toLowerCase().replace(/\s/g, '');
+/**
+ * Convert common non-SI reports to the units MEASUREMENT_KINDS uses. `name` is
+ * the test name as reported: BUN in mg/dL is urea NITROGEN (x0.357 to mmol/L of
+ * urea), not urea in mg/dL (/6).
+ */
+export function toSI(kind, value, unit = '', name = '') {
+  const u = String(unit).toLowerCase().replace(/\s/g, '').replace(/[µμ]/g, 'u').replace(/³/g, '3').replace(/^cells?/, '');
   let v = Number(value);
   if (!Number.isFinite(v)) return null;
+  const bun = /\bbun\b|urea\s*n(itrogen)?\b/i.test(String(name));
+  // A differential percentage is not a lymphocyte count.
+  if (kind === 'lymphocytes' && (u === '%' || /%\s*$|percent/i.test(String(name)))) return null;
+  // Unitless 15-100 is almost always the differential's percentage (a count that high is leukaemic): refuse it.
+  if (kind === 'lymphocytes' && !u && v >= 15 && v <= 100) return null;
+  if (kind === 'lymphocytes' && (['/mm3', '/ul', '/cumm', 'cells/mm3'].includes(u) || (!u && v > 100))) v /= 1000;
+  if (kind === 'hba1c' && (u === 'mmol/mol' || (!u && v > 20))) v = 0.0915 * v + 2.15;
+  if (kind === 'crp' && u === 'mg/dl') v *= 10;
+  if (kind === 'hb' && u === 'mmol/l') v *= 16.11;
+  if (kind === 'mg' && u === 'meq/l') v *= 0.5;
+  if (kind === 'urea' && u === 'g/l') v *= 16.65;
+  if (kind === 'urea' && bun && u === 'mg/dl') return Math.round(v * 0.357 * 1000) / 1000;
   if (kind === 'albumin' && (u === 'g/dl' || (!u && v < 10))) v *= 10;
   if (kind === 'hb' && (u === 'g/dl' || (!u && v < 25))) v *= 10;
   if (kind === 'prealbumin' && (u === 'mg/dl' || (!u && v > 1 && v < 100))) v /= 100;
@@ -245,7 +261,7 @@ export function parseLabAnalytes(results) {
     if (!kind) return;
     const num = typeof value === 'number' ? value : parseFloat(String(value ?? '').replace(/[^\d.\-]/g, ''));
     if (!Number.isFinite(num)) return;
-    const si = toSI(kind, num, unit);
+    const si = toSI(kind, num, unit, name);
     if (si === null) return;
     const k = MEASUREMENT_KINDS[kind];
     if (si < k.min || si > k.max) return;

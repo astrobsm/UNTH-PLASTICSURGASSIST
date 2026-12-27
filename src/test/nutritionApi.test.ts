@@ -80,6 +80,22 @@ describe('lab analytes from lab_orders.results', () => {
     expect(toSI('creatinine', 1, 'mg/dL')).toBe(88.4);
     expect(toSI('albumin', 35, 'g/L')).toBe(35);
   });
+  it('unit conversion: BUN, HbA1c mmol/mol, CRP mg/dL, counts, percentages', () => {
+    expect(toSI('urea', 28, 'mg/dL', 'BUN')).toBe(9.996);
+    expect(toSI('urea', 42, 'mg/dL', 'Urea')).toBe(7);
+    expect(toSI('hba1c', 75, 'mmol/mol')).toBeCloseTo(9.01, 2);
+    expect(toSI('hba1c', 7.5, '%')).toBe(7.5);
+    expect(toSI('crp', 4.5, 'mg/dL')).toBe(45);
+    expect(toSI('hb', 6.2, 'mmol/L')).toBeCloseTo(99.9, 1);
+    expect(toSI('lymphocytes', 1500, 'cells/µL')).toBe(1.5);
+    expect(toSI('lymphocytes', 30, '%')).toBeNull();
+    expect(toSI('lymphocytes', 35, '')).toBeNull();
+    expect(toSI('lymphocytes', 2.1, '')).toBe(2.1);
+    expect(toSI('lymphocytes', 2100, '')).toBe(2.1);
+    expect(toSI('mg', 1.6, 'mEq/L')).toBe(0.8);
+    expect(parseLabAnalytes([{ name: 'BUN', value: 28, unit: 'mg/dL' }, { name: 'Lymphocytes %', value: 30, unit: '' }]))
+      .toEqual([{ kind: 'urea', value: 9.996, unit: 'mmol/L' }]);
+  });
 });
 
 describe('engine inputs from the stored record', () => {

@@ -10,7 +10,7 @@
  * can show exactly what was read before normalisation.
  */
 import { SYNONYM_INDEX, ANALYTE_BY_KEY, refForPatient, type AnalyteDef } from '../engine/referenceRanges';
-import { toCanonical, round } from '../engine/units';
+import { toCanonical, round, unitRuleForName } from '../engine/units';
 import type { Analyte, Observation, PatientContext } from '../engine/types';
 
 /** Repair the character confusions Tesseract makes inside numeric tokens. */
@@ -296,7 +296,7 @@ export function parseLabValues(
       }
     }
 
-    const conv = toCanonical(def.unitRule, chosen.value, chosen.unit || undefined);
+    const conv = toCanonical(unitRuleForName(def.unitRule, line), chosen.value, chosen.unit || undefined);
 
     // Plausibility guard against OCR misreads (decimal point loss is the classic).
     const plaus = def.plausible;

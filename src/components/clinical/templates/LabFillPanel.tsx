@@ -27,6 +27,10 @@ export interface LabFill {
   entered: number;
   unit: string;
   source: string;
+  /** When the result was taken (or scanned), ISO. */
+  date?: string | null;
+  /** The value in the field unit. */
+  fieldValue: number;
 }
 
 interface Props {
@@ -37,6 +41,10 @@ interface Props {
   /** Current answers, to show what a fill would replace. */
   answers: Record<string, Record<string, any>>;
   onFill: (fills: LabFill[]) => void;
+  /** What the fields belong to, for the messages: "this review" (default), "this case". */
+  where?: string;
+  /** Label for the apply button's object: "field" (default) or "result". */
+  noun?: string;
 }
 
 const fmtDate = (d?: string | null) => {
@@ -44,7 +52,7 @@ const fmtDate = (d?: string | null) => {
   return t && Number.isFinite(t.getTime()) ? t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 };
 
-export const LabFillPanel: React.FC<Props> = ({ patientId, patientLabel, fields, answers, onFill }) => {
+export const LabFillPanel: React.FC<Props> = ({ patientId, patientLabel, fields, answers, onFill, where = 'this review', noun = 'field' }) => {
   const [busy, setBusy] = useState<'' | 'labs' | 'scan'>('');
   const [cands, setCands] = useState<FillCandidate[] | null>(null);
   const [ticked, setTicked] = useState<Record<string, boolean>>({});
@@ -74,7 +82,7 @@ export const LabFillPanel: React.FC<Props> = ({ patientId, patientLabel, fields,
       const upRows: any[] = (uploads as any)?.uploads || (Array.isArray(uploads) ? uploads : []);
       const rows: LabResultRow[] = [...rowsFromLabResults(labs as any[]), ...rowsFromUploads(upRows)];
       show(buildFillCandidates(fields, rows), rows.length
-        ? 'None of this patient’s saved results match the lab fields in this review.'
+        ? `None of this patient’s saved results match the lab fields in ${where}.`
         : 'No saved lab results were found for this patient (offline? results not yet synced?).');
     } finally { setBusy(''); }
   };
@@ -91,14 +99,14 @@ export const LabFillPanel: React.FC<Props> = ({ patientId, patientLabel, fields,
         testName: a.label,
         value: a.rawValue ?? a.value,
         unit: a.rawValue != null ? (a.rawUnit ?? '') : a.unit,
-        date: today, origin: 'Scanned report', analyteKey: a.key,
+        date: today, origin: 'Scanned report', analyteKey: a.key, printed: a.rawText || undefined,
       }));
       const waiting = r.files.some(f => f.status === 'waiting');
       const failed = r.files.every(f => f.status === 'failed');
       show(buildFillCandidates(fields, rows),
         waiting ? 'The report is saved on this device and will be read when the network returns. Scan it again then, or use “Fill from lab results” once it is filed.'
           : failed ? 'The report could not be read. Try a clearer, flatter photo.'
-          : 'No values for this review’s lab fields were read from the report.');
+          : `No values for the lab fields in ${where} were read from the report.`);
     } catch (e: any) {
       setNotice(`Scan failed: ${e?.message || e}`);
     } finally { setBusy(''); }
@@ -115,6 +123,7 @@ export const LabFillPanel: React.FC<Props> = ({ patientId, patientLabel, fields,
       return {
         section: c.section, questionId: c.questionId, entered: c.rawValue, unit: o.unit,
         source: `${c.row.origin}${when ? ` ${when}` : ''}: ${c.row.testName} ${asPrinted(c)}`,
+        date: c.row.date ?? null, fieldValue: toFieldValue(c.spec, c.rawValue, o),
       };
     });
     onFill(fills);
@@ -177,7 +186,7 @@ export const LabFillPanel: React.FC<Props> = ({ patientId, patientLabel, fields,
           </ul>
           <div className="flex gap-2">
             <button type="button" onClick={apply} disabled={!ready.length} data-testid="lab-fill-apply"
-              className="px-3 py-1.5 text-xs rounded-lg bg-green-600 text-white disabled:opacity-50">Fill {ready.length} field{ready.length === 1 ? '' : 's'}</button>
+              className="px-3 py-1.5 text-xs rounded-lg bg-green-600 text-white disabled:opacity-50">Fill {ready.length} {noun}{ready.length === 1 ? '' : 's'}</button>
             <button type="button" onClick={() => setCands(null)} className="px-3 py-1.5 text-xs rounded-lg border border-gray-300 bg-white">Cancel</button>
           </div>
         </div>

@@ -13,6 +13,21 @@ import { criticalCareService, type AiReview } from '../../services/criticalCareS
 import { CriticalReportView } from './CriticalReportView';
 import { RequestsBlock } from '../requests/RequestsBlock';
 import type { RequestItem } from '../../clinical/templates/fieldRequests';
+import { labSpecFor, unitKey } from '../../clinical/labUnits';
+import { LabValueInput } from '../clinical/LabValueInput';
+import { LabFillPanel, type LabFill, type LabFillField } from '../clinical/templates/LabFillPanel';
+
+/** Critical-care tests the lab-unit module knows, by their spec id (see clinical/labUnits). */
+const FILL_SPEC: Record<string, string> = {
+  Haemoglobin: 'hb', PCV: 'hct', WBC: 'wbc', Lymphocytes: 'lymph', ESR: 'esr', Reticulocytes: 'retic',
+  Sodium: 'na', Potassium: 'k', Chloride: 'cl', Bicarbonate: 'hco3', Urea: 'urea', Creatinine: 'creat',
+  Magnesium: 'mg', Phosphate: 'po4', 'Total bilirubin': 'bili', Albumin: 'albumin', Lactate: 'lactate',
+  Glucose: 'glucose', HbA1c: 'hba1c', CRP: 'crp', Procalcitonin: 'procalcitonin', LDH: 'ldh',
+};
+const FILL_FIELDS: (LabFillField & { test: string; units: string[] })[] = Object.entries(LAB_PANELS).flatMap(([panel, tests]) =>
+  tests.filter(t => FILL_SPEC[t.test] && labSpecFor({ id: FILL_SPEC[t.test], unit: t.units[0] }))
+    .map(t => ({ section: panel, test: t.test, units: t.units, question: { id: FILL_SPEC[t.test], label: t.test, type: 'number', unit: t.units[0] } })));
+const BASELINE_CREAT = labSpecFor({ id: 'creat', unit: 'µmol/L' })!;
 
 /** Lab panel → lab_orders.test_type. */
 const PANEL_CATEGORY: Record<string, string> = {
@@ -130,6 +145,28 @@ export function CriticalCareReview({ patientId, initial, onSaved, canSave = true
     ...r, fields: [r.type === 'imaging' ? 'Imaging / ECG' : 'Laboratory'], keys: [r.test], orderId: input.request_orders?.[r.test],
   }));
 
+  // Fill from lab results / a scanned report: each value is added as a lab row in the
+  // unit the report used when this screen offers it, else converted to the test's first unit.
+  const applyFills = (fills: LabFill[]) => {
+    setInput(prev => {
+      const have = prev.labs || [];
+      const add: CcLab[] = [];
+      for (const f of fills) {
+        const fld = FILL_FIELDS.find(x => x.question.id === f.questionId && x.section === f.section);
+        if (!fld) continue;
+        const own = fld.units.find(u => unitKey(u) === unitKey(f.unit));
+        const lab: CcLab = {
+          panel: fld.section, test: fld.test, value: own ? f.entered : f.fieldValue, unit: own || fld.units[0],
+          time: (f.date ? new Date(f.date) : new Date()).toISOString().slice(0, 16),
+        };
+        if (![...have, ...add].some(l => l.test === lab.test && l.value === lab.value && l.unit === lab.unit && String(l.time).slice(0, 10) === lab.time.slice(0, 10))) add.push(lab);
+      }
+      if (add.length) toast.success(`Added ${add.length} lab result${add.length === 1 ? '' : 's'}`);
+      else toast('Those results are already in the case', { icon: '🧪' });
+      return { ...prev, labs: [...have, ...add] };
+    });
+  };
+
   const meds = input.medications || [];
   const [med, setMed] = useState<CcMedication & { category?: string; other?: string }>({ name: '', category: Object.keys(MEDICATION_CATEGORIES)[0] });
   const addMed = () => {
@@ -162,7 +199,9 @@ export function CriticalCareReview({ patientId, initial, onSaved, canSave = true
         <input placeholder="Presenting complaint" value={input.presenting_complaint || ''} onChange={e => set({ presenting_complaint: e.target.value })} className={inp} />
         <input placeholder="Comorbidities (comma-separated)" value={(input.comorbidities || []).join(', ')} onChange={e => set({ comorbidities: e.target.value.split(',').map(x => x.trim()).filter(Boolean) })} className={inp} />
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-          <input placeholder="Baseline creatinine (µmol/L)" type="number" value={input.baseline_creatinine_umol_l ?? ''} onChange={e => set({ baseline_creatinine_umol_l: n(e.target.value) })} className={inp} />
+          <div><LabValueInput spec={BASELINE_CREAT} label="Baseline creatinine" placeholder="Baseline creatinine" className={inp}
+            value={input.baseline_creatinine_umol_l} entry={input.baseline_creatinine_entry}
+            onChange={(v, entry) => set({ baseline_creatinine_umol_l: v, baseline_creatinine_entry: entry })} /></div>
           <input placeholder="Burn % TBSA (if burns)" type="number" value={input.burn_tbsa_pct ?? ''} onChange={e => set({ burn_tbsa_pct: n(e.target.value) })} className={inp} />
           <input placeholder="Allergy agent" id="cc-allergy" className={inp} onKeyDown={e => { if (e.key === 'Enter') { const t = (e.target as HTMLInputElement); const [agent, reaction] = t.value.split(':'); if (agent.trim()) { set({ allergies: [...(input.allergies || []), { agent: agent.trim(), reaction: reaction?.trim() }] }); t.value = ''; } } }} />
           <span className="text-xs text-gray-500 self-center">Allergy: type "agent: reaction" and press Enter</span>
@@ -204,6 +243,10 @@ export function CriticalCareReview({ patientId, initial, onSaved, canSave = true
 
       <fieldset className="border rounded-lg p-3 space-y-2">
         <legend className="px-1 text-sm font-medium">Laboratory (add serial results with their time)</legend>
+        {patientId && (
+          <LabFillPanel patientId={patientId} patientLabel={[patientInfo?.name || '', patientInfo?.hospitalNumber || ''].join(' · ')}
+            fields={FILL_FIELDS} answers={{}} onFill={applyFills} where="this case" noun="result" />
+        )}
         <div className="grid grid-cols-2 md:grid-cols-6 gap-2 items-end">
           <select value={labPanel} onChange={e => { setLabPanel(e.target.value); setLabTest(''); }} className={inp}>{Object.keys(LAB_PANELS).map(p => <option key={p}>{p}</option>)}</select>
           <select value={labTest} onChange={e => { setLabTest(e.target.value); setLabUnit(''); }} className={inp}><option value="">— test —</option>{(LAB_PANELS[labPanel] || []).map(t => <option key={t.test}>{t.test}</option>)}</select>

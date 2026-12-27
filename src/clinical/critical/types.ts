@@ -40,6 +40,8 @@ export interface CcInput {
   fluid_balance?: { intake_ml_24h?: number | null; output_ml_24h?: number | null; urine_ml_per_hour?: number[] };
   labs?: CcLab[];
   baseline_creatinine_umol_l?: number | null;
+  /** What was typed for the baseline creatinine, when the report used another unit. */
+  baseline_creatinine_entry?: { unit: string; entered: number; source?: string };
   imaging_ecg?: { type: string; finding: string }[];
   ventilation?: { mode?: string; fio2?: number | null; peep?: number | null };
   medications?: CcMedication[];

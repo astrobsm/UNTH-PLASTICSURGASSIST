@@ -4,8 +4,8 @@
  * in its field unit, as before; what was typed and in which unit travels in
  * `entry`, so the input can show the report's number.
  */
-import React, { useState } from 'react';
-import { fieldUnit, optionFor, toFieldValue, type LabFieldSpec, type LabEntry } from '../../clinical/labUnits';
+import React, { useMemo, useState } from 'react';
+import { fieldUnit, labSpecFor, optionFor, toFieldValue, type LabFieldSpec, type LabEntry } from '../../clinical/labUnits';
 
 interface Props {
   spec: LabFieldSpec;
@@ -16,15 +16,19 @@ interface Props {
   label: string;
   className?: string;
   placeholder?: string;
+  /** Ends the conversion note: "= 106 µmol/L used in the scores". */
+  usedFor?: string;
+  /** The unit selected before anything is typed (else the field unit). */
+  defaultUnit?: string;
 }
 
-export const LabValueInput: React.FC<Props> = ({ spec, value, entry, onChange, label, className, placeholder }) => {
+export const LabValueInput: React.FC<Props> = ({ spec, value, entry, onChange, label, className, placeholder, usedFor = 'used in the scores', defaultUnit }) => {
   const fu = fieldUnit(spec);
   const [picked, setPicked] = useState<string>('');
   // The stored value is the truth: an entry that no longer converts to it is ignored.
   const opt = entry && optionFor(spec, entry.unit);
   const live = entry && opt && value != null && toFieldValue(spec, entry.entered, opt) === value ? entry : undefined;
-  const unit = live?.unit || (value == null ? picked : '') || fu;
+  const unit = live?.unit || (value == null ? picked || (defaultUnit && optionFor(spec, defaultUnit) ? defaultUnit : '') : '') || fu;
   const shown = live ? live.entered : value;
 
   const enter = (n: number | null, u: string, source?: string) => {
@@ -49,10 +53,30 @@ export const LabValueInput: React.FC<Props> = ({ spec, value, entry, onChange, l
           </select>
         )}
       </div>
-      {live && live.unit !== fu && value != null && <p className="text-[11px] text-blue-700 mt-0.5">= {value} {fu} used in the scores</p>}
+      {live && live.unit !== fu && value != null && <p className="text-[11px] text-blue-700 mt-0.5">= {value} {fu} {usedFor}</p>}
       {live?.source && <p className="text-[11px] text-gray-500 mt-0.5">From {live.source}</p>}
     </>
   );
 };
+
+/**
+ * A calculator's lab input: the value in `unit` (the calculation's unit) and the
+ * input to render. The report's unit is picked beside it and converted.
+ */
+export function useLabValue(id: string, unit: string, opts: { defaultUnit?: string } = {}) {
+  const spec = useMemo(() => {
+    const s = labSpecFor({ id, unit });
+    if (!s) throw new Error(`No lab unit spec for ${id} in ${unit}`);
+    return s;
+  }, [id, unit]);
+  const [value, setValue] = useState<number | null>(null);
+  const [entry, setEntry] = useState<LabEntry | undefined>();
+  const reset = () => { setValue(null); setEntry(undefined); };
+  const input = (label: string, className = 'input') => (
+    <LabValueInput spec={spec} label={label} value={value} entry={entry} className={className} defaultUnit={opts.defaultUnit}
+      usedFor="used in the calculation" onChange={(v, e) => { setValue(v); setEntry(e); }} />
+  );
+  return { value, input, reset };
+}
 
 export default LabValueInput;

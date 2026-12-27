@@ -173,10 +173,40 @@ export const LAB_FIELDS: Record<string, LabFieldSpec> = {
     label: 'HbF', namePattern: /\bhb\s*f\b|fetal\s*h(a)?emoglobin|foetal\s*h(a)?emoglobin/i, decimals: 1, plausible: [0, 100],
     options: [linear('%', 1, ['%'])],
   },
+  // Univalent ions: 1 mEq/L is 1 mmol/L.
+  k: {
+    label: 'Potassium', analyteKey: 'k', decimals: 1, plausible: [1, 10],
+    options: [linear('mmol/L', 1, MMOLL), linear('mEq/L', 1, ['meq/l'])],
+  },
+  cl: {
+    label: 'Chloride', analyteKey: 'cl', decimals: 0, plausible: [60, 150],
+    options: [linear('mmol/L', 1, MMOLL), linear('mEq/L', 1, ['meq/l'])],
+  },
+  hco3: {
+    label: 'Bicarbonate', analyteKey: 'hco3', decimals: 0, plausible: [2, 60],
+    options: [linear('mmol/L', 1, MMOLL), linear('mEq/L', 1, ['meq/l'])],
+  },
+  po4: {
+    label: 'Phosphate', analyteKey: 'phosphate', decimals: 2, plausible: [0.05, 6],
+    options: [linear('mmol/L', 1, MMOLL), linear('mg/dL', 0.3229, MGDL, 1)],
+  },
+  // Magnesium is divalent: 1 mEq/L is 0.5 mmol/L.
+  mg: {
+    label: 'Magnesium', analyteKey: 'magnesium', decimals: 2, plausible: [0.1, 5],
+    options: [linear('mmol/L', 1, MMOLL), linear('mg/dL', 0.4114, MGDL, 1), linear('mEq/L', 0.5, ['meq/l'], 1)],
+  },
+  prealbumin: {
+    label: 'Prealbumin', namePattern: /pre-?\s*albumin|transthyretin/i, decimals: 2, plausible: [0.01, 1],
+    options: [linear('g/L', 1, ['g/l']), linear('mg/dL', 0.01, MGDL, 0), linear('mg/L', 0.001, ['mg/l'], 0)],
+  },
 };
 
 /** Review question ids that are the same test under another name. */
-const ALIASES: Record<string, string> = { rbs: 'glucose', hb_burn: 'hb', hb_post: 'hb', creatinine: 'creat' };
+const ALIASES: Record<string, string> = {
+  rbs: 'glucose', hb_burn: 'hb', hb_post: 'hb', creatinine: 'creat',
+  // Urea held in mmol/L (nutrition, critical care): the BUN spec rebased onto its urea option.
+  urea: 'bun', lymphocytes: 'lymph', phosphate: 'po4', magnesium: 'mg', potassium: 'k', sodium: 'na', chloride: 'cl', bicarbonate: 'hco3',
+};
 
 /**
  * The same test with another of its units as the field unit: creatinine held
@@ -292,6 +322,8 @@ export interface LabResultRow {
   origin: string;
   /** Set when the scan reader already resolved the test to an engine analyte. */
   analyteKey?: string;
+  /** The line as the report printed it, when testName is the engine's label (scans): "BUN 20 mg/dL". */
+  printed?: string;
 }
 
 export interface FillCandidate {
@@ -346,7 +378,7 @@ export function buildFillCandidates(
       if (isPercentFor(spec, row.unit || '')) continue;
       const rawValue = numberOf(row.value);
       if (rawValue == null) continue;
-      const picked = spec.pickUnit?.(row.testName, unitKey(row.unit));
+      const picked = spec.pickUnit?.(row.printed || row.testName, unitKey(row.unit));
       let option = (picked && optionFor(spec, picked)) || recogniseUnit(spec, row.unit);
       let unitStatus: FillCandidate['unitStatus'] = 'recognised';
       if (!option && !unitKey(row.unit)) {

@@ -126,7 +126,7 @@ export function PatientNutritionPanel({ patientId, ctx: ctxProp, initialTab = 'o
       {tab === 'assessment' && (rec.can_draft
         ? <NutritionAssessmentForm patientId={patientId} ctx={ctx} measurements={rec.measurements} previous={latest} canApprove={rec.can_approve} canDraft={rec.can_draft} onSaved={() => { void load(); setTab('overview'); }} />
         : <p className="text-sm text-gray-600">Your role records measurements and the food chart; assessments are completed by doctors and dietitians.</p>)}
-      {tab === 'measurements' && <MeasurementsPanel patientId={patientId} measurements={rec.measurements} onChanged={load} />}
+      {tab === 'measurements' && <MeasurementsPanel patientId={patientId} measurements={rec.measurements} onChanged={load} patientLabel={[patientName || '', hospitalNumber || ''].join(' · ')} />}
       {tab === 'intake' && <IntakePanel patientId={patientId} planRec={activePlan} intake={rec.intake} onSaved={load} />}
       {tab === 'plan' && <MealPlanPanel patientId={patientId} assessment={latest} plans={rec.meal_plans} canApprove={rec.can_approve} canDraft={rec.can_draft} onSaved={load} />}
       {tab === 'trends' && <NutritionTrends measurements={rec.measurements} intakePct={intakePctSeries(rec.intake, status.summary?.kcal ?? null)} nBalance={nitrogenSeries(rec.measurements, rec.intake)} />}
