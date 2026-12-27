@@ -125,3 +125,49 @@ test('a hand infection review: Kanavel signs make it flexor tenosynovitis and pi
   await expect(care.getByTestId('care-medicines')).toContainText(/Severe cellulitis \/ abscess — IV/);
   if (process.env.SHOTS) await care.screenshot({ path: `${process.env.SHOTS}/hand-infection-care.png` });
 });
+
+test('lab fields take the report unit from a dropdown, and saved results fill with their unit converted', async ({ page }) => {
+  await page.route(/\/api\/(?!_lib\/)/, (r) => {
+    const url = r.request().url();
+    if (/\/api\/lab-results\?/.test(url)) {
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ labResults: [
+        { id: 'r1', patient_id: 'p1', test_name: 'HbA1c', result_value: '75', unit: 'mmol/mol', result_date: '2026-12-20T09:00:00Z' },
+        { id: 'r2', patient_id: 'p1', test_name: 'White blood cell count', result_value: '15000', unit: 'cells/mm3', result_date: '2026-12-20T09:00:00Z' },
+        { id: 'r3', patient_id: 'p1', test_name: 'CRP', result_value: '80', unit: 'mg/xyz', result_date: '2026-12-20T09:00:00Z' },
+      ] }) });
+    }
+    return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/e2e-harness/condition-review.html');
+  await expect(page.getByRole('heading', { name: /Diabetic foot ulcer review/ })).toBeVisible();
+
+  // Creatinine typed in mg/dL: the field keeps 1.2 and the calculations get µmol/L.
+  const creatUnit = page.getByLabel('Creatinine unit');
+  await creatUnit.scrollIntoViewIfNeeded();
+  await expect(creatUnit).toHaveValue('µmol/L');
+  const creatField = page.locator('label', { has: creatUnit });
+  await creatField.locator('input[type=number]').fill('');
+  await creatUnit.selectOption('mg/dL');
+  await creatField.locator('input[type=number]').fill('1.2');
+  await expect(creatField).toContainText('= 106 µmol/L used in the calculations');
+  await expect(creatUnit).toHaveValue('mg/dL');
+
+  // Fill from lab results: shown first, the unrecognised unit is left unticked.
+  await page.getByTestId('lab-fill-results').click();
+  const fill = page.getByTestId('lab-fill');
+  await expect(fill.getByTestId('lab-fill-hba1c')).toContainText('75 mmol/mol → 9 %');
+  await expect(fill.getByTestId('lab-fill-wbc')).toContainText('15000 cells/mm3 → 15 ×10⁹/L');
+  await expect(fill.getByTestId('lab-fill-crp')).toContainText('not recognised');
+  await expect(fill.getByTestId('lab-fill-crp').getByRole('checkbox')).not.toBeChecked();
+  if (process.env.SHOTS) await fill.screenshot({ path: `${process.env.SHOTS}/lab-fill.png` });
+  await fill.getByTestId('lab-fill-apply').click();
+
+  const a1cUnit = page.getByLabel('HbA1c unit');
+  await expect(a1cUnit).toHaveValue('mmol/mol');
+  const a1cField = page.locator('label', { has: a1cUnit });
+  await expect(a1cField.locator('input[type=number]')).toHaveValue('75');
+  await expect(a1cField).toContainText('= 9 % used in the calculations');
+  await expect(a1cField).toContainText('From Lab result');
+  if (process.env.SHOTS) await a1cField.screenshot({ path: `${process.env.SHOTS}/lab-unit-field.png` });
+});

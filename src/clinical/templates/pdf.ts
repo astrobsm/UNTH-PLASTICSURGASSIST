@@ -3,6 +3,7 @@
  * integrated treatment plan by domain, counselling and consent with signature
  * blocks — printable for the case notes or to hand to the patient.
  */
+import { reportedAs } from '../labUnits';
 import type jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { isVisible } from '../clerking/engine';
@@ -92,7 +93,7 @@ export function buildTemplatePdf(t: ClinicalTemplate, data: TemplateData, meta: 
 
   for (const s of t.sections) {
     const sa = a[s.id] || {};
-    const rows = s.questions.filter(q => isVisible(q, sa) && answered(sa[q.id])).map(q => [q.label, fmt(sa[q.id], q.unit)]);
+    const rows = s.questions.filter(q => isVisible(q, sa) && answered(sa[q.id])).map(q => [q.label, `${fmt(sa[q.id], q.unit)}${reportedAs(data.labUnits?.[`${s.id}.${q.id}`], q.unit)}`]);
     if (!rows.length) continue;
     heading(s.title.toUpperCase());
     table(rows);

@@ -4,6 +4,7 @@
  * flags, completeness, the integrated treatment plan, the tracked items and
  * the written note.
  */
+import { reportedAs } from '../labUnits';
 import { isVisible } from '../clerking/engine';
 import type { Suggestion } from '../clerking/types';
 import {
@@ -416,7 +417,7 @@ export function templateNarrative(t: ClinicalTemplate, data: TemplateData, opts:
   lines.push(t.title.toUpperCase(), opts.patientLabel, `${when} · ${opts.author}`, '');
   for (const s of t.sections) {
     const sa = a[s.id] || {};
-    const items = s.questions.filter(q => isVisible(q, sa) && answered(sa[q.id])).map(q => `  ${q.label}: ${fmtAnswer(sa[q.id], q.unit)}`);
+    const items = s.questions.filter(q => isVisible(q, sa) && answered(sa[q.id])).map(q => `  ${q.label}: ${fmtAnswer(sa[q.id], q.unit)}${reportedAs(data.labUnits?.[`${s.id}.${q.id}`], q.unit)}`);
     if (!items.length) continue;
     lines.push(s.title.toUpperCase(), ...items, '');
   }

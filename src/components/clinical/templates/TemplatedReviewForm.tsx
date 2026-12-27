@@ -32,6 +32,10 @@ import { createReviewRequests, printReviewRequestForm } from '../../../services/
 import { CONDITIONS, CONDITION_BY_ID } from '../../../clinical/conditions';
 import { conditionDiagnosis } from '../../../clinical/templates/engine';
 import ConditionCarePlan from '../conditions/ConditionCarePlan';
+import type { UnitPick } from '../clerking/fields';
+import { fieldUnit, hasUnitChoice, labSpecFor, optionFor, toFieldValue } from '../../../clinical/labUnits';
+import { isVisible } from '../../../clinical/clerking/engine';
+import { LabFillPanel, type LabFill } from './LabFillPanel';
 
 export const TEMPLATE_KINDS: ReviewKind[] = REVIEW_KINDS.map(k => k.kind);
 export const isTemplateKind = (t: string): t is ReviewKind => (TEMPLATE_KINDS as string[]).includes(t);
@@ -314,6 +318,62 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
     return { na, request, status: fieldStatus(q, sectionId, v, data.fieldStatus), onStatus: s => setStatus([statusKey(sectionId, q.id)], s) };
   };
 
+  /**
+   * A lab value entered in the report's unit: the answer holds it converted to
+   * the field unit (what every score reads); labUnits keeps what was typed.
+   */
+  function setLab(section: string, q: Question, entered: number | undefined, unit: string, source?: string) {
+    const spec = labSpecFor(q);
+    if (!spec) { setAns(section, q.id, entered); return; }
+    const opt = optionFor(spec, unit) || spec.options[0];
+    setAns(section, q.id, entered === undefined ? undefined : toFieldValue(spec, entered, opt));
+    setData(d => {
+      if (!d) return d;
+      const key = statusKey(section, q.id);
+      const prev = d.labUnits?.[key];
+      // A unit corrected on a filled value keeps its source; a value typed over it does not.
+      const keepSource = source ?? (prev && prev.entered === entered ? prev.source : undefined);
+      const lu = { ...(d.labUnits || {}) };
+      if (entered === undefined || (opt.unit === fieldUnit(spec) && !keepSource)) delete lu[key];
+      else lu[key] = { unit: opt.unit, entered, ...(keepSource ? { source: keepSource } : {}) };
+      return { ...d, labUnits: Object.keys(lu).length ? lu : undefined };
+    });
+  }
+
+  // The unit picked for a field still empty — so choosing "mg/dL" before typing sticks.
+  const [pickedUnit, setPickedUnit] = useState<Record<string, string>>({});
+  const unitFor = (sectionId: string) => (q: Question): UnitPick | undefined => {
+    if (!data) return undefined;
+    const spec = labSpecFor(q);
+    if (!spec || !hasUnitChoice(spec)) return undefined;
+    const value = data.answers[sectionId]?.[q.id];
+    let entry = data.labUnits?.[statusKey(sectionId, q.id)];
+    const opt = entry && optionFor(spec, entry.unit);
+    // The answer is the truth: an entry that no longer converts to it (edited elsewhere) is ignored.
+    if (entry && (!opt || typeof value !== 'number' || toFieldValue(spec, entry.entered, opt) !== value)) entry = undefined;
+    const key = statusKey(sectionId, q.id);
+    const unit = entry?.unit || (value === undefined || value === null || value === '' ? pickedUnit[key] : undefined) || fieldUnit(spec);
+    return {
+      options: spec.options.map(o => o.unit), unit,
+      entered: entry ? entry.entered : (typeof value === 'number' ? value : undefined),
+      onEnter: (n, u) => { setPickedUnit(p => ({ ...p, [key]: u })); setLab(sectionId, q, n, u); },
+      note: entry && unit !== fieldUnit(spec) ? `= ${value} ${fieldUnit(spec)} used in the calculations` : undefined,
+      source: entry?.source,
+    };
+  };
+
+  const labFields = useMemo(() => (template && data ? template.sections.flatMap(s =>
+    s.questions.filter(q => labSpecFor(q) && isVisible(q, data.answers[s.id] || {})).map(q => ({ section: s.id, question: q }))) : []), [template, data?.answers]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const applyFills = (fills: LabFill[]) => {
+    if (!template) return;
+    for (const f of fills) {
+      const q = template.sections.find(s => s.id === f.section)?.questions.find(x => x.id === f.questionId);
+      if (q) setLab(f.section, q, f.entered, f.unit, f.source);
+    }
+    if (fills.length) toast.success(`${fills.length} lab value${fills.length === 1 ? '' : 's'} filled — check them`);
+  };
+
   const requests = useMemo(() => (template && data ? collectRequests(template, data) : []), [template, data]);
   const [requesting, setRequesting] = useState(false);
   const diagnosis = () => String((template && data ? conditionDiagnosis(template, data.answers) : null) || data?.answers?.indication?.diagnosis || data?.answers?.wound_hx?.aetiology || template?.title || '');
@@ -464,6 +524,9 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
               {pick?.linkedId && (
                 <p className="text-xs text-blue-800 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">Linked to the pre-operative review — diagnosis, procedure, surgery date, nutrition and healing factors carried forward. Check and update them.</p>
               )}
+              {!readOnly && labFields.length > 0 && (
+                <LabFillPanel patientId={patientId} patientLabel={patientLabel} fields={labFields} answers={data.answers} onFill={applyFills} />
+              )}
               {template.sections.map((s, i) => {
                 const miss = sectionMissing(s.id, s.title);
                 return (
@@ -484,7 +547,7 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
                       <ScdMonitorLink patientId={patientId} answers={data.answers} readOnly={readOnly}
                         onFill={(m) => setData(d => (d ? { ...d, answers: { ...d.answers, measure: { ...(d.answers.measure || {}), ...m } } } : d))} />
                     )}
-                    <QuestionGrid questions={s.questions} answers={data.answers[s.id] || {}} onChange={(id, v) => setAns(s.id, id, v)} chipsFor={readOnly ? undefined : chipsFor(s.id)} />
+                    <QuestionGrid questions={s.questions} answers={data.answers[s.id] || {}} onChange={(id, v) => setAns(s.id, id, v)} chipsFor={readOnly ? undefined : chipsFor(s.id)} unitFor={unitFor(s.id)} />
                   </Section>
                 );
               })}

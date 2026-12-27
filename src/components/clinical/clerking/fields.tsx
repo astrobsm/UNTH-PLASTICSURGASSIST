@@ -47,7 +47,24 @@ export const StatusChips: React.FC<{ chips: FieldChips; label: string }> = ({ ch
   );
 };
 
-export const QuestionField: React.FC<{ q: Question; value: any; onChange: (v: any) => void; chips?: FieldChips }> = ({ q, value, onChange, chips }) => {
+/**
+ * Unit dropdown for a lab value (templated reviews). The input shows the
+ * number in the chosen unit; `onEnter` converts it to the field unit.
+ */
+export interface UnitPick {
+  options: string[];
+  /** The unit chosen (the field unit when nothing else was picked). */
+  unit: string;
+  /** The number as typed in `unit` (undefined when the field is empty). */
+  entered?: number;
+  onEnter: (entered: number | undefined, unit: string) => void;
+  /** Shown under the field, e.g. "= 106 µmol/L used in the calculations". */
+  note?: string;
+  /** Where a filled value came from. */
+  source?: string;
+}
+
+export const QuestionField: React.FC<{ q: Question; value: any; onChange: (v: any) => void; chips?: FieldChips; unitPick?: UnitPick }> = ({ q, value, onChange, chips, unitPick }) => {
   const red = isRed(q, value);
   const answered = value !== undefined && value !== null && value !== '' && !(Array.isArray(value) && value.length === 0);
   const base = `w-full rounded-lg border px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 ${red ? 'border-red-400 bg-red-50 text-red-800' : answered ? 'border-green-300 bg-white' : 'border-gray-300 bg-white'}`;
@@ -85,10 +102,19 @@ export const QuestionField: React.FC<{ q: Question; value: any; onChange: (v: an
   } else if (q.type === 'number') {
     control = (
       <div className="flex items-center gap-2">
-        <input type="number" inputMode="decimal" className={base} value={value ?? ''}
+        <input type="number" inputMode="decimal" className={base} value={(unitPick ? unitPick.entered : value) ?? ''}
           placeholder={chips?.status === 'na' ? 'Not available' : chips?.status === 'requested' ? 'Requested — result awaited' : q.placeholder}
-          onChange={e => onChange(e.target.value === '' ? undefined : Number(e.target.value))} />
-        {q.unit && <span className="text-xs text-gray-500 whitespace-nowrap">{q.unit}</span>}
+          onChange={e => {
+            const n = e.target.value === '' ? undefined : Number(e.target.value);
+            if (unitPick) unitPick.onEnter(n, unitPick.unit); else onChange(n);
+          }} />
+        {unitPick ? (
+          <select aria-label={`${q.label} unit`} value={unitPick.unit}
+            onChange={e => unitPick.onEnter(unitPick.entered, e.target.value)}
+            className="rounded-lg border border-gray-300 bg-white px-1.5 py-2 text-xs text-gray-700 shrink-0">
+            {unitPick.options.map(u => <option key={u} value={u}>{u}</option>)}
+          </select>
+        ) : q.unit && <span className="text-xs text-gray-500 whitespace-nowrap">{q.unit}</span>}
       </div>
     );
   } else if (q.type === 'textarea') {
@@ -103,16 +129,18 @@ export const QuestionField: React.FC<{ q: Question; value: any; onChange: (v: an
         {q.label}{red && ' ⚠'}
       </span>
       {control}
+      {unitPick?.note && <span className="block text-[11px] text-blue-700 mt-0.5">{unitPick.note}</span>}
+      {unitPick?.source && <span className="block text-[11px] text-gray-500 mt-0.5">From {unitPick.source}</span>}
       {chips && (chips.na || chips.request) && <StatusChips chips={chips} label={q.label} />}
       {q.hint && <span className="block text-[11px] text-gray-400 mt-0.5">{q.hint}</span>}
     </label>
   );
 };
 
-export const QuestionGrid: React.FC<{ questions: Question[]; answers: Answers; onChange: (id: string, v: any) => void; chipsFor?: (q: Question) => FieldChips | undefined }> = ({ questions, answers, onChange, chipsFor }) => (
+export const QuestionGrid: React.FC<{ questions: Question[]; answers: Answers; onChange: (id: string, v: any) => void; chipsFor?: (q: Question) => FieldChips | undefined; unitFor?: (q: Question) => UnitPick | undefined }> = ({ questions, answers, onChange, chipsFor, unitFor }) => (
   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
     {questions.filter(q => isVisible(q, answers)).map(q => (
-      <QuestionField key={q.id} q={q} value={answers[q.id]} onChange={v => onChange(q.id, v)} chips={chipsFor?.(q)} />
+      <QuestionField key={q.id} q={q} value={answers[q.id]} onChange={v => onChange(q.id, v)} chips={chipsFor?.(q)} unitPick={unitFor?.(q)} />
     ))}
   </div>
 );

@@ -140,6 +140,13 @@ export interface TemplateData {
   /** Clinical note printed on the request form. */
   requestNote?: string;
   /**
+   * Lab values entered in a unit other than the field's own, keyed
+   * `section.question`: the unit the report used and the number as printed.
+   * The answer itself always holds the value converted to the field unit, so
+   * every score and plan rule reads the unit it was written for.
+   */
+  labUnits?: Record<string, { unit: string; entered: number; source?: string }>;
+  /**
    * Medicines the clinician ticked in the quick packs of a condition review —
    * suggestions until prescribed. `prescribedAt` records when they were sent
    * to the prescription builder and saved.
