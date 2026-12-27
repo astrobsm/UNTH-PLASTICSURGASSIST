@@ -109,3 +109,19 @@ test('a lower-limb tendon review: Achilles in a boot raises DVT prophylaxis to L
   await expect(care.getByTestId('care-vte')).toContainText('Enoxaparin 40 mg');
   if (process.env.SHOTS) await care.getByTestId('care-vte').screenshot({ path: `${process.env.SHOTS}/tendon-ll-vte.png` });
 });
+
+test('a hand infection review: Kanavel signs make it flexor tenosynovitis and pick the IV pack', async ({ page }) => {
+  await page.route(/\/api\/(?!_lib\/)/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/e2e-harness/condition-review.html?new');
+  await page.getByTestId('pick-condition-hand_infection').click();
+  await expect(page.getByRole('heading', { name: /Hand infection review/ })).toBeVisible();
+  await page.getByLabel(/^Side/).first().selectOption('Right');
+  await page.getByLabel(/^Working diagnosis/).selectOption('Flexor tenosynovitis');
+  await expect(page.getByTestId('working-diagnosis')).toContainText('flexor tenosynovitis');
+  await expect(page.getByText('sheath irrigation in theatre', { exact: false }).first()).toBeVisible();
+  const care = page.getByTestId('condition-care-plan');
+  await care.scrollIntoViewIfNeeded();
+  await expect(care.getByTestId('care-medicines')).toContainText(/Severe cellulitis \/ abscess — IV/);
+  if (process.env.SHOTS) await care.screenshot({ path: `${process.env.SHOTS}/hand-infection-care.png` });
+});

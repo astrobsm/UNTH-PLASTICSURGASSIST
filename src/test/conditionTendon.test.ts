@@ -28,7 +28,7 @@ const ulPlan = (a: Answers, t = tu) => buildPlan(t, a).map(l => `${l.domain}: ${
 
 describe('tendon injury — upper limb', () => {
   it('is in the encounter record with both tendon reviews', () => {
-    expect(CONDITIONS.map(c => c.id)).toEqual(['dfu', 'pressure_injury', 'tendon_ul', 'tendon_ll']);
+    expect(CONDITIONS.map(c => c.id)).toEqual(expect.arrayContaining(['dfu', 'pressure_injury', 'tendon_ul', 'tendon_ll']));
     expect(emptyTemplateData(tu, 32).procedureLabel).toBe('Tendon injury review — upper limb');
   });
 

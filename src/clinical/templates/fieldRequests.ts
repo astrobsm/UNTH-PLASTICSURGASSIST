@@ -44,7 +44,7 @@ export const NUMBER_TESTS: Record<string, RequestableTest> = {
   albumin: lab('Serum albumin', 'liver_function'),
   bili: lab('Serum bilirubin', 'liver_function'),
   ldh: LDH,
-  creat: EUCR, egfr: EUCR,
+  creat: EUCR, egfr: EUCR, na: EUCR,
   crp: lab('C-reactive protein (CRP)'),
   ferritin: lab('Serum ferritin'),
   hba1c: lab('HbA1c', 'endocrinology'),
@@ -87,6 +87,8 @@ export const SELECT_TESTS: Record<string, RequestableTest> = {
   'osteo_img|Imaging for osteomyelitis': img('Plain X-ray ± MRI of the bone under the pressure injury (osteomyelitis)'),
   'bone_bx|Bone biopsy': lab('Bone biopsy — histology and culture', 'microbiology'),
   'us|Ultrasound of the tendon': img('Ultrasound of the injured tendon'),
+  'us|Ultrasound of the hand': img('Ultrasound of the hand (collection / flexor sheath)'),
+  'culture|Pus / tissue culture': lab('Pus / tissue culture (M/C/S)', 'microbiology'),
 };
 
 /**
