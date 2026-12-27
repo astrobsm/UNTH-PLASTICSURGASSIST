@@ -29,6 +29,7 @@ import {
   type ScoreResult, type TemplateData, type TemplateSection,
 } from './types';
 import { collectRequests, documented, statusSummary } from './fieldRequests';
+import { includedMeds, medText } from './reviewMedicines';
 
 // ── sections that depend on the kind ──────────────────────────────────────
 
@@ -436,6 +437,8 @@ export function templateNarrative(t: ClinicalTemplate, data: TemplateData, opts:
     }
     lines.push('');
   }
+  const meds = includedMeds(data.medications).filter(m => m.name.trim());
+  if (meds.length) lines.push(data.prescribedAt ? 'MEDICINES (prescribed)' : 'MEDICINES (to prescribe)', ...meds.map(m => `  • ${medText(m)}`), '');
   if (data.notes) lines.push('ADDITIONAL NOTES', `  ${data.notes}`, '');
   const st = statusSummary(t, data);
   if (st.requested.length) lines.push(`Requested (result awaited): ${st.requested.join('; ')}`, '');

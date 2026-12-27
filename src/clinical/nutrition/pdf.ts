@@ -146,6 +146,16 @@ export function buildDietitianReportPdf(a: NutritionAssessment, meta: ReportMeta
 
 const qty = (i: PlanItem) => (i.units ? `${i.units.n} ${i.units.label}${i.units.n > 1 ? 's' : ''}` : i.measure ? `${i.measure.text.replace(/^≈\s*/, 'about ')} (${i.servedG} g)` : `${i.servedG} g`);
 
+/** One day of a meal plan as [meal, food: amount per line] rows (review summary PDF). */
+export function mealDayRows(d: MealPlan['days'][number]): string[][] {
+  const rows: string[][] = [];
+  for (const slot of Object.keys(SLOT)) {
+    const items = d.items.filter(i => i.slot === slot);
+    if (items.length) rows.push([SLOT[slot], items.map(i => `${i.name}: ${qty(i)}`).join('\n')]);
+  }
+  return rows;
+}
+
 /** Plain-English plan for the patient and family, with household measures. */
 export function buildPatientPlanPdf(plan: MealPlan, meta: ReportMeta, opts: { igbo?: boolean; fluidMl?: number | null; restrictions?: string[] } = {}, cfg = NUTRITION_CONFIG) {
   const doc = doc0();

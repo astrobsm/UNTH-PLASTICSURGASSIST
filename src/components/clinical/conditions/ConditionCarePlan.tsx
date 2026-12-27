@@ -16,20 +16,15 @@ import { SIGNOFF } from '../../../clinical/conditions';
 import { careNutrition, hydrationPlan, medLine, packStateFor, suggestedItems, vteFloorOf } from '../../../clinical/conditions/carePlan';
 import { generateMealPlan, type MealPlan } from '../../../clinical/nutrition/planner';
 import { plannerOptionsFrom } from '../../../clinical/nutrition/record';
-import { INFECTION_LABEL, type PackKind } from '../../../clinical/prescribing/quickPacks';
 import { capriniOf } from '../../../clinical/templates/common';
-import type { ReviewMedication, TemplateData } from '../../../clinical/templates/types';
+import type { TemplateData } from '../../../clinical/templates/types';
 import { buildPatientPlanPdf, savePdf } from '../../../clinical/nutrition/pdf';
 import { loadPdfLibrary } from '../../../utils/pdfUtils';
 import { ageProfile } from '../../../clinical/templates/paediatric';
-import { catalogueDrugIdFor, savePrescriptionItems } from '../../../services/prescriptionSaveService';
-import type { PrescriptionItem } from '../../../services/prescriptionPrintService';
-import QuickPackPanel, { type QuickPackMedication } from '../../prescribing/QuickPackPanel';
-import { PrescriptionBuilder } from '../../prescriptions/PrescriptionBuilder';
+import { ReviewMedicines } from '../templates/ReviewMedicines';
 import { loadCatalog } from '../../nutrition/QuickMealPlan';
 import { DayCard } from '../../nutrition/MealPlanPanel';
 import { conditionDiagnosis } from '../../../clinical/templates/engine';
-import { useAuthStore } from '../../../store/authStore';
 
 interface Props {
   def: ConditionReviewDef;
@@ -44,7 +39,6 @@ interface Props {
 
 const TONE = { ok: 'text-emerald-700', warn: 'text-amber-700', danger: 'text-red-700' } as const;
 
-const PACK_LABEL: Record<PackKind, string> = { antibiotics: 'Antibiotics', analgesia: 'Analgesia', vte: 'DVT prophylaxis' };
 
 const Card: React.FC<{ title: string; children: React.ReactNode; testId?: string }> = ({ title, children, testId }) => (
   <div className="rounded-lg border border-emerald-200 bg-white" data-testid={testId}>
@@ -53,16 +47,9 @@ const Card: React.FC<{ title: string; children: React.ReactNode; testId?: string
   </div>
 );
 
-/** A quick-pack medicine as a prescription line; the catalogue drug when there is one, for its "how to take it". */
-export function toPrescriptionItem(m: ReviewMedication): PrescriptionItem {
-  return {
-    drugId: catalogueDrugIdFor(m.name) || `pack:${m.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
-    name: m.name, dose: m.dosage, route: m.route, frequency: m.frequency, duration: m.duration, notes: m.notes || undefined,
-  };
-}
+export { toPrescriptionItem } from '../templates/ReviewMedicines';
 
 export function ConditionCarePlan({ def, data, patientId, patientMeta, ctx, userName, readOnly, onChange }: Props) {
-  const userRole = useAuthStore(s => s.user?.role) as string | undefined;
   const a = data.answers;
   const age = data.ageYears ?? null;
   const child = age !== null && age < 16;
@@ -72,23 +59,9 @@ export function ConditionCarePlan({ def, data, patientId, patientMeta, ctx, user
   const hydration = useMemo(() => hydrationPlan(nut, def.nilByMouth(a)), [nut]); // eslint-disable-line react-hooks/exhaustive-deps
   const packState = useMemo(() => packStateFor(def, a, age), [key, age]); // eslint-disable-line react-hooks/exhaustive-deps
   const vteItems = useMemo(() => (child ? [] : suggestedItems('vte', packState)), [packState, child]);
-  // With no infection found, the antibiotic pack opens on prophylaxis (one stable object — the pack resets when it changes).
-  const antibioticState = useMemo(() => (def.infection(a) ? packState : { ...packState, infection: 'prophylaxis' as const }), [packState]); // eslint-disable-line react-hooks/exhaustive-deps
-  const infection = def.infection(a);
   const vteFloor = useMemo(() => vteFloorOf(def, a), [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const decision = useMemo(() => def.decision?.(a, ageProfile(age)) ?? null, [key, age]); // eslint-disable-line react-hooks/exhaustive-deps
   const [showWhy, setShowWhy] = useState(false);
-  const meds = data.medications || [];
-
-  const [openPack, setOpenPack] = useState<PackKind | null>(null);
-  const [prescribing, setPrescribing] = useState(false);
-
-  const addMeds = (pack: PackKind, list: QuickPackMedication[]) => {
-    const kept = meds.filter(m => !list.some(l => l.name === m.name));
-    onChange({ medications: [...kept, ...list.map(l => ({ pack, ...l }))] });
-    setOpenPack(null);
-    if (list.length) toast.success(`${list.length} medicine(s) added — prescribe them when ready`);
-  };
 
   // ── 7-day meal plan from the same targets ──
   const [showMeals, setShowMeals] = useState(false);
@@ -152,38 +125,9 @@ export function ConditionCarePlan({ def, data, patientId, patientMeta, ctx, user
         </Card>
       )}
 
-      <Card title="Medicines — suggested; tick in the pack, then prescribe" testId="care-medicines">
-        <div className="flex flex-wrap gap-2">
-          {(['antibiotics', 'analgesia', 'vte'] as PackKind[]).map(k => (
-            <button key={k} type="button" disabled={readOnly} onClick={() => setOpenPack(openPack === k ? null : k)}
-              className={`text-xs px-2.5 py-1.5 rounded-full border ${openPack === k ? 'bg-purple-600 text-white border-purple-600' : 'border-purple-300 text-purple-800 bg-white'}`}>
-              {PACK_LABEL[k]}
-            </button>
-          ))}
-        </div>
-        <p className="text-xs text-gray-600">
-          {infection ? `Infection: ${INFECTION_LABEL[infection]}.` : 'No antibiotic indicated by the findings so far.'}
-          {child && ' Child: the packs hold adult doses — use the builder for weight-based doses.'}
-        </p>
-        {openPack && !readOnly && (
-          <QuickPackPanel key={openPack} kind={openPack} initial={openPack === 'antibiotics' ? antibioticState : packState}
-            onAdd={list => addMeds(openPack, list)} onClose={() => setOpenPack(null)} />
-        )}
-        {meds.length > 0 && (
-          <ul className="divide-y border rounded">
-            {meds.map(m => (
-              <li key={m.name} className="px-2 py-1.5 flex items-start gap-2">
-                <span className="flex-1"><span className="text-[10px] uppercase text-purple-700 mr-1">{PACK_LABEL[m.pack]}</span>{medLine(m)}</span>
-                {!readOnly && !data.prescribedAt && <button type="button" aria-label={`Remove ${m.name}`} onClick={() => onChange({ medications: meds.filter(x => x.name !== m.name) })} className="text-xs text-red-600">✕</button>}
-              </li>
-            ))}
-          </ul>
-        )}
-        {data.prescribedAt
-          ? <p className="text-xs text-green-800">✓ Prescribed {new Date(data.prescribedAt).toLocaleString()}</p>
-          : meds.length > 0 && !readOnly && (
-            <button type="button" onClick={() => setPrescribing(true)} data-testid="prescribe-medicines" className="px-3 py-1.5 text-sm rounded-lg bg-purple-600 text-white">💊 Prescribe {meds.length} medicine(s)…</button>
-          )}
+      <Card title="Medicines — edit any line, add your own, then prescribe" testId="care-medicines">
+        <ReviewMedicines template={{ kind: 'condition_review', procedureId: def.id, title: def.title }} data={data} patientId={patientId}
+          patientMeta={patientMeta} ctx={ctx} userName={userName} readOnly={readOnly} onChange={onChange} />
       </Card>
 
       <Card title="Nutrition — 7-day meal plan" testId="care-nutrition">
@@ -230,34 +174,6 @@ export function ConditionCarePlan({ def, data, patientId, patientMeta, ctx, user
             )}
       </Card>
 
-      {prescribing && (
-        <div className="fixed inset-0 z-[60] bg-black/40 flex items-stretch sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-label="Prescribe">
-          <div className="bg-white w-full sm:max-w-4xl sm:rounded-2xl shadow-xl flex flex-col max-h-[100dvh] sm:max-h-[95vh]">
-            <div className="px-4 py-3 border-b flex items-center justify-between">
-              <h3 className="font-semibold">Prescribe — {def.short}</h3>
-              <button type="button" onClick={() => setPrescribing(false)} className="px-3 py-1.5 text-sm rounded-lg border">Close</button>
-            </div>
-            <div className="flex-1 min-h-0 overflow-y-auto p-4">
-              <PrescriptionBuilder
-                patient={{ id: patientId, name: patientMeta.patientName, hospitalNumber: patientMeta.hospitalNumber, age: ctx.ageYears ?? undefined, sex: ctx.sex || undefined, allergies: def.allergies(a) || undefined }}
-                prescriber={{ name: userName, role: userRole?.replace(/_/g, ' ') }}
-                initialItems={meds.map(toPrescriptionItem)}
-                onSave={async (items, notes) => {
-                  try {
-                    await savePrescriptionItems(patientId, items, notes, { name: userName, role: userRole });
-                    onChange({ prescribedAt: new Date().toISOString() });
-                    toast.success(`${items.length} medicine${items.length === 1 ? '' : 's'} prescribed`);
-                    setPrescribing(false);
-                  } catch (e) {
-                    toast.error(e instanceof Error ? e.message : 'Could not save the prescription');
-                    throw e;
-                  }
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

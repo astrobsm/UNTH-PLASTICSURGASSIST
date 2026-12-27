@@ -14,6 +14,7 @@
  * assumed normal — and "No" / "None" are real answers the clinician chose.
  */
 import type { Question, Suggestion } from '../clerking/types';
+import type { DressingPlan } from '../wound/phaseProtocol';
 
 export type ReviewKind = 'wound_review' | 'preop_review' | 'postop_review' | 'procedure_follow_up' | 'condition_review';
 
@@ -147,16 +148,31 @@ export interface TemplateData {
    */
   labUnits?: Record<string, { unit: string; entered: number; source?: string }>;
   /**
-   * Medicines the clinician ticked in the quick packs of a condition review —
-   * suggestions until prescribed. `prescribedAt` records when they were sent
-   * to the prescription builder and saved.
+   * The review's medicines (every review): quick-pack lines, the diabetic
+   * pack, and lines the reviewer added — all editable, suggestions until
+   * prescribed. `prescribedAt` records when the ticked lines were sent to the
+   * prescription builder and saved.
    */
   medications?: ReviewMedication[];
   prescribedAt?: string;
+  /**
+   * Wound reviews: the dressing protocol for the wound's phase as the reviewer
+   * edited it. Exported only once approved (approvedAt); any edit clears the approval.
+   */
+  dressing?: DressingPlan;
 }
 
 export interface ReviewMedication {
-  pack: 'antibiotics' | 'analgesia' | 'vte';
+  /** Where the line came from: a quick pack, the diabetic pack, or typed in by the reviewer. */
+  pack: 'antibiotics' | 'analgesia' | 'vte' | 'diabetic' | 'added';
+  /** Stable id (diabetic pack lines: `diabetic:<key>`). Older lines have none and are matched by name. */
+  id?: string;
+  /** Ticked to prescribe; absent means ticked. */
+  include?: boolean;
+  /** Why an automatic line starts unticked (e.g. iron in sickle cell disease). */
+  hold?: string;
+  /** The reviewer changed the line — automatic syncing leaves it alone. */
+  edited?: boolean;
   name: string;
   dosage: string;
   route: string;
@@ -166,3 +182,4 @@ export interface ReviewMedication {
 }
 
 export type { Suggestion };
+export type { DressingPlan };

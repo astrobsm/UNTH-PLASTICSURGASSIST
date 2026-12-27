@@ -36,6 +36,8 @@ import type { UnitPick } from '../clerking/fields';
 import { fieldUnit, hasUnitChoice, labSpecFor, optionFor, toFieldValue } from '../../../clinical/labUnits';
 import { isVisible } from '../../../clinical/clerking/engine';
 import { LabFillPanel, type LabFill } from './LabFillPanel';
+import { ReviewMedicines } from './ReviewMedicines';
+import { reviewFacts, syncDiabeticPack } from '../../../clinical/templates/reviewMedicines';
 
 export const TEMPLATE_KINDS: ReviewKind[] = REVIEW_KINDS.map(k => k.kind);
 export const isTemplateKind = (t: string): t is ReviewKind => (TEMPLATE_KINDS as string[]).includes(t);
@@ -277,6 +279,14 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
     if (!template || !data || readOnly) return;
     const next = buildPlan(template, data.answers, data.plan);
     if (JSON.stringify(next) !== JSON.stringify(data.plan)) setData(d => (d ? { ...d, plan: next } : d));
+  }, [template, data?.answers]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The diabetic wound-healing pack follows the answers (diabetes recorded → added; lines the reviewer changed are theirs).
+  useEffect(() => {
+    if (!template || !data || readOnly) return;
+    const meds = data.medications || [];
+    const next = syncDiabeticPack(meds, reviewFacts(template, data.answers));
+    if (next !== meds) setData(d => (d ? { ...d, medications: next } : d));
   }, [template, data?.answers]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -572,6 +582,14 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
                 <textarea rows={2} className="w-full rounded-lg border border-gray-300 px-2.5 py-2 text-sm" placeholder="Your clinical impression in one or two sentences"
                   value={data.impression || ''} onChange={e => setData(d => (d ? { ...d, impression: e.target.value || undefined } : d))} />
               </Section>
+
+              {!conditionDef && (
+                <Section title="Medicines" subtitle="Built from the review: edit any line, add your own, untick what you will not prescribe, then prescribe."
+                  badge={(data.medications || []).length ? <span className="text-[11px] px-2 py-0.5 rounded-full bg-purple-100 text-purple-800">{(data.medications || []).filter(m => m.include !== false).length} to prescribe</span> : undefined}>
+                  <ReviewMedicines template={template} data={data} patientId={patientId} patientMeta={meta} ctx={ctx} userName={userName} readOnly={readOnly}
+                    onChange={patch => setData(d => (d ? { ...d, ...patch } : d))} />
+                </Section>
+              )}
 
               {conditionDef && (
                 <Section title="Care plan" subtitle="Builds as you go: diagnosis, medicines to prescribe, 7-day meal plan, hydration and DVT prophylaxis. Every item is also a line of the treatment plan below.">

@@ -43,9 +43,21 @@ test('the DFU review builds its care plan and hands the ticked medicines to the 
   await care.getByTestId('quick-pack-analgesia').getByLabel('Select Paracetamol').check();
   await care.getByTestId('quick-pack-analgesia').getByRole('button', { name: /Add 1 selected/ }).click();
   const meds = care.getByTestId('care-medicines');
-  await expect(meds).toContainText('Ceftriaxone 2 g IV OD (once daily)');
-  await expect(meds).toContainText('Metronidazole 500 mg IV');
-  await expect(meds).toContainText('Paracetamol 1 g oral');
+  await expect(meds.getByLabel('Ceftriaxone dose')).toHaveValue('2 g');
+  await expect(meds.getByLabel('Ceftriaxone route')).toHaveValue('IV');
+  await expect(meds.getByLabel('Metronidazole dose')).toHaveValue('500 mg');
+  await expect(meds.getByLabel('Paracetamol route')).toHaveValue('oral');
+  // A DFU patient is diabetic: the unit's diabetic wound-healing pack is on the list, ticked.
+  for (const d of ['Vitamin A', 'Vitamin C', 'Astyfer', 'Pentoxifylline', 'Neurovite Forte']) await expect(meds.getByLabel(`Prescribe ${d}`)).toBeChecked();
+  await expect(meds.getByLabel('Pentoxifylline frequency')).toHaveValue('TDS');
+  // Every field is editable, and the reviewer adds a medicine of their own.
+  await meds.getByLabel('Paracetamol duration').fill('5 days');
+  await meds.getByTestId('med-add').click();
+  await meds.getByLabel('Medicine', { exact: true }).last().fill('Omeprazole');
+  await meds.getByLabel('Omeprazole dose').fill('20 mg');
+  await meds.getByLabel('Omeprazole frequency').fill('Daily');
+  await meds.getByLabel('Omeprazole duration').fill('2 weeks');
+  if (process.env.SHOTS) await meds.screenshot({ path: `${process.env.SHOTS}/dfu-medicines.png` });
 
   // The integrated plan carries the same suggestions.
   await expect(page.getByText(/Suggested antibiotics \(diabetic foot infection\)/).first()).toBeAttached();
@@ -53,9 +65,8 @@ test('the DFU review builds its care plan and hands the ticked medicines to the 
   // Prescribe: the builder opens with the three medicines on the sheet.
   await care.getByTestId('prescribe-medicines').click();
   const dialog = page.getByRole('dialog', { name: 'Prescribe' });
-  await expect(dialog).toContainText('1. Ceftriaxone');
-  await expect(dialog).toContainText('2. Metronidazole');
-  await expect(dialog).toContainText('3. Paracetamol');
+  for (const d of ['Vitamin A', 'Astyfer', 'Pentoxifylline', 'Neurovite Forte', 'Ceftriaxone', 'Metronidazole', 'Paracetamol', 'Omeprazole']) await expect(dialog).toContainText(d);
+  await expect(dialog).toContainText('9. Omeprazole');
   if (process.env.SHOTS) await dialog.screenshot({ path: `${process.env.SHOTS}/dfu-prescribe.png` });
   await dialog.getByRole('button', { name: 'Close' }).first().click();
 
@@ -170,4 +181,25 @@ test('lab fields take the report unit from a dropdown, and saved results fill wi
   await expect(a1cField).toContainText('= 9 % used in the calculations');
   await expect(a1cField).toContainText('From Lab result');
   if (process.env.SHOTS) await a1cField.screenshot({ path: `${process.env.SHOTS}/lab-unit-field.png` });
+});
+
+test('a wound care review builds medicines too: diabetes adds the pack, sickle cell holds Astyfer', async ({ page }) => {
+  await page.route(/\/api\/(?!_lib\/)/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/e2e-harness/condition-review.html?new');
+  await page.getByRole('button', { name: /Wound care review/ }).first().click();
+  const healing = page.getByRole('button', { name: /Factors affecting healing/ });
+  if (await healing.count()) await healing.first().click().catch(() => {});
+  await page.getByRole('button', { name: 'Diabetes mellitus', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Sickle cell disease', exact: true }).first().click();
+  const meds = page.getByTestId('review-medicines');
+  await meds.scrollIntoViewIfNeeded();
+  await expect(meds.getByLabel('Prescribe Pentoxifylline')).toBeChecked();
+  await expect(meds.getByLabel('Prescribe Astyfer')).not.toBeChecked();
+  await expect(meds.getByTestId('med-hold')).toContainText('Astyfer contains iron');
+  await meds.getByTestId('med-add').click();
+  await meds.getByLabel('Medicine', { exact: true }).last().fill('Paracetamol');
+  await meds.getByLabel('Paracetamol dose').fill('1 g');
+  await expect(meds.getByTestId('prescribe-medicines')).toHaveText(/Prescribe 5 medicines/);
+  if (process.env.SHOTS) await meds.screenshot({ path: `${process.env.SHOTS}/wound-medicines.png` });
 });
