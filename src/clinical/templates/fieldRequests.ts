@@ -84,6 +84,8 @@ export const SELECT_TESTS: Record<string, RequestableTest> = {
   'doppler|Arterial Doppler / ABPI': img('Arterial Doppler ultrasound of the lower limbs with ABPI and toe pressures'),
   'culture|Deep tissue / bone culture': lab('Deep tissue / bone culture (M/C/S)', 'microbiology'),
   'blood_cx|Blood cultures': lab('Blood cultures', 'microbiology'),
+  'osteo_img|Imaging for osteomyelitis': img('Plain X-ray ± MRI of the bone under the pressure injury (osteomyelitis)'),
+  'bone_bx|Bone biopsy': lab('Bone biopsy — histology and culture', 'microbiology'),
 };
 
 /**

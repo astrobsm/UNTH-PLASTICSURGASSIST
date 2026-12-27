@@ -70,3 +70,23 @@ test('the DFU review builds its care plan and hands the ticked medicines to the 
   await care.getByRole('button', { name: /Print for the patient/ }).click();
   expect((await download).suggestedFilename()).toMatch(/meal_plan.*\.pdf$/);
 });
+
+test('a new pressure sore review is picked from the list and builds its plan as it is answered', async ({ page }) => {
+  await page.route(/\/api\/(?!_lib\/)/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/e2e-harness/condition-review.html?new');
+  await page.getByTestId('pick-condition-pressure_injury').click();
+  await expect(page.getByRole('heading', { name: /Pressure sore review/ })).toBeVisible();
+  // Stage and site: the working diagnosis appears.
+  await page.getByLabel(/^Site \(the worst injury\)/).selectOption('Sacrum / coccyx');
+  await page.getByLabel(/^Side/).first().selectOption('Midline');
+  await page.getByLabel(/^Stage \(NPIAP\)/).selectOption({ label: 'Stage 4 — full-thickness tissue loss (fascia, muscle, tendon, cartilage or bone)' });
+  await expect(page.getByTestId('working-diagnosis')).toContainText('Stage 4 sacrum/coccyx pressure injury');
+  await page.getByLabel(/^Probe-to-bone test/).selectOption('Positive — bone felt');
+  await expect(page.getByText('Osteomyelitis likely', { exact: false }).first()).toBeVisible();
+  const care = page.getByTestId('condition-care-plan');
+  await care.scrollIntoViewIfNeeded();
+  await expect(care.getByTestId('care-diagnosis')).toContainText('? underlying osteomyelitis');
+  await expect(care.getByTestId('care-medicines')).toContainText(/Severe cellulitis \/ abscess — IV/);
+  if (process.env.SHOTS) await care.screenshot({ path: `${process.env.SHOTS}/pressure-care-plan.png` });
+});

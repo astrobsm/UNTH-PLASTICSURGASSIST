@@ -36,7 +36,9 @@ const existing = {
   summary: {}, suggestions: [],
 };
 
+// ?new: a fresh review from the picker (the encounter record's "New" path).
+const fresh = new URLSearchParams(location.search).has('new');
 createRoot(document.getElementById('root')!).render(
   <TemplatedReviewForm patientId="p1" patientLabel="TEST PATIENT ONE · PT-000041" ctx={{ ageYears: 56, sex: 'Male' }} userName="Dr Test Registrar" canSign={false}
-    encounters={[]} existing={existing as any} onClose={() => {}} onSaved={() => {}} />,
+    encounters={[]} existing={fresh ? undefined : existing as any} onClose={() => {}} onSaved={() => {}} />,
 );
