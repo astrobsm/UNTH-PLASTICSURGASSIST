@@ -86,6 +86,7 @@ export const SELECT_TESTS: Record<string, RequestableTest> = {
   'blood_cx|Blood cultures': lab('Blood cultures', 'microbiology'),
   'osteo_img|Imaging for osteomyelitis': img('Plain X-ray ± MRI of the bone under the pressure injury (osteomyelitis)'),
   'bone_bx|Bone biopsy': lab('Bone biopsy — histology and culture', 'microbiology'),
+  'us|Ultrasound of the tendon': img('Ultrasound of the injured tendon'),
 };
 
 /**

@@ -28,7 +28,7 @@ const set = (a: Answers, s: string, patch: Record<string, any>): Answers => ({ .
 
 describe('the pressure sore review', () => {
   it('is offered in the encounter record and assembles its sections', () => {
-    expect(CONDITIONS.map(c => c.id)).toEqual(['dfu', 'pressure_injury']);
+    expect(CONDITIONS.map(c => c.id)).toEqual(expect.arrayContaining(['dfu', 'pressure_injury']));
     expect(t.title).toBe('Pressure sore review');
     const ids = t.sections.map(s => s.id);
     expect(ids).toEqual(expect.arrayContaining(['pi_red', 'pi_pt', 'pi_ulcer', 'measure', 'bed', 'infection', 'pi_risk', 'pi_care', 'manage', 'nutrition', 'vte', 'care_consent']));

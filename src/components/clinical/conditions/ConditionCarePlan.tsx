@@ -13,7 +13,7 @@ import toast from 'react-hot-toast';
 import { Loader2 } from 'lucide-react';
 import type { ConditionReviewDef } from '../../../clinical/conditions';
 import { SIGNOFF } from '../../../clinical/conditions';
-import { careNutrition, hydrationPlan, medLine, packStateFor, suggestedItems } from '../../../clinical/conditions/carePlan';
+import { careNutrition, hydrationPlan, medLine, packStateFor, suggestedItems, vteFloorOf } from '../../../clinical/conditions/carePlan';
 import { generateMealPlan, type MealPlan } from '../../../clinical/nutrition/planner';
 import { plannerOptionsFrom } from '../../../clinical/nutrition/record';
 import { INFECTION_LABEL, type PackKind } from '../../../clinical/prescribing/quickPacks';
@@ -75,6 +75,7 @@ export function ConditionCarePlan({ def, data, patientId, patientMeta, ctx, user
   // With no infection found, the antibiotic pack opens on prophylaxis (one stable object — the pack resets when it changes).
   const antibioticState = useMemo(() => (def.infection(a) ? packState : { ...packState, infection: 'prophylaxis' as const }), [packState]); // eslint-disable-line react-hooks/exhaustive-deps
   const infection = def.infection(a);
+  const vteFloor = useMemo(() => vteFloorOf(def, a), [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const decision = useMemo(() => def.decision?.(a, ageProfile(age)) ?? null, [key, age]); // eslint-disable-line react-hooks/exhaustive-deps
   const [showWhy, setShowWhy] = useState(false);
   const meds = data.medications || [];
@@ -218,10 +219,11 @@ export function ConditionCarePlan({ def, data, patientId, patientMeta, ctx, user
 
       <Card title="DVT prophylaxis" testId="care-vte">
         {child ? <p>Child: early mobilisation and hydration; LMWH only on haematology advice.</p>
-          : data.answers.vte?.caprini === undefined ? <p className="text-gray-600">Tick the Caprini risk factors in the VTE section.</p>
+          : data.answers.vte?.caprini === undefined && !vteFloor ? <p className="text-gray-600">Tick the Caprini risk factors in the VTE section.</p>
             : (
               <>
                 <p>Caprini <b>{capriniOf(a) ?? 0}</b> — {packState.vte} risk{packState.bleedingRisk ? ' · bleeding risk: mechanical only' : ''}</p>
+                {vteFloor && <p className="text-xs text-amber-800" data-testid="care-vte-floor">At least {vteFloor.band} risk: {vteFloor.why}</p>}
                 <ul className="list-disc pl-5 text-xs">{vteItems.map(i => <li key={i.key}>{medLine(i)}</li>)}</ul>
                 <p className="text-xs text-gray-500">Add the anticoagulant through the DVT prophylaxis pack above to prescribe it.</p>
               </>

@@ -14,7 +14,7 @@
  * and marked for consultant sign-off until confirmed — see SIGNOFF below.
  */
 import type { NutritionInputs } from '../nutrition/types';
-import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
+import type { InfectionKind, PainSeverity, VteBand } from '../prescribing/quickPacks';
 import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 
@@ -52,6 +52,11 @@ export interface ConditionReviewDef {
   nilByMouth: (a: Answers) => boolean;
   /** A bleeding risk that rules out an anticoagulant. */
   bleedingRisk: (a: Answers) => boolean;
+  /**
+   * A floor under the Caprini band, with the reason — e.g. a lower-limb cast or
+   * boot (NICE NG89). The higher of the two is used.
+   */
+  vteFloor?: (a: Answers) => { band: VteBand; why: string } | null;
   /** An optional decision aid shown in the care plan (DFU: limb salvage or amputation). */
   decision?: (a: Answers, age: AgeProfile) => ConditionDecision | null;
 }

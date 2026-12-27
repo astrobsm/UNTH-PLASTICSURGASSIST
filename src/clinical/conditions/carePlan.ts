@@ -13,7 +13,7 @@
 import { assessNutrition, type NutritionAssessment } from '../nutrition/assess';
 import type { NutritionInputs } from '../nutrition/types';
 import {
-  INFECTION_LABEL, buildPack, mergeScreen, vteBandFromCaprini, type PackItem, type PackKind, type PackState,
+  INFECTION_LABEL, buildPack, mergeScreen, vteBandFromCaprini, type PackItem, type PackKind, type PackState, type VteBand,
 } from '../prescribing/quickPacks';
 import { ans, capriniOf, n } from '../templates/common';
 import type { AgeProfile } from '../templates/paediatric';
@@ -79,15 +79,27 @@ export function hydrationPlan(nut: NutritionAssessment, nilByMouth: boolean): Hy
 }
 
 /** The quick-pack state the review's answers imply; the clinician can change any part in the pack. */
-export function packStateFor(def: ConditionReviewDef, a: Answers, ageYears: number | null): PackState {
+const BAND_ORDER: VteBand[] = ['low', 'moderate', 'high', 'highest'];
+
+/** The condition's floor under the Caprini band, when it applies. */
+export const vteFloorOf = (def: ConditionReviewDef, a: Answers) => def.vteFloor?.(a) ?? null;
+
+/** Caprini band, raised to the condition's floor (e.g. a lower-limb cast). */
+export function vteBandFor(def: ConditionReviewDef, a: Answers): VteBand {
   const caprini = capriniOf(a);
+  const band = vteBandFromCaprini(ans(a, 'vte', 'caprini') !== undefined ? caprini ?? 0 : 0);
+  const floor = vteFloorOf(def, a);
+  return floor && BAND_ORDER.indexOf(floor.band) > BAND_ORDER.indexOf(band) ? floor.band : band;
+}
+
+export function packStateFor(def: ConditionReviewDef, a: Answers, ageYears: number | null): PackState {
   return {
     ageYears,
     screen: mergeScreen(null, def.allergies(a), def.comorbidityText(a)),
     pain: def.pain(a) || 'mild',
     nilByMouth: def.nilByMouth(a),
     infection: def.infection(a) || 'prophylaxis',
-    vte: vteBandFromCaprini(ans(a, 'vte', 'caprini') !== undefined ? caprini ?? 0 : 0),
+    vte: vteBandFor(def, a),
     bleedingRisk: def.bleedingRisk(a) || ans(a, 'vte', 'bleeding_risk') === 'Yes — mechanical only',
     cancerSurgery: false,
   };
@@ -156,9 +168,11 @@ export function carePlanRules(def: ConditionReviewDef, age: AgeProfile): PlanRul
       text: (a) => {
         const s = packStateFor(def, a, yrs);
         const items = suggestedItems('vte', s);
-        return `Caprini ${capriniOf(a) ?? 0} (${s.vte} risk): ${items.map(medLine).join('; ')}`;
+        const floor = vteFloorOf(def, a);
+        const raised = floor && floor.band === s.vte && vteBandFromCaprini(capriniOf(a) ?? 0) !== s.vte ? ` — raised for ${floor.why}` : '';
+        return `Caprini ${capriniOf(a) ?? 0} (${s.vte} risk${raised}): ${items.map(medLine).join('; ')}`;
       },
-      when: (a) => adultDoses && ans(a, 'vte', 'caprini') !== undefined,
+      when: (a) => adultDoses && (ans(a, 'vte', 'caprini') !== undefined || !!vteFloorOf(def, a)),
     },
     { domain: 'VTE prophylaxis', text: 'Bleeding risk — mechanical prophylaxis only; reassess daily', when: (a) => adultDoses && packStateFor(def, a, yrs).bleedingRisk },
     {

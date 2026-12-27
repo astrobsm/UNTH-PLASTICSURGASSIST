@@ -90,3 +90,22 @@ test('a new pressure sore review is picked from the list and builds its plan as 
   await expect(care.getByTestId('care-medicines')).toContainText(/Severe cellulitis \/ abscess — IV/);
   if (process.env.SHOTS) await care.screenshot({ path: `${process.env.SHOTS}/pressure-care-plan.png` });
 });
+
+test('a lower-limb tendon review: Achilles in a boot raises DVT prophylaxis to LMWH (NICE NG89)', async ({ page }) => {
+  await page.route(/\/api\/(?!_lib\/)/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/e2e-harness/condition-review.html?new');
+  await expect(page.getByTestId('pick-condition-tendon_ul')).toBeVisible();
+  await page.getByTestId('pick-condition-tendon_ll').click();
+  await expect(page.getByRole('heading', { name: /Tendon injury review — lower limb/ })).toBeVisible();
+  await page.getByLabel(/^Side/).first().selectOption('Left');
+  await page.getByLabel(/^Open or closed/).selectOption('Closed injury');
+  await page.getByLabel(/^Closed injury type/).selectOption('Achilles tendon rupture');
+  await page.getByLabel(/^Immobilisation now/).selectOption('Boot with heel wedges (equinus)');
+  await expect(page.getByTestId('working-diagnosis')).toContainText('Left Achilles tendon rupture (closed)');
+  const care = page.getByTestId('condition-care-plan');
+  await care.scrollIntoViewIfNeeded();
+  await expect(care.getByTestId('care-vte-floor')).toContainText('At least high risk: lower-limb immobilisation (NICE NG89)');
+  await expect(care.getByTestId('care-vte')).toContainText('Enoxaparin 40 mg');
+  if (process.env.SHOTS) await care.getByTestId('care-vte').screenshot({ path: `${process.env.SHOTS}/tendon-ll-vte.png` });
+});
