@@ -339,3 +339,27 @@ test('hidradenitis and abdominal wound reviews: the HS category drives the ladde
   await expect(page.getByText('Burst abdomen — cover the bowel', { exact: false }).first()).toBeVisible();
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/abdominal-wound-review.png` });
 });
+
+test('the last six reviews open from the picker and build a working diagnosis', async ({ page }) => {
+  test.setTimeout(200_000);
+  await page.route(/\/api\/(?!_lib\/)/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const cases: Array<[string, RegExp, (p: typeof page) => Promise<void>, string]> = [
+    ['cleft', /Cleft lip and palate review/, async (p) => { await p.getByLabel(/^Lip\b/).first().selectOption('Unilateral complete'); await p.getByLabel(/^Palate\b/).first().selectOption('Soft palate only'); }, 'Unilateral complete cleft lip'],
+    ['congenital_hand', /Congenital hand anomaly review/, async (p) => { await p.getByLabel(/^Main diagnosis/).first().selectOption('Syndactyly — simple (skin only)'); await p.getByLabel(/^Side\b/).first().selectOption('Left'); }, 'Syndactyly — simple (skin only) — left'],
+    ['spina_bifida', /Open spina bifida review/, async (p) => { await p.getByLabel(/^Type\b/).first().selectOption('Myelomeningocele (open, neural placode)'); await p.getByLabel(/^Level of the defect/).first().selectOption('Sacral'); }, 'Myelomeningocele — sacral'],
+    ['vaginal_atresia', /Vaginal atresia \/ stenosis review/, async (p) => { await p.getByLabel(/^Likely cause/).first().selectOption('Congenital — imperforate hymen'); }, 'imperforate hymen (congenital)'],
+    ['scalp_tumour', /Scalp tumour review/, async (p) => { await p.getByLabel(/^Histology/).first().selectOption('Basal cell carcinoma'); }, 'Basal cell carcinoma of the scalp'],
+    ['albinism_skin_cancer', /Skin cancer in albinism review/, async (p) => { await p.getByLabel(/^Histology/).first().selectOption('Squamous cell carcinoma'); }, 'in oculocutaneous albinism'],
+  ];
+  for (const [id, heading, fill, dx] of cases) {
+    await page.goto('/e2e-harness/condition-review.html?new');
+    await page.getByTestId(`pick-condition-${id}`).click();
+    await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+    await fill(page);
+    await expect(page.getByTestId('working-diagnosis')).toContainText(dx);
+    await expect(page.getByText('Complete assessment — nothing missed').first()).toBeVisible();
+    await expect(page.getByText('Treatment checklist — nothing missed').first()).toBeVisible();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/review-${id}.png` });
+  }
+});

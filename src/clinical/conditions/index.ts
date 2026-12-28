@@ -13,6 +13,12 @@ import { SJS_DEF } from './sjs';
 import { DRUG_REACTION_DEF } from './drugReaction';
 import { HS_DEF } from './hidradenitis';
 import { ABDO_DEF } from './abdominalWound';
+import { CLEFT_DEF } from './cleft';
+import { CHAND_DEF } from './congenitalHand';
+import { SB_DEF } from './spinaBifida';
+import { VA_DEF } from './vaginalAtresia';
+import { SCALP_DEF } from './scalpTumour';
+import { ALB_DEF } from './albinismSkinCancer';
 import { EXISTING_CHECKLISTS } from './existingChecklists';
 import type { ConditionReviewDef } from './types';
 
@@ -22,7 +28,7 @@ const withChecklist = (d: ConditionReviewDef): ConditionReviewDef => {
   return x && !d.differentials ? { ...d, differentials: () => x.differentials, bundle: () => x.bundle } : d;
 };
 
-export const CONDITIONS: ConditionReviewDef[] = [DFU_DEF, PRESSURE_DEF, TENDON_UL_DEF, TENDON_LL_DEF, HAND_INFECTION_DEF, FOURNIER_DEF, OPEN_FRACTURE_DEF, SJS_DEF, DRUG_REACTION_DEF, HS_DEF, ABDO_DEF].map(withChecklist);
+export const CONDITIONS: ConditionReviewDef[] = [DFU_DEF, PRESSURE_DEF, TENDON_UL_DEF, TENDON_LL_DEF, HAND_INFECTION_DEF, FOURNIER_DEF, OPEN_FRACTURE_DEF, SJS_DEF, DRUG_REACTION_DEF, HS_DEF, ABDO_DEF, CLEFT_DEF, CHAND_DEF, SB_DEF, VA_DEF, SCALP_DEF, ALB_DEF].map(withChecklist);
 export const CONDITION_BY_ID: Record<string, ConditionReviewDef> = Object.fromEntries(CONDITIONS.map(c => [c.id, c]));
 export type { ConditionReviewDef } from './types';
 export { SIGNOFF } from './types';
