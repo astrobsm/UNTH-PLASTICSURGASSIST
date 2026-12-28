@@ -13,4 +13,11 @@ test('the patient profile opens without crashing and lists the condition reviews
   console.log(errors.filter(e => /HARNESS CRASH|pageerror/.test(e)).join('\n----\n'));
   expect(crashed).toBe(0);
   await expect(page.getByText('Test Patient').first()).toBeVisible();
+  // A condition review from Quick Actions opens on the page.
+  const quick = page.getByTestId('quick-condition-fournier');
+  if (!(await quick.isVisible())) await page.getByText(/Quick Actions/i).first().click().catch(() => {});
+  await quick.scrollIntoViewIfNeeded();
+  await quick.click();
+  await expect(page.getByRole('heading', { name: /Fournier/ }).first()).toBeVisible({ timeout: 30_000 });
+  expect(await page.getByTestId('crash').count()).toBe(0);
 });
