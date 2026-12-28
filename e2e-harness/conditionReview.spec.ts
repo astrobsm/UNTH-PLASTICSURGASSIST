@@ -315,3 +315,27 @@ test('SJS / TEN and drug reaction reviews: detachment classifies, the culprit mu
   await expect(page.getByTestId('working-diagnosis')).toContainText('Fixed drug eruption');
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/drug-reaction-review.png` });
 });
+
+test('hidradenitis and abdominal wound reviews: the HS category drives the ladder; a burst abdomen is an emergency', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.route(/\/api\/(?!_lib\/)/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/e2e-harness/condition-review.html?new');
+  await page.getByTestId('pick-condition-hidradenitis').click();
+  await expect(page.getByRole('heading', { name: /Hidradenitis suppurativa review/ })).toBeVisible();
+  const chip = (t: string) => page.locator('button', { hasText: new RegExp(`^${t.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`) }).first();
+  await chip('Left armpit').click();
+  await page.getByRole('spinbutton', { name: /^Inflammatory nodules/ }).fill('3');
+  await page.getByRole('spinbutton', { name: /^Abscesses/ }).fill('1');
+  await page.getByRole('spinbutton', { name: /^Draining tunnels/ }).fill('1');
+  await page.getByLabel(/^Hurley stage/).selectOption('II — tunnels and scarring, lesions widely separated');
+  await expect(page.getByTestId('working-diagnosis')).toContainText('IHS4 9 (moderate); plan category moderate');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/hs-review.png` });
+
+  await page.goto('/e2e-harness/condition-review.html?new');
+  await page.getByTestId('pick-condition-abdominal_wound').click();
+  await expect(page.getByRole('heading', { name: /Abdominal wound breakdown review/ })).toBeVisible();
+  await page.getByLabel(/^How deep the breakdown goes/).selectOption('Fascia open — bowel / omentum visible or out (burst abdomen)');
+  await expect(page.getByText('Burst abdomen — cover the bowel', { exact: false }).first()).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/abdominal-wound-review.png` });
+});
