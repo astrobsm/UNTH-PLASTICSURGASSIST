@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback } from 'react';
 import { Camera, Upload, X, ZoomIn, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChoosePatientPhoto } from './photos/ChoosePatientPhoto';
 
 export interface ImageFile {
   id: string;
@@ -22,6 +23,8 @@ interface MultiImageUploadProps {
   bodyPartOptions?: string[];
   showDescriptions?: boolean;
   className?: string;
+  /** When given, also offer the patient's existing clinical photographs. */
+  patientId?: number | string | null;
 }
 
 export const MultiImageUpload: React.FC<MultiImageUploadProps> = ({
@@ -57,6 +60,7 @@ export const MultiImageUpload: React.FC<MultiImageUploadProps> = ({
   ],
   showDescriptions = true,
   className = '',
+  patientId,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -211,6 +215,7 @@ export const MultiImageUpload: React.FC<MultiImageUploadProps> = ({
               <Camera className="w-5 h-5" />
               Take Photo
             </button>
+            <ChoosePatientPhoto patientId={patientId} disabled={images.length >= maxImages} onPick={(p) => processFiles([p.file])} />
           </div>
           
           <p className="text-sm text-gray-500">

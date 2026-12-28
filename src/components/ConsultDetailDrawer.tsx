@@ -26,6 +26,8 @@ import ConsultReviewForm, { downscaleToDataUrl } from './ConsultReviewForm';
 import PhoneActions from './PhoneActions';
 import ConsultChaseModal from './ConsultChaseModal';
 import { useAuthStore } from '../store/authStore';
+import { ChoosePatientPhoto } from './photos/ChoosePatientPhoto';
+import { db } from '../db/database';
 import { CONSULT_CHASE_ROLES, CONSULT_OPEN_STATUSES } from '../services/consultsModuleService';
 
 interface Props {
@@ -419,6 +421,18 @@ function AttachmentManager({ consultId, patient, attachments, onChanged, onRecre
   const readLater = useScanJobs({ target: 'consult_attachment', statuses: ['queued', 'reading', 'ready'] })
     .filter(j => j.meta?.consultId === consultId);
 
+  // A consult carries no patient id: the registered patient with this hospital number, if any, for their photographs.
+  const [patientId, setPatientId] = useState<number | string | null>(null);
+  useEffect(() => {
+    let live = true;
+    const hn = patient?.hospitalNumber?.trim();
+    if (!hn) { setPatientId(null); return; }
+    db.patients.where('hospital_number').equals(hn).first()
+      .then((p: any) => { if (live) setPatientId(p?.id ?? null); })
+      .catch(() => { if (live) setPatientId(null); });
+    return () => { live = false; };
+  }, [patient?.hospitalNumber]);
+
   async function handleFile(file: File, kind: AttachmentKind) {
     setUploading(true); setMessage(null); setProgress(null);
     try {
@@ -479,6 +493,8 @@ function AttachmentManager({ consultId, patient, attachments, onChanged, onRecre
         <UploadButton label="Investigation" icon={<FileText className="w-4 h-4" />} onPick={(f) => handleFile(f, 'investigation_ocr')} />
         <UploadButton label="Chart (OCR)"   icon={<Activity className="w-4 h-4" />} onPick={(f) => handleFile(f, 'chart_ocr')} />
       </div>
+      <ChoosePatientPhoto patientId={patientId} onPick={(p) => handleFile(p.file, 'clinical_photo')}
+        className="flex w-full items-center justify-center gap-1 px-2 py-2 border border-dashed border-teal-300 rounded text-xs text-teal-800 hover:bg-teal-50 disabled:opacity-50" />
       {uploading && <div className="text-xs text-gray-500 flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" /> {scanProgress || progress || 'Uploading…'}</div>}
       {readLater.length > 0 && (
         <div className="rounded border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs space-y-1" data-testid="consult-attachment-scans">

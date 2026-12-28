@@ -12,6 +12,7 @@
  * another device is offered too (its bytes come down when it is picked).
  */
 import { db } from '../db/database';
+import { apiClient } from './apiClient';
 import type { WoundImageRecord } from './woundImageStore';
 import { listRemoteImages, resolveWoundImageUrl, type WoundImageMeta } from './woundImageSync';
 
@@ -26,6 +27,12 @@ export interface PatientPhoto {
   assessmentId: number | null;
   /** The bytes are on this device (usable with no signal). */
   local: boolean;
+  /** Where it was taken (null when not recorded). */
+  bodySite: string | null;
+  place: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  accuracyM: number | null;
 }
 
 const KINDS = new Set(['original', 'clinical']);
@@ -47,6 +54,7 @@ export async function listPatientPhotos(patientId: number | string): Promise<{ p
       ref: r.ref, kind: r.kind as PatientPhoto['kind'], capturedAt: r.captured_at || null,
       caption: r.caption || '', takenBy: r.taken_by || '',
       woundId: r.wound_id ?? null, assessmentId: r.assessment_id ?? null, local: !!r.blob,
+      bodySite: r.body_site ?? null, place: r.place ?? null, latitude: r.latitude ?? null, longitude: r.longitude ?? null, accuracyM: r.location_accuracy_m ?? null,
     });
   }
   for (const r of remote) {
@@ -54,12 +62,17 @@ export async function listPatientPhotos(patientId: number | string): Promise<{ p
     if (have) {
       have.assessmentId ??= r.assessment_id; have.woundId ??= r.wound_id;
       have.capturedAt ??= r.captured_at; if (!have.caption && r.caption) have.caption = r.caption;
+      // An edit made on another device wins over this device's older copy.
+      if (r.body_site) have.bodySite = r.body_site;
+      if (r.place) have.place = r.place;
+      have.latitude ??= r.latitude ?? null; have.longitude ??= r.longitude ?? null; have.accuracyM ??= r.location_accuracy_m ?? null;
       continue;
     }
     byRef.set(r.ref, {
       ref: r.ref, kind: r.kind as PatientPhoto['kind'], capturedAt: r.captured_at || null,
       caption: r.caption || '', takenBy: r.taken_by_name || '',
       woundId: r.wound_id ?? null, assessmentId: r.assessment_id ?? null, local: false,
+      bodySite: r.body_site ?? null, place: r.place ?? null, latitude: r.latitude ?? null, longitude: r.longitude ?? null, accuracyM: r.location_accuracy_m ?? null,
     });
   }
   const t = (p: PatientPhoto) => (p.capturedAt ? new Date(p.capturedAt).getTime() : -Infinity);
@@ -76,6 +89,22 @@ export function photoSource(p: PatientPhoto, woundId: number | null | undefined)
   if (woundId != null && p.woundId === Number(woundId)) return p.assessmentId != null ? 'Already measured for this wound' : 'This wound';
   if (p.woundId != null) return 'Another wound';
   return 'Wound photo';
+}
+
+/**
+ * Correct a photograph's body site or place, on this device and (once it is
+ * uploaded, or if it only exists there) on the server — queued when offline.
+ */
+export async function setPhotoLocation(ref: string, loc: { bodySite?: string | null; place?: string | null }): Promise<void> {
+  const table = db.table('wound_images');
+  const row = await table.where('ref').equals(ref).first();
+  const patch: Record<string, string | null> = {};
+  if (loc.bodySite !== undefined) patch.body_site = loc.bodySite?.trim() || null;
+  if (loc.place !== undefined) patch.place = loc.place?.trim() || null;
+  if (!Object.keys(patch).length) return;
+  if (row) await table.update(row.id, patch);
+  // Not yet uploaded: the corrected location travels with the upload.
+  if (!row || row.remote_path) await apiClient.saveOrQueue(`/wound-images?ref=${encodeURIComponent(ref)}`, patch, 'PATCH');
 }
 
 /** The photograph as a file, ready to measure. Fetched (and then kept) if only the server has it. */

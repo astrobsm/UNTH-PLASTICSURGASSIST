@@ -75,6 +75,16 @@ export async function ensureImageTable() {
     ALTER TABLE wound_images ADD COLUMN IF NOT EXISTS taken_by_name VARCHAR(120);
     ALTER TABLE wound_images ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
   `);
+  // Where every photograph was taken: the body site, the place (ward, clinic,
+  // theatre) and, when the phone allowed it, its GPS position. Additive and
+  // nullable (owner approved, 28 Dec); older rows simply have none.
+  await query(`
+    ALTER TABLE wound_images ADD COLUMN IF NOT EXISTS body_site VARCHAR(160);
+    ALTER TABLE wound_images ADD COLUMN IF NOT EXISTS place VARCHAR(160);
+    ALTER TABLE wound_images ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION;
+    ALTER TABLE wound_images ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;
+    ALTER TABLE wound_images ADD COLUMN IF NOT EXISTS location_accuracy_m REAL;
+  `);
   tablesReady = true;
 }
 
@@ -117,16 +127,22 @@ export async function putImage(meta, buffer) {
     `INSERT INTO wound_images
        (ref, assessment_id, wound_id, patient_id, kind, mime_type, bytes,
         width, height, captured_at, uploaded_by, storage_driver, storage_path, data,
-        caption, taken_by_name)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+        caption, taken_by_name, body_site, place, latitude, longitude, location_accuracy_m)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
      ON CONFLICT (ref) DO UPDATE SET
        assessment_id = COALESCE(EXCLUDED.assessment_id, wound_images.assessment_id),
        wound_id      = COALESCE(EXCLUDED.wound_id,      wound_images.wound_id),
        patient_id    = COALESCE(EXCLUDED.patient_id,    wound_images.patient_id),
        caption       = COALESCE(EXCLUDED.caption,       wound_images.caption),
-       taken_by_name = COALESCE(EXCLUDED.taken_by_name, wound_images.taken_by_name)
+       taken_by_name = COALESCE(EXCLUDED.taken_by_name, wound_images.taken_by_name),
+       body_site     = COALESCE(EXCLUDED.body_site,     wound_images.body_site),
+       place         = COALESCE(EXCLUDED.place,         wound_images.place),
+       latitude      = COALESCE(EXCLUDED.latitude,      wound_images.latitude),
+       longitude     = COALESCE(EXCLUDED.longitude,     wound_images.longitude),
+       location_accuracy_m = COALESCE(EXCLUDED.location_accuracy_m, wound_images.location_accuracy_m)
      RETURNING id, ref, kind, mime_type, bytes, width, height, captured_at,
-               assessment_id, wound_id, patient_id, storage_driver, caption, taken_by_name`,
+               assessment_id, wound_id, patient_id, storage_driver, caption, taken_by_name,
+               body_site, place, latitude, longitude, location_accuracy_m`,
     [
       meta.ref,
       meta.assessment_id ?? null,
@@ -144,6 +160,11 @@ export async function putImage(meta, buffer) {
       data,
       meta.caption ?? null,
       meta.taken_by_name ?? null,
+      meta.body_site ?? null,
+      meta.place ?? null,
+      meta.latitude ?? null,
+      meta.longitude ?? null,
+      meta.location_accuracy_m ?? null,
     ]
   );
   return r.rows[0];
@@ -171,7 +192,8 @@ export async function listImages({ assessment_id, wound_id, patient_id, kind }) 
   }
   const r = await query(
     `SELECT ref, kind, mime_type, bytes, width, height, captured_at,
-            assessment_id, wound_id, patient_id, storage_driver, caption, taken_by_name
+            assessment_id, wound_id, patient_id, storage_driver, caption, taken_by_name,
+            body_site, place, latitude, longitude, location_accuracy_m
        FROM wound_images
       WHERE ${where.join(' AND ')}
       ORDER BY captured_at DESC NULLS LAST, id DESC`,
@@ -185,7 +207,8 @@ export async function getImage(ref) {
   await ensureImageTable();
   const r = await query(
     `SELECT ref, kind, mime_type, bytes, width, height, captured_at,
-            assessment_id, wound_id, patient_id, storage_driver, storage_path, data
+            assessment_id, wound_id, patient_id, storage_driver, storage_path, data,
+            caption, taken_by_name, body_site, place, latitude, longitude, location_accuracy_m
        FROM wound_images WHERE ref = $1`,
     [ref]
   );
@@ -217,6 +240,25 @@ export async function updateClinicalPhoto(ref, { caption, remove }) {
       ? `UPDATE wound_images SET deleted_at = NOW() WHERE ref = $1 AND kind = 'clinical' RETURNING ref`
       : `UPDATE wound_images SET caption = $2 WHERE ref = $1 AND kind = 'clinical' RETURNING ref, caption`,
     remove ? [ref] : [ref, String(caption ?? '').slice(0, 500)],
+  );
+  return r.rows[0] || null;
+}
+
+/**
+ * Correct where a photograph was taken: the body site or the place. Any kind
+ * (a wound photograph's site is as editable as a clinical photo's); the GPS
+ * position is what the phone recorded and is not editable.
+ */
+export async function updatePhotoLocation(ref, { body_site, place }) {
+  await ensureImageTable();
+  const sets = [];
+  const args = [ref];
+  if (body_site !== undefined) { args.push(body_site == null ? null : String(body_site).slice(0, 160)); sets.push(`body_site = $${args.length}`); }
+  if (place !== undefined) { args.push(place == null ? null : String(place).slice(0, 160)); sets.push(`place = $${args.length}`); }
+  if (!sets.length) return null;
+  const r = await query(
+    `UPDATE wound_images SET ${sets.join(', ')} WHERE ref = $1 AND deleted_at IS NULL RETURNING ref, body_site, place`,
+    args,
   );
   return r.rows[0] || null;
 }

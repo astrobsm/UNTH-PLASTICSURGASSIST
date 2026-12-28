@@ -82,7 +82,7 @@ export const WoundPhotoMeasure: React.FC<{
       )}
       {!readOnly && !open && !hasTrace && (
         <p className="text-[11px] text-teal-900 mt-1.5">
-          As in the Wound Monitor: photograph the wound with a ruler or the printed marker beside it, set the scale, and trace the edge.
+          As in the Wound Monitor: photograph the wound with a ruler or the printed marker beside it (or choose one of the patient&apos;s photographs), set the scale, and trace the edge.
           Length, width, area and the tissue percentages are filled in for you to check.
         </p>
       )}
@@ -92,7 +92,7 @@ export const WoundPhotoMeasure: React.FC<{
             <button type="button" onClick={() => setOpen(false)} className="p-1 text-gray-500 hover:text-gray-800" aria-label="Close the measuring tool"><X className="w-4 h-4" /></button>
           </div>
           <Suspense fallback={<Loader2 className="w-5 h-5 animate-spin text-teal-600" />}>
-            <TraceCapture woundId={null} patientId={Number.isFinite(pid) ? pid : null} saved={null}
+            <TraceCapture woundId={null} patientId={Number.isFinite(pid) ? pid : null} saved={null} pickFromRecord
               onApplied={(a) => { onApply(answersFromTrace(a)); setOpen(false); }} />
           </Suspense>
         </div>

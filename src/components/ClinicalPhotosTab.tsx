@@ -9,6 +9,10 @@ import {
 import { ClaudeWoundReviewButton } from './wound/ClaudeWoundReview';
 import { photoSnapshot } from '../utils/commentSnapshot';
 import type { ReviewPhoto } from '../services/woundAiReviewService';
+import { capturedAtOf } from '../services/photoLocation';
+import { setPhotoLocation } from '../services/patientPhotos';
+import { PhotoStamp } from './photos/PhotoStamp';
+import { PhotoLocationFields, initialLocation, type LocationDraft } from './photos/PhotoLocationFields';
 
 /** Clinical photographs live in the wound-image store, so the review reads them by the same ref. */
 const reviewPhoto = (p: ClinicalPhoto): ReviewPhoto => ({ src: `/wound-images?ref=${encodeURIComponent(p.ref)}`, captured_at: p.capturedAt || null, label: p.caption || null });
@@ -46,6 +50,8 @@ export const ClinicalPhotosTab: React.FC<{ patientId: string; hospitalNumber: st
   const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
+  // Where the next photographs are taken: saved with each one (with the time, and GPS when allowed).
+  const [where, setWhere] = useState<LocationDraft>(() => initialLocation());
 
   const loadPhotos = useCallback(async () => {
     try {
@@ -97,9 +103,11 @@ export const ClinicalPhotosTab: React.FC<{ patientId: string; hospitalNumber: st
     if (!files || !files.length) return;
     for (const file of Array.from(files)) {
       try {
+        // The file's own time: a gallery photo keeps when it was taken, a new one is now.
+        const capturedAt = capturedAtOf(file);
         const img = await compressImage(file);
         const caption = prompt('Enter a caption/description for this photo:') || '';
-        await addClinicalPhoto(patientId, { ...img, caption, takenBy: userName });
+        await addClinicalPhoto(patientId, { ...img, caption, takenBy: userName, capturedAt, bodySite: where.bodySite || null, place: where.place || null });
       } catch {
         toast.error(`Could not save ${file.name}`);
       }
@@ -133,6 +141,19 @@ export const ClinicalPhotosTab: React.FC<{ patientId: string; hospitalNumber: st
     }
   };
 
+  const editLocation = async (photo: ClinicalPhoto) => {
+    const bodySite = prompt('Body site of this photograph (e.g. Left heel):', photo.bodySite || '');
+    if (bodySite == null) return;
+    const place = prompt('Where it was taken (ward, clinic or theatre):', photo.place || '');
+    if (place == null) return;
+    try {
+      await setPhotoLocation(photo.ref, { bodySite, place });
+      setPhotos(await listClinicalPhotos(patientId));
+    } catch {
+      toast.error('Could not change the location');
+    }
+  };
+
   const waiting = photos.filter((p) => !p.shared).length;
 
   return (
@@ -154,6 +175,11 @@ export const ClinicalPhotosTab: React.FC<{ patientId: string; hospitalNumber: st
           <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={e => handleFiles(e.target.files)} aria-label="Capture photo" />
         </div>
 
+        <div className="mx-4 mt-3">
+          <PhotoLocationFields value={where} onChange={setWhere} />
+          <p className="mt-1 text-[11px] text-gray-500">Saved with each photograph you take or upload, with its date and time.</p>
+        </div>
+
         {waiting > 0 && (
           <p className="mx-4 mt-3 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
             {waiting} photograph{waiting === 1 ? ' is' : 's are'} on this device only so far — {waiting === 1 ? 'it uploads' : 'they upload'} automatically when there is a connection.
@@ -172,7 +198,9 @@ export const ClinicalPhotosTab: React.FC<{ patientId: string; hospitalNumber: st
                   <PhotoThumb photo={photo} className="w-full h-32 object-cover cursor-pointer" onClick={() => setSelectedPhoto(photo.ref)} />
                   <div className="p-2">
                     <button type="button" onClick={() => editCaption(photo)} className="block w-full text-left text-xs text-gray-800 font-medium truncate hover:underline" title="Edit caption">{photo.caption || 'No caption'}</button>
-                    <p className="text-xs text-gray-400">{photo.capturedAt ? new Date(photo.capturedAt).toLocaleDateString() : ''}</p>
+                    <button type="button" onClick={() => editLocation(photo)} className="block w-full text-left hover:underline" title="Edit body site and place">
+                      <PhotoStamp p={photo} compact />
+                    </button>
                     {photo.takenBy && <p className="text-xs text-gray-400">By: <DocumenterLink
                       authorName={photo.takenBy}
                       patientName={patientName}
@@ -203,7 +231,9 @@ export const ClinicalPhotosTab: React.FC<{ patientId: string; hospitalNumber: st
                   <PhotoThumb photo={photo} className="w-full rounded-lg" />
                   <div className="mt-2 text-white text-sm">
                     <p className="font-medium">{photo.caption}</p>
-                    <p className="text-gray-300">{photo.capturedAt ? new Date(photo.capturedAt).toLocaleString() : ''}{photo.takenBy ? <> • By: <DocumenterLink
+                    <PhotoStamp p={photo} className="my-1 text-gray-200" />
+                    <button type="button" onClick={() => editLocation(photo)} className="text-xs text-teal-300 underline">Edit body site / place</button>
+                    <p className="text-gray-300">{photo.takenBy ? <>By: <DocumenterLink
                       authorName={photo.takenBy}
                       patientName={patientName}
                       patientHospitalNumber={hospitalNumber}

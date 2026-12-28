@@ -36,6 +36,7 @@ import {
   SeverityLevel
 } from '../../services/burnExpertAIService';
 import { TBSARegion, BurnDepth } from '../../services/burnCareService';
+import { ChoosePatientPhoto } from '../photos/ChoosePatientPhoto';
 
 interface AIBurnExpertProps {
   patientAge: number;
@@ -44,6 +45,8 @@ interface AIBurnExpertProps {
   hasInhalationInjury: boolean;
   currentRegions: TBSARegion[];
   onApplyAIResults: (regions: TBSARegion[]) => void;
+  /** The patient's record id, to offer their existing clinical photographs. */
+  patientId?: number | string | null;
 }
 
 const SEVERITY_STYLES: Record<SeverityLevel, { bg: string; text: string; border: string; icon: React.ReactNode }> = {
@@ -127,7 +130,8 @@ const AIBurnExpert: React.FC<AIBurnExpertProps> = ({
   mechanism,
   hasInhalationInjury,
   currentRegions,
-  onApplyAIResults
+  onApplyAIResults,
+  patientId
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -223,9 +227,7 @@ const AIBurnExpert: React.FC<AIBurnExpertProps> = ({
   }, [stopCamera]);
 
   // Handle file upload
-  const handleFileUpload = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  const loadImageFile = useCallback((file: File) => {
     
     if (!file.type.startsWith('image/')) {
       setError('Please upload an image file');
@@ -239,6 +241,12 @@ const AIBurnExpert: React.FC<AIBurnExpertProps> = ({
     };
     reader.readAsDataURL(file);
   }, []);
+
+  const handleFileUpload = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    loadImageFile(file);
+  }, [loadImageFile]);
 
   // Analyze captured image
   const analyzeImage = useCallback(async () => {
@@ -502,6 +510,9 @@ const AIBurnExpert: React.FC<AIBurnExpertProps> = ({
                         onChange={handleFileUpload}
                         className="hidden"
                       />
+                      <div className="sm:col-span-2 flex justify-center">
+                        <ChoosePatientPhoto patientId={patientId} onPick={(p) => loadImageFile(p.file)} />
+                      </div>
                     </div>
                   )}
                 </div>

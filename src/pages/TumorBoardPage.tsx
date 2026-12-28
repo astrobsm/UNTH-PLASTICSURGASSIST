@@ -506,7 +506,7 @@ function AssessmentForm({
             <Field label="Greatest dimension (cm)">
               <div className="flex flex-wrap gap-2 items-center">
                 <input type="number" step="0.1" min={0} inputMode="decimal" value={sizeCm} onChange={e => setSizeCm(e.target.value)} className="input flex-1 min-w-[8rem]" />
-                <MeasureLesionFromPhoto onMeasured={(cm) => { setSizeCm(String(cm)); toast.success(`Greatest dimension ${cm} cm from the photograph`); }} />
+                <MeasureLesionFromPhoto patientId={patientId || null} onMeasured={(cm) => { setSizeCm(String(cm)); toast.success(`Greatest dimension ${cm} cm from the photograph`); }} />
               </div>
               <p className="text-[11px] text-gray-500 mt-1">
                 Photograph with the reference marker in the plane of the lesion, calibrate, then trace its margin.

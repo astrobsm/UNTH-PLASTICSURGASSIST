@@ -9,6 +9,7 @@ import { patientService } from '../../services/patientService';
 import { apiClient } from '../../services/apiClient';
 import { RegionTracer } from '../wound/RegionTracer';
 import { greatestDimensionCm } from '../../services/oncology/tumourMeasurements';
+import { ChoosePatientPhoto } from '../photos/ChoosePatientPhoto';
 
 interface PickedPatient { id: string; name: string; hospitalNumber?: string }
 
@@ -99,7 +100,7 @@ export function TumourPatientPicker({ value, onChange }: { value: PickedPatient 
 }
 
 /** Photograph the lesion with the reference marker, calibrate, trace its margin → greatest dimension. */
-export function MeasureLesionFromPhoto({ onMeasured }: { onMeasured: (cm: number) => void }) {
+export function MeasureLesionFromPhoto({ onMeasured, patientId }: { onMeasured: (cm: number) => void; patientId?: string | number | null }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
 
@@ -110,6 +111,8 @@ export function MeasureLesionFromPhoto({ onMeasured }: { onMeasured: (cm: number
         <input type="file" accept="image/*" capture="environment" className="hidden"
           onChange={e => { const f = e.target.files?.[0]; if (f) setUrl(URL.createObjectURL(f)); e.target.value = ''; }} />
       </label>
+      <ChoosePatientPhoto patientId={patientId} onPick={(p) => setUrl(URL.createObjectURL(p.file))}
+        className="inline-flex items-center gap-1.5 px-3 py-2 border rounded-lg text-sm hover:bg-gray-50" />
       {url && (
           <RegionTracer
             imageUrl={url}

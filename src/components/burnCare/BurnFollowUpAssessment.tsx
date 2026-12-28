@@ -55,6 +55,7 @@ import {
   HealingProgressReport
 } from '../../services/burnExpertAIService';
 import { AnatomicalRegion, TBSARegion } from '../../services/burnCareService';
+import { ChoosePatientPhoto } from '../photos/ChoosePatientPhoto';
 
 interface BurnFollowUpAssessmentProps {
   burnPatientId: string;
@@ -278,22 +279,26 @@ const BurnFollowUpAssessment: React.FC<BurnFollowUpAssessmentProps> = ({
     stopCamera();
   }, [stopCamera]);
 
-  const handleFileUpload = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    
+  /** `takenAt`: a photograph picked from the record keeps the time it was taken. */
+  const addImageFile = useCallback((file: File, takenAt?: string) => {
     const reader = new FileReader();
     reader.onload = (event) => {
       const newImage: FollowUpImage = {
         id: `img_${Date.now()}`,
         imageUrl: event.target?.result as string,
-        capturedAt: new Date(),
+        capturedAt: takenAt ? new Date(takenAt) : new Date(),
         aiProcessed: false
       };
       setCapturedImages(prev => [...prev, newImage]);
     };
     reader.readAsDataURL(file);
   }, []);
+
+  const handleFileUpload = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) addImageFile(file);
+    e.target.value = '';
+  }, [addImageFile]);
 
   const removeImage = (imageId: string) => {
     setCapturedImages(prev => prev.filter(img => img.id !== imageId));
@@ -535,6 +540,10 @@ const BurnFollowUpAssessment: React.FC<BurnFollowUpAssessmentProps> = ({
                   onChange={handleFileUpload}
                   className="hidden"
                 />
+                {/* patientName carries the hospital number on this screen. */}
+                <div className="sm:col-span-2">
+                  <ChoosePatientPhoto hospitalNumber={patientName} onPick={(p) => addImageFile(p.file, p.capturedAt)} />
+                </div>
               </div>
             ) : (
               <div className="relative rounded-lg overflow-hidden bg-black">

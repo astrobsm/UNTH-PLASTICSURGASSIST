@@ -11,16 +11,26 @@ import { useEffect, useMemo, useState } from 'react';
 import { Image as ImageIcon, Loader2, X } from 'lucide-react';
 import { StoredWoundImage } from './StoredWoundImage';
 import { listPatientPhotos, measuredForWound, patientPhotoFile, photoSource, type PatientPhoto } from '../../services/patientPhotos';
+import { formatGps, formatWhen } from '../../services/photoLocation';
+import { PhotoStamp } from '../photos/PhotoStamp';
 
 const PAGE = 12;
 type Filter = 'all' | 'clinical' | 'wound';
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Date not recorded');
+const when = formatWhen;
 
-export interface PickedPhoto { file: File; capturedAt: string; ref: string; dateKnown: boolean }
+/** A photograph picked from the record: the file, and its own time and location (kept on anything made from it). */
+export interface PickedPhoto {
+  file: File; capturedAt: string; ref: string; dateKnown: boolean;
+  kind: PatientPhoto['kind'];
+  bodySite: string | null; place: string | null;
+  latitude: number | null; longitude: number | null; accuracyM: number | null;
+}
 
-export function PatientPhotoPicker({ patientId, woundId, measuredRefs = [], onPick, onClose }: {
+export function PatientPhotoPicker({ patientId, woundId = null, measuredRefs = [], onPick, onClose, title }: {
   patientId: number | string;
-  woundId: number | null | undefined;
+  /** The wound being measured (Wound Monitor): its own measured photos are shown but not offered. */
+  woundId?: number | null;
+  title?: string;
   /** Photographs this wound's assessments already use (older rows may not carry a wound id). */
   measuredRefs?: string[];
   onPick: (p: PickedPhoto) => void;
@@ -47,7 +57,10 @@ export function PatientPhotoPicker({ patientId, woundId, measuredRefs = [], onPi
     setLoadingRef(p.ref); setError('');
     try {
       const file = await patientPhotoFile(p);
-      onPick({ file, ref: p.ref, capturedAt: p.capturedAt || new Date().toISOString(), dateKnown: !!p.capturedAt });
+      onPick({
+        file, ref: p.ref, capturedAt: p.capturedAt || new Date().toISOString(), dateKnown: !!p.capturedAt, kind: p.kind,
+        bodySite: p.bodySite, place: p.place, latitude: p.latitude, longitude: p.longitude, accuracyM: p.accuracyM,
+      });
     } catch (e: any) {
       setError(e?.message || 'This photograph could not be loaded.');
     } finally { setLoadingRef(null); }
@@ -56,7 +69,7 @@ export function PatientPhotoPicker({ patientId, woundId, measuredRefs = [], onPi
   return (
     <div className="mb-4 rounded-xl border border-teal-200 bg-teal-50/40 p-3" data-testid="patient-photo-picker">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h4 className="flex items-center gap-2 text-sm font-semibold text-gray-800"><ImageIcon className="h-4 w-4 text-teal-700" />The patient&apos;s photographs</h4>
+        <h4 className="flex items-center gap-2 text-sm font-semibold text-gray-800"><ImageIcon className="h-4 w-4 text-teal-700" />{title || <>The patient&apos;s photographs</>}</h4>
         <button type="button" onClick={onClose} className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100" aria-label="Close the photographs">
           <X className="h-5 w-5" />
         </button>
@@ -83,14 +96,14 @@ export function PatientPhotoPicker({ patientId, woundId, measuredRefs = [], onPi
               return (
                 <li key={p.ref}>
                   <button type="button" disabled={done || loadingRef != null} onClick={() => pick(p)} data-testid="patient-photo"
-                    aria-label={`${photoSource(p, woundId)}, ${when(p.capturedAt)}${p.caption ? `, ${p.caption}` : ''}`}
+                    aria-label={`${photoSource(p, woundId)}, ${when(p.capturedAt)}${p.bodySite ? `, ${p.bodySite}` : ''}${p.place ? `, ${p.place}` : ''}${formatGps(p.latitude, p.longitude) ? ', GPS recorded' : ''}${p.caption ? `, ${p.caption}` : ''}`}
                     className="relative block w-full overflow-hidden rounded-lg border bg-white text-left disabled:opacity-50 enabled:hover:ring-2 enabled:hover:ring-teal-500">
                     <div className="aspect-[4/3] w-full bg-gray-100">
                       <StoredWoundImage src={`/wound-images?ref=${p.ref}`} alt={p.caption || 'Patient photograph'} className="h-full w-full object-cover" />
                     </div>
                     {loadingRef === p.ref && <div className="absolute inset-0 flex items-center justify-center bg-white/60"><Loader2 className="h-6 w-6 animate-spin text-teal-700" /></div>}
                     <div className="p-1.5 text-[11px] leading-tight">
-                      <div className="font-medium text-gray-800">{when(p.capturedAt)}</div>
+                      <PhotoStamp p={p} compact />
                       <div className={done ? 'text-gray-500' : 'text-teal-700'}>{done ? 'Already measured for this wound' : photoSource(p, woundId)}</div>
                       {p.caption && <div className="truncate text-gray-500">{p.caption}</div>}
                     </div>

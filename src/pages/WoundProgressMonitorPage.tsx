@@ -1054,6 +1054,9 @@ export const CaptureAssessmentModal: React.FC<{
           patientId: wound.patient_id != null ? Number(wound.patient_id) : null,
           // A clinic or existing photograph keeps the time it was taken.
           ...((takenAt ?? (photo && file === photo.file ? photo.capturedAt : undefined)) ? { capturedAt: takenAt ?? photo!.capturedAt } : {}),
+          // ...and an existing one keeps where it was taken; the body site is the wound's.
+          bodySite: (chosen && file === chosen.file ? chosen.bodySite : null) || wound.anatomical_location || null,
+          ...(chosen && file === chosen.file ? { place: chosen.place, latitude: chosen.latitude, longitude: chosen.longitude, accuracyM: chosen.accuracyM } : {}),
         });
         setImageRef(ref);
       } catch (storeErr) {
@@ -1381,7 +1384,9 @@ export const CaptureAssessmentModal: React.FC<{
             woundId={wound.id != null ? Number(wound.id) : null}
             patientId={wound.patient_id != null ? Number(wound.patient_id) : null}
             onApplied={applyMarginTrace}
-            initialFile={photo?.file ?? null} initialTakenAt={photo?.capturedAt ?? null} />
+            bodySite={wound.anatomical_location ?? null}
+            initialFile={photo?.file ?? null} initialTakenAt={photo?.capturedAt ?? null}
+            initialWhere={!initialPhoto && chosen ? chosen : null} />
           {overlayUrl && marginTrace && (
             <figure className="mb-4">
               <img src={overlayUrl} alt="The photograph with the scale line, wound margin and tissue patches drawn on it" className="w-full rounded-lg border border-gray-200" />

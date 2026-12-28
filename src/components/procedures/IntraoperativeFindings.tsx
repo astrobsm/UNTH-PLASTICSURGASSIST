@@ -1,6 +1,7 @@
 import { sanitizePdfDocument } from '../../utils/pdfSafeText';
 import React, { useState } from 'react';
 import { procedureService, IntraoperativeFindings } from '../../services/procedureService';
+import { ChoosePatientPhoto } from '../photos/ChoosePatientPhoto';
 import {
   createPDF,
   sanitizeTextForPDF,
@@ -80,7 +81,11 @@ export const IntraoperativeFindingsForm: React.FC<IntraoperativeFindingsFormProp
   };
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
+    addPhotoFiles(Array.from(e.target.files || []));
+  };
+
+  /** Device files, or a photograph picked from the record (which keeps its own time). */
+  const addPhotoFiles = (files: File[], takenAt?: string) => {
     setPhotoFiles(prev => [...prev, ...files]);
 
     // Convert files to base64 for storage
@@ -90,7 +95,7 @@ export const IntraoperativeFindingsForm: React.FC<IntraoperativeFindingsFormProp
         const photoData = {
           filename: file.name,
           data: reader.result as string,
-          timestamp: new Date().toISOString(),
+          timestamp: takenAt || new Date().toISOString(),
           size: file.size,
           type: file.type
         };
@@ -1133,6 +1138,9 @@ export const IntraoperativeFindingsForm: React.FC<IntraoperativeFindingsFormProp
               className="hidden"
             />
           </label>
+          <div className="mt-2 flex justify-center">
+            <ChoosePatientPhoto patientId={patientId} onPick={(p) => addPhotoFiles([p.file], p.capturedAt)} />
+          </div>
         </div>
 
         {/* Photo Preview Grid */}

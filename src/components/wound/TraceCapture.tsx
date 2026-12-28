@@ -12,6 +12,9 @@ import { assessImageQuality, qualitySummary, type ImageQualityReport } from '../
 import type { MarginTraceOutput } from './MarginTracer';
 import type { SavedTrace } from '../../services/woundPatchTrace';
 import type { WoundPhotoMeta } from '../../services/woundMonitorService';
+import { capturedAtOf } from '../../services/photoLocation';
+import { ChoosePatientPhoto, type PickedPhoto } from '../photos/ChoosePatientPhoto';
+import { PhotoLocationFields, initialLocation, type LocationDraft } from '../photos/PhotoLocationFields';
 
 const MarginTracer = lazy(() => import('./MarginTracer'));
 
@@ -24,7 +27,9 @@ export interface TraceApplied {
   calibrationType: 'two_point' | 'green_marker';
 }
 
-interface Loaded { bitmap: ImageBitmap; w: number; h: number; ref: string | null; takenAt: string; quality: ImageQualityReport | null; detectedPxPerCm: number | null }
+/** Where the photograph was taken, saved with it and with its annotated copy. */
+type Where = { bodySite?: string | null; place?: string | null; latitude?: number | null; longitude?: number | null; accuracyM?: number | null };
+interface Loaded { bitmap: ImageBitmap; w: number; h: number; ref: string | null; takenAt: string; where: Where; quality: ImageQualityReport | null; detectedPxPerCm: number | null }
 
 const GUIDE_STEPS = [
   'Print the calibration markers (or have a ruler or bank card ready).',
@@ -44,7 +49,14 @@ export const TraceCapture: React.FC<{
   initialFile?: File | null;
   /** When that photo was taken. */
   initialTakenAt?: string | null;
-}> = ({ woundId, patientId, guided, saved, onApplied, initialFile, initialTakenAt }) => {
+  /** Where that photo was taken (a photo picked from the record keeps its own). */
+  initialWhere?: Where | null;
+  /** The body site, when the screen knows it (e.g. the wound's location). */
+  bodySite?: string | null;
+  /** Offer "From the patient's photos" beside Take / Upload. */
+  pickFromRecord?: boolean;
+}> = ({ woundId, patientId, guided, saved, onApplied, initialFile, initialTakenAt, initialWhere, bodySite, pickFromRecord }) => {
+  const [where, setWhere] = useState<LocationDraft>(() => initialLocation(bodySite));
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -55,7 +67,11 @@ export const TraceCapture: React.FC<{
   const [traceSaved, setTraceSaved] = useState<SavedTrace | null>(saved);
   useEffect(() => () => { try { loaded?.bitmap.close(); } catch { /* released */ } }, [loaded]);
 
-  const load = async (file: File, takenAt?: string | null) => {
+  /**
+   * `takenAt`/`picked`: an existing photograph keeps its own time and location.
+   * A new or uploaded one takes the file's own time and the location entered here.
+   */
+  const load = async (file: File, takenAt?: string | null, picked?: Where | null) => {
     setBusy(true); setError('');
     try {
       const bitmap = await createImageBitmap(file);
@@ -76,11 +92,15 @@ export const TraceCapture: React.FC<{
         // then only as a button: a misread scale corrupts every number.
         if (cal.type === 'green_marker' && !(cal as any).requiresConfirmation && cal.pixelSize > 0) detectedPxPerCm = cal.pixelSize / k;
       } catch { detectedPxPerCm = null; }
+      const at = takenAt || capturedAtOf(file);
+      const w: Where = picked
+        ? { bodySite: picked.bodySite || where.bodySite || null, place: picked.place ?? null, latitude: picked.latitude ?? null, longitude: picked.longitude ?? null, accuracyM: picked.accuracyM ?? null }
+        : { bodySite: where.bodySite || null, place: where.place || null };
       let ref: string | null = null;
       try {
-        ref = await putLocalImage({ blob: file, kind: 'original', width: bitmap.width, height: bitmap.height, woundId, patientId });
+        ref = await putLocalImage({ blob: file, kind: 'original', width: bitmap.width, height: bitmap.height, woundId, patientId, capturedAt: at, ...w });
       } catch (e) { console.warn('[wound] could not store photograph locally:', e); }
-      setLoaded({ bitmap, w: bitmap.width, h: bitmap.height, ref, takenAt: takenAt || new Date().toISOString(), quality, detectedPxPerCm });
+      setLoaded({ bitmap, w: bitmap.width, h: bitmap.height, ref, takenAt: at, where: w, quality, detectedPxPerCm });
       setTraceSaved(null);
       setTracing(true);
     } catch (e: any) {
@@ -95,7 +115,8 @@ export const TraceCapture: React.FC<{
     if (out.overlay) {
       overlayUrl = URL.createObjectURL(out.overlay);
       try {
-        overlayRef = await putLocalImage({ blob: out.overlay, kind: 'overlay', width: out.overlayWidth, height: out.overlayHeight, woundId, patientId });
+        overlayRef = await putLocalImage({ blob: out.overlay, kind: 'overlay', width: out.overlayWidth, height: out.overlayHeight, woundId, patientId,
+          capturedAt: loaded?.takenAt ?? null, ...(loaded?.where ?? {}) });
       } catch (e) { console.warn('[wound] could not store the annotated photograph:', e); }
     }
     const calibrationType = out.trace.calibration.method === 'detected_marker' ? 'green_marker' : 'two_point';
@@ -118,6 +139,7 @@ export const TraceCapture: React.FC<{
         onChange={e => { const f = e.target.files?.[0]; if (f) load(f); e.target.value = ''; }} />
       <input ref={galleryRef} type="file" accept="image/*" className="hidden"
         onChange={e => { const f = e.target.files?.[0]; if (f) load(f); e.target.value = ''; }} />
+      <PhotoLocationFields value={where} onChange={setWhere} />
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={() => cameraRef.current?.click()} disabled={busy || (guided && !allChecked)}
           className="py-5 border-2 border-dashed border-teal-300 rounded-xl text-teal-700 hover:bg-teal-50 flex flex-col items-center gap-1.5 disabled:opacity-50">
@@ -129,13 +151,17 @@ export const TraceCapture: React.FC<{
           <Upload className="w-6 h-6" /><span className="text-sm font-medium">Upload from device</span>
         </button>
       </div>
+      {pickFromRecord && (
+        <ChoosePatientPhoto patientId={patientId} disabled={busy || (guided && !allChecked)}
+          onPick={(p: PickedPhoto) => load(p.file, p.capturedAt, p)} />
+      )}
     </>
   );
 
   // A clinic photo opens straight into the scale and tracing steps.
   const openedInitial = useRef(false);
   useEffect(() => {
-    if (initialFile && !openedInitial.current) { openedInitial.current = true; load(initialFile, initialTakenAt); }
+    if (initialFile && !openedInitial.current) { openedInitial.current = true; load(initialFile, initialTakenAt, initialWhere); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialFile]);
 

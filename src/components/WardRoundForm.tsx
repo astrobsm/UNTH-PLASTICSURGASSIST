@@ -22,6 +22,7 @@ import ReadyScansBanner from './scans/ReadyScansBanner';
 import { HO_ROUND_WINDOW } from '../config/psUnits';
 
 import { NutritionSummaryCard } from './nutrition/NutritionSummaryCard';
+import { ChoosePatientPhoto } from './photos/ChoosePatientPhoto';
 interface WardRoundFormProps {
   patientId?: string;
   wardRoundId?: string;
@@ -575,33 +576,33 @@ export const WardRoundForm: React.FC<WardRoundFormProps> = ({
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      const reader = new FileReader();
-      
-      reader.onload = async (event) => {
-        const base64Data = event.target?.result as string;
-        const newImage: ClinicalImage = {
-          id: crypto.randomUUID(),
-          type: imageType,
-          filename: file.name,
-          data: base64Data,
-          caption: '',
-          timestamp: new Date().toISOString()
-        };
-        
-        setClinicalImages(prev => [...prev, newImage]);
-        setFormData(prev => ({
-          ...prev,
-          clinical_images: [...prev.clinical_images, newImage]
-        }));
-      };
-      
-      reader.readAsDataURL(file);
-    }
-    
+    for (let i = 0; i < files.length; i++) addImageFile(files[i], imageType);
+
     // Reset input
     e.target.value = '';
+  };
+
+  /** One photograph into the round; `timestamp` is the photo's own time when it comes from the patient's record. */
+  const addImageFile = (file: File, imageType: ClinicalImage['type'], timestamp?: string) => {
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      const base64Data = event.target?.result as string;
+      const newImage: ClinicalImage = {
+        id: crypto.randomUUID(),
+        type: imageType,
+        filename: file.name,
+        data: base64Data,
+        caption: '',
+        timestamp: timestamp || new Date().toISOString()
+      };
+
+      setClinicalImages(prev => [...prev, newImage]);
+      setFormData(prev => ({
+        ...prev,
+        clinical_images: [...prev.clinical_images, newImage]
+      }));
+    };
+    reader.readAsDataURL(file);
   };
 
   const removeImage = (imageId: string) => {
@@ -1288,6 +1289,7 @@ export const WardRoundForm: React.FC<WardRoundFormProps> = ({
                     <span className="text-xs text-gray-500">With OCR</span>
                   </button>
                 </div>
+                <ChoosePatientPhoto patientId={selectedPatient?.id} onPick={(p) => addImageFile(p.file, 'wound_photo', p.capturedAt)} />
 
                 {/* Uploaded Images Grid */}
                 {clinicalImages.length > 0 && (

@@ -33,6 +33,7 @@ import toast from 'react-hot-toast';
 import { RegionTracer, type TraceResult, type ElevationResult } from '../wound/RegionTracer';
 import { scarService, type ScarCase } from '../../services/scarService';
 import { measureContour, polygonArea, polygonCentroid } from '../../services/woundContourGeometry';
+import { ChoosePatientPhoto, type PickedPhoto } from '../photos/ChoosePatientPhoto';
 
 const PIPELINE_VERSION = '2026.08-cv1';
 
@@ -67,6 +68,8 @@ export function ScarCaptureFlow({ scar, onClose, onSaved }: Props) {
   const topRef = useRef<string | null>(null);
   const sideRef = useRef<string | null>(null);
   const which = useRef<'top' | 'side'>('top');
+  // A photograph picked from the record keeps its own time and location on the stored copy.
+  const pickedRef = useRef<PickedPhoto | null>(null);
 
   /**
    * Gate, store, and try to find the marker.
@@ -97,6 +100,10 @@ export function ScarCaptureFlow({ scar, onClose, onSaved }: Props) {
         const ref = await putLocalImage({
           blob, kind: 'original', width: w, height: h,
           woundId: Number(scar.wound_id), patientId: Number(scar.patient_id),
+          ...(pickedRef.current ? {
+            capturedAt: pickedRef.current.capturedAt, bodySite: pickedRef.current.bodySite, place: pickedRef.current.place,
+            latitude: pickedRef.current.latitude, longitude: pickedRef.current.longitude, accuracyM: pickedRef.current.accuracyM,
+          } : {}),
         });
         if (which.current === 'top') topRef.current = ref; else sideRef.current = ref;
       } catch (e) {
@@ -137,7 +144,8 @@ export function ScarCaptureFlow({ scar, onClose, onSaved }: Props) {
     }
   }, [scar.wound_id, scar.patient_id]);
 
-  const fromFile = useCallback(async (file: File) => {
+  const fromFile = useCallback(async (file: File, picked?: PickedPhoto | null) => {
+    pickedRef.current = picked ?? null;
     const bmp = await createImageBitmap(file);
     const canvas = document.createElement('canvas');
     canvas.width = bmp.width;
@@ -321,6 +329,10 @@ export function ScarCaptureFlow({ scar, onClose, onSaved }: Props) {
                     }}
                   />
                 </label>
+                <div className="mt-2">
+                  <ChoosePatientPhoto patientId={scar.patient_id}
+                    onPick={(p) => { which.current = step === 'capture-side' ? 'side' : 'top'; return fromFile(p.file, p); }} />
+                </div>
               </div>
 
               {step === 'capture-side' && (

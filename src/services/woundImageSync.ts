@@ -54,6 +54,11 @@ export interface WoundImageMeta {
   remote_path: string;
   caption?: string | null;
   taken_by_name?: string | null;
+  body_site?: string | null;
+  place?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  location_accuracy_m?: number | null;
 }
 
 /**
@@ -148,6 +153,11 @@ export async function syncPendingWoundImages(limit = 25): Promise<{ uploaded: nu
             patient_id: row.patient_id ?? null,
             caption: row.caption ?? null,
             taken_by_name: row.taken_by ?? null,
+            body_site: row.body_site ?? null,
+            place: row.place ?? null,
+            latitude: row.latitude ?? null,
+            longitude: row.longitude ?? null,
+            location_accuracy_m: row.location_accuracy_m ?? null,
             data_base64: await blobToBase64(body),
           }
         );
@@ -226,6 +236,11 @@ export async function resolveWoundImageUrl(
       remotePath: row.remote_path || `/wound-images?ref=${ref}`,
       caption: row.caption ?? hint?.caption ?? null,
       takenBy: row.taken_by_name ?? hint?.taken_by_name ?? null,
+      bodySite: row.body_site ?? hint?.body_site ?? null,
+      place: row.place ?? hint?.place ?? null,
+      latitude: row.latitude ?? hint?.latitude ?? null,
+      longitude: row.longitude ?? hint?.longitude ?? null,
+      accuracyM: row.location_accuracy_m ?? hint?.location_accuracy_m ?? null,
     });
     return URL.createObjectURL(blob);
   } catch (err) {

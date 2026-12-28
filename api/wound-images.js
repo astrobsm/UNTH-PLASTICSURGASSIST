@@ -22,7 +22,9 @@
  */
 
 import { cors, authenticateRequest } from './_lib/auth.js';
-import { putImage, getImage, listImages, updateClinicalPhoto } from './_lib/imageStorage.js';
+import { putImage, getImage, listImages, updateClinicalPhoto, updatePhotoLocation } from './_lib/imageStorage.js';
+const num = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+const text = (v) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 160) : null);
 
 // Base64 inflates by 4/3; this bounds the decoded image, not the payload.
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
@@ -61,6 +63,11 @@ export default async function handler(req, res) {
           uploaded_by: auth.user?.id ?? null,
           caption: typeof b.caption === 'string' ? b.caption.slice(0, 500) : null,
           taken_by_name: typeof b.taken_by_name === 'string' ? b.taken_by_name.slice(0, 120) : null,
+          body_site: text(b.body_site),
+          place: text(b.place),
+          latitude: num(b.latitude) != null && Math.abs(num(b.latitude)) <= 90 ? num(b.latitude) : null,
+          longitude: num(b.longitude) != null && Math.abs(num(b.longitude)) <= 180 ? num(b.longitude) : null,
+          location_accuracy_m: num(b.location_accuracy_m),
         },
         buffer
       );
@@ -97,11 +104,21 @@ export default async function handler(req, res) {
     }
 
     // Clinical photographs only: edit the caption, or take it off the list.
+    // Any photograph: correct its body site or place.
     if (req.method === 'PATCH' || req.method === 'DELETE') {
       const url = new URL(req.url, `http://${req.headers.host}`);
       const ref = url.searchParams.get('ref');
       if (!ref) return res.status(400).json({ error: 'ref is required' });
-      const row = await updateClinicalPhoto(ref, req.method === 'DELETE' ? { remove: true } : { caption: (req.body || {}).caption });
+      const b = req.body || {};
+      if (req.method === 'PATCH' && ('body_site' in b || 'place' in b)) {
+        const loc = await updatePhotoLocation(ref, {
+          ...('body_site' in b ? { body_site: text(b.body_site) } : {}),
+          ...('place' in b ? { place: text(b.place) } : {}),
+        });
+        if (!loc) return res.status(404).json({ error: 'No such photograph' });
+        if (!('caption' in b)) return res.status(200).json({ ok: true, ...loc });
+      }
+      const row = await updateClinicalPhoto(ref, req.method === 'DELETE' ? { remove: true } : { caption: b.caption });
       if (!row) return res.status(404).json({ error: 'No such clinical photograph' });
       return res.status(200).json({ ok: true, ...row });
     }

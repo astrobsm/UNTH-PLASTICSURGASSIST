@@ -4,6 +4,7 @@ import MedicalAutocompleteTextarea from '../MedicalAutocompleteTextarea';
 const WoundHealingMap = lazy(() => import('../WoundHealingMap'));
 import { procedureService, WoundCareAssessment } from '../../services/procedureService';
 import { WoundClassificationSelect } from '../wound/WoundClassificationSelect';
+import { ChoosePatientPhoto } from '../photos/ChoosePatientPhoto';
 import { aiWoundMeasurement, WoundMeasurementResult, CalibrationReference } from '../../services/aiWoundMeasurement';
 import {
   createPDF,
@@ -121,10 +122,11 @@ export const WoundCareAssessmentForm: React.FC<WoundCareAssessmentFormProps> = (
   // AI Wound Measurement Handlers
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setAIMeasurementPhoto(file);
-      setAIMeasurementResult(null); // Clear previous results
-    }
+    if (file) applyMeasurementPhoto(file);
+  };
+  const applyMeasurementPhoto = (file: File) => {
+    setAIMeasurementPhoto(file);
+    setAIMeasurementResult(null); // Clear previous results
   };
 
   const handleCalibration = async () => {
@@ -736,6 +738,9 @@ export const WoundCareAssessmentForm: React.FC<WoundCareAssessmentFormProps> = (
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-purple-500"
                 title="Upload wound photograph"
               />
+              <div className="mt-2">
+                <ChoosePatientPhoto patientId={patientId} onPick={(p) => applyMeasurementPhoto(p.file)} />
+              </div>
               <p className="text-xs text-gray-500 mt-2">
                 💡 Tip: Include a ruler, coin, or credit card in the photo for automatic calibration
               </p>

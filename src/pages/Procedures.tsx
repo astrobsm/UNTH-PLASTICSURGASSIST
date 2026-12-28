@@ -11,6 +11,7 @@ import { applyProcedureUpdate, missingProcedureFields } from '../services/proced
 import { PS_UNITS } from '../config/psUnits';
 
 import { NutritionSummaryCard } from '../components/nutrition/NutritionSummaryCard';
+import { ChoosePatientPhoto } from '../components/photos/ChoosePatientPhoto';
 import WardSelect from '../components/WardSelect';
 export const Procedures: React.FC = () => {
   const navigate = useNavigate();
@@ -190,7 +191,7 @@ export const Procedures: React.FC = () => {
       </div>
 
       {/* New Procedure Modal */}
-      {showNewProcedureModal && <NewProcedureModal key={modalKey} onClose={() => setShowNewProcedureModal(false)} />}
+      {showNewProcedureModal && <NewProcedureModal key={modalKey} patientId={selectedPatientId} onClose={() => setShowNewProcedureModal(false)} />}
       
       {/* Action Modals */}
       {showActionModal.type === 'intraop' && (
@@ -228,7 +229,7 @@ export const Procedures: React.FC = () => {
 };
 
 // New Procedure Modal Component
-const NewProcedureModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+const NewProcedureModal: React.FC<{ onClose: () => void; patientId?: string }> = ({ onClose, patientId }) => {
   const [currentStep, setCurrentStep] = useState(1);
   const [formData, setFormData] = useState({
     // Basic Info
@@ -368,6 +369,14 @@ const NewProcedureModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         clinical_photos: [...formData.clinical_photos, ...newPhotos]
       });
     }
+  };
+
+  /** A photograph already on the patient's record. */
+  const addPickedPhoto = (file: File) => {
+    setFormData(prev => ({
+      ...prev,
+      clinical_photos: [...prev.clinical_photos, { file, preview: URL.createObjectURL(file), description: '' }]
+    }));
   };
 
   const removePhoto = (index: number) => {
@@ -1279,6 +1288,9 @@ const NewProcedureModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           onChange={handlePhotoUpload}
           className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
         />
+        <div className="mt-2">
+          <ChoosePatientPhoto patientId={formData.patient_id || patientId} onPick={(p) => addPickedPhoto(p.file)} />
+        </div>
       </div>
 
       {formData.clinical_photos.length > 0 && (

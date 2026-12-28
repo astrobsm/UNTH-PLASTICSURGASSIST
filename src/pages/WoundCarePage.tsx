@@ -35,6 +35,7 @@ import { putLocalImage } from '../services/woundImageStore';
 import { syncPendingWoundImages } from '../services/woundImageSync';
 import { WoundTrackingPanel } from '../components/wound/WoundTrackingPanel';
 import { WoundClassificationSelect } from '../components/wound/WoundClassificationSelect';
+import { ChoosePatientPhoto, type PickedPhoto } from '../components/photos/ChoosePatientPhoto';
 import { TaxonomySelect } from '../components/wound/TaxonomySelect';
 import { etiologiesFor, chronicityOf, etiologyStillApplies } from '../data/woundTaxonomy';
 const WoundImageGallery = lazy(() => import('../components/WoundImageGallery'));
@@ -393,6 +394,8 @@ const WoundCarePage: React.FC = () => {
     width: number,
     height: number,
     patientId: string | number | null | undefined,
+    /** A photograph picked from the record keeps its own time and location. */
+    picked?: PickedPhoto | null,
   ) => {
     try {
       const blob = await (await fetch(dataUrl)).blob();
@@ -402,6 +405,10 @@ const WoundCarePage: React.FC = () => {
         width,
         height,
         patientId: patientId != null ? Number(patientId) : null,
+        ...(picked ? {
+          capturedAt: picked.capturedAt, bodySite: picked.bodySite, place: picked.place,
+          latitude: picked.latitude, longitude: picked.longitude, accuracyM: picked.accuracyM,
+        } : {}),
       });
       setCapturedPhotos(prev => prev.map(p => (p.id === photoId ? { ...p, ref } : p)));
       void syncPendingWoundImages();
@@ -570,10 +577,14 @@ const WoundCarePage: React.FC = () => {
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
+    processPhotoFiles(Array.from(files));
+  };
 
+  /** The upload path, for files from the device or a photograph picked from the record. */
+  const processPhotoFiles = (files: File[], picked?: PickedPhoto | null) => {
     setIsAnalyzing(true);
     
-    for (const file of Array.from(files)) {
+    for (const file of files) {
       const reader = new FileReader();
       reader.onload = async (event) => {
         const dataUrl = event.target?.result as string;
@@ -597,7 +608,7 @@ const WoundCarePage: React.FC = () => {
         const newPhoto: WoundPhoto = {
           id: `photo_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
           dataUrl: overlayUrl,
-          timestamp: new Date(),
+          timestamp: picked ? new Date(picked.capturedAt) : new Date(),
           measurements,
           contourCm: result.contourCm,
           tissue: result.tissue,
@@ -605,7 +616,7 @@ const WoundCarePage: React.FC = () => {
         };
 
         setCapturedPhotos(prev => [...prev, newPhoto]);
-        void persistPhoto(newPhoto.id, newPhoto.dataUrl, cvs.width, cvs.height, selectedPatient?.id);
+        void persistPhoto(newPhoto.id, newPhoto.dataUrl, cvs.width, cvs.height, selectedPatient?.id, picked);
         // Hybrid AI enrichment uses the original (un-overlaid) image.
         void enrichWithAI(result, dataUrl, newPhoto.id);
         
@@ -1879,6 +1890,10 @@ const WoundCarePage: React.FC = () => {
                   </>
                 )}
               </button>
+              <div className="sm:col-span-2 flex justify-center">
+                <ChoosePatientPhoto patientId={selectedPatient?.id} disabled={isAnalyzing}
+                  onPick={(p) => processPhotoFiles([p.file], p)} />
+              </div>
             </div>
           )}
 

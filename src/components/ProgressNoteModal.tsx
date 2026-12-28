@@ -7,6 +7,7 @@ import { apiClient } from '../services/apiClient';
 import { syncService } from '../db/syncService';
 import { db } from '../db/database';
 import { DocumentScannerModal } from './DocumentScannerModal';
+import { ChoosePatientPhoto } from './photos/ChoosePatientPhoto';
 import { ScribeRecordingPanel } from './ScribeRecordingPanel';
 import { speechToTextService } from '../services/speechToTextService';
 import { Brain, Camera, ImagePlus, Mic, MicOff, Trash2 } from 'lucide-react';
@@ -102,6 +103,16 @@ export const ProgressNoteModal: React.FC<ProgressNoteModalProps> = ({
       }
     }
     e.target.value = '';
+  }, [compressImage]);
+
+  /** A photograph already on the patient's record. */
+  const addPickedImage = useCallback(async (file: File) => {
+    try {
+      const compressed = await compressImage(file);
+      setClinicalImages(prev => [...prev, compressed]);
+    } catch (err) {
+      console.error('Image compression error:', err);
+    }
   }, [compressImage]);
 
   const removeImage = useCallback((index: number) => {
@@ -520,6 +531,8 @@ export const ProgressNoteModal: React.FC<ProgressNoteModalProps> = ({
                   <ImagePlus className="w-4 h-4" />
                   Upload from Gallery
                 </button>
+                <ChoosePatientPhoto patientId={patientId} onPick={(p) => addPickedImage(p.file)}
+                  className="flex items-center gap-1.5 px-3 py-2 bg-white text-emerald-700 rounded-lg hover:bg-emerald-100 border border-emerald-300 text-sm font-medium transition-colors" />
                 {/* Hidden file inputs */}
                 <input
                   ref={cameraInputRef}

@@ -25,6 +25,12 @@ export interface ClinicalPhoto {
   shared: boolean;
   /** The bytes are on this device. */
   local: boolean;
+  /** Where it was taken (null when not recorded). */
+  bodySite: string | null;
+  place: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  accuracyM: number | null;
 }
 
 const LEGACY_KEY = (patientId: string) => `clinical_photos_${patientId}`;
@@ -97,6 +103,7 @@ export async function listClinicalPhotos(patientId: string): Promise<ClinicalPho
     byRef.set(r.ref, {
       ref: r.ref, caption: r.caption || '', takenBy: r.taken_by || '', capturedAt: r.captured_at,
       shared: !!r.remote_path, local: !!r.blob,
+      bodySite: r.body_site ?? null, place: r.place ?? null, latitude: r.latitude ?? null, longitude: r.longitude ?? null, accuracyM: r.location_accuracy_m ?? null,
     });
   }
   for (const r of remote || []) {
@@ -104,11 +111,15 @@ export async function listClinicalPhotos(patientId: string): Promise<ClinicalPho
     if (have) {
       have.shared = true;
       if (r.caption != null && r.caption !== have.caption) have.caption = r.caption;
+      if (r.body_site) have.bodySite = r.body_site;
+      if (r.place) have.place = r.place;
+      have.latitude ??= r.latitude ?? null; have.longitude ??= r.longitude ?? null; have.accuracyM ??= r.location_accuracy_m ?? null;
       continue;
     }
     byRef.set(r.ref, {
       ref: r.ref, caption: r.caption || '', takenBy: r.taken_by_name || '', capturedAt: r.captured_at || '',
       shared: true, local: false,
+      bodySite: r.body_site ?? null, place: r.place ?? null, latitude: r.latitude ?? null, longitude: r.longitude ?? null, accuracyM: r.location_accuracy_m ?? null,
     });
   }
   return [...byRef.values()].sort((a, b) => String(b.capturedAt).localeCompare(String(a.capturedAt)));
@@ -120,10 +131,15 @@ export function photoUrl(ref: string, hint?: Partial<WoundImageMeta>): Promise<s
 }
 
 /** Save a photograph on this device now, and start uploading it. */
-export async function addClinicalPhoto(patientId: string, p: { blob: Blob; width: number; height: number; caption: string; takenBy: string }): Promise<string> {
+export async function addClinicalPhoto(patientId: string, p: {
+  blob: Blob; width: number; height: number; caption: string; takenBy: string;
+  /** When it was taken (a gallery photo's own time); now if not given. */
+  capturedAt?: string | null; bodySite?: string | null; place?: string | null;
+}): Promise<string> {
   const ref = await putLocalImage({
     blob: p.blob, kind: 'clinical', width: p.width, height: p.height,
     patientId: pidOf(patientId), caption: p.caption, takenBy: p.takenBy,
+    capturedAt: p.capturedAt ?? null, bodySite: p.bodySite ?? null, place: p.place,
   });
   void syncPendingWoundImages();
   return ref;

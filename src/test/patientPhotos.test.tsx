@@ -61,7 +61,7 @@ describe('listPatientPhotos', () => {
   });
 
   it('labels where each photograph came from, and which are already measured for this wound', () => {
-    const base = { ref: 'x', capturedAt: null, caption: '', takenBy: '', local: true };
+    const base = { ref: 'x', capturedAt: null, caption: '', takenBy: '', local: true, bodySite: null, place: null, latitude: null, longitude: null, accuracyM: null };
     expect(photoSource({ ...base, kind: 'clinical', woundId: null, assessmentId: null }, 3)).toBe('Clinical photo');
     expect(photoSource({ ...base, kind: 'original', woundId: 3, assessmentId: 1 }, 3)).toBe('Already measured for this wound');
     expect(photoSource({ ...base, kind: 'original', woundId: 3, assessmentId: null }, 3)).toBe('This wound');
@@ -71,12 +71,12 @@ describe('listPatientPhotos', () => {
   });
 
   it('turns a picked photograph into a file, dated when it was taken', async () => {
-    const f = await patientPhotoFile({ ref: 'abc', kind: 'clinical', capturedAt: '2026-12-20T08:00:00Z', caption: '', takenBy: '', woundId: null, assessmentId: null, local: false });
+    const f = await patientPhotoFile({ ref: 'abc', kind: 'clinical', capturedAt: '2026-12-20T08:00:00Z', caption: '', takenBy: '', woundId: null, assessmentId: null, local: false, bodySite: null, place: null, latitude: null, longitude: null, accuracyM: null });
     expect(f).toBeInstanceOf(File);
     expect(f.type).toBe('image/jpeg');
     expect(f.lastModified).toBe(Date.parse('2026-12-20T08:00:00Z'));
     remote.resolve.mockResolvedValueOnce(null);
-    await expect(patientPhotoFile({ ref: 'gone', kind: 'original', capturedAt: null, caption: '', takenBy: '', woundId: null, assessmentId: null, local: false }))
+    await expect(patientPhotoFile({ ref: 'gone', kind: 'original', capturedAt: null, caption: '', takenBy: '', woundId: null, assessmentId: null, local: false, bodySite: null, place: null, latitude: null, longitude: null, accuracyM: null }))
       .rejects.toThrow(/could not be loaded/);
   });
 });

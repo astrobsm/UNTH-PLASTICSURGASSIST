@@ -21,6 +21,7 @@
  * uploaded, or both.
  */
 
+import { locationStamp, type PhotoLocation } from './photoLocation';
 import { db } from '../db/database';
 
 /**
@@ -60,6 +61,12 @@ export interface WoundImageRecord {
   /** Clinical photographs: the caption and who took it. */
   caption?: string | null;
   taken_by?: string | null;
+  /** Where it was taken (see services/photoLocation.ts). */
+  body_site?: string | null;
+  place?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  location_accuracy_m?: number | null;
 }
 
 function mintRef(): string {
@@ -89,8 +96,21 @@ export async function putLocalImage(params: {
   takenBy?: string | null;
   /** When the photograph was taken, if not now (e.g. a migrated older photo). */
   capturedAt?: string | null;
+  /** Body site and place; the place defaults to this device's remembered one. */
+  bodySite?: string | null;
+  place?: string | null;
+  /** Pass a known position (e.g. carried over from a picked photo); otherwise GPS is asked for a photo taken now. */
+  latitude?: number | null;
+  longitude?: number | null;
+  accuracyM?: number | null;
 }): Promise<string> {
   const ref = params.ref || mintRef();
+  // Scanned document pages are not photographs of the patient: no location.
+  const loc = params.kind === 'scan' ? {} as PhotoLocation : await locationStamp({
+    bodySite: params.bodySite, place: params.place,
+    latitude: params.latitude, longitude: params.longitude, accuracyM: params.accuracyM,
+    capturedAt: params.capturedAt,
+  });
   const record: WoundImageRecord = {
     ref,
     kind: params.kind,
@@ -104,6 +124,11 @@ export async function putLocalImage(params: {
     captured_at: params.capturedAt || new Date().toISOString(),
     caption: params.caption ?? null,
     taken_by: params.takenBy ?? null,
+    body_site: loc.bodySite ?? null,
+    place: loc.place ?? null,
+    latitude: loc.latitude ?? null,
+    longitude: loc.longitude ?? null,
+    location_accuracy_m: loc.accuracyM ?? null,
     remote_path: null,
     uploaded_at: null,
     attempts: 0,
@@ -171,6 +196,11 @@ export async function cacheRemoteImage(params: {
   remotePath: string;
   caption?: string | null;
   takenBy?: string | null;
+  bodySite?: string | null;
+  place?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  accuracyM?: number | null;
 }): Promise<void> {
   const table = db.table('wound_images');
   const existing = await table.where('ref').equals(params.ref).first();
@@ -184,6 +214,11 @@ export async function cacheRemoteImage(params: {
     last_error: null,
     ...(params.caption !== undefined ? { caption: params.caption } : {}),
     ...(params.takenBy !== undefined ? { taken_by: params.takenBy } : {}),
+    ...(params.bodySite !== undefined ? { body_site: params.bodySite } : {}),
+    ...(params.place !== undefined ? { place: params.place } : {}),
+    ...(params.latitude !== undefined ? { latitude: params.latitude } : {}),
+    ...(params.longitude !== undefined ? { longitude: params.longitude } : {}),
+    ...(params.accuracyM !== undefined ? { location_accuracy_m: params.accuracyM } : {}),
   };
   if (existing) {
     await table.update(existing.id!, fields);

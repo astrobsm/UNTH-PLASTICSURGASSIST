@@ -41,6 +41,7 @@ import type { GraftSite } from '../../services/skinGraftService';
 import { RegionTracer, type TraceResult } from '../wound/RegionTracer';
 import { LAYER_META, measureLayeredTrace } from '../../services/tracedRegions';
 import { measurementAtScale, type PixelMeasurements, type Point as PxPoint } from '../../services/manualScale';
+import { ChoosePatientPhoto, type PickedPhoto } from '../photos/ChoosePatientPhoto';
 
 const PIPELINE_VERSION = '2026.08-cv1';
 
@@ -91,6 +92,12 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
   } | null>(null);
 
   const isDonor = site.site_role === 'donor';
+  // A photograph picked from the record keeps its own time and location on the copies made here.
+  const pickedRef = useRef<PickedPhoto | null>(null);
+  const pickedStamp = () => {
+    const p = pickedRef.current;
+    return p ? { capturedAt: p.capturedAt, bodySite: p.bodySite, place: p.place, latitude: p.latitude, longitude: p.longitude, accuracyM: p.accuracyM } : {};
+  };
 
   // ---- the live camera ----------------------------------------------------
 
@@ -190,7 +197,7 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
       try {
         imageRefRef.current = await putLocalImage({
           blob, kind: 'original', width, height,
-          woundId: Number(site.wound_id), patientId: Number(patientId),
+          woundId: Number(site.wound_id), patientId: Number(patientId), ...pickedStamp(),
         });
       } catch (e) {
         console.warn('[graft] could not store the photograph locally:', e);
@@ -225,7 +232,7 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
           setOverlayUrl(URL.createObjectURL(overlay));
           overlayRefRef.current = await putLocalImage({
             blob: overlay, kind: 'overlay', width, height,
-            woundId: Number(site.wound_id), patientId: Number(patientId),
+            woundId: Number(site.wound_id), patientId: Number(patientId), ...pickedStamp(),
           });
         }
       } catch (e) {
@@ -267,11 +274,13 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
     const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const blob: Blob = await new Promise((resolve) =>
       canvas.toBlob((b) => resolve(b as Blob), 'image/jpeg', 0.92));
+    pickedRef.current = null;
     setPreviewUrl(URL.createObjectURL(blob));
     await analyse(blob, canvas.width, canvas.height, imageData);
   }, [analyse]);
 
-  const fromFile = useCallback(async (file: File) => {
+  const fromFile = useCallback(async (file: File, picked?: PickedPhoto | null) => {
+    pickedRef.current = picked ?? null;
     const bitmap = await createImageBitmap(file);
     const canvas = document.createElement('canvas');
     canvas.width = bitmap.width;
@@ -322,7 +331,7 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
         setOverlayUrl(URL.createObjectURL(overlay));
         overlayRefRef.current = await putLocalImage({
           blob: overlay, kind: 'overlay', width: raw.image.width, height: raw.image.height,
-          woundId: Number(site.wound_id), patientId: Number(patientId),
+          woundId: Number(site.wound_id), patientId: Number(patientId), ...pickedStamp(),
         });
       }
     } catch (e) {
@@ -520,6 +529,9 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
                   onChange={(e) => { const f = e.target.files?.[0]; if (f) void fromFile(f); e.target.value = ''; }}
                 />
               </label>
+              <ChoosePatientPhoto patientId={patientId} disabled={stage === 'analysing'}
+                onPick={(p) => fromFile(p.file, p)}
+                className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-teal-300 font-medium text-teal-800 hover:bg-teal-50 disabled:opacity-50" />
             </div>
 
             {liveReady && !canShoot && (

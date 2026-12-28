@@ -37,13 +37,22 @@ async function square(page: Page, x: number, y: number, s: number) {
 test('measure the wound from a photograph with the Wound Monitor tracer', async ({ page }) => {
   test.setTimeout(120_000);
   await page.route((u) => u.pathname.startsWith('/api/') && !u.pathname.startsWith('/api/_lib/'), (r) => r.fulfill({ json: {} }));
-  await page.goto('/e2e-harness/clinical-review.html');
+  await page.goto('/e2e-harness/clinical-review.html?pid=7');
   await page.getByText(/Wound care review/).first().click();
 
   const panel = page.getByTestId('wound-photo-measure');
   await panel.scrollIntoViewIfNeeded();
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/wound-review-measure-button.png` });
   await panel.getByRole('button', { name: 'Measure from a photograph' }).click();
+  // Where the photograph is taken (saved with it), and the patient's own photographs as an alternative.
+  await expect(panel.getByTestId('photo-location-fields')).toBeVisible();
+  await panel.getByLabel('Body site of the photograph').fill('Left heel');
+  await panel.getByLabel('Where the photograph is taken').fill('Ward 6A');
+  await expect(panel.getByTestId('choose-patient-photo')).toBeVisible();
+  await panel.getByTestId('choose-patient-photo').click();
+  await expect(page.getByRole('dialog', { name: "The patient's photographs" })).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/wound-review-photo-picker.png` });
+  await page.getByRole('button', { name: 'Close the photographs' }).click();
   await panel.locator('input[type="file"]:not([capture])').setInputFiles({ name: 'wound.png', mimeType: 'image/png', buffer: await photo(page) });
   // The tracer opens on the photograph as soon as it is loaded.
   await expect(page.getByTestId('margin-tracer-canvas')).toBeVisible({ timeout: 60_000 });
