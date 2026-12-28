@@ -92,6 +92,8 @@ export const PatientProfile: React.FC = () => {
   const [nameHistory, setNameHistory] = useState<any[]>([]);
   const [showNameHistory, setShowNameHistory] = useState(false);
   const [activeTab, setActiveTab] = useState('encounters');
+  /** A condition review started from Quick Actions (the nonce re-opens it on a second tap). Declared with the other state: hooks must never sit below the loading return. */
+  const [startReview, setStartReview] = useState<{ id: string; nonce: number } | null>(null);
   /** Which encounter sections are expanded. Several may be open at once. */
   const [openSections, setOpenSections] = useState<Set<string>>(new Set());
   const sectionRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -377,8 +379,6 @@ export const PatientProfile: React.FC = () => {
    * Replaces the old setActiveTab('vital-signs') deep links from the header
    * chips, which now have no tab to switch to.
    */
-  /** A condition review started from Quick Actions (the nonce re-opens it on a second tap). */
-  const [startReview, setStartReview] = useState<{ id: string; nonce: number } | null>(null);
   const startConditionReview = (conditionId: string) => {
     setStartReview({ id: conditionId, nonce: Date.now() });
     goToSection(`condition:${conditionId}`);
