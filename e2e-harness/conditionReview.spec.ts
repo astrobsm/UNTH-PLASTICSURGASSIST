@@ -259,3 +259,59 @@ test('wound reviews: the dressing protocol follows the phase, is approved before
   await dl3;
   expect(errors).toEqual([]);
 });
+
+test('an open fracture review: Gustilo from the findings, the complete assessment and the treatment checklist leave nothing missed', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.route(/\/api\/(?!_lib\/)/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/e2e-harness/condition-review.html?new');
+  await page.getByTestId('pick-condition-open_fracture').click();
+  await expect(page.getByRole('heading', { name: /Open fracture review/ })).toBeVisible();
+  await page.getByLabel(/^First antibiotic dose/).selectOption('Not yet');
+  await expect(page.getByText('No antibiotic yet', { exact: false }).first()).toBeVisible();
+  const chip = (t: string) => page.locator('button', { hasText: new RegExp(`^${t.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`) }).first();
+  await chip('Tibia / fibula').click();
+  // "All normal" is one tap, and exclusive of the abnormal answers.
+  await chip('None — general examination normal').click();
+  await expect(chip('None — general examination normal')).toHaveAttribute('aria-pressed', 'true');
+  await chip('Pallor').click();
+  await expect(chip('None — general examination normal')).toHaveAttribute('aria-pressed', 'false');
+  await page.getByLabel(/^Side/).first().selectOption('Left');
+  await page.getByRole('spinbutton', { name: /^Wound length/ }).fill('8');
+  await page.getByLabel(/^Soft-tissue cover/).selectOption('Bone exposed — will need a flap');
+  await expect(page.getByTestId('working-diagnosis')).toContainText('Gustilo–Anderson IIIB');
+  // The shared head-to-toe screen and differentials.
+  await expect(page.getByText('Complete assessment — nothing missed').first()).toBeVisible();
+  await page.getByLabel(/^Differential: Compartment syndrome/).selectOption('Still possible — work up');
+  if (process.env.SHOTS) { await page.getByLabel(/^Differential: Compartment syndrome/).scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.SHOTS}/open-fracture-complete.png` }); }
+  await expect(page.getByText('Not yet excluded: Compartment syndrome', { exact: false }).first()).toBeVisible();
+  await expect(page.getByText('Treatment checklist — nothing missed').first()).toBeVisible();
+  await page.getByLabel(/^Tetanus status checked/).selectOption('Not yet');
+  await expect(page.getByText('Not yet done: Tetanus status checked', { exact: false }).first()).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/open-fracture-review.png`, fullPage: false });
+});
+
+test('SJS / TEN and drug reaction reviews: detachment classifies, the culprit must be stopped, anaphylaxis is first', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.route(/\/api\/(?!_lib\/)/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/e2e-harness/condition-review.html?new');
+  await page.getByTestId('pick-condition-sjs_ten').click();
+  await expect(page.getByRole('heading', { name: /Stevens–Johnson syndrome/ })).toBeVisible();
+  await page.getByLabel(/^All suspect and non-essential drugs stopped/).selectOption('Not yet');
+  await expect(page.getByText('Suspect drugs not yet stopped', { exact: false }).first()).toBeVisible();
+  await page.getByRole('spinbutton', { name: /^Body surface area detached/ }).fill('35');
+  await expect(page.getByTestId('working-diagnosis')).toContainText('Toxic epidermal necrolysis (35% BSA detached)');
+  await expect(page.getByText('manage in a burns unit or ICU', { exact: false }).first()).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/sjs-review.png` });
+
+  await page.goto('/e2e-harness/condition-review.html?new');
+  await page.getByTestId('pick-condition-drug_reaction').click();
+  await expect(page.getByRole('heading', { name: /Drug reaction and wound care review/ })).toBeVisible();
+  const chip = (t: string) => page.locator('button', { hasText: new RegExp(`^${t.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`) }).first();
+  await chip('Anaphylaxis (airway, breathing or circulation problem)').click();
+  await expect(page.getByText('adrenaline 0.5 mg IM', { exact: false }).first()).toBeVisible();
+  await page.getByLabel(/^Type of reaction/).selectOption('Fixed drug eruption');
+  await expect(page.getByTestId('working-diagnosis')).toContainText('Fixed drug eruption');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/drug-reaction-review.png` });
+});

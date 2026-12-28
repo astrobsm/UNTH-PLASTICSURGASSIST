@@ -59,6 +59,34 @@ export interface ConditionReviewDef {
   vteFloor?: (a: Answers) => { band: VteBand; why: string } | null;
   /** An optional decision aid shown in the care plan (DFU: limb salvage or amputation). */
   decision?: (a: Answers, age: AgeProfile) => ConditionDecision | null;
+  /**
+   * Conditions this one can be confused with, each marked excluded / still
+   * possible / confirmed in the shared "Complete assessment" section
+   * (./completeAssessment). An open one becomes an alert and a plan line.
+   */
+  differentials?: (age: AgeProfile) => Differential[];
+  /** The treatment steps most often missed for this condition ("Treatment checklist"). */
+  bundle?: (age: AgeProfile) => BundleItem[];
+}
+
+export interface Differential {
+  id: string;
+  label: string;
+  /** When to think of it. */
+  clue: string;
+  /** The test or finding that settles it. */
+  test: string;
+  /** Must be actively excluded: required, and an urgent alert while open. */
+  mustExclude?: boolean;
+}
+
+export interface BundleItem {
+  id: string;
+  label: string;
+  why?: string;
+  /** Applies only when this is true (default: always). */
+  when?: (a: Answers) => boolean;
+  urgent?: boolean;
 }
 
 export interface ConditionDecision {

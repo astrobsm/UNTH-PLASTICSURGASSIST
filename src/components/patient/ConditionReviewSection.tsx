@@ -21,7 +21,9 @@ const STATUS: Record<string, string> = {
 };
 const when = (d?: string | null) => (d ? new Date(d).toLocaleString(undefined, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 
-export function ConditionReviewSection({ conditionId, patientId, patientLabel, ctx, userName }: {
+export function ConditionReviewSection({ conditionId, patientId, patientLabel, ctx, userName, autoStart }: {
+  /** Changes each time a Quick Action asks for this review: opens the draft, or a new review. */
+  autoStart?: number;
   conditionId: string;
   patientId: string;
   patientLabel: string;
@@ -49,6 +51,15 @@ export function ConditionReviewSection({ conditionId, patientId, patientLabel, c
     }
   }, [patientId]);
   useEffect(() => { setAll(null); load(); }, [load]);
+  // A Quick Action opened this section to start the review: once the list is
+  // known, continue the clinician's own draft or open a new one.
+  const started = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!autoStart || started.current === autoStart || all === null) return;
+    started.current = autoStart;
+    const draft = all.find(e => e.encounter_type === 'condition_review' && e.data?.procedureId === conditionId && e.status === 'draft' && String(e.created_by) === String(user?.id));
+    setOpen({ existing: draft ?? null });
+  }, [autoStart, all, conditionId, user?.id]);
 
   if (!def) return null;
   const reviews = (all || []).filter(e => e.encounter_type === 'condition_review' && e.data?.procedureId === conditionId && e.status !== 'entered_in_error');

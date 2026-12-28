@@ -81,7 +81,9 @@ export const QuestionField: React.FC<{ q: Question; value: any; onChange: (v: an
     const list: string[] = Array.isArray(value) ? value : [];
     const toggle = (o: string) => {
       // "None"/"Unknown"/"Not examined" are exclusive of the other answers.
-      const exclusive = ['None', 'None known', 'Unknown', 'Not examined', 'Nothing relieves it'];
+      // So is any "None — …" answer (e.g. "None — all systems normal").
+      const exclusiveList = ['None', 'None known', 'Unknown', 'Not examined', 'Nothing relieves it'];
+      const exclusive = { includes: (x: string) => exclusiveList.includes(x) || x.startsWith('None — ') };
       let next = list.includes(o) ? list.filter(x => x !== o) : exclusive.includes(o) ? [o] : [...list.filter(x => !exclusive.includes(x)), o];
       onChange(next.length ? next : undefined);
     };

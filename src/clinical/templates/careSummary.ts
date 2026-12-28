@@ -18,6 +18,8 @@ import { isVisible } from '../clerking/engine';
 import { CONDITION_BY_ID } from '../conditions';
 import { careNutrition, hydrationPlan, medLine, nutritionInputsFor, suggestedItems, vteFloorOf } from '../conditions/carePlan';
 import type { ConditionReviewDef } from '../conditions/types';
+import { completeFindings } from '../conditions/completeAssessment';
+import { ageProfile } from './paediatric';
 import { assessNutrition, type NutritionAssessment } from '../nutrition/assess';
 import { plannerOptionsFrom } from '../nutrition/record';
 import type { PlannerOptions } from '../nutrition/planner';
@@ -115,6 +117,9 @@ function findings(t: ClinicalTemplate, data: TemplateData, scores: ComputedScore
       .map(q => `${q.label} ${fmt(sa[q.id], q.unit)}${reportedAs(data.labUnits?.[`${sid}.${q.id}`], q.unit)}`);
     if (nums.length) out.push(nums.join(' · '));
   }
+  // Condition reviews: the head-to-toe screen, past history and the differentials settled.
+  const cdef = t.kind === 'condition_review' && t.procedureId ? CONDITION_BY_ID[t.procedureId] : undefined;
+  if (cdef) out.push(...completeFindings(cdef, ageProfile(data.ageYears), a));
   for (const sc of scores) if (!SCORES_ELSEWHERE.has(sc.id)) out.push(`${sc.label}: ${sc.result.value} — ${sc.result.band}`);
   for (const f of templateFlags(t, a)) out.push(`${f.severity === 'urgent' ? 'URGENT: ' : 'Alert: '}${f.text}`);
   return out;

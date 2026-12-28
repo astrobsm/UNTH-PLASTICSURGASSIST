@@ -115,8 +115,11 @@ const ckd = (a: Answers) => conds(a).includes('Chronic kidney disease') || (n(a,
 const immuno = (a: Answers) => conds(a).some(c => /HIV|Immunosuppression/.test(c)) || diabetic(a);
 
 /** LRINEC (Wong 2004) — only when all six bloods are in. An aid: a low score never excludes NSTI. */
-export function lrinec(a: Answers): number | null {
-  const crp = n(a, RED, 'crp'), wbc = n(a, RED, 'wbc'), hb = n(a, RED, 'hb'), na = n(a, RED, 'na'), cr = n(a, RED, 'creat'), glu = n(a, RED, 'rbs');
+export function lrinec(a: Answers): number | null { return lrinecIn(a, RED); }
+
+/** LRINEC from any section that asks crp, wbc, hb (g/dL), na, creat (µmol/L) and rbs (mmol/L). */
+export function lrinecIn(a: Answers, sec: string): number | null {
+  const crp = n(a, sec, 'crp'), wbc = n(a, sec, 'wbc'), hb = n(a, sec, 'hb'), na = n(a, sec, 'na'), cr = n(a, sec, 'creat'), glu = n(a, sec, 'rbs');
   if ([crp, wbc, hb, na, cr, glu].some(v => v === null)) return null;
   return (crp! >= 150 ? 4 : 0) + (wbc! > 25 ? 2 : wbc! >= 15 ? 1 : 0) + (hb! < 11 ? 2 : hb! <= 13.5 ? 1 : 0)
     + (na! < 135 ? 2 : 0) + (cr! > 141 ? 2 : 0) + (glu! > 10 ? 1 : 0);

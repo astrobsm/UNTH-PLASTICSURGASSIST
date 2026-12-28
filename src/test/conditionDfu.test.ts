@@ -35,8 +35,9 @@ describe('the template', () => {
     expect(t.id).toBe('condition_review:dfu');
     expect(t.title).toBe('Diabetic foot ulcer review');
     const ids = t.sections.map(s => s.id);
-    expect(ids.slice(0, 4)).toEqual(['dfu_red', 'dfu_dm', 'dfu_ulcer', 'measure']);
-    expect(ids).toEqual(expect.arrayContaining(['dfu_perf', 'dfu_neuro', 'dfu_inf', 'dfu_off', 'manage', 'nutrition', 'psych', 'counselling', 'vte', 'care_consent']));
+    // Red flags, then the shared "complete assessment" (head-to-toe screen and differentials).
+    expect(ids.slice(0, 5)).toEqual(['dfu_red', 'complete', 'dfu_dm', 'dfu_ulcer', 'measure']);
+    expect(ids).toEqual(expect.arrayContaining(['dfu_perf', 'dfu_neuro', 'dfu_inf', 'dfu_off', 'manage', 'bundle', 'nutrition', 'psych', 'counselling', 'vte', 'care_consent']));
     expect(emptyTemplateData(t, 55).procedureLabel).toBe('Diabetic foot ulcer review');
     expect(CONDITIONS.map(c => c.id)).toContain('dfu');
   });

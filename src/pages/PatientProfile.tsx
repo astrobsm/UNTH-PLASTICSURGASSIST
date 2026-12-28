@@ -377,6 +377,12 @@ export const PatientProfile: React.FC = () => {
    * Replaces the old setActiveTab('vital-signs') deep links from the header
    * chips, which now have no tab to switch to.
    */
+  /** A condition review started from Quick Actions (the nonce re-opens it on a second tap). */
+  const [startReview, setStartReview] = useState<{ id: string; nonce: number } | null>(null);
+  const startConditionReview = (conditionId: string) => {
+    setStartReview({ id: conditionId, nonce: Date.now() });
+    goToSection(`condition:${conditionId}`);
+  };
   const goToSection = (sectionId: string) => {
     setActiveTab('encounters');
     setOpenSections(prev => new Set(prev).add(sectionId));
@@ -402,6 +408,7 @@ export const PatientProfile: React.FC = () => {
     if (sectionId.startsWith('condition:')) {
       return (
         <ConditionReviewSection conditionId={sectionId.slice('condition:'.length)} patientId={id!}
+          autoStart={startReview?.id === sectionId.slice('condition:'.length) ? startReview.nonce : undefined}
           patientLabel={`${patientName} · ${hospitalNumber}`}
           ctx={{ ageYears: calculateAge(patient?.dob || patient?.date_of_birth), sex: patient?.sex || patient?.gender || null }}
           userName={user?.name || 'Unknown'} />
@@ -812,6 +819,18 @@ export const PatientProfile: React.FC = () => {
                 >
                   <Heart className="w-4 h-4" /> Sickle Cell Ulcer Care (progress, meals, fluids)
                 </button>
+                {/* Every condition review, one tap to start (or continue your draft). */}
+                <div className="pt-2 mt-1 border-t border-gray-100" data-testid="quick-condition-reviews">
+                  <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">Condition reviews</p>
+                  <div className="grid grid-cols-1 gap-1">
+                    {CONDITIONS.map(c => (
+                      <button key={c.id} type="button" onClick={() => startConditionReview(c.id)} data-testid={`quick-condition-${c.id}`}
+                        className="w-full text-left px-3 py-2 text-sm text-emerald-800 hover:bg-emerald-50 rounded transition-colors flex items-center gap-2">
+                        <span aria-hidden="true">{c.icon}</span> {c.title}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
           </div>

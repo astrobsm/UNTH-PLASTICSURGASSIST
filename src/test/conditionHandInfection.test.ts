@@ -22,8 +22,8 @@ const t = buildTemplate('condition_review', 'hand_infection', { ageYears: 38 });
 const planText = (a: Answers) => buildPlan(t, a).map(l => `${l.domain}: ${l.text}`).join('\n');
 
 describe('hand infection review', () => {
-  it('completes the encounter record list of five reviews', () => {
-    expect(CONDITIONS.map(c => c.id)).toEqual(['dfu', 'pressure_injury', 'tendon_ul', 'tendon_ll', 'hand_infection']);
+  it('keeps the first five reviews first in the encounter record list', () => {
+    expect(CONDITIONS.map(c => c.id).slice(0, 5)).toEqual(['dfu', 'pressure_injury', 'tendon_ul', 'tendon_ll', 'hand_infection']);
     expect(emptyTemplateData(t, 38).procedureLabel).toBe('Hand infection review');
   });
 

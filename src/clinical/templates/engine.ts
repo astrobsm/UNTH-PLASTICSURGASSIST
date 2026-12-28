@@ -22,6 +22,7 @@ import {
 import { PROCEDURE_BY_ID, type ProcedureSpec } from './procedures';
 import { WOUND_REFS, woundFlags, woundPlan, woundScores, woundSections } from './woundReview';
 import { CONDITION_BY_ID } from '../conditions';
+import { bundleSection, completeFlags, completePlan, completeSection } from '../conditions/completeAssessment';
 import { carePlanRules } from '../conditions/carePlan';
 import { SCD_COUNSELLING, SCD_REFS, SCD_ULCER_ID, SCD_ULCER_TITLE, scdFlags, scdPlan, scdScores, scdUlcerSections } from './scdUlcerReview';
 import {
@@ -255,12 +256,16 @@ export function buildTemplate(kind: ReviewKind, procedureId: string | null, opts
       ? [childNutritionSection(), age.under13 ? childPsychSection() : adolescentPsychSection(), childCounsellingSection(def.counselling)]
       : [nutritionSection(), psychSection(), counsellingSection(def.counselling)];
     const condHPlan = age.minor ? hPlan : HOLISTIC_PLAN.filter(r => !(typeof r.text === 'string' && ADULT_NUTRITION_PLAN.test(r.text)));
+    // Nothing missed: the head-to-toe screen and the differentials right after
+    // the red flags; the treatment checklist after the condition's own sections.
+    const own = def.sections(age);
+    const bundle = bundleSection(def, age);
     return {
       id: `condition_review:${def.id}`, kind, procedureId: def.id, title: def.title, subtitle: sub(def.subtitle),
-      sections: [...def.sections(age), ...condHolistic, age.under16 ? childVteSection() : vteSection(), careConsentSection()],
+      sections: [...own.slice(0, 1), completeSection(def, age), ...own.slice(1), ...(bundle ? [bundle] : []), ...condHolistic, age.under16 ? childVteSection() : vteSection(), careConsentSection()],
       scores: [...def.scores(age), ...(age.under16 ? [] : [capriniScore]), ...hScores],
-      flags: [...def.flags(age), ...hFlags],
-      plan: [...def.plan(age), ...carePlanRules(def, age), ...condHPlan],
+      flags: [...def.flags(age), ...completeFlags(def, age), ...hFlags],
+      plan: [...def.plan(age), ...completePlan(def, age), ...carePlanRules(def, age), ...condHPlan],
       references: [...def.references, ...hRefs],
     };
   }
