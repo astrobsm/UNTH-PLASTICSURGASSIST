@@ -157,6 +157,7 @@ export interface DischargeDetails {
   medications_on_discharge: {
     name: string;
     dosage: string;
+    route?: string;
     frequency: string;
     duration: string;
     instructions: string;
@@ -171,6 +172,8 @@ export interface DischargeDetails {
   
   activity_restrictions: string[];
   warning_signs: string[];
+  wound_care_instructions?: string;
+  dietary_advice?: string;
   emergency_contacts: string[];
   
   // Administrative

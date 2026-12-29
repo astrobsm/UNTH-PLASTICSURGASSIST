@@ -497,15 +497,24 @@ export const PatientProfile: React.FC = () => {
         return (
           <DischargePlanning
             patientId={id!}
-            onComplete={async (plan) => {
+            patient={patient}
+            userName={user?.name}
+            canApprove={['consultant', 'super_admin'].includes(String(user?.role))}
+            onComplete={async (plan, { approve }) => {
               try {
-                const out = await completeDischarge({ patientId: id!, patient, plan, preparedBy: user?.name || 'Unknown' });
-                if (!out.admissionClosed) {
+                const out = await completeDischarge({ patientId: id!, patient, plan, preparedBy: plan.prepared_by || user?.name || 'Unknown', approve });
+                if (out.existingSummaryId != null) {
+                  toast('A discharge summary already existed for this admission, so this one was not saved over it. Review it in Discharge Summaries.', { duration: 8000 });
+                } else if (!out.admissionClosed) {
                   toast.success('Discharge recorded. No active admission was found to close.');
                 } else if (out.queued) {
                   toast.success('Discharge saved on this device — it will reach the record when the connection returns.');
+                } else if (out.approved) {
+                  toast.success('Patient discharged: discharge summary approved and admission closed.');
                 } else {
-                  toast.success('Patient discharged: admission closed and discharge summary sent for consultant approval.');
+                  toast.success(approve
+                    ? 'Patient discharged and admission closed. The approval did not go through — approve it in Discharge Summaries.'
+                    : 'Patient discharged: admission closed and discharge summary sent for consultant approval.');
                 }
                 await loadAdmissionStatus();
               } catch (e: any) {

@@ -23,10 +23,22 @@ export interface DischargeOutcome {
   admissionClosed: boolean;
   /** Saved on this device and queued: it reaches the server when it can. */
   queued: boolean;
+  /** Approved by the signed-in consultant as it was saved. */
+  approved: boolean;
+  /**
+   * A summary already existed for this admission: this one was NOT saved over
+   * it (and not approved). The existing one is reviewed in Discharge Summaries.
+   */
+  existingSummaryId: number | string | null;
 }
 
 const TYPE_FOR_SUMMARY: Record<string, string> = {
   home: 'normal', transfer: 'transfer', absconded: 'absconded', against_medical_advice: 'against_medical_advice', death: 'deceased',
+};
+
+const firstDate = (xs: { date?: string }[] | undefined) => {
+  const d = (xs || []).map((f) => String(f?.date || '')).find((s) => /^\d{4}-\d{2}-\d{2}/.test(s));
+  return d ? d.slice(0, 10) : null;
 };
 
 const lines = (xs: unknown[] | undefined, f: (x: any) => string) => (xs || []).map(f).filter(Boolean).join('\n');
@@ -43,17 +55,24 @@ export function summaryBody(plan: Partial<DischargeDetails>, ctx: { patientId: s
     hospital_number: p.hospital_number || a.hospital_number || '',
     gender: p.gender || p.sex || null,
     primary_diagnosis: (plan.final_diagnosis || []).filter(Boolean).join('; ') || a.admitting_diagnosis || a.provisional_diagnosis || '',
-    hospital_course: plan.hospital_course || plan.discharge_summary || '',
+    hospital_course: [plan.discharge_summary, plan.hospital_course].filter(Boolean).join('\n\n'),
     procedures_performed: plan.procedures_performed || [],
     discharge_medications: plan.medications_on_discharge || [],
     follow_up_instructions: lines(plan.follow_up_instructions, (f) => [f.clinic, f.date, f.doctor, f.instructions].filter(Boolean).join(' · ')),
+    follow_up_date: firstDate(plan.follow_up_instructions),
+    follow_up_clinic: (plan.follow_up_instructions || [])[0]?.clinic || null,
     activity_restrictions: (plan.activity_restrictions || []).join('; '),
+    wound_care_instructions: plan.wound_care_instructions || null,
+    dietary_advice: plan.dietary_advice || null,
     warning_symptoms: plan.warning_signs || [],
-    condition_at_discharge: plan.condition_on_discharge || '',
+    // The column holds 100 characters; the rest of a longer line goes to the notes.
+    condition_at_discharge: (plan.condition_on_discharge || '').slice(0, 100),
+    discharging_consultant: plan.authorized_by || null,
     discharge_type: TYPE_FOR_SUMMARY[plan.discharge_type || 'home'] || 'normal',
     discharging_doctor: ctx.preparedBy,
     notes: [
       plan.discharge_destination ? `Destination: ${plan.discharge_destination}` : '',
+      (plan.condition_on_discharge || '').length > 100 ? `Condition at discharge: ${plan.condition_on_discharge}` : '',
       plan.patient_counseled ? 'Patient counselled' : '',
       plan.relative_counseled ? 'Relative counselled' : '',
       plan.certificates_issued?.length ? `Certificates: ${plan.certificates_issued.join(', ')}` : '',
@@ -67,6 +86,8 @@ export async function completeDischarge(params: {
   patient: any;
   plan: Partial<DischargeDetails>;
   preparedBy: string;
+  /** Consultant: approve the summary straight away (it is otherwise left for approval). */
+  approve?: boolean;
 }): Promise<DischargeOutcome> {
   const today = new Date().toISOString().slice(0, 10);
   let admission: any = null;
@@ -77,14 +98,26 @@ export async function completeDischarge(params: {
 
   let queued = false;
   let summaryRecorded = false;
+  let summaryId: number | string | null = null;
+  let existingSummaryId: number | string | null = null;
   try {
     const res: any = await apiClient.saveOrQueue('/discharge-summaries', summaryBody(params.plan, { ...params, admission, today }));
     summaryRecorded = true;
     queued = queued || !!res?._queued;
+    summaryId = res?.id ?? res?.discharge?.id ?? null;
   } catch (e: any) {
     // One summary per admission: if it already exists the discharge is recorded.
-    if (e?.data?.existingSummaryId) summaryRecorded = true;
+    if (e?.data?.existingSummaryId) { summaryRecorded = true; existingSummaryId = e.data.existingSummaryId; }
     else throw e;
+  }
+
+  // Approve only the summary just written — never an older one for the admission.
+  let approved = false;
+  if (params.approve && summaryId != null && !queued) {
+    try {
+      await apiClient.put('/discharge-summaries?action=approve', { summaryId });
+      approved = true;
+    } catch { /* left pending: it stays in the consultant's approval queue */ }
   }
 
   let admissionClosed = false;
@@ -98,5 +131,5 @@ export async function completeDischarge(params: {
     queued = queued || !!res?._queued;
   }
 
-  return { admissionId: admission?.id ?? null, summaryRecorded, admissionClosed, queued };
+  return { admissionId: admission?.id ?? null, summaryRecorded, admissionClosed, queued, approved, existingSummaryId };
 }
