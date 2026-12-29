@@ -461,7 +461,8 @@ class SyncService {
 
       case 'update':
         if (discharge.id) {
-          await this.apiCall('PUT', `/discharge-summaries/${discharge.id}`, discharge);
+          // Query-string form: /api/discharge-summaries/<id> has no Vercel rewrite.
+          await this.apiCall('PUT', `/discharge-summaries?action=update&summaryId=${encodeURIComponent(String(discharge.id))}`, { ...discharge, summaryId: discharge.id });
           await db.discharges.update(localId, { synced: true });
           console.log('✅ Discharge updated on server:', discharge.id);
         }
@@ -469,7 +470,7 @@ class SyncService {
 
       case 'delete':
         if (discharge.id) {
-          await this.apiCall('DELETE', `/discharge-summaries/${discharge.id}`, {});
+          await this.apiCall('DELETE', `/discharge-summaries?summaryId=${encodeURIComponent(String(discharge.id))}`, {});
           await db.discharges.delete(localId);
         }
         break;

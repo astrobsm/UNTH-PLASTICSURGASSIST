@@ -2,6 +2,7 @@
 import { query } from './_lib/db.js';
 import { cors, authenticateRequest } from './_lib/auth.js';
 import { idempotent, rememberResponse } from './_lib/idempotency.js';
+import { buildSummaryUpdate } from './_lib/dischargeSummaryUpdate.js';
 
 async function ensureTable() {
   await query(`
@@ -356,12 +357,14 @@ async function handlePost(req, res, userId, userRole, authUser) {
 }
 
 async function handlePut(req, res, userId, userRole) {
-  const { action } = req.query;
+  // A PUT with no action is an edit (the device sync sends it that way).
+  const action = req.query.action || 'update';
   const body = req.body;
 
   switch (action) {
-    case 'update':
-      const { summaryId, ...updateData } = body;
+    case 'update': {
+      // The device sync sends the record itself (id, snake_case fields).
+      const summaryId = body.summaryId ?? req.query.summaryId ?? body.id;
       
       if (!summaryId) {
         return res.status(400).json({ error: 'Summary ID required' });
@@ -377,7 +380,7 @@ async function handlePut(req, res, userId, userRole) {
         return res.status(404).json({ error: 'Summary not found' });
       }
       
-      const canEdit = summaryCheck.rows[0].prepared_by === userId ||
+      const canEdit = String(summaryCheck.rows[0].prepared_by) === String(userId) ||
                       userRole === 'consultant' ||
                       userRole === 'super_admin';
       
@@ -386,47 +389,18 @@ async function handlePut(req, res, userId, userRole) {
       }
       
       // Don't allow editing approved summaries (except by super_admin)
-      if (summaryCheck.rows[0].status === 'approved' && userRole !== 'super_admin') {
+      if (['approved', 'finalized'].includes(summaryCheck.rows[0].status) && userRole !== 'super_admin') {
         return res.status(400).json({ error: 'Cannot edit approved summaries' });
       }
       
-      const updateResult = await query(
-        `UPDATE discharge_summaries 
-         SET primary_diagnosis = COALESCE($1, primary_diagnosis),
-             secondary_diagnoses = COALESCE($2, secondary_diagnoses),
-             hospital_course = COALESCE($3, hospital_course),
-             procedures = COALESCE($4, procedures),
-             discharge_medications = COALESCE($5, discharge_medications),
-             follow_up_instructions = COALESCE($6, follow_up_instructions),
-             follow_up_date = COALESCE($7, follow_up_date),
-             dietary_advice = COALESCE($8, dietary_advice),
-             activity_restrictions = COALESCE($9, activity_restrictions),
-             wound_care_instructions = COALESCE($10, wound_care_instructions),
-             warning_symptoms = COALESCE($11, warning_symptoms),
-             condition_on_discharge = COALESCE($12, condition_on_discharge),
-             notes = COALESCE($13, notes),
-             updated_at = CURRENT_TIMESTAMP
-         WHERE id = $14
-         RETURNING *`,
-        [
-          updateData.primaryDiagnosis,
-          updateData.secondaryDiagnoses ? JSON.stringify(updateData.secondaryDiagnoses) : null,
-          updateData.hospitalCourse,
-          updateData.procedures ? JSON.stringify(updateData.procedures) : null,
-          updateData.dischargeMedications ? JSON.stringify(updateData.dischargeMedications) : null,
-          updateData.followUpInstructions,
-          updateData.followUpDate,
-          updateData.dietaryAdvice,
-          updateData.activityRestrictions,
-          updateData.woundCareInstructions,
-          updateData.warningSymptoms ? JSON.stringify(updateData.warningSymptoms) : null,
-          updateData.conditionOnDischarge,
-          updateData.notes,
-          summaryId
-        ]
-      );
+      const update = buildSummaryUpdate(summaryId, body);
+      if (!update) {
+        return res.status(400).json({ error: 'Nothing to update' });
+      }
+      const updateResult = await query(update.sql, update.params);
       
       return res.status(200).json({ summary: updateResult.rows[0] });
+    }
 
     case 'approve':
       // Approve discharge summary (consultants only)
