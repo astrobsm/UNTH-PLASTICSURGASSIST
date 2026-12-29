@@ -41,6 +41,8 @@ import UnitSelect from '../components/UnitSelect';
 import { SPECIALTY_NAMES } from '../config/specialties';
 import { CONDITIONS } from '../clinical/conditions';
 import { ConditionReviewSection } from '../components/patient/ConditionReviewSection';
+import { LabReviewSheet } from '../components/labs/LabReviewSheet';
+import { hasReviewableTests, type LabRow, type ReviewPatient } from '../clinical/labs/labReview';
 import { LimbSalvageSection, LymphedemaSection, TumorBoardSection, ShoppingListSection, type ModulePatientRef } from '../components/patient/ModuleRecordSections';
 import {
   Activity, Camera, Calendar, FileText, Plus, 
@@ -428,7 +430,12 @@ export const PatientProfile: React.FC = () => {
       case 'vital-signs':
         return <VitalSignsTab patientId={id!} hospitalNumber={hospitalNumber} patientName={patientName} userName={user?.name || 'Unknown'} />;
       case 'investigations':
-        return <InvestigationsTab patientId={id!} hospitalNumber={hospitalNumber} patientName={patientName} userName={user?.name || 'Unknown'} />;
+        return <InvestigationsTab patientId={id!} hospitalNumber={hospitalNumber} patientName={patientName} userName={user?.name || 'Unknown'}
+          reviewPatient={{
+            age: calculateAge(patient.dob || patient.date_of_birth),
+            sex: /^f/i.test(String(patient.sex || patient.gender || '')) ? 'female' : /^m/i.test(String(patient.sex || patient.gender || '')) ? 'male' : null,
+            weightKg: Number((patient as any).weight) > 0 ? Number((patient as any).weight) : null,
+          }} />;
       case 'treatment-plans':
         return <TreatmentPlansTab patientId={id!} patientName={patientName} navigate={navigate} />;
       case 'scar-monitoring':
@@ -2255,8 +2262,10 @@ const VitalSignsTab: React.FC<{ patientId: string; hospitalNumber: string; patie
 };
 
 // ─── INVESTIGATIONS TAB ──────────────────────────────────────────────────────
-const InvestigationsTab: React.FC<{ patientId: string; hospitalNumber: string; patientName: string; userName: string }> = ({ patientId, hospitalNumber, patientName, userName }) => {
+const InvestigationsTab: React.FC<{ patientId: string; hospitalNumber: string; patientName: string; userName: string; reviewPatient?: ReviewPatient }> = ({ patientId, hospitalNumber, patientName, userName, reviewPatient }) => {
   const [confirmLab, setConfirmLab] = useState<ScanJob | null>(null);
+  // A blood count or electrolytes result gets its review and correction plan.
+  const [labReview, setLabReview] = useState<{ rows: LabRow[]; title: string } | null>(null);
   const [requested, setRequested] = useState<any[]>([]);
   const [results, setResults] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -2375,10 +2384,11 @@ const InvestigationsTab: React.FC<{ patientId: string; hospitalNumber: string; p
 
   /** Store the results read from an uploaded page, once the clinician has checked them. */
   const confirmLabScan = (job: ScanJob) => {
-    handleOCRExtractedInv(job.result?.structuredData || {}, 'result');
+    const saved = handleOCRExtractedInv(job.result?.structuredData || {}, 'result');
     void markScanApplied(job.id, userName);
     setConfirmLab(null);
     toast.success('Results saved to the record');
+    if (hasReviewableTests(saved.results)) setLabReview({ rows: saved.results, title: `Review — ${saved.test_name}` });
   };
 
   const handleOCRExtractedInv = (fields: Record<string, any>, scanType: 'form' | 'result') => {
@@ -2452,6 +2462,7 @@ const InvestigationsTab: React.FC<{ patientId: string; hospitalNumber: string; p
       setResults(prev => [record, ...prev]);
     }
     setShowOCRModal(null);
+    return record;
   };
 
   const viewUploadDetail = async (inv: any) => {
@@ -2513,6 +2524,10 @@ const InvestigationsTab: React.FC<{ patientId: string; hospitalNumber: string; p
         onChange={e => { const fs = Array.from(e.target.files || []); e.target.value = ''; void (async () => { for (const f of fs) await handleFileUpload(f, 'result'); })(); }} aria-label="Upload investigation result" />
 
       <ReadyScansBanner target="lab_upload" patient={{ name: patientName, hospitalNumber }} onReview={setConfirmLab} />
+      {labReview && (
+        <LabReviewSheet rows={labReview.rows} title={labReview.title} patientId={patientId}
+          patient={reviewPatient || { age: null, sex: null, weightKg: null }} onClose={() => setLabReview(null)} />
+      )}
       {confirmLab && (
         <ScanViewer
           scan={{ ...confirmLab, fields: confirmLab.result?.structuredData, raw_text: confirmLab.result?.text }}
@@ -2665,6 +2680,10 @@ const InvestigationsTab: React.FC<{ patientId: string; hospitalNumber: string; p
                           <button onClick={(e) => { e.stopPropagation(); viewUploadDetail(inv); }} className="flex items-center gap-1 px-2 py-0.5 bg-blue-100 text-blue-700 text-xs rounded-full hover:bg-blue-200">
                             <Eye className="w-3 h-3" /> View
                           </button>
+                        )}
+                        {hasReviewableTests(inv.results) && (
+                          <button type="button" data-testid="lab-review-open" onClick={(e) => { e.stopPropagation(); setLabReview({ rows: inv.results, title: `Review — ${inv.test_name || 'result'}` }); }}
+                            className="px-2 py-0.5 bg-indigo-100 text-indigo-800 text-xs rounded-full hover:bg-indigo-200 font-medium">Review &amp; plan</button>
                         )}
                         <span className="px-2 py-0.5 bg-green-200 text-green-800 text-xs rounded-full font-medium">Completed</span>
                       </div>
@@ -2900,7 +2919,11 @@ const InvestigationsTab: React.FC<{ patientId: string; hospitalNumber: string; p
         <DocumentScannerModal
           isOpen={!!showOCRModal}
           onClose={() => setShowOCRModal(null)}
-          onFieldsExtracted={(fields) => handleOCRExtractedInv(fields, showOCRModal)}
+          onFieldsExtracted={(fields) => {
+            const kind = showOCRModal;
+            const saved = handleOCRExtractedInv(fields, kind);
+            if (kind === 'result' && hasReviewableTests(saved.results)) setLabReview({ rows: saved.results, title: `Review — ${saved.test_name}` });
+          }}
           documentType={showOCRModal === 'result' ? 'lab_report' : 'clinical_note'}
           patientContext={{ name: patientName, hospitalNumber }}
           targetForm="lab_entry"
