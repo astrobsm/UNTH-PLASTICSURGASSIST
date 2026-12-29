@@ -119,14 +119,23 @@ export function matchAnalyte(testName: string): AnalyteDef | null {
   return null;
 }
 
+/** The white cell types a differential percentage can belong to. */
+export const DIFFERENTIAL_KEYS = ['neut', 'lymph', 'mono', 'eos', 'baso'] as const;
+
+/** Analyser abbreviations the synonym dictionary does not hold ("NEU%", "BAS%"). */
+const DIFF_ABBREV: [RegExp, string][] = [[/^neu\b/i, 'neut'], [/^bas\b/i, 'baso']];
+
 /**
  * Read a differential percentage into the shape resolvePercentages() expects.
- * Returns null when the name does not resolve to a known differential.
+ * Returns null unless the name is one of the five white cell types: "HCT %"
+ * or "RDW-CV %" are percentages too, but of something else entirely, and
+ * filing them as a differential turned a haematocrit of 21% into a cell count.
  */
 export function toPercentage(testName: string, rawValue: string | number): PercentageResult | null {
   // Strip the trailing marker so "LYM%" matches the "lymphocyte" synonyms.
   const bare = String(testName || '').replace(/\s*%\s*$/, '').replace(/\s*\bpct\s*$/i, '').trim();
-  const def = matchAnalyte(bare);
+  const key = DIFF_ABBREV.find(([re]) => re.test(bare))?.[1] ?? matchAnalyte(bare)?.key;
+  const def = key && (DIFFERENTIAL_KEYS as readonly string[]).includes(key) ? { key } : null;
   if (!def) return null;
 
   const percent = typeof rawValue === 'number' ? rawValue : parseFloat(String(rawValue).replace(/[^0-9.+-]/g, ''));
