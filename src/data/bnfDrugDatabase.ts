@@ -1855,7 +1855,7 @@ export const BNF_DRUG_DATABASE: BNFDrug[] = [
       { form: 'IV Infusion 1000ml', strength: 'Compound', route: 'IV' },
     ],
     dosage: {
-      adult: { standard: '500-1000ml over 1-4 hours', min: '500ml', max: '3000ml', frequency: ['prn'], notes: 'Preferred for burns resuscitation (Parkland formula).' },
+      adult: { standard: '500-1000ml over 1-4 hours', min: '500ml', max: '3000ml', frequency: ['prn'], notes: 'Preferred for burns resuscitation (ATLS 10th: 2 mL/kg/%TBSA adults, 3 mL children under 14, 4 mL high-voltage electrical).' },
     },
     maxDailyDose: 'Guided by clinical assessment',
     contraindications: ['Severe hepatic impairment (cannot metabolize lactate)', 'Hyperkalaemia'],
@@ -1874,7 +1874,7 @@ export const BNF_DRUG_DATABASE: BNFDrug[] = [
       { drug: 'Ceftriaxone', severity: 'major', effect: 'Do NOT mix in same line (calcium-ceftriaxone precipitation risk, especially in neonates)' },
     ],
     precautions: ['Contains potassium - caution in hyperkalaemia', 'Do not mix with blood products', 'Do not infuse with ceftriaxone'],
-    instructions: 'Preferred fluid for burns (Parkland formula: 4ml x %TBSA x weight in first 24h). Half in first 8h.',
+    instructions: 'Preferred fluid for burns (ATLS 10th: 2 mL x %TBSA x weight in adults, 3 mL in children under 14, 4 mL in high-voltage electrical injury, over the first 24h from the burn). Half in first 8h; titrate to urine output.',
   },
 
   // ═══════════════════════════════════════════════════════════════════════════

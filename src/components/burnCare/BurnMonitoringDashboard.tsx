@@ -89,6 +89,21 @@ const BurnMonitoringDashboard: React.FC<BurnMonitoringDashboardProps> = ({ patie
     .reduce((sum, uo) => sum + uo.volumeML, 0);
   const lastHourUORate = lastHourUO / patient.weight;
 
+  // One urine target for every burns screen (BURN_ALERT_THRESHOLDS via the
+  // service): adult 0.5–1, child under 14 1–1.5, pigmented urine 1–1.5 mL/kg/h.
+  const isPigment = (color?: UrineOutput['color']) => color === 'cola' || color === 'bloody';
+  const targetForColor = (color?: UrineOutput['color']) =>
+    burnCareService.urineOutputTarget(patient.weight, patient.age, { pigment: isPigment(color) });
+  const latestUrine = patientData.monitoring.urineOutputs[patientData.monitoring.urineOutputs.length - 1];
+  const uoTarget = targetForColor(latestUrine?.color);
+
+  // Fluid plan and ABSI recomputed from the saved inputs (ATLS 10th rates,
+  // Tobiasen sex points), so older records and the live rate match the
+  // admission form and the burns review.
+  const resus = burnCareService.resuscitationForPatient(patient) ?? patient.resuscitation;
+  const resusTotal = resus?.totalVolume24h || 0;
+  const absi = burnCareService.absiForPatient(patient);
+
   // Total fluids given
   const totalFluidsGiven = patientData.monitoring.fluidBalance.inputs
     .reduce((sum, input) => sum + input.volumeML, 0);
@@ -178,7 +193,7 @@ const BurnMonitoringDashboard: React.FC<BurnMonitoringDashboardProps> = ({ patie
     // Check for low UO alert
     const uoAlert = burnCareService.generateUrineOutputAlert(
       updatedOutputs, 
-      patient.age < 18 ? 1.0 : 0.5
+      targetForColor(color).min
     );
 
     setPatientData(prev => {
@@ -363,9 +378,9 @@ const BurnMonitoringDashboard: React.FC<BurnMonitoringDashboardProps> = ({ patie
               <div className="bg-white rounded-lg shadow-sm p-4">
                 <div className="flex items-center justify-between mb-2">
                   <Droplets className="h-5 w-5 text-yellow-500" />
-                  {getTrend(lastHourUORate, { min: 0.5, max: 1.0 }) === 'down' ? (
+                  {getTrend(lastHourUORate, uoTarget) === 'down' ? (
                     <TrendingDown className="h-4 w-4 text-red-500" />
-                  ) : getTrend(lastHourUORate, { min: 0.5, max: 1.0 }) === 'up' ? (
+                  ) : getTrend(lastHourUORate, uoTarget) === 'up' ? (
                     <TrendingUp className="h-4 w-4 text-yellow-500" />
                   ) : (
                     <Minus className="h-4 w-4 text-green-500" />
@@ -374,7 +389,7 @@ const BurnMonitoringDashboard: React.FC<BurnMonitoringDashboardProps> = ({ patie
                 <div className="text-lg sm:text-2xl font-bold text-gray-900">
                   {lastHourUORate.toFixed(2)} <span className="text-sm font-normal text-gray-500">mL/kg/hr</span>
                 </div>
-                <div className="text-xs text-gray-500">Urine Output (target 0.5-1.0)</div>
+                <div className="text-xs text-gray-500">Urine Output (target {uoTarget.min}-{uoTarget.max})</div>
               </div>
 
               {/* Fluids Given */}
@@ -382,14 +397,14 @@ const BurnMonitoringDashboard: React.FC<BurnMonitoringDashboardProps> = ({ patie
                 <div className="flex items-center justify-between mb-2">
                   <Syringe className="h-5 w-5 text-purple-500" />
                   <span className="text-xs text-gray-500">
-                    {Math.round((totalFluidsGiven / patient.resuscitation.totalVolume24h) * 100)}%
+                    {resusTotal ? Math.round((totalFluidsGiven / resusTotal) * 100) : 0}%
                   </span>
                 </div>
                 <div className="text-lg sm:text-2xl font-bold text-gray-900">
                   {(totalFluidsGiven / 1000).toFixed(1)} <span className="text-sm font-normal text-gray-500">L</span>
                 </div>
                 <div className="text-xs text-gray-500">
-                  of {(patient.resuscitation.totalVolume24h / 1000).toFixed(1)}L target
+                  of {(resusTotal / 1000).toFixed(1)}L target
                 </div>
               </div>
             </div>
@@ -400,30 +415,32 @@ const BurnMonitoringDashboard: React.FC<BurnMonitoringDashboardProps> = ({ patie
               <div className="relative h-4 bg-gray-200 rounded-full overflow-hidden mb-2">
                 <div 
                   className="absolute h-full bg-blue-500 transition-all"
-                  style={{ width: `${Math.min(100, (totalFluidsGiven / patient.resuscitation.totalVolume24h) * 100)}%` }}
+                  style={{ width: `${resusTotal ? Math.min(100, (totalFluidsGiven / resusTotal) * 100) : 0}%` }}
                 />
-                {/* Phase markers */}
-                <div className="absolute h-full w-0.5 bg-gray-400 left-1/3" title="8hr mark" />
-                <div className="absolute h-full w-0.5 bg-gray-600 left-2/3" title="16hr mark" />
+                {/* Phase marker: half the 24-h volume is due by 8 h from the burn */}
+                <div className="absolute h-full w-0.5 bg-gray-500 left-1/2" title="First half due by 8 h from the burn" />
               </div>
               <div className="flex justify-between text-xs text-gray-500">
                 <span>0h</span>
-                <span>8h ({(patient.resuscitation.firstHalfVolume / 1000).toFixed(1)}L)</span>
-                <span>24h ({(patient.resuscitation.totalVolume24h / 1000).toFixed(1)}L)</span>
+                <span>8h ({((resus?.firstHalfVolume ?? 0) / 1000).toFixed(1)}L)</span>
+                <span>24h ({(resusTotal / 1000).toFixed(1)}L)</span>
               </div>
               
               {/* Current Rate */}
               <div className="mt-4 p-3 bg-blue-50 rounded-lg">
                 <div className="flex items-center justify-between">
-                  <span className="text-blue-700">Current Rate:</span>
+                  <span className="text-blue-700">Scheduled rate now:</span>
                   <span className="font-bold text-blue-900">
-                    {patient.resuscitation.currentRate} mL/hr
+                    {resus?.currentRate ?? 0} mL/hr
                   </span>
                 </div>
-                {lastHourUORate < 0.5 && (
+                <p className="mt-1 text-xs text-blue-700">
+                  ATLS 10th {burnCareService.atlsMlPerKg(patient.weight, patient.age)} mL/kg/%TBSA from the time of burn, if none given yet — subtract fluid already given; urine output sets the actual rate.
+                </p>
+                {lastHourUORate < uoTarget.min && (
                   <div className="mt-2 text-sm text-yellow-700 flex items-center gap-2">
                     <AlertTriangle className="h-4 w-4" />
-                    Consider increasing rate by 20% due to low UO
+                    Below the {uoTarget.min} mL/kg/hr target — increase the rate by 20% (30% if under {Math.round(uoTarget.min * 0.6 * 100) / 100}) and reassess in an hour
                   </div>
                 )}
               </div>
@@ -502,21 +519,27 @@ const BurnMonitoringDashboard: React.FC<BurnMonitoringDashboardProps> = ({ patie
                 <div className="text-sm text-gray-600 mb-1">Baux Score</div>
                 <div className="text-lg sm:text-2xl font-bold text-gray-900">{patient.bauxScore}</div>
                 <div className="text-sm text-gray-500">
-                  {burnCareService.interpretBauxScore(patient.bauxScore).mortality} mortality
+                  Age + %TBSA (prognosis is read from the revised Baux)
                 </div>
               </div>
               <div className="bg-white rounded-lg shadow-sm p-4">
                 <div className="text-sm text-gray-600 mb-1">Revised Baux</div>
                 <div className="text-lg sm:text-2xl font-bold text-gray-900">{patient.revisedBauxScore}</div>
                 <div className="text-sm text-gray-500">
-                  {patient.inhalationInjury.confirmed ? '+17 for inhalation' : 'No modifier'}
+                  {patient.age < 16
+                    ? 'Derived in adults — not used under 16'
+                    : `${burnCareService.interpretBauxScore(patient.revisedBauxScore).mortality} mortality`}
+                  {' · '}
+                  {patient.inhalationInjury?.confirmed || patient.inhalationInjury?.suspected ? '+17 for inhalation' : 'No modifier'}
                 </div>
               </div>
               <div className="bg-white rounded-lg shadow-sm p-4">
                 <div className="text-sm text-gray-600 mb-1">ABSI Score</div>
-                <div className="text-lg sm:text-2xl font-bold text-gray-900">{patient.absiScore.totalScore}</div>
+                <div className="text-lg sm:text-2xl font-bold text-gray-900">{absi?.totalScore ?? '—'}</div>
                 <div className="text-sm text-gray-500">
-                  {patient.absiScore.mortalityRisk} mortality risk
+                  {absi
+                    ? `${burnCareService.interpretABSI(absi.totalScore).label} — survival ${burnCareService.interpretABSI(absi.totalScore).survival}`
+                    : 'Not recorded'}
                 </div>
               </div>
             </div>
@@ -830,16 +853,16 @@ const BurnMonitoringDashboard: React.FC<BurnMonitoringDashboardProps> = ({ patie
                         </td>
                         <td className="px-4 py-3 text-sm text-gray-900">{uo.volumeML} mL</td>
                         <td className={`px-4 py-3 text-sm font-medium ${
-                          uo.mlPerKgPerHr < 0.5 ? 'text-red-600' :
-                          uo.mlPerKgPerHr > 1.0 ? 'text-yellow-600' : 'text-green-600'
+                          uo.mlPerKgPerHr < targetForColor(uo.color).min ? 'text-red-600' :
+                          uo.mlPerKgPerHr > targetForColor(uo.color).max ? 'text-yellow-600' : 'text-green-600'
                         }`}>
                           {uo.mlPerKgPerHr.toFixed(2)}
                         </td>
                         <td className="px-4 py-3 text-sm text-gray-900 capitalize">{uo.color.replace('_', ' ')}</td>
                         <td className="px-4 py-3">
-                          {uo.mlPerKgPerHr < 0.5 ? (
+                          {uo.mlPerKgPerHr < targetForColor(uo.color).min ? (
                             <span className="text-xs px-2 py-0.5 bg-red-100 text-red-700 rounded-full">Low</span>
-                          ) : uo.mlPerKgPerHr > 1.0 ? (
+                          ) : uo.mlPerKgPerHr > targetForColor(uo.color).max ? (
                             <span className="text-xs px-2 py-0.5 bg-yellow-100 text-yellow-700 rounded-full">High</span>
                           ) : (
                             <span className="text-xs px-2 py-0.5 bg-green-100 text-green-700 rounded-full">Target</span>
@@ -1134,6 +1157,7 @@ const BurnMonitoringDashboard: React.FC<BurnMonitoringDashboardProps> = ({ patie
           onSubmit={addUrineOutput}
           onClose={() => setShowUrineModal(false)}
           patientWeight={patient.weight}
+          targetFor={targetForColor}
         />
       )}
 
@@ -1301,11 +1325,13 @@ const UrineOutputModal: React.FC<{
   onSubmit: (volume: number, color: UrineOutput['color']) => void;
   onClose: () => void;
   patientWeight: number;
-}> = ({ onSubmit, onClose, patientWeight }) => {
+  targetFor: (color: UrineOutput['color']) => { min: number; max: number };
+}> = ({ onSubmit, onClose, patientWeight, targetFor }) => {
   const [volume, setVolume] = useState(50);
   const [color, setColor] = useState<UrineOutput['color']>('yellow');
 
   const rate = burnCareService.calculateUrineOutputRate(volume, patientWeight);
+  const target = targetFor(color);
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
@@ -1340,19 +1366,19 @@ const UrineOutputModal: React.FC<{
           </div>
 
           <div className={`p-3 rounded-lg ${
-            rate < 0.5 ? 'bg-red-50' : rate > 1.0 ? 'bg-yellow-50' : 'bg-green-50'
+            rate < target.min ? 'bg-red-50' : rate > target.max ? 'bg-yellow-50' : 'bg-green-50'
           }`}>
             <div className="flex justify-between">
               <span className="text-sm text-gray-600">Rate:</span>
               <span className={`font-bold ${
-                rate < 0.5 ? 'text-red-600' : rate > 1.0 ? 'text-yellow-600' : 'text-green-600'
+                rate < target.min ? 'text-red-600' : rate > target.max ? 'text-yellow-600' : 'text-green-600'
               }`}>
                 {rate.toFixed(2)} mL/kg/hr
               </span>
             </div>
-            {rate < 0.5 && (
+            {rate < target.min && (
               <p className="text-xs text-red-600 mt-1">
-                Below target - consider increasing fluid rate
+                Below the {target.min}–{target.max} mL/kg/hr target - consider increasing fluid rate
               </p>
             )}
           </div>

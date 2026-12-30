@@ -133,7 +133,7 @@ export async function listPendingReviews(limit = 100) {
   const r = await query(
     `SELECT e.id, e.patient_id, e.encounter_type, e.data->>'procedureId' AS procedure_id,
             COALESCE(e.summary->>'title', e.data->>'procedureLabel') AS title,
-            e.created_by_name, e.created_by_role, e.submitted_at, e.updated_at,
+            e.version, e.created_by, e.created_by_name, e.created_by_role, e.submitted_at, e.updated_at,
             p.first_name, p.last_name, p.hospital_number
        FROM clinical_encounters e
        LEFT JOIN patients p ON p.id::text = e.patient_id
@@ -141,6 +141,132 @@ export async function listPendingReviews(limit = 100) {
       ORDER BY COALESCE(e.submitted_at, e.updated_at) ASC
       LIMIT $1`, [Math.max(1, Math.min(200, Number(limit) || 100))]);
   return r.rows;
+}
+
+// ── Approval queue: alerts, daily reminder, return to the submitter ─────────
+// Owner, 30 Dec 2026: a review submitted for approval alerts everyone who can
+// approve it (app push only — never SMS / WhatsApp / email); a daily push
+// counts the reviews waiting more than 24 h; a signer may return a review to
+// its author with a comment that lands in the author's "For your action" inbox.
+
+/** Active staff accounts (this app's) whose role may approve reviews: D6 sign roles + admin / super_admin. */
+export async function signerUserIds() {
+  const g = await getGovernance();
+  const roles = [...new Set([...(g.d6_sign_roles || []), 'admin', 'super_admin'])];
+  try {
+    const r = await query(
+      `SELECT id FROM users
+        WHERE role = ANY($1::text[]) AND COALESCE(is_active, TRUE) AND is_approved IS NOT FALSE
+          AND (app_id = 'psa' OR app_id IS NULL)`, [roles]);
+    return r.rows.map(u => String(u.id));
+  } catch {
+    return [];
+  }
+}
+
+/** A short title for a review in a notification (the client shows the condition's own title). */
+export function encounterTitle(enc) {
+  const t = enc?.summary?.title || enc?.data?.procedureLabel || enc?.title;
+  if (t) return String(t).slice(0, 80);
+  const type = String(enc?.encounter_type || 'review');
+  return type === 'initial' ? 'Initial clerking' : type === 'follow_up' ? 'Follow-up encounter' : type.replace(/_/g, ' ');
+}
+
+/** Where the review opens (mirrors src/components/PendingReviewsCard.tsx reviewLink). */
+export function reviewDeepLink(enc) {
+  const procedureId = enc?.data?.procedureId || enc?.procedure_id;
+  const section = enc?.encounter_type === 'condition_review' && procedureId ? `section=${encodeURIComponent(`condition:${procedureId}`)}&` : '';
+  return `/patients/${encodeURIComponent(String(enc?.patient_id ?? ''))}?${section}review=${enc?.id}`;
+}
+
+async function patientNameFor(patientId) {
+  try {
+    const r = await query(`SELECT first_name, last_name, hospital_number FROM patients WHERE id::text = $1`, [String(patientId)]);
+    const p = r.rows[0];
+    return { name: [p?.first_name, p?.last_name].filter(Boolean).join(' ') || 'a patient', hospitalNumber: p?.hospital_number || null };
+  } catch {
+    return { name: 'a patient', hospitalNumber: null };
+  }
+}
+
+/**
+ * Push every signer (not the submitter) that a review is waiting for approval.
+ * Never throws: the submit has already happened.
+ */
+export async function notifyReviewSubmitted(enc, submitter, notify) {
+  try {
+    if (!enc || enc.status !== 'pending_review') return { sent: 0, failed: 0 };
+    const me = String(submitter?.id ?? '');
+    const to = (await signerUserIds()).filter(id => id !== me);
+    if (!to.length) return { sent: 0, failed: 0 };
+    const { name } = await patientNameFor(enc.patient_id);
+    const by = nameOf(submitter) || enc.created_by_name || 'staff';
+    return await notify(to, {
+      title: 'Review awaiting approval',
+      body: `${encounterTitle(enc)} for ${name} by ${by}`.slice(0, 200),
+      url: reviewDeepLink(enc),
+      tag: `review-approval-${enc.id}`,
+    });
+  } catch {
+    return { sent: 0, failed: 0 };
+  }
+}
+
+/** How many reviews have waited more than `hours` for approval. */
+export async function countOverdueReviews(hours = 24) {
+  await ensureEncounterTables();
+  const r = await query(
+    `SELECT COUNT(*)::int AS n FROM clinical_encounters
+      WHERE status = 'pending_review' AND COALESCE(submitted_at, updated_at) < NOW() - ($1::int * INTERVAL '1 hour')`,
+    [Math.max(1, Number(hours) || 24)]);
+  return r.rows[0]?.n || 0;
+}
+
+/** The daily reminder: one push to every signer when anything has waited more than 24 h. */
+export async function sendApprovalReminder(notify) {
+  const overdue = await countOverdueReviews(24);
+  if (!overdue) return { overdue: 0, recipients: 0, sent: 0, failed: 0 };
+  const to = await signerUserIds();
+  const out = await notify(to, {
+    title: 'Reviews awaiting approval',
+    body: `${overdue} review${overdue === 1 ? ' has' : 's have'} waited more than 24 hours for approval.`,
+    url: '/approvals',
+    tag: 'review-approval-reminder',
+  });
+  return { overdue, recipients: to.length, ...out };
+}
+
+/** Constant-time check of the Vercel Cron bearer. Refuses everything when CRON_SECRET is unset. */
+export function cronAuthorised(req, secret = process.env.CRON_SECRET) {
+  if (!secret) return false;
+  const header = String(req?.headers?.authorization || '');
+  const expected = `Bearer ${secret}`;
+  if (header.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < header.length; i++) diff |= header.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
+
+/**
+ * A signer sends a pending review back to its author: status back to draft
+ * (so the author can edit and resubmit), version-checked. The comment itself
+ * is recorded by the caller through the consultant-comment system.
+ */
+export async function returnEncounter(id, version, user, comment) {
+  await ensureEncounterTables();
+  const enc = await getEncounter(id);
+  if (!enc) return { status: 404, error: 'Encounter not found' };
+  if (!(await canSign(user))) return { status: 403, error: 'Only those who can approve reviews (Clinical Governance, D6) can return one' };
+  if (enc.status !== 'pending_review') return { status: 409, error: `Only a review awaiting approval can be returned (this one is ${String(enc.status).replace(/_/g, ' ')})` };
+  const text = String(comment || '').trim();
+  if (text.length < 3) return { status: 400, error: 'Say what needs changing before returning it' };
+  if (version == null || Number(version) !== enc.version) return { status: 409, error: 'The review changed since you opened it. Reload first.' };
+  const r = await query(
+    `UPDATE clinical_encounters SET status = 'draft', submitted_at = NULL, version = version + 1, updated_at = NOW()
+      WHERE id = $1 AND version = $2 AND status = 'pending_review' RETURNING *`,
+    [enc.id, enc.version]);
+  if (!r.rows[0]) return { status: 409, error: 'The review changed since you opened it. Reload first.' };
+  return { status: 200, encounter: r.rows[0], comment: text.slice(0, 2000) };
 }
 
 export async function getEncounter(id) {

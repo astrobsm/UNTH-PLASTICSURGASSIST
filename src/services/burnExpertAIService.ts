@@ -491,6 +491,8 @@ Patient Details:
 - Affected Areas: ${affectedAreas.join(', ')}
 - Inhalation Injury: ${hasInhalationInjury ? 'Yes' : 'No'}
 
+Unit protocol (do not contradict): resuscitation fluid is ATLS 10th — 2 mL/kg/%TBSA in adults, 3 mL/kg/%TBSA in children under 14, 4 mL/kg/%TBSA for high-voltage electrical injury — half in the first 8 hours from the time of the burn, titrated hourly to urine output (adult 0.5-1, child 1-1.5, pigmented urine 1-1.5 mL/kg/hr). Formal IV resuscitation for 15% TBSA or more in adults, 10% or more in children. Do not quote the 4 mL/kg/%TBSA Parkland volume for thermal burns.
+
 Provide 5-8 specific, actionable clinical recommendations focusing on:
 1. Immediate resuscitation needs
 2. Wound care approach
@@ -534,34 +536,30 @@ Format as a JSON array of recommendation strings.
   calculateFluidResuscitation(
     weight: number,
     tbsa: number,
-    timeOfBurn: Date
+    timeOfBurn: Date,
+    ageYears?: number | null,
+    highVoltage = false
   ): FluidResuscitationRecommendation {
-    // Parkland Formula: 4mL × weight(kg) × %TBSA
-    const totalVolume = 4 * weight * tbsa;
+    // ATLS 10th (owner decision, 30 Dec 2026): 2 mL/kg/%TBSA adults, 3 mL children
+    // under 14, 4 mL high-voltage electrical — the burn care service's plan, so
+    // this matches the admission form, the monitoring screen and the burns review.
+    const plan = burnCareService.calculateParklandFormula(weight, tbsa, timeOfBurn, new Date(), ageYears ?? null, { highVoltage });
     const hoursFromBurn = (Date.now() - timeOfBurn.getTime()) / (1000 * 60 * 60);
-    
-    // First 8 hours from time of burn = 50% of total
-    // Next 16 hours = remaining 50%
-    const firstHalfVolume = totalVolume / 2;
-    const secondHalfVolume = totalVolume / 2;
-    
-    // Calculate rates
-    const remainingFirstHalf = Math.max(0, 8 - hoursFromBurn);
-    const firstHalfRate = remainingFirstHalf > 0 
-      ? firstHalfVolume / remainingFirstHalf 
-      : secondHalfVolume / 16;
-    const secondHalfRate = secondHalfVolume / 16;
-    
+    const secondHalfRate = plan.secondHalfVolume / 16;
+    const firstHalfRate = hoursFromBurn < 8 ? plan.currentRate : secondHalfRate;
+    const uo = plan.urineOutputTarget;
+
     return {
       formula: 'parkland',
-      totalVolume24h: Math.round(totalVolume),
+      totalVolume24h: plan.totalVolume24h,
       firstHalfRate: Math.round(firstHalfRate),
       secondHalfRate: Math.round(secondHalfRate),
       crystalloidType: 'Lactated Ringer\'s Solution',
-      urineOutputTarget: `${weight * 0.5}-${weight * 1.0} mL/hr (0.5-1.0 mL/kg/hr)`,
+      urineOutputTarget: `${Math.round(weight * uo.min)}-${Math.round(weight * uo.max)} mL/hr (${uo.min}-${uo.max} mL/kg/hr)`,
       adjustmentGuidance: [
-        'Increase rate by 10-20% if urine output < 0.5 mL/kg/hr',
-        'Decrease rate by 10-20% if urine output > 1.0 mL/kg/hr',
+        `${burnCareService.atlsMlPerKg(weight, ageYears, highVoltage)} mL/kg/%TBSA is a starting estimate (ATLS 10th) — urine output sets the actual rate`,
+        `Increase rate by 20% if urine output < ${uo.min} mL/kg/hr (30% if under ${Math.round(uo.min * 0.6 * 100) / 100})`,
+        `Decrease rate by 10-20% if urine output > ${uo.max} mL/kg/hr`,
         'Monitor for fluid overload signs',
         'Consider albumin after 24 hours if needed',
         'Reassess hourly during active resuscitation'
@@ -770,12 +768,12 @@ Format as a JSON array of recommendation strings.
     const recommendations: string[] = [];
     
     // Fluid resuscitation
-    if (tbsa >= 15) {
-      const fluidVolume = 4 * weight * tbsa;
+    if (tbsa >= burnCareService.majorBurnThreshold(weight, age)) {
+      const plan = burnCareService.calculateParklandFormula(weight, tbsa, new Date(), new Date(), age);
       recommendations.push(
-        `Initiate fluid resuscitation: ${Math.round(fluidVolume)}mL LR over 24 hours (Parkland formula)`
+        `Initiate fluid resuscitation: ${plan.totalVolume24h}mL LR over 24 hours from the time of the burn (ATLS 10th, ${burnCareService.atlsMlPerKg(weight, age)} mL/kg/%TBSA; 4 mL if high-voltage electrical)`
       );
-      recommendations.push('Insert Foley catheter and monitor urine output hourly (target: 0.5-1 mL/kg/hr)');
+      recommendations.push(`Insert Foley catheter and monitor urine output hourly (target: ${plan.urineOutputTarget.min}-${plan.urineOutputTarget.max} mL/kg/hr)`);
     }
     
     // Pain management
@@ -892,8 +890,8 @@ Format as a JSON array of recommendation strings.
   ): string[] {
     const recommendations: string[] = [];
     
-    if (tbsa >= 15) {
-      recommendations.push('Initiate IV fluid resuscitation per Parkland formula');
+    if (tbsa >= burnCareService.majorBurnThreshold(null, age)) {
+      recommendations.push(`Initiate IV fluid resuscitation timed from the burn: ATLS 10th ${burnCareService.isBurnChild(null, age) ? 3 : 2} mL/kg/%TBSA (2 mL adults, 3 mL children under 14, 4 mL high-voltage electrical), titrated to urine output`);
     }
     
     if (hasInhalation) {

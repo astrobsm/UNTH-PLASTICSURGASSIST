@@ -17,6 +17,9 @@ export interface PendingReview {
   encounter_type: EncounterType;
   procedure_id?: string | null;
   title?: string | null;
+  /** Approve / Return from the queue are version-checked like every other change. */
+  version?: number;
+  created_by?: number | null;
   created_by_name?: string | null;
   created_by_role?: string | null;
   submitted_at?: string | null;
@@ -99,6 +102,11 @@ export const clinicalEncounterService = {
 
   async submit(id: number, version: number, sign = false): Promise<{ encounter: ClinicalEncounter } & PatientEncounters> {
     return apiClient.post(`${BASE}?action=${sign ? 'sign' : 'submit'}&id=${id}`, { version });
+  },
+
+  /** Signers: send a review awaiting approval back to its author as a draft; the comment reaches their dashboard. */
+  async returnToAuthor(id: number, version: number, comment: string): Promise<{ encounter: ClinicalEncounter; comment_id: string | null }> {
+    return apiClient.post(`${BASE}?action=return&id=${id}`, { version, comment });
   },
 
   async markInError(id: number, reason: string): Promise<ClinicalEncounter> {

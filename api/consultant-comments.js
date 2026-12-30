@@ -15,7 +15,7 @@ import { query } from './_lib/db.js';
 import { cors, authenticateRequest } from './_lib/auth.js';
 import { notifyUsers } from './_lib/notify.js';
 import {
-  COMMENT_ALTERS, routeComment, cleanSnapshot, inboxSections, permissions,
+  ensureCommentTable, insertRoutedComment, COMMENT_LIST_COLS, inboxSections, permissions,
 } from './_lib/commentRouting.js';
 
 export default async function handler(req, res) {
@@ -64,30 +64,9 @@ export default async function handler(req, res) {
   }
 }
 
-let tableEnsured = false;
-async function ensureTable() {
-  if (tableEnsured) return;
-  await query(`
-    CREATE TABLE IF NOT EXISTS consultant_comments (
-      id VARCHAR(100) PRIMARY KEY,
-      entity_type VARCHAR(50) NOT NULL,
-      entity_id VARCHAR(100) NOT NULL,
-      comment TEXT NOT NULL,
-      author_name VARCHAR(255),
-      author_role VARCHAR(100),
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    );
-    CREATE INDEX IF NOT EXISTS idx_consultant_comments_entity ON consultant_comments(entity_type, entity_id);
-  `);
-  for (const stmt of COMMENT_ALTERS) await query(stmt);
-  tableEnsured = true;
-}
-
-// Everything but the copy of the item (that comes with ?id=).
-const LIST_COLS = `id, entity_type, entity_id, comment, author_id, author_name, author_role, created_at,
-  patient_id, patient_name, hospital_number, submitter_id, submitter_name, item_label,
-  recipient_ids, recipients_source, watcher_ids, seen_at, seen_by_name,
-  reply, replied_at, replied_by, replied_by_name, closed_at, closed_by_name, follow_up_of`;
+// The table and the insert are shared with the approval queue's "Return" (api/clinical-encounters.js).
+const ensureTable = () => ensureCommentTable(query);
+const LIST_COLS = COMMENT_LIST_COLS;
 
 async function listComments(searchParams, res) {
   const entityType = searchParams.get('entityType');
@@ -116,44 +95,16 @@ async function createComment(b, user, res) {
   if (!entity_type || !entity_id || !comment) {
     return res.status(400).json({ error: 'entity_type, entity_id and comment are required' });
   }
-  const id = b.id || `cc_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
-  const created_at = b.created_at || new Date().toISOString();
-  const author_name = b.author_name || nameOf(user) || 'Unknown';
-  const author_role = b.author_role || user?.role || '';
-  const author_id = user?.id != null ? String(user.id) : null;
-  const patient_id = b.patient_id || b.patientId || null;
-  const hospital_number = b.hospital_number || b.hospitalNumber || null;
-  const submitter_name = b.submitter_name || b.submitterName || null;
-
-  const route = await routeComment(query, {
-    authorId: author_id, submitterId: b.submitter_id || b.submitterId, submitterName: submitter_name,
-    patientId: patient_id, hospitalNumber: hospital_number,
-  });
-  const snapshot = cleanSnapshot(b.item_snapshot || b.itemSnapshot);
-
-  const result = await query(
-    `INSERT INTO consultant_comments (id, entity_type, entity_id, comment, author_name, author_role, created_at,
-        author_id, patient_id, patient_name, hospital_number, submitter_id, submitter_name, item_label, item_snapshot,
-        recipient_ids, recipients_source, watcher_ids, follow_up_of)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
-     ON CONFLICT (id) DO UPDATE SET comment = EXCLUDED.comment
-     RETURNING ${LIST_COLS}, (xmax = 0) AS inserted`,
-    [id, entity_type, String(entity_id), comment, author_name, author_role, created_at,
-      author_id, patient_id ? String(patient_id) : null, b.patient_name || b.patientName || null, hospital_number,
-      route.submitterId, submitter_name, b.item_label || b.itemLabel || snapshot?.kind || null,
-      snapshot ? JSON.stringify(snapshot) : null, route.recipients, route.source, route.watchers, b.follow_up_of || null]
-  );
-  const row = result.rows[0];
+  const { row, inserted, route } = await insertRoutedComment(query, { ...b, entity_type, entity_id, comment }, user);
   // A replayed offline save is an update, not a new comment: tell nobody twice.
-  if (row.inserted && route.recipients.length) {
+  if (inserted && route.recipients.length) {
     await notifyUsers(route.recipients, {
       title: `Consultant comment: ${itemTitle(row)}`,
-      body: `${author_name}: ${comment.slice(0, 160)}`,
+      body: `${row.author_name}: ${comment.slice(0, 160)}`,
       url: `/?comment=${encodeURIComponent(row.id)}`,
       tag: `comment-${row.id}`,
     });
   }
-  delete row.inserted;
   return res.status(201).json(row);
 }
 

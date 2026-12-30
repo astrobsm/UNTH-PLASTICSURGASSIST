@@ -47,7 +47,7 @@ export interface CcInput {
   medications?: CcMedication[];
   app_calculations?: Record<string, number | null>;
   clinician_question?: string;
-  /** Burn size, when relevant (Parkland). */
+  /** Burn size, when relevant (burn resuscitation fluid, ATLS). */
   burn_tbsa_pct?: number | null;
   /** Tests whose result is not available at this review (never given a value). */
   not_available?: string[];

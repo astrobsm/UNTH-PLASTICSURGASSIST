@@ -7,14 +7,14 @@
  * staging engine — then completed from the BAD cSCC (2020), BCC (2021) and
  * actinic keratosis (2017) guidelines, NICE NG14, and published African
  * albinism skin-cancer programmes (Kilimanjaro / Tanzania model; Lekalakala
- * 2015; Kiprono 2014). Awaiting consultant sign-off.
+ * 2015; Kiprono 2014). Content confirmed by the owner 30 Dec 2026.
  */
 import { ans, has, multi, n, note, num, sel, text } from '../templates/common';
 import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
-import { highRisk, histology, stagingQuestions, tumourPlan, tumourStage } from './skinTumourShared';
-import type { ConditionReviewDef } from './types';
+import { highRisk, histology, stagingQuestions, tumourPlan, tumourResultSection, tumourStage } from './skinTumourShared';
+import type { ConditionHandout, ConditionReviewDef } from './types';
 
 export const ALB_ID = 'albinism_skin_cancer';
 const RED = 'al_red', PT = 'al_pt', SKIN = 'al_skin', TUM = 'al_tumour', PLAN = 'al_plan';
@@ -129,6 +129,68 @@ const plan = (age: AgeProfile): PlanRule[] => [
   { domain: 'Comorbidity and metabolic optimisation', text: 'Vitamin D: dietary sources or a supplement, as strict sun avoidance lowers it', when: () => true },
 ];
 
+// ── patient handout (plain words, English) ───────────────────────────────
+
+const SUN_WORDS: Record<string, string> = {
+  'Wide-brimmed hat': 'a wide-brimmed hat',
+  'Long sleeves / trousers': 'long sleeves and trousers',
+  'Sunscreen SPF 30+ daily': 'sunscreen every day',
+  'Avoids midday sun': 'staying out of the midday sun',
+  Sunglasses: 'sunglasses',
+};
+
+export function albinismHandout(a: Answers, age: AgeProfile): ConditionHandout | null {
+  const h = histology(a, TUM);
+  if (!h) return null;
+  const kid = age.under16;
+  const your = kid ? 'your child\'s' : 'your';
+  const gaps = ans(a, PT, 'sun') ? sunGaps(a) : [];
+  const sections: ConditionHandout['sections'] = [];
+
+  sections.push(tumourResultSection(a, TUM, risky(a), kid));
+  if (has(a, SKIN, 'ak', 'A few') || has(a, SKIN, 'ak', 'Many (field change)')) sections.push({ title: 'Sun-damaged skin', lines: [
+    'Rough, scaly patches are sun damage that can turn into cancer.',
+    'They are treated by freezing or with a cream. Use the cream exactly as the clinic shows you.',
+    'Show us any patch that gets thick, sore or keeps growing.',
+  ] });
+  if (has(a, SKIN, 'lip', 'Actinic cheilitis (crusted, scaly)')) sections.push({ title: 'The lips', lines: ['Use a lip balm with sunscreen every day.'] });
+
+  sections.push({ title: 'Protect the skin from the sun — every day', lines: [
+    'Wear a wide-brimmed hat, long sleeves and trousers outdoors.',
+    'Put sunscreen (SPF 30 or more — 50 is best) on all uncovered skin, including the ears and lips. Put it on again every 2 hours outdoors.',
+    'Stay in the shade between 10 am and 4 pm.',
+    'Wear sunglasses.',
+    kid ? 'Ask the school to let your child stay indoors or in the shade at break times.' : 'Work indoors or in the shade where you can.',
+    ...(gaps.length && gaps.length < 5 ? [`Not yet using: ${gaps.map(g => SUN_WORDS[g] || g).join(', ')} — please start.`] : []),
+  ] });
+
+  sections.push({ title: 'Check the skin', lines: [
+    `Once a month, check ${your} whole skin with a mirror, or ask a relative — take phone photos to compare.`,
+    'Look for a new lump, a sore that does not heal, a rough patch that grows, or a pink spot that bleeds.',
+    'Skin checks at the clinic every 3 to 6 months, for life — sooner for anything new or changing.',
+  ] });
+
+  if (!has(a, PT, 'vision', 'Low vision — aided (glasses / magnifiers)')) sections.push({ title: 'Eyes and vision', lines: [
+    'See the eye clinic (low-vision service) for glasses, tinted lenses and magnifiers.',
+    'We can write a letter to the school or employer about seating, large print and other help.',
+  ] });
+
+  sections.push({ title: 'Health and support', lines: [
+    'Vitamin D: eat foods like eggs, oily fish and fortified milk — keeping out of the sun can lower it. Ask whether a supplement is needed.',
+    'An albinism association can help with free sunscreen, hats and support. Ask us for contacts.',
+    ...(list(a, PT, 'social').some(x => /safety|Stigma/.test(x)) ? ['If you are afraid for your safety, tell us — the social worker can help.'] : []),
+    ...(!age.under13 ? ['Albinism runs in families: each further child of the same parents has a 1 in 4 chance of albinism.'] : []),
+  ] });
+
+  sections.push({ title: 'Come back the same day if', lines: [
+    'A growth is bleeding and does not stop with firm pressure.',
+    'A growth becomes smelly or weeping, with fever.',
+    `${kid ? 'Your child looks' : 'You feel'} very pale, weak or breathless.`,
+    'A growth near the eye or ear is getting bigger or painful.',
+  ] });
+  return { title: kid ? 'Your child\'s skin: sun protection and skin checks' : 'Your skin: sun protection and skin checks', sections };
+}
+
 const REFS = [
   'Keohane SG et al. BAD guidelines for cutaneous squamous cell carcinoma (2020)',
   'Nasr I et al. BAD guidelines for basal cell carcinoma (2021)',
@@ -150,6 +212,7 @@ export const ALB_DEF: ConditionReviewDef = {
   scores: () => scores(),
   flags: () => flags(),
   plan,
+  confirmed: 'Content confirmed by the owner (30 Dec 2026). Suggestions only: the clinician examines, decides and signs.',
   references: REFS,
   counselling: ['What the skin cancer is and that more can appear', 'Sun protection every day (the five measures)', 'Treatment of the tumour and of sun-damaged skin', 'Skin checks every 3–6 months for life', 'Vision support', 'Safety and support groups'],
   diagnosis: (a) => {
@@ -169,6 +232,7 @@ export const ALB_DEF: ConditionReviewDef = {
   nutrition: (a) => ({ stress: (lesions(a) ?? 0) >= 3 || risky(a) ? 'major_surgery' : 'minor_surgery' }),
   nilByMouth: (a) => has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed'),
   bleedingRisk: (a) => em(a, 'Bleeding'),
+  handout: (a, age) => albinismHandout(a, age),
   differentials: () => [
     { id: 'scc', label: 'Cutaneous squamous cell carcinoma (most common in albinism)', clue: 'keratotic nodule or ulcer on sun-exposed skin, head and neck', test: 'Biopsy', mustExclude: true },
     { id: 'melanoma', label: 'Amelanotic melanoma', clue: 'pink / red nodule, fast growth, bleeding — melanoma in albinism is usually not pigmented', test: 'Excision biopsy (2 mm margin)', mustExclude: true },

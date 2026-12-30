@@ -15,7 +15,7 @@ import {
   HeartPulse,
   RefreshCw
 } from 'lucide-react';
-import { BurnPatient } from '../services/burnCareService';
+import { BurnPatient, BURN_ALERT_THRESHOLDS, burnCareService } from '../services/burnCareService';
 import BurnAdmissionForm from '../components/burnCare/BurnAdmissionForm';
 import BurnMonitoringDashboard from '../components/burnCare/BurnMonitoringDashboard';
 import { db } from '../db/database';
@@ -408,7 +408,11 @@ const BurnCarePage: React.FC = () => {
                           </span>
                         </div>
                         <div className="text-sm text-gray-500 mt-1">
-                          ABSI: {patient.absiScore.totalScore} ({patient.absiScore.mortalityRisk})
+                          {(() => {
+                            // Recomputed from the saved inputs so older records show the Tobiasen score.
+                            const absi = burnCareService.absiForPatient(patient);
+                            return absi ? `ABSI: ${absi.totalScore} (mortality ${absi.mortalityRisk})` : 'ABSI: —';
+                          })()}
                         </div>
                       </div>
                       
@@ -472,12 +476,20 @@ const BurnCarePage: React.FC = () => {
                 <span className="font-medium">2 mL (adult) / 3 mL (child &lt;14) / 4 mL (high-voltage) × kg × %TBSA</span>
               </div>
               <div className="flex justify-between p-2 bg-gray-50 rounded">
-                <span className="text-gray-600">Adult Urine Output</span>
-                <span className="font-medium text-green-600">0.5–1.0 mL/kg/hr</span>
+                <span className="text-gray-600">Formal IV resuscitation</span>
+                <span className="font-medium">≥15% TBSA adults / ≥10% children</span>
               </div>
               <div className="flex justify-between p-2 bg-gray-50 rounded">
-                <span className="text-gray-600">Pediatric Urine Output</span>
-                <span className="font-medium text-green-600">1.0–1.5 mL/kg/hr</span>
+                <span className="text-gray-600">Adult Urine Output</span>
+                <span className="font-medium text-green-600">{BURN_ALERT_THRESHOLDS.urineOutput.adultLow}–{BURN_ALERT_THRESHOLDS.urineOutput.adultHigh} mL/kg/hr</span>
+              </div>
+              <div className="flex justify-between p-2 bg-gray-50 rounded">
+                <span className="text-gray-600">Child (under 14) Urine Output</span>
+                <span className="font-medium text-green-600">{BURN_ALERT_THRESHOLDS.urineOutput.childLow}–{BURN_ALERT_THRESHOLDS.urineOutput.childHigh} mL/kg/hr</span>
+              </div>
+              <div className="flex justify-between p-2 bg-gray-50 rounded">
+                <span className="text-gray-600">Pigmented urine / high-voltage</span>
+                <span className="font-medium text-green-600">{BURN_ALERT_THRESHOLDS.urineOutput.pigmentLow}–{BURN_ALERT_THRESHOLDS.urineOutput.pigmentHigh} mL/kg/hr</span>
               </div>
               <div className="flex justify-between p-2 bg-gray-50 rounded">
                 <span className="text-gray-600">Target MAP</span>

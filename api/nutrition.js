@@ -3,6 +3,7 @@
 //
 //   GET  ?patient_id=                     -> measurements (incl. vitals weights + lab analytes), assessments, plans, intake, permissions
 //   GET  ?resource=worklist               -> latest assessment per patient + plans awaiting approval
+//   GET  ?resource=pending                -> assessments + plans pending_review, all patients (approvers / admins; Approvals page)
 //   GET  ?resource=foods&q=               -> food search
 //   GET  ?resource=recipes | measures | sources | signoffs
 //   POST ?action=measurement              {patient_id, kind, value, method?, measured_at?, note?}
@@ -21,7 +22,7 @@ import { auditClinical } from './_lib/clinicalRecords.js';
 import {
   ensureNutritionTables, patientRecord, addMeasurement, measurementInError, saveVersioned, transition, versionedInError, saveIntake,
   searchFoods, upsertFoods, seedWafct, seedEnugu, updateFoodPlanning, listRecipes, upsertRecipe, verifyRecipe, listMeasures, upsertMeasure, foodSources,
-  configSignoffs, signConfig, worklist, canApprove, canRecord, canDraft, canAdminFoods, plannerCatalog,
+  configSignoffs, signConfig, worklist, pendingApprovals, canApprove, canRecord, canDraft, canAdminFoods, plannerCatalog,
 } from './_lib/nutrition.js';
 import { MISSING_FROM_WAFCT, ENUGU_SEED_VERSION } from './_lib/data/enuguFoods.js';
 
@@ -49,6 +50,11 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       const resource = url.searchParams.get('resource');
       if (resource === 'worklist') return res.status(200).json({ ...(await worklist()), ...permissions });
+      // The Approvals page: approvers (and administrators, who oversee the queue) only.
+      if (resource === 'pending') {
+        if (!canApprove(user) && !['admin', 'super_admin'].includes(user?.role)) return res.status(200).json({ assessments: [], plans: [], ...permissions });
+        return res.status(200).json({ ...(await pendingApprovals()), ...permissions });
+      }
       if (resource === 'foods') return res.status(200).json({ foods: await searchFoods(url.searchParams.get('q') || '', url.searchParams.get('limit')) });
       if (resource === 'recipes') return res.status(200).json({ recipes: await listRecipes() });
       if (resource === 'catalog') return res.status(200).json(await plannerCatalog());

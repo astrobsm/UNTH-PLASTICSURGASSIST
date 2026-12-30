@@ -4,8 +4,10 @@
  *
  * Lists every review a staff member submitted for approval (status
  * pending_review), oldest first. Tapping one opens the patient's page with
- * that review open, where it is approved and signed as before. Renders
- * nothing for staff who cannot approve, or when the queue is empty.
+ * that review open, where it is approved and signed as before; or Approve /
+ * Return it from here (ReviewApprovalActions). The full queue, with nutrition,
+ * scribe plans and discharge summaries, is on /approvals. Renders nothing for
+ * staff who cannot approve, or when the queue is empty.
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -13,6 +15,7 @@ import { ClipboardCheck, ChevronRight } from 'lucide-react';
 import { clinicalEncounterService, type PendingReview } from '../services/clinicalEncounterService';
 import { REVIEW_KINDS } from '../clinical/templates/types';
 import { CONDITION_BY_ID } from '../clinical/conditions';
+import ReviewApprovalActions from './ReviewApprovalActions';
 
 const fmt = (d?: string | null) => (d ? new Date(d).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 const HOUR = 3600000;
@@ -53,13 +56,16 @@ const PendingReviewsCard: React.FC = () => {
         Reviews awaiting approval
         <span className="ml-1 px-2 py-0.5 rounded-full bg-amber-600 text-white text-xs font-bold">{reviews.length}</span>
       </h3>
-      <p className="text-[11px] text-gray-500">Submitted by your team — open one to read it, then approve and sign.{old ? ` ${old} waiting more than a day.` : ''}</p>
+      <p className="text-[11px] text-gray-500">
+        Submitted by your team — open one to read it, then approve and sign; or approve / return it here.{old ? ` ${old} waiting more than a day.` : ''}{' '}
+        <Link to="/approvals" className="text-primary-700 hover:underline" data-testid="all-approvals-link">All approvals</Link>
+      </p>
       <ul className="divide-y divide-gray-100 mt-1">
         {reviews.slice(0, 20).map(r => {
           const name = [r.first_name, r.last_name].filter(Boolean).join(' ') || 'Patient';
           const waiting = Date.now() - new Date(r.submitted_at || r.updated_at || 0).getTime() > 24 * HOUR;
           return (
-            <li key={r.id}>
+            <li key={r.id} className="py-1">
               <Link to={reviewLink(r)} className="w-full text-left py-2 px-1 flex items-center gap-2 hover:bg-primary-50/50 rounded" data-testid={`pending-review-${r.id}`}>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -74,6 +80,9 @@ const PendingReviewsCard: React.FC = () => {
                 </div>
                 <ChevronRight className="h-4 w-4 text-gray-400 flex-shrink-0" />
               </Link>
+              <div className="px-1">
+                <ReviewApprovalActions review={r} label={`${reviewTitle(r)} — ${name}`} onDone={(id) => setReviews(rs => (rs || []).filter(x => x.id !== id))} />
+              </div>
             </li>
           );
         })}

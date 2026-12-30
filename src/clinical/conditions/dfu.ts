@@ -3,7 +3,7 @@
  *
  * Drafted from IWGDF/IDSA 2023 (infection classification and treatment),
  * IWGDF 2023 offloading, PAD and wound-healing guidelines, the SINBAD score
- * (Ince 2008) and SVS WIfI (Mills 2014). Awaiting consultant sign-off.
+ * (Ince 2008) and SVS WIfI (Mills 2014). Content confirmed by the owner 30 Dec 2026.
  *
  * Red flags first, then the patient's diabetes, the ulcer, measurements and
  * tissue (shared with the wound review, so the photograph tracer works),
@@ -13,7 +13,7 @@ import { ans, has, multi, n, note, num, sel, text } from '../templates/common';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import { areaScore, woundArea, woundSections } from '../templates/woundReview';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
-import type { ConditionDecision, ConditionReviewDef } from './types';
+import type { ConditionDecision, ConditionHandout, ConditionReviewDef } from './types';
 import { isAmputation, limbSalvageFromDfu, type DfuReadings, type LimbSalvageResult } from './dfuLimbSalvage';
 
 export const DFU_ID = 'dfu';
@@ -376,6 +376,59 @@ export const dfuDecision = (a: Answers, ageYears: number | null): ConditionDecis
   };
 };
 
+// ── patient handout (plain words, English) ───────────────────────────────
+
+export function dfuHandout(a: Answers): ConditionHandout | null {
+  const site = ans(a, ULC, 'site');
+  if (!site) return null;
+  const cause = ans(a, ULC, 'cause');
+  const off = String(ans(a, OFF, 'offload') || '');
+  const mx = (a.manage || {}) as Record<string, any>;
+  const dressing = [...(mx.primary || []), ...(mx.secondary || [])].join(' + ');
+  const sections: ConditionHandout['sections'] = [];
+  sections.push({ title: 'Your foot ulcer', lines: [
+    cause === 'Neuropathic' ? 'Diabetes has damaged the nerves in your foot, so you do not feel pain there. You can hurt the foot without knowing.'
+      : cause === 'Ischaemic' ? 'Not enough blood is reaching your foot, so it heals slowly.'
+      : cause === 'Neuro-ischaemic' ? 'Diabetes has damaged the nerves in your foot, and not enough blood is reaching it. Both slow healing.'
+      : 'Diabetes has made your foot slow to heal. Your doctor will explain the cause.',
+    'Come to the foot clinic every week. We measure the ulcer each time to check it is healing.',
+    ...(dressing ? [`Your dressing: ${dressing}${mx.frequency ? `, changed ${String(mx.frequency).toLowerCase()}` : ''}.`] : []),
+    'Do not put herbs, powders, hot water, salt, kerosene or bleach on the ulcer.',
+    ...(severeIschaemia(a) ? ['Keep any dry black skin dry and covered. Do not pick at it or soak it.'] : []),
+  ] });
+  const offLines: string[] = [];
+  if (charcot(a)) offLines.push('Your foot may have a Charcot problem: the bones are soft and can collapse.', 'You will have a cast from the foot to the knee. Do not stand or walk on that foot until we say so.');
+  else if (off === 'Total contact cast / non-removable device') offLines.push('Your cast stays on. Do not take it off or cut it. Keep it dry.');
+  else if (off === 'Removable knee-high walker' || (plantarFore(a) && (infected(a) || padPresent(a)))) offLines.push('Wear your walker boot all the time, also indoors and at night when you get up to the toilet.');
+  if (has(a, ULC, 'site', 'Heel / hindfoot')) offLines.push('In bed, keep your heel off the mattress. Ask the nurse how to do this safely.');
+  if (['Toe(s)', 'Forefoot — dorsal', 'Malleolus / ankle'].includes(site)) offLines.push('Your shoe must not press on the ulcer. We will help you change or adjust your footwear.');
+  if (off) offLines.push('Stand and walk as little as you can. Use crutches or a wheelchair if we gave you one.');
+  offLines.push('Every step on an unprotected ulcer opens it again.');
+  sections.push({ title: 'Keep weight off the ulcer', lines: offLines });
+  sections.push({ title: 'Check your feet every day', lines: [
+    'Look at both feet every day, also between the toes. Use a mirror, or ask someone to look.',
+    'Never walk barefoot, even inside the house.',
+    'Shake out and feel inside your shoes before you put them on.',
+    'Test bath water with your elbow, not your foot.',
+  ] });
+  const health: string[] = ['Eat a protein food at every meal: eggs, fish, beans, chicken, milk, groundnut.'];
+  if (hasDm(a)) health.push('Take your diabetes medicines every day and check your sugar as the clinic shows you. High sugar slows healing and makes infection worse.');
+  if (has(a, DM, 'smoking', 'Current smoker')) health.push('Stop smoking — it cuts the blood flow to your foot. Ask us for help.');
+  if (infected(a)) health.push('Take all of your antibiotics, even when the foot looks better.');
+  sections.push({ title: 'Look after your health', lines: health });
+  sections.push({ title: 'After it heals', lines: [
+    'Wear the special shoes or insoles we advise, every day.',
+    'Keep your foot checks every 1 to 3 months. About 4 in 10 foot ulcers come back within a year.',
+  ] });
+  sections.push({ title: 'Come back the same day if', lines: [
+    'Fever, shivering, or you feel very unwell.',
+    'Redness spreading around the ulcer or up the foot.',
+    'New pain in the foot.',
+    'Skin turning black, or the foot going cold.',
+  ] });
+  return { title: 'Looking after your diabetic foot ulcer', sections };
+}
+
 // ── the condition ────────────────────────────────────────────────────────
 
 const EXUDATE: Record<string, 'none' | 'low' | 'moderate' | 'high'> = { None: 'none', Light: 'low', Moderate: 'moderate', Heavy: 'high' };
@@ -402,6 +455,8 @@ export const DFU_DEF: ConditionReviewDef = {
   flags: (age) => [...dfuFlags, limbSalvageFlag(age.ageYears)],
   plan: (age) => [...dfuPlan, limbSalvagePlan(age.ageYears)],
   decision: (a, age) => dfuDecision(a, age.ageYears),
+  confirmed: 'Content confirmed by the owner (30 Dec 2026). Suggestions only: the clinician examines, decides and signs.',
+  healingChart: true,
   references: DFU_REFS,
   counselling: [
     'Daily foot inspection and care', 'Offloading — why the device must be worn at all times', 'Blood glucose control and healing',
@@ -455,4 +510,5 @@ export const DFU_DEF: ConditionReviewDef = {
   },
   nilByMouth: (a) => has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed'),
   bleedingRisk: () => false,
+  handout: (a) => dfuHandout(a),
 };

@@ -6,13 +6,13 @@
  * palate repair 9–12 months, speech therapy, audiology, alveolar bone graft
  * at 8–11 years), then completed from the ACPA Parameters (2018), the
  * Craniofacial Society of GB & I / CRANE standards and Smile Train safety
- * protocols. Awaiting consultant sign-off.
+ * protocols. Content confirmed by the owner 30 Dec 2026.
  */
 import { ans, has, multi, n, note, num, sel, text } from '../templates/common';
 import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
-import type { ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef } from './types';
 
 export const CLEFT_ID = 'cleft';
 const RED = 'cl_red', CLEFT = 'cl_cleft', CHILD = 'cl_child', PLAN = 'cl_plan';
@@ -158,6 +158,83 @@ const plan = (age: AgeProfile): PlanRule[] => [
   { domain: 'Follow-up and safety-netting', text: 'Return early for noisy breathing, pauses in breathing, choking or poor weight gain', when: () => (age.ageYears ?? 0) < 2 },
 ];
 
+// ── patient handout (plain words, English) ───────────────────────────────
+
+/** For the parents (always, unless the patient is known to be 16 or older). */
+export function cleftHandout(a: Answers, age: AgeProfile): ConditionHandout | null {
+  const l = lip(a), p = palate(a);
+  if (!l && !p) return null;
+  const m = months(a, age);
+  const adult = m !== null && m >= 192;
+  const child = adult ? 'you' : m !== null && m < 24 ? 'your baby' : 'your child';
+  const Child = child.charAt(0).toUpperCase() + child.slice(1);
+  const sections: ConditionHandout['sections'] = [];
+
+  const parts: string[] = [];
+  if (l && l !== 'No cleft lip') parts.push(l === 'Repaired' ? 'a cleft lip that has been repaired' : `a cleft (gap) in the lip${l.startsWith('Bilateral') ? ' on both sides' : ''}`);
+  if (has(a, CLEFT, 'alveolus', 'Cleft alveolus — not grafted')) parts.push('a gap in the gum');
+  if (p && p !== 'Intact') parts.push(p.startsWith('Repaired') ? `a cleft palate that has been repaired${p.includes('fistula') ? ', with a small hole left in the roof of the mouth' : ''}` : p.startsWith('Submucous') ? 'a hidden cleft of the palate (roof of the mouth) under the lining' : 'a cleft (gap) in the palate — the roof of the mouth');
+  sections.push({ title: 'About the cleft', lines: [
+    `${Child} ${adult ? 'have' : 'has'} ${parts.length ? parts.join(', ').replace(/, ([^,]*)$/, ' and $1') : 'been checked for a cleft'}.`,
+    ...(adult ? [] : ['It is nobody\'s fault — it is not caused by anything the parents did.']),
+    'A cleft team (surgeons, speech, hearing and dental staff) will look after the treatment as the child grows.',
+  ] });
+
+  if (!has(a, RED, 'feeding', 'Eating normal diet') && (m ?? 0) < 24 && !adult) sections.push({ title: 'Feeding', lines: has(a, RED, 'feeding', 'Nasogastric tube') ? [
+    'For now your baby is fed through a tube. The nurses will show you how.',
+    'Weigh your baby every week.',
+  ] : [
+    'Feed your baby sitting upright, not lying flat.',
+    'Use the special squeeze bottle or teat we gave you.',
+    'Burp your baby often during the feed.',
+    'Each feed should take no more than 30 minutes.',
+    'Mothers: you can express breast milk and give it in the bottle.',
+    'Weigh your baby every week until the weight is going up well.',
+  ] });
+
+  const next: string[] = [];
+  if (lipOpen(a)) next.push(m !== null && m < 3 ? 'Lip operation: at about 3 to 6 months, once your baby is at least 10 weeks old, weighs at least 4.5 kg and has a good blood level (Hb 10 or more).' : `Lip operation: now, once ${child} ${adult ? 'are' : 'is'} well enough (at least 4.5 kg, with a good blood level of Hb 10 or more).`);
+  if (palateOpen(a)) next.push((m ?? 0) > 18 ? 'Palate operation: this is overdue — it should be done as soon as possible, because speech is already developing.' : `Palate (roof of the mouth) operation: at 9 to 12 months, before ${child} starts to talk.`);
+  if (has(a, CLEFT, 'palate', 'Repaired — fistula present')) next.push('The small hole in the palate is closed if it causes problems (food or drink coming out of the nose, or speech) — often with the gum bone graft.');
+  if (has(a, CLEFT, 'alveolus', 'Cleft alveolus — not grafted')) next.push('Bone graft to fill the gap in the gum: at 8 to 11 years, before the canine (eye) teeth come through.');
+  if (palate(a) !== 'Intact') next.push('Speech check for air escaping through the nose at 3 to 5 years; another operation is sometimes needed.');
+  if (has(a, PLAN, 'next', 'Feeding and weight gain first') || faltering(a)) next.push(`First, ${child} needs to gain weight. The operation waits until then.`);
+  if (urti(a)) next.push('A cough, cold or chest infection means the operation is put off for 2 to 4 weeks. Tell us if your child is unwell before the operation.');
+  if (next.length) sections.push({ title: 'What happens next', lines: next });
+
+  if (lipOpen(a)) sections.push({ title: 'After the lip operation', lines: [
+    'Arm splints stop your baby rubbing the lip — keep them on as the nurses say.',
+    'Feed with a cup and spoon or the bottle, as the team advises.',
+    'Keep the stitch line clean, as the nurses show you.',
+  ] });
+  if (palateOpen(a)) sections.push({ title: 'After the palate operation', lines: [
+    'The first night, the nurses watch the breathing closely.',
+    'Soft food only for 2 to 3 weeks.',
+    'Nothing hard in the mouth — no hard toys, spoons or sticks — while it heals.',
+  ] });
+
+  const hsd: string[] = [];
+  if (!lip(a).startsWith('No cleft') || palate(a) !== 'Intact') hsd.push('Hearing test now and every year. Many children with a cleft get "glue ear"; small tubes (grommets) may help.');
+  if (palate(a) !== 'Intact') hsd.push('Speech checks at 18 months, 3 years and 5 years, with speech therapy if needed.');
+  if ((m ?? 0) >= 6) hsd.push('Clean the teeth from the first tooth, with fluoride toothpaste. A brace check (orthodontist) from 6 to 8 years.');
+  if (hsd.length) sections.push({ title: 'Hearing, speech and teeth', lines: hsd });
+
+  sections.push({ title: 'Support', lines: [
+    'Ask us about a cleft support group or Smile Train partner near you.',
+    ...(has(a, CHILD, 'family', 'Yes') || assoc(a).length > 0 ? ['A genetics talk can explain the chance of a cleft in brothers and sisters, or in the child\'s own children later.'] : []),
+    ...((m ?? 0) >= 60 ? ['Tell us if your child is teased at school or seems sad.'] : []),
+  ] });
+
+  sections.push({ title: 'Come back the same day if', lines: [
+    'Noisy breathing, or pauses in breathing.',
+    'Choking or coughing with feeds.',
+    `${Child} ${adult ? 'are' : 'is'} not feeding, or passing much less urine (fewer wet nappies).`,
+    'Fever with fast breathing (a chest infection).',
+    ...((m ?? 99) < 24 ? ['Your baby is not gaining weight.'] : []),
+  ] });
+  return { title: adult ? 'Your cleft lip and palate care' : `Caring for ${child} with a cleft`, sections };
+}
+
 const REFS = [
   'American Cleft Palate–Craniofacial Association. Parameters for evaluation and treatment of patients with cleft lip/palate or other craniofacial differences (2018)',
   'Craniofacial Society of Great Britain and Ireland / CRANE database standards',
@@ -177,6 +254,7 @@ export const CLEFT_DEF: ConditionReviewDef = {
   scores,
   flags,
   plan,
+  confirmed: 'Content confirmed by the owner (30 Dec 2026). Suggestions only: the clinician examines, decides and signs.',
   references: REFS,
   counselling: ['What the cleft is and why it happened (not the parents\' fault)', 'Feeding and weight gain', 'The pathway and timing of each operation', 'Speech, hearing and teeth', 'Recurrence risk', 'Support groups'],
   diagnosis: (a) => {
@@ -204,6 +282,7 @@ export const CLEFT_DEF: ConditionReviewDef = {
   }),
   nilByMouth: (a) => has(a, RED, 'feeding', 'Nasogastric tube') || has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed'),
   bleedingRisk: () => false,
+  handout: (a, age) => cleftHandout(a, age),
   differentials: () => [
     { id: 'submucous', label: 'Submucous cleft palate', clue: 'bifid uvula, notch at the back of the hard palate, blue midline line, nasal regurgitation or hypernasal speech', test: 'Palpate the palate and look at the uvula; nasendoscopy for speech problems', mustExclude: true },
     { id: 'robin', label: 'Pierre Robin sequence (airway risk)', clue: 'small jaw, U-shaped palate cleft, noisy breathing, desaturation when supine', test: 'Overnight oximetry; airway assessment', mustExclude: true },

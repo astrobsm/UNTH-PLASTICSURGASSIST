@@ -5,7 +5,7 @@
  * - WHO Standards & Recommendations for Burns Care (2024)
  * - ISBI Practice Guidelines for Burn Care
  * - American Burn Association Burn Shock/Resuscitation Guidance (2023)
- * - Parkland Formula / Modified Brooke
+ * - ATLS 10th resuscitation rates (2 / 3 / 4 mL/kg/%TBSA) on Parkland timing; Modified Brooke
  */
 
 import { v4 as uuidv4 } from 'uuid';
@@ -346,6 +346,9 @@ export const BURN_ALERT_THRESHOLDS = {
     adultHigh: 1.0,
     childLow: 1.0,
     childHigh: 1.5,
+    // Pigmented urine (myoglobinuria) or high-voltage electrical injury, any age.
+    pigmentLow: 1.0,
+    pigmentHigh: 1.5,
     consecutiveHoursForAlert: 2,
   },
   labs: {
@@ -357,6 +360,19 @@ export const BURN_ALERT_THRESHOLDS = {
     ckHigh: 1000, // U/L for rhabdomyolysis suspicion
   },
 };
+
+/**
+ * Tobiasen ABSI threat bands (Ann Emerg Med 1982;11:260-2). One table so every
+ * burns screen (admission, monitoring, list, condition review) says the same.
+ */
+export const ABSI_BANDS: { maxScore: number; label: string; survival: string; mortality: string; tone: 'ok' | 'warn' | 'danger' }[] = [
+  { maxScore: 3, label: 'Very low threat', survival: 'about 99%', mortality: '≤1%', tone: 'ok' },
+  { maxScore: 5, label: 'Moderate threat', survival: 'about 98%', mortality: '~2%', tone: 'ok' },
+  { maxScore: 7, label: 'Moderately severe', survival: 'about 80–90%', mortality: '10-20%', tone: 'warn' },
+  { maxScore: 9, label: 'Serious', survival: 'about 50–70%', mortality: '30-50%', tone: 'danger' },
+  { maxScore: 11, label: 'Severe', survival: 'about 20–40%', mortality: '60-80%', tone: 'danger' },
+  { maxScore: Infinity, label: 'Maximum', survival: '10% or less', mortality: '≥90%', tone: 'danger' },
+];
 
 // ================== SERVICE CLASS ==================
 
@@ -560,15 +576,9 @@ class BurnCareService {
 
     const totalScore = agePoints + sexPoints + tbsaPoints + fullThicknessPoints + inhalationInjuryPoints;
 
-    // Mortality risk interpretation
-    let mortalityRisk = '';
-    // Tobiasen survival bands: 2–3 ≥99%, 4–5 98%, 6–7 80–90%, 8–9 50–70%, 10–11 20–40%, 12+ ≤10%.
-    if (totalScore <= 3) mortalityRisk = '≤1%';
-    else if (totalScore <= 5) mortalityRisk = '~2%';
-    else if (totalScore <= 7) mortalityRisk = '10-20%';
-    else if (totalScore <= 9) mortalityRisk = '30-50%';
-    else if (totalScore <= 11) mortalityRisk = '60-80%';
-    else mortalityRisk = '≥90%';
+    // Mortality risk interpretation — Tobiasen survival bands (ABSI_BANDS):
+    // 2–3 ≥99%, 4–5 98%, 6–7 80–90%, 8–9 50–70%, 10–11 20–40%, 12+ ≤10%.
+    const mortalityRisk = this.interpretABSI(totalScore).mortality;
 
     return {
       agePoints,
@@ -581,11 +591,58 @@ class BurnCareService {
     };
   }
 
+  /** Tobiasen threat band for an ABSI total (see ABSI_BANDS). */
+  interpretABSI(totalScore: number): (typeof ABSI_BANDS)[number] {
+    return ABSI_BANDS.find(b => totalScore <= b.maxScore) ?? ABSI_BANDS[ABSI_BANDS.length - 1];
+  }
+
+  /**
+   * ABSI for a saved burn patient, recomputed from the saved age, sex, size,
+   * depth and inhalation findings so records saved before the 30 Dec 2026
+   * sex-points fix show the current score. Falls back to the stored score
+   * (or null) when the inputs are missing.
+   */
+  absiForPatient(p: Partial<BurnPatient>): ABSIScore | null {
+    const tbsa = p.tbsaAssessment?.totalTBSA ?? p.tbsa;
+    if (p.age == null || !p.gender || tbsa == null) return p.absiScore ?? null;
+    const fullThickness = (p.tbsaAssessment?.regions ?? []).some(r => r.depth === 'full_thickness');
+    const inhalation = !!(p.inhalationInjury?.confirmed || p.inhalationInjury?.suspected);
+    return this.calculateABSI(p.age, p.gender, tbsa, fullThickness, inhalation);
+  }
+
+  /** Child for burn fluids and urine targets (ATLS 10th, owner-confirmed): under 14; age unknown, 30 kg or less. */
+  isBurnChild(weightKg?: number | null, ageYears?: number | null): boolean {
+    return ageYears != null ? ageYears < 14 : weightKg != null && weightKg <= 30;
+  }
+
+  /** Major burn needing formal IV resuscitation (owner decision): 15% TBSA adults, 10% children. */
+  majorBurnThreshold(weightKg?: number | null, ageYears?: number | null): number {
+    return this.isBurnChild(weightKg, ageYears) ? 10 : 15;
+  }
+
+  /** Urine-output target in mL/kg/h (BURN_ALERT_THRESHOLDS): adult 0.5–1, child 1–1.5, pigmented urine or high-voltage 1–1.5. */
+  urineOutputTarget(weightKg?: number | null, ageYears?: number | null, opts: { pigment?: boolean; highVoltage?: boolean } = {}): { min: number; max: number } {
+    const t = BURN_ALERT_THRESHOLDS.urineOutput;
+    if (opts.pigment || opts.highVoltage) return { min: t.pigmentLow, max: t.pigmentHigh };
+    return this.isBurnChild(weightKg, ageYears) ? { min: t.childLow, max: t.childHigh } : { min: t.adultLow, max: t.adultHigh };
+  }
+
   /** ATLS 10th starting rate (owner decision, 30 Dec 2026): 2 mL/kg/%TBSA adults, 3 mL children under 14, 4 mL high-voltage electrical. */
   atlsMlPerKg(weightKg: number, ageYears?: number | null, highVoltage = false): number {
     if (highVoltage) return 4;
-    const child = ageYears != null ? ageYears < 14 : weightKg <= 30;
-    return child ? 3 : 2;
+    return this.isBurnChild(weightKg, ageYears) ? 3 : 2;
+  }
+
+  /**
+   * The resuscitation plan for a saved burn patient, recomputed now from the
+   * saved weight, size, age and time of burn: the stored plan carries the rate
+   * as it was at admission (and, for records saved before 30 Dec 2026, the old
+   * 4 mL/kg/%TBSA volume). Falls back to the stored plan when inputs are missing.
+   */
+  resuscitationForPatient(p: Partial<BurnPatient>, now: Date = new Date()): ResuscitationPlan | null {
+    const tbsa = p.tbsaAssessment?.totalTBSA ?? p.tbsa;
+    if (!p.weight || !tbsa || !p.timeOfBurn) return p.resuscitation ?? null;
+    return this.calculateParklandFormula(p.weight, tbsa, new Date(p.timeOfBurn), now, p.age ?? null);
   }
 
   /**
@@ -637,12 +694,14 @@ class BurnCareService {
     } else if (hoursElapsed < 24) {
       currentRate = capAt(secondHalfVolume / (24 - hoursElapsed), secondHalfVolume / 16, 'second 16 hours');
     } else {
-      notes.push('More than 24 h since the burn — Parkland no longer applies; give maintenance fluid guided by urine output and ongoing losses.');
+      notes.push('More than 24 h since the burn — the resuscitation formula no longer applies; give maintenance fluid guided by urine output and ongoing losses.');
     }
 
     // Children: higher urine-output target, and resuscitation fluid is given
     // on top of dextrose-containing maintenance fluid.
-    const child = (ageYears != null && ageYears < 14) || weightKg < 30;
+    // Same child rule as the fluid rate (isBurnChild), so the volume and the
+    // urine target never disagree about whether this is a child.
+    const child = this.isBurnChild(weightKg, ageYears);
     if (child) notes.push('Child: add maintenance fluid (Holliday–Segar, with dextrose) to the resuscitation volume; target urine output 1.0–1.5 mL/kg/h.');
 
     return {
@@ -658,7 +717,7 @@ class BurnCareService {
       firstHalfEndTime,
       resuscitationEndTime,
       rateAdjustments: [],
-      urineOutputTarget: child ? { min: 1.0, max: 1.5 } : { min: 0.5, max: 1.0 },
+      urineOutputTarget: this.urineOutputTarget(weightKg, ageYears, { highVoltage: opts.highVoltage }),
       notes,
     };
   }
@@ -672,16 +731,9 @@ class BurnCareService {
     tbsa: number,
     timeOfBurn: Date
   ): ResuscitationPlan {
-    const plan = this.calculateParklandFormula(weightKg, tbsa, timeOfBurn, new Date(), null, { mlPerKg: 4 });
-
-    // Modified Brooke uses 2 mL instead of 4 mL
+    // Same timing and rate cap as the ATLS plan, at a fixed 2 mL/kg/%TBSA.
+    const plan = this.calculateParklandFormula(weightKg, tbsa, timeOfBurn, new Date(), null, { mlPerKg: 2 });
     plan.protocol = 'modified_brooke';
-    plan.totalVolume24h = Math.round(plan.totalVolume24h / 2);
-    plan.firstHalfVolume = Math.round(plan.firstHalfVolume / 2);
-    plan.secondHalfVolume = Math.round(plan.secondHalfVolume / 2);
-    plan.currentRate = Math.round(plan.currentRate / 2);
-    plan.remainingVolume = plan.totalVolume24h;
-
     return plan;
   }
 
@@ -700,8 +752,9 @@ class BurnCareService {
     currentRate: number, // mL/hr
     isChild: boolean = false
   ): { newRate: number; adjustment: string; urgency: 'routine' | 'urgent' | 'emergent' } {
-    const targetMin = isChild ? 1.0 : 0.5;
-    const targetMax = isChild ? 1.5 : 1.0;
+    const uo = BURN_ALERT_THRESHOLDS.urineOutput;
+    const targetMin = isChild ? uo.childLow : uo.adultLow;
+    const targetMax = isChild ? uo.childHigh : uo.adultHigh;
 
     if (currentUrineOutput < targetMin * 0.6) {
       // Severely low - increase by 30%

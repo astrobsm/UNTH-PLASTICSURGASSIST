@@ -7,15 +7,16 @@
  * the drug-induced-ulcer and blistering entries of the wound taxonomy and the
  * SJS/TEN content — then completed from the BAD / BSACI drug allergy guidance,
  * NICE CG183 (drug allergy), the RegiSCAR DRESS score (Kardaun 2007) and
- * extravasation guidance. Awaiting consultant sign-off.
+ * extravasation guidance. Content confirmed by the owner 30 Dec 2026.
  *
  * SJS / TEN has its own review: this one points there when the skin detaches.
  */
 import { ans, has, multi, n, note, num, sel, text } from '../templates/common';
+import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import { CULPRITS } from './sjs';
-import type { ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef } from './types';
 
 export const DRUG_REACTION_ID = 'drug_reaction';
 const RED = 'dr_red', DRUG = 'dr_drug', RX = 'dr_rx', DRESS = 'dr_dress', WOUND = 'dr_wound';
@@ -163,6 +164,80 @@ const plan = (): PlanRule[] => [
   { domain: 'Follow-up and safety-netting', text: 'Return the same day for blistering, sore eyes or mouth, fever, swelling of the face or tongue, or breathing difficulty', when: () => true },
 ];
 
+// ── patient handout (plain words, English) ───────────────────────────────
+
+const REACTION_WORDS: Record<string, string> = {
+  'Morbilliform (maculopapular) exanthem': 'a widespread red, spotty rash caused by a medicine',
+  'Urticaria / angioedema': 'hives (itchy raised welts) and swelling caused by a medicine',
+  'Fixed drug eruption': 'a "fixed drug eruption": dark patches that come back in the same places each time the medicine is taken',
+  'DRESS (drug reaction with eosinophilia)': 'DRESS — a serious medicine reaction that affects the skin and can affect the liver, kidneys and other organs',
+  'AGEP (acute generalised pustulosis)': 'AGEP — many small pus spots on red skin, caused by a medicine (they are not an infection)',
+  'SJS / TEN': 'Stevens–Johnson syndrome / TEN — a serious reaction where the skin blisters and peels',
+  'Photosensitive eruption': 'a rash on sun-exposed skin, caused by a medicine together with sunlight',
+  'Drug-induced vasculitis': 'inflamed small blood vessels in the skin, caused by a medicine',
+  'Lichenoid / eczematous eruption': 'an itchy, scaly rash caused by a medicine',
+  'Extravasation / injection-site injury': 'an injury where a drip or injection leaked into the skin around the vein',
+  'Chemical or herbal burn (topical application)': 'a burn from something put on the skin',
+  'Warfarin / heparin skin necrosis': 'damage to the skin caused by a blood-thinning medicine',
+  'Not yet clear': 'a skin reaction — the exact type is still being worked out',
+};
+
+export function drugReactionHandout(a: Answers, age: AgeProfile): ConditionHandout | null {
+  const t = type(a);
+  if (!t) return null;
+  const kid = age.under16;
+  const cul = list(a, DRUG, 'culprit').filter(x => x !== 'Not identified yet').map(c => c === 'Herbal / traditional medicine' ? 'the herbal or traditional medicine that was taken' : c);
+  const severe = t === 'SJS / TEN' || dressSuspect(a) || detaching(a);
+  const essential = has(a, DRUG, 'stopped', 'Essential — continued with senior agreement');
+  const loss = String(ans(a, WOUND, 'loss') || '');
+  const sections: ConditionHandout['sections'] = [];
+
+  sections.push({ title: 'What happened', lines: [
+    `${kid ? 'Your child has' : 'You have'} ${REACTION_WORDS[t] || 'a reaction to a medicine'}.`,
+    ...(anaphylaxis(a) ? ['This included a severe allergic reaction (anaphylaxis).'] : []),
+    'It is not catching.',
+  ] });
+
+  sections.push({ title: 'The medicine to avoid', lines: [
+    ...(cul.length ? [`The medicine we think caused it: ${cul.join(', ')}.`] : ['The medicine that caused it has not been found yet. Do not restart any medicine that was stopped until a doctor says it is safe.']),
+    ...(essential
+      ? ['The doctors decided this medicine is needed for now and are watching closely. Do not stop it or change it on your own.']
+      : cul.length ? [`${kid ? 'Your child must not take it again' : 'Do not take it again'} — nor any medicine from the same family.`] : []),
+    ...(severe ? ['After a reaction this serious, the medicine must never be tried again, not even as a test.'] : []),
+    'Carry the allergy card. Show it to every doctor, nurse, dentist, pharmacist and chemist before taking any medicine — including herbal medicines and medicines bought at a shop.',
+    ...(!severe ? ['You may be sent to an allergy clinic for tests later.'] : []),
+  ] });
+
+  const care: string[] = [];
+  if (['Morbilliform (maculopapular) exanthem', 'Urticaria / angioedema', 'Lichenoid / eczematous eruption', 'Photosensitive eruption'].includes(t)) care.push(
+    'Use a moisturiser on the skin every day.',
+    'Use the steroid cream only on the red, inflamed skin — not on the face — exactly as prescribed.',
+    'Take the allergy (antihistamine) medicine as prescribed.',
+    'Come back for review in 2 to 3 days.',
+  );
+  if (t === 'Fixed drug eruption') care.push('Use the steroid cream as prescribed. Cover any raw areas with the dressing given.', 'The patches come back in the same places if the medicine is taken again.');
+  if (t === 'AGEP (acute generalised pustulosis)') care.push('Use the steroid cream and moisturiser as prescribed.', 'It usually settles in about 2 weeks, with some peeling of the skin.');
+  if (['Erosions / denuded areas', 'Blisters'].includes(loss)) care.push('Leave blister roofs in place — they protect the skin underneath.', 'Keep the raw areas covered with the non-stick dressings given; use moisturiser on the skin around them.');
+  if (loss === 'Full-thickness necrosis / ulcer') care.push('The dead skin will be removed when it separates; the area may need a skin graft later.');
+  if (loss === 'Extravasation injury') care.push('Keep the arm or leg raised.', 'The area will be checked again at 24 and 48 hours for blisters or dark skin.');
+  if (t === 'Chemical or herbal burn (topical application)') care.push('Do not put herbs, powders or chemicals on the skin again.', 'Care for it as a burn, with the dressings given.');
+  if (dressSuspect(a) || (regiscar(a) ?? 0) >= 4) care.push(
+    'Steroid tablets may be given and reduced slowly over 6 to 8 weeks or more. Never stop them suddenly.',
+    'Blood tests every week check the liver, kidneys and blood count; a thyroid test is done later.',
+  );
+  if (list(a, RX, 'features').includes('Itch')) care.push('For itch: avoid hot baths; the night-time allergy medicine helps sleep.');
+  if (care.length) sections.push({ title: 'Skin care at home', lines: care });
+
+  sections.push({ title: 'Come back the same day if', lines: [
+    'Blisters, or the skin starts to peel.',
+    'Sore eyes or a sore mouth.',
+    'Fever.',
+    'Swelling of the face, lips or tongue.',
+    'Difficulty breathing — go to the emergency department now.',
+  ] });
+  return { title: kid ? 'Your child\'s medicine reaction' : 'Your medicine reaction', sections };
+}
+
 const REFS = [
   'NICE CG183 — Drug allergy: diagnosis and management (2014, updated)',
   'Kardaun SH et al. Variability in the clinical pattern of DRESS: RegiSCAR. Br J Dermatol 2007',
@@ -183,6 +258,7 @@ export const DRUG_REACTION_DEF: ConditionReviewDef = {
   scores: () => scores(),
   flags: () => flags(),
   plan: () => plan(),
+  confirmed: 'Content confirmed by the owner (30 Dec 2026). Suggestions only: the clinician examines, decides and signs.',
   references: REFS,
   counselling: ['What the reaction is', 'The drug and its class to avoid', 'The allergy card', 'Skin care at home', 'Warning signs: blisters, sore eyes or mouth, face swelling, breathing'],
   diagnosis: (a) => {
@@ -208,6 +284,7 @@ export const DRUG_REACTION_DEF: ConditionReviewDef = {
   }),
   nilByMouth: (a) => has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed'),
   bleedingRisk: (a) => type(a) === 'Warfarin / heparin skin necrosis',
+  handout: (a, age) => drugReactionHandout(a, age),
   differentials: () => [
     { id: 'viral', label: 'Viral exanthem (measles, rubella, EBV with amoxicillin, HIV seroconversion)', clue: 'fever, coryza, conjunctivitis, contacts, rash from the face downward', test: 'Clinical; measles IgM, EBV / HIV tests' },
     { id: 'sjs', label: 'Early SJS / TEN', clue: 'painful dusky skin, atypical targets, mucosal erosions, Nikolsky positive', test: 'Mucosal examination and Nikolsky sign; skin biopsy', mustExclude: true },

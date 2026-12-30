@@ -146,10 +146,13 @@ export const PatientProfile: React.FC = () => {
     }
   }, [patient]);
 
-  // Deep link from other modules: /patients/:id?section=nutrition opens that section.
+  // Deep link from other modules: /patients/:id?section=nutrition opens that section;
+  // ?tab=summary opens the Summary tab (where a scribe plan awaiting approval is approved — /approvals).
   useEffect(() => {
-    const s = new URLSearchParams(window.location.search).get('section');
+    const params = new URLSearchParams(window.location.search);
+    const s = params.get('section');
     if (patient && s && ENCOUNTER_SECTIONS.some(x => x.id === s)) goToSection(s);
+    else if (patient && params.get('tab') === 'summary') setActiveTab('summary');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patient?.id]);
 

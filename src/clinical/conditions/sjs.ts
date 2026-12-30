@@ -6,14 +6,14 @@
  * classification, wound care, systemic therapy, monitoring, counselling) and
  * the SCORTEN calculation in burnCareService — then completed from the UK
  * guidelines for SJS/TEN in adults (British Association of Dermatologists
- * 2016) and children (2019). Awaiting consultant sign-off.
+ * 2016) and children (2019). Content confirmed by the owner 30 Dec 2026.
  */
 import { ans, has, multi, n, note, num, sel, text } from '../templates/common';
 import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import { burnCareService } from '../../services/burnCareService';
-import type { ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef } from './types';
 
 export const SJS_ID = 'sjs_ten';
 const RED = 'sjs_red', DRUG = 'sjs_drug', SKIN = 'sjs_skin', CARE = 'sjs_care';
@@ -172,6 +172,75 @@ const plan = (): PlanRule[] => [
   { domain: 'Follow-up and safety-netting', text: 'Follow-up: dermatology at 2–6 weeks; ophthalmology if the eyes were involved; gynaecology / urology for genital involvement; watch for nail, dental, dry-eye and scarring problems', when: () => true },
 ];
 
+// ── patient handout (plain words, English) ───────────────────────────────
+
+/** The medicines named for the patient to avoid, in plain words. */
+const culpritWords = (c: string) => c === 'Herbal / traditional medicine' ? 'the herbal or traditional medicine that was taken' : c;
+
+export function sjsHandout(a: Answers, age: AgeProfile): ConditionHandout | null {
+  const c = sjsClass(a);
+  if (!c) return null;
+  const kid = age.under16;
+  const cul = list(a, DRUG, 'culprit').filter(x => x !== 'Not identified yet');
+  const m = mucosa(a);
+  const sections: ConditionHandout['sections'] = [];
+
+  sections.push({ title: 'What happened', lines: [
+    `${kid ? 'Your child' : 'You'} had a rare, serious reaction to a medicine, called ${c === 'TEN' ? 'toxic epidermal necrolysis (TEN)' : c === 'SJS' ? 'Stevens–Johnson syndrome (SJS)' : 'Stevens–Johnson syndrome / toxic epidermal necrolysis'}.`,
+    'The skin and the inside of the mouth, eyes or private parts blister and peel. It is not catching.',
+  ] });
+
+  sections.push({ title: 'The medicine that caused it', lines: [
+    ...(cul.length
+      ? [`The medicine we think caused it: ${cul.map(culpritWords).join(', ')}.`, `${kid ? 'Your child must NEVER take it again' : 'NEVER take it again'} — nor any medicine from the same family. Taking it again could cause the same reaction, or worse.`]
+      : ['The medicine that caused it has not been found yet.', 'Do not restart any of the medicines that were stopped until a doctor says it is safe.']),
+    ...(sulfa(a) ? ['This includes co-trimoxazole (Septrin) and other "sulfa" medicines.'] : []),
+    ...(conds(a).includes('HIV') ? ['Do not stop or change HIV medicines on your own. The HIV clinic will choose a safe replacement.'] : []),
+  ] });
+
+  sections.push({ title: 'The allergy card', lines: [
+    'Carry the allergy card at all times. It names the medicine and its family.',
+    'Show it to every doctor, nurse, dentist, pharmacist and chemist before taking any medicine — including herbal medicines and medicines bought at a shop.',
+    `Tell ${kid ? 'the child\'s brothers, sisters and parents' : 'your parents, brothers, sisters and children'}: the same medicine may be risky for them too.`,
+  ] });
+
+  sections.push({ title: 'Skin care at home', lines: [
+    'Use a greasy moisturiser (such as white soft paraffin) on the skin every day.',
+    'Wash gently with lukewarm water; pat dry. Do not pick or peel the skin.',
+    'Do not put herbs, powders, hot water or chemicals on the skin.',
+  ] });
+
+  if (eyes(a)) sections.push({ title: 'Eye care', lines: [
+    'Use the eye drops or ointment exactly as prescribed.',
+    'Go to every eye clinic appointment — the eyes can be damaged after the skin heals.',
+    'Dry, gritty eyes are common afterwards; tell the eye clinic.',
+  ] });
+  if (m.includes('Mouth / lips')) sections.push({ title: 'Mouth care', lines: [
+    'Put white soft paraffin on the lips often.',
+    'Use the mouthwash as prescribed.',
+    'Eat soft food until the mouth heals.',
+  ] });
+  if (m.includes('Genital / urethral')) sections.push({ title: 'Care of the private parts', lines: [
+    'Keep using the paraffin and dressings as the nurses showed you.',
+    'Keep the gynaecology or urology appointments — they check that the skin heals without sticking together.',
+  ] });
+
+  sections.push({ title: 'Recovery', lines: [
+    'Watch for problems with the nails, teeth, dry eyes or scarring — tell the clinic about any of them.',
+    'This was a frightening illness. It is normal to feel upset afterwards — talk to us; help is available.',
+    `Clinic visits: skin (dermatology) clinic in 2 to 6 weeks${eyes(a) ? ', and the eye clinic' : ''}${m.includes('Genital / urethral') ? ', and gynaecology or urology' : ''}.`,
+  ] });
+
+  sections.push({ title: 'Come back the same day if', lines: [
+    'New blisters, peeling skin or a new rash.',
+    'Fever or feeling very unwell.',
+    'Red, painful or sticky eyes, blurred vision, or light hurting the eyes.',
+    `${kid ? 'Your child cannot' : 'You cannot'} swallow, eat or drink.`,
+    'Difficulty breathing — go to the emergency department now.',
+  ] });
+  return { title: `After ${c === 'SJS' ? 'Stevens–Johnson syndrome' : c === 'TEN' ? 'toxic epidermal necrolysis' : 'SJS / TEN'}: ${kid ? 'caring for your child' : 'looking after yourself'}`, sections };
+}
+
 const REFS = [
   'Creamer D et al. UK guidelines for the management of Stevens–Johnson syndrome/toxic epidermal necrolysis in adults 2016. Br J Dermatol 2016',
   'McPherson T et al. British Association of Dermatologists guidelines for SJS/TEN in children and young people 2018. Br J Dermatol 2019',
@@ -190,6 +259,7 @@ export const SJS_DEF: ConditionReviewDef = {
   scores,
   flags,
   plan: () => plan(),
+  confirmed: 'Content confirmed by the owner (30 Dec 2026). Suggestions only: the clinician examines, decides and signs.',
   references: REFS,
   counselling: ['What SJS / TEN is', 'The drug that caused it — never again, nor its class', 'The allergy card and telling every prescriber', 'Skin, eye and mouth care', 'What recovery looks like', 'Family members and the same drug', 'Warning signs after discharge'],
   diagnosis: (a) => {
@@ -225,6 +295,7 @@ export const SJS_DEF: ConditionReviewDef = {
   }),
   nilByMouth: (a) => has(a, CARE, 'feeding', 'Nil by mouth') || has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed'),
   bleedingRisk: () => false,
+  handout: (a, age) => sjsHandout(a, age),
   differentials: (age) => [
     { id: 'ssss', label: 'Staphylococcal scalded skin syndrome', clue: age.minor ? 'young child, tender skin, NO mucosal involvement, superficial peeling, often after a skin or nose infection' : 'renal failure or immunosuppression, no mucosal involvement, superficial split', test: 'Skin biopsy or frozen section (split below the granular layer, not full-thickness necrosis); swab the source', mustExclude: true },
     { id: 'em', label: 'Erythema multiforme major (herpes / mycoplasma)', clue: 'typical raised three-zone targets on the limbs, under 10% detachment, recent cold sore', test: 'Clinical pattern; HSV PCR, mycoplasma serology' },

@@ -8,12 +8,12 @@
  * then completed from the WUWHS consensus on surgical wound dehiscence (2018,
  * Sandy grading), the SNAP approach to intestinal fistula (sepsis, nutrition,
  * anatomy, plan; ESCP / ASPEN–FELANPE guidance) and NICE NG125 (surgical site
- * infection). Awaiting consultant sign-off.
+ * infection). Content confirmed by the owner 30 Dec 2026.
  */
 import { ans, has, multi, n, note, num, sel, text } from '../templates/common';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
-import type { ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef } from './types';
 
 export const ABDO_ID = 'abdominal_wound';
 const RED = 'aw_red', OP = 'aw_op', WOUND = 'aw_wound', PLAN = 'aw_plan';
@@ -169,6 +169,49 @@ const plan = (): PlanRule[] => [
   { domain: 'Follow-up and safety-netting', text: 'Daily wound review while in hospital; return urgently for fever, pink or bowel-coloured fluid, a bulge, or vomiting', when: () => true },
 ];
 
+// ── patient handout (plain words, English) ───────────────────────────────
+
+export function abdominalWoundHandout(a: Answers): ConditionHandout | null {
+  if (!depth(a) && !fistula(a)) return null;
+  const cp = String(ans(a, PLAN, 'closure_plan') || '');
+  const sections: ConditionHandout['sections'] = [];
+  const about: string[] = [];
+  if (burst(a)) about.push('Your wound has opened right through the deep muscle layer. You need an operation to close it or cover it safely.');
+  else if (fascial(a)) about.push('The deep muscle layer under your wound has opened. The surgeons will decide if you need another operation.');
+  else if (depth(a)) about.push('The skin and fat over your wound have opened. The deep muscle layer is still closed.');
+  if (fistula(a)) about.push('Fluid from the bowel is leaking through the wound (a fistula). Most small leaks close in 4 to 6 weeks with care. If it does not close, an operation is done after 3 to 6 months.');
+  sections.push({ title: 'Your wound', lines: about });
+  const care: string[] = [];
+  if (cp === 'Negative pressure wound therapy') care.push('A vacuum dressing (a small pump) draws fluid out of the wound and helps it shrink.', 'The vacuum dressing is changed every 2 to 3 days. Keep the pump switched on, and tell the nurse if it alarms or the dressing comes loose.');
+  if (cp === 'Moist dressings — heal by secondary intention') care.push('The wound heals from the bottom up, with dressings. This takes time.');
+  if (cp === 'Delayed primary / secondary skin closure') care.push('Once the wound is clean and healthy, the skin may be stitched closed.');
+  if (cp === 'Fistula — wound manager / stoma bag' || fistula(a)) care.push('A bag over the wound collects the bowel fluid and protects your skin. The nurses measure what comes out.');
+  if (has(a, WOUND, 'skin', 'Macerated / excoriated')) care.push('The skin around the wound is sore from the fluid. Barrier cream or paste and a well-fitting bag protect it.');
+  care.push('Keep the dressing or bag clean. Wash your hands before and after touching it.');
+  sections.push({ title: 'Wound care', lines: care });
+  const move: string[] = [];
+  if (!has(a, PLAN, 'binder', 'Not needed')) move.push('Wear the abdominal binder (belt) for comfort and support.');
+  move.push(
+    'When you cough or sneeze, press a pillow firmly on the wound.',
+    'Do not strain, and do not lift heavy things until the surgeons say it is safe.',
+  );
+  if (fascial(a)) move.push('A bulge in the scar (a hernia) is common after this. It can be repaired later, once you have healed and are eating well.');
+  sections.push({ title: 'Coughing, lifting and moving', lines: move });
+  const food: string[] = ['Eat a protein food at every meal: eggs, fish, beans, chicken, milk, groundnut. The wound needs it to heal.'];
+  if (fistula(a) && fistulaBand(output(a)) === 'high') food.push('Drink no more than 500 mL a day of plain water, tea or soft drinks. Drink the oral rehydration solution (ORS) the team gives you instead.');
+  if (has(a, PLAN, 'feeding', 'Oral nutritional supplements')) food.push('Drink the nutrition supplement drinks as prescribed.');
+  if (risks(a).includes('Diabetes')) food.push('Keep your sugar under control — high sugar slows healing.');
+  if (risks(a).includes('Smoking')) food.push('Stop smoking — it slows healing. Ask us for help.');
+  sections.push({ title: 'Food and health', lines: food });
+  sections.push({ title: 'Come back the same day if', lines: [
+    'Fever or shivering.',
+    'Pink fluid, or bowel-coloured (green, brown) fluid from the wound.',
+    'A new bulge in or near the wound.',
+    'Vomiting.',
+  ] });
+  return { title: 'Looking after your abdominal wound', sections };
+}
+
 const REFS = [
   'World Union of Wound Healing Societies. Surgical wound dehiscence: improving prevention and outcomes (consensus, 2018) — Sandy grading',
   'NICE NG125 Surgical site infections: prevention and treatment (2019, updated 2020)',
@@ -188,6 +231,7 @@ export const ABDO_DEF: ConditionReviewDef = {
   scores: () => scores(),
   flags: () => flags(),
   plan: () => plan(),
+  confirmed: 'Content confirmed by the owner (30 Dec 2026). Suggestions only: the clinician examines, decides and signs.',
   references: REFS,
   counselling: ['Why the wound opened', 'The wound plan and how long healing takes', 'Feeding and protein', 'Hernia risk and later repair', 'Coughing and lifting', 'When to come back urgently'],
   diagnosis: (a) => {
@@ -223,6 +267,7 @@ export const ABDO_DEF: ConditionReviewDef = {
   }),
   nilByMouth: (a) => burst(a) || peritonitis(a) || has(a, PLAN, 'feeding', 'Nil by mouth') || has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed'),
   bleedingRisk: (a) => emergency(a).includes('Active bleeding from the wound'),
+  handout: (a) => abdominalWoundHandout(a),
   differentials: () => [
     { id: 'fascial', label: 'Fascial dehiscence under an apparently superficial wound', clue: 'pink serous discharge, day 5–10, coughing, vomiting', test: 'Probe the wound to the fascia', mustExclude: true },
     { id: 'leak', label: 'Anastomotic leak / intra-abdominal collection', clue: 'ileus, fever, tachycardia, rising CRP after day 3, enteric content', test: 'CT with contrast', mustExclude: true },

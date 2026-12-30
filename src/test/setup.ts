@@ -1,4 +1,11 @@
 import '@testing-library/jest-dom';
+// jsdom has no IndexedDB. Any test that imports a Dexie-backed module (db,
+// services, pages) makes Dexie try to open the database, and without this it
+// printed "Unhandled rejection: MissingAPIError: IndexedDB API missing" ~27
+// times per full run, from files that never touch the database themselves.
+// An in-memory IndexedDB for every file; each test file gets its own (files
+// are isolated), and files that already import it are unaffected.
+import 'fake-indexeddb/auto';
 import { afterEach } from 'vitest';
 import { cleanup } from '@testing-library/react';
 

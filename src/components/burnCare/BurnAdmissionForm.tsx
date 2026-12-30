@@ -27,7 +27,8 @@ import {
   AnatomicalRegion,
   InhalationInjuryAssessment,
   burnCareService,
-  LUND_BROWDER_CHART
+  LUND_BROWDER_CHART,
+  BURN_ALERT_THRESHOLDS
 } from '../../services/burnCareService';
 import { patientService } from '../../services/patientService';
 import { readSelectedPatientFromStorage } from '../../hooks/useSelectedPatient';
@@ -902,12 +903,14 @@ const BurnAdmissionForm: React.FC<BurnAdmissionFormProps> = ({ onComplete, onCan
           <div className="space-y-6">
             <h3 className="text-lg font-semibold text-gray-900">Fluid Resuscitation Plan</h3>
             
-            {calculatedTBSA < 15 ? (
+            {calculatedTBSA < burnCareService.majorBurnThreshold(weight, age) ? (
               <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
                 <div className="flex items-start gap-2">
                   <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
                   <div>
-                    <p className="font-medium text-green-800">TBSA &lt;15%</p>
+                    <p className="font-medium text-green-800">
+                      TBSA below {burnCareService.majorBurnThreshold(weight, age)}% ({burnCareService.isBurnChild(weight, age) ? 'major-burn threshold for a child under 14' : 'major-burn threshold for an adult'})
+                    </p>
                     <p className="text-sm text-green-700">
                       Standard IV fluid resuscitation may not be required. Consider oral hydration and 
                       maintenance fluids. Monitor urine output.
@@ -934,7 +937,7 @@ const BurnAdmissionForm: React.FC<BurnAdmissionFormProps> = ({ onComplete, onCan
                       {resuscitationPlan.firstHalfVolume.toLocaleString()} mL
                     </div>
                     <div className="text-xs text-orange-600 mt-1">
-                      Rate: ~{Math.round(resuscitationPlan.firstHalfVolume / 8)} mL/hr
+                      Rate: ~{Math.round(resuscitationPlan.firstHalfVolume / 8)} mL/hr (now: {resuscitationPlan.currentRate} mL/hr from the time of burn)
                     </div>
                   </div>
                   
@@ -967,16 +970,33 @@ const BurnAdmissionForm: React.FC<BurnAdmissionFormProps> = ({ onComplete, onCan
                   </div>
                 </div>
 
+                {resuscitationPlan.notes?.length > 0 && (
+                  <ul className="list-disc pl-5 text-sm text-amber-800 space-y-0.5">
+                    {resuscitationPlan.notes.map((n: string) => <li key={n}>{n}</li>)}
+                  </ul>
+                )}
+
                 <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
                   <h4 className="font-medium text-yellow-800 mb-2">Urine Output Targets</h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                  <div className="text-sm mb-2">
+                    <span className="text-yellow-700">This patient:</span>
+                    <span className="font-medium text-yellow-900 ml-2">
+                      {resuscitationPlan.urineOutputTarget.min}–{resuscitationPlan.urineOutputTarget.max} mL/kg/hr
+                      {' '}({Math.round(resuscitationPlan.urineOutputTarget.min * weight)}–{Math.round(resuscitationPlan.urineOutputTarget.max * weight)} mL/hr)
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
                     <div>
                       <span className="text-yellow-700">Adults:</span>
-                      <span className="font-medium text-yellow-900 ml-2">0.5–1.0 mL/kg/hr</span>
+                      <span className="font-medium text-yellow-900 ml-2">{BURN_ALERT_THRESHOLDS.urineOutput.adultLow}–{BURN_ALERT_THRESHOLDS.urineOutput.adultHigh} mL/kg/hr</span>
                     </div>
                     <div>
-                      <span className="text-yellow-700">Children &lt;30kg:</span>
-                      <span className="font-medium text-yellow-900 ml-2">1.0–1.5 mL/kg/hr</span>
+                      <span className="text-yellow-700">Children under 14:</span>
+                      <span className="font-medium text-yellow-900 ml-2">{BURN_ALERT_THRESHOLDS.urineOutput.childLow}–{BURN_ALERT_THRESHOLDS.urineOutput.childHigh} mL/kg/hr</span>
+                    </div>
+                    <div>
+                      <span className="text-yellow-700">Pigmented urine / high-voltage:</span>
+                      <span className="font-medium text-yellow-900 ml-2">{BURN_ALERT_THRESHOLDS.urineOutput.pigmentLow}–{BURN_ALERT_THRESHOLDS.urineOutput.pigmentHigh} mL/kg/hr</span>
                     </div>
                   </div>
                   <p className="text-xs text-yellow-700 mt-2">
@@ -999,7 +1019,7 @@ const BurnAdmissionForm: React.FC<BurnAdmissionFormProps> = ({ onComplete, onCan
                 <div className="text-sm text-gray-600 mb-1">Baux Score</div>
                 <div className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900">{bauxScore}</div>
                 <div className="text-sm text-gray-500">
-                  {burnCareService.interpretBauxScore(bauxScore).prognosis}
+                  Age + %TBSA (prognosis is read from the revised Baux)
                 </div>
               </div>
               
@@ -1007,7 +1027,11 @@ const BurnAdmissionForm: React.FC<BurnAdmissionFormProps> = ({ onComplete, onCan
                 <div className="text-sm text-gray-600 mb-1">Revised Baux</div>
                 <div className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900">{revisedBauxScore}</div>
                 <div className="text-sm text-gray-500">
-                  {inhalationAssessment.suspected ? '+17 for inhalation' : 'No inhalation modifier'}
+                  {age < 16
+                    ? 'Derived in adults — not used under 16'
+                    : `${burnCareService.interpretBauxScore(revisedBauxScore).prognosis} (mortality about ${burnCareService.interpretBauxScore(revisedBauxScore).mortality})`}
+                  {' · '}
+                  {inhalationAssessment.confirmed || inhalationAssessment.suspected ? '+17 for inhalation' : 'No inhalation modifier'}
                 </div>
               </div>
               
@@ -1015,7 +1039,9 @@ const BurnAdmissionForm: React.FC<BurnAdmissionFormProps> = ({ onComplete, onCan
                 <div className="text-sm text-gray-600 mb-1">ABSI Score</div>
                 <div className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900">{absiScore?.totalScore || 0}</div>
                 <div className="text-sm text-gray-500">
-                  Mortality: {absiScore?.mortalityRisk || 'N/A'}
+                  {absiScore
+                    ? `${burnCareService.interpretABSI(absiScore.totalScore).label} — survival ${burnCareService.interpretABSI(absiScore.totalScore).survival} (mortality ${absiScore.mortalityRisk})`
+                    : 'N/A'}
                 </div>
               </div>
             </div>

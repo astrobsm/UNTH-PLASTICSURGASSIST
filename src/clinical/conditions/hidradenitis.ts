@@ -13,7 +13,7 @@ import { ans, has, multi, n, num, sel, text } from '../templates/common';
 import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
-import type { ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef } from './types';
 
 export const HS_ID = 'hidradenitis';
 const RED = 'hs_red', PT = 'hs_pt', EXT = 'hs_ext', QOL = 'hs_qol', RES = 'hs_res';
@@ -338,6 +338,66 @@ const plan = (age: AgeProfile): PlanRule[] => {
   ];
 };
 
+// ── patient handout (plain words, English) ───────────────────────────────
+
+export function hsHandout(a: Answers, age: AgeProfile): ConditionHandout | null {
+  const c = cat(a);
+  if (!c) return null;
+  const kid = age.under16;
+  const step: 'tetra' | 'cr' | 'severe' = !failedHas(a, 'Tetracycline') && ok('tetracycline', a, age) ? 'tetra' : !failedHas(a, 'Clindamycin + rifampicin') ? 'cr' : 'severe';
+  const severePath = c === 'severe' || (c === 'moderate' && step === 'severe');
+  const sections: ConditionHandout['sections'] = [];
+  sections.push({ title: 'About HS', lines: [
+    'Hidradenitis suppurativa (HS) causes painful lumps, boils and tunnels under the skin, mostly in the armpits, groin and buttocks.',
+    'It is a long-term inflammation of the skin. It is NOT an infection, NOT caused by poor washing, and you cannot catch it or pass it on.',
+    'Early treatment helps prevent tunnels and scars.',
+  ] });
+  const daily = [
+    'Wash the affected areas once a day with the antiseptic wash (chlorhexidine or benzoyl peroxide). Leave it on for 1 to 2 minutes, then rinse.',
+    'Benzoyl peroxide can bleach towels and clothes.',
+    'Clip the hair over the lumps; do not shave.',
+    'Wear loose cotton clothes. Avoid tight clothes that rub.',
+  ];
+  if ((n(a, EXT, 'tunnels') ?? 0) > 0 || finding(a, 'Hypergranulation')) daily.push('Cover draining areas with the dressing we gave you and change it when it soaks through. Use barrier cream on the skin around it. Do not stick tape on inflamed skin.');
+  sections.push({ title: 'Every day', lines: daily });
+  const tx: string[] = [];
+  if (c === 'mild') tx.push('Put the clindamycin lotion or gel on the whole affected area (not only the lumps) twice a day for 12 weeks, together with the wash.');
+  if (c === 'moderate' && step === 'tetra') tx.push(
+    'You will take antibiotic tablets (doxycycline) for 12 weeks. Stop the clindamycin lotion but keep using the wash.',
+    'Swallow the tablet with water, sitting up, and not at bedtime. Your skin burns more easily in the sun.',
+    'Keep 2 to 3 hours between this tablet and iron, zinc, calcium or antacid medicines.',
+  );
+  if (c === 'moderate' && step === 'cr' && ok('rifampicin', a, age)) tx.push(
+    'You will take two antibiotics (clindamycin and rifampicin) for 10 to 12 weeks. Never take the rifampicin on its own.',
+    'Rifampicin turns urine, tears and sweat orange. This is harmless.',
+    ...(female(a) ? ['Rifampicin stops the contraceptive pill working. Use condoms or a coil (IUD) during the course and for 4 weeks after.'] : []),
+    'Rifampicin changes how many other medicines work. Tell every doctor and pharmacist you are taking it.',
+  );
+  if (c === 'moderate' || c === 'severe') tx.push('Tunnels do not go away with medicines alone. A small operation under local anaesthetic (deroofing) opens them. It heals in 2 to 6 weeks with daily dressings.');
+  if (severePath) tx.push('Your HS is severe. A specialist will plan stronger treatment, and an operation to remove the affected skin once the inflammation is calmer.');
+  if (c === 'moderate') tx.push('After the antibiotic course, you do not stay on antibiotics. Keep up the wash and daily care.');
+  if (tx.length) sections.push({ title: kid ? 'Your child\'s treatment' : 'Your treatment', lines: tx });
+  sections.push({ title: 'Flare plan', lines: [
+    'A flare is when new painful lumps come up.',
+    'A warm compress on a painful lump can ease it. Take the pain medicine we prescribed.',
+    'Come to the clinic early in a flare: an injection into a painful lump can settle it.',
+    'A single very painful boil can be opened to let the pus out. This eases the pain but the lump often comes back in the same place.',
+  ] });
+  const life: string[] = [];
+  if ((hsBmi(a) ?? 0) >= 25) life.push('Losing 5 to 10 percent of your body weight (5 to 10 kg if you weigh 100 kg) makes HS better. Cut down on sugary drinks, sweets and large amounts of starchy food.');
+  if (has(a, PT, 'smoker', 'Yes')) life.push('Stop smoking — smoking makes HS worse. Ask us for help.');
+  life.push('HS can make you feel low or ashamed. Tell us — we will ask how you feel at every visit, and help is available.');
+  sections.push({ title: 'Weight, smoking and feelings', lines: life });
+  sections.push({ title: 'Your next visit', lines: [`Come back in ${flare(a) ? '1 to 2 weeks' : c === 'mild' ? '12 weeks' : '4 to 6 weeks'}. We will count the lumps, ask about pain and mood, and take photos.`] });
+  sections.push({ title: 'Come back the same day if', lines: [
+    'Fever with feeling very unwell, drowsy or confused.',
+    'Swelling that spreads fast, very bad pain, or skin turning dark or black — especially around the genitals or back passage.',
+    'A severe reaction to a medicine: a rash with blisters or peeling skin, swelling of the face or trouble breathing, yellow eyes, or bloody diarrhoea.',
+    'Thoughts of harming yourself.',
+  ] });
+  return { title: kid ? 'Your child\'s HS: a guide for parents' : 'Living with hidradenitis suppurativa (HS)', sections };
+}
+
 const REFS = [
   HS_PROTOCOL + ': North American HS guidelines (Alikhan 2019), European S2k / EHSF guideline (2024 update), BAD guidelines (Ingram 2018), adapted for resource-limited settings',
   'Zouboulis CC et al. IHS4. Br J Dermatol 2017',
@@ -355,6 +415,7 @@ export const HS_DEF: ConditionReviewDef = {
   scores: () => scores(),
   flags: () => flags(),
   plan,
+  confirmed: 'Content confirmed by the owner (30 Dec 2026): doses from the owner protocol v1.0. Suggestions only: the clinician examines, decides and signs.',
   references: REFS,
   counselling: ['What HS is (not an infection, not hygiene, not contagious)', 'Skin care, clipping not shaving, clothing', 'Weight and smoking', 'The medicine plan and its cautions', 'Deroofing / excision and dressings', 'Contraception with rifampicin, tetracyclines and spironolactone', 'When to come back early'],
   diagnosis: (a) => {
@@ -384,6 +445,7 @@ export const HS_DEF: ConditionReviewDef = {
   }),
   nilByMouth: (a) => has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed'),
   bleedingRisk: () => false,
+  handout: (a, age) => hsHandout(a, age),
   differentials: () => [
     { id: 'furuncle', label: 'Furunculosis / carbuncle', clue: 'single episode, hair-bearing skin anywhere, no tunnels or double comedones', test: 'Pattern over time; swab' },
     { id: 'tb', label: 'Cutaneous TB (scrofuloderma) / actinomycosis', clue: 'neck or unusual site, cold abscess, sulphur granules, chronic sinus', test: 'Biopsy with AFB stain, GeneXpert and culture', mustExclude: true },

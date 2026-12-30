@@ -17,23 +17,24 @@
  *     systemic antibiotics, burn wound infection, grafting of areas that will
  *     not heal by about 3 weeks, burns-unit referral, nutrition, scars;
  *   - the ICD-10 extent code (T31 burns / T32 corrosions) from %TBSA.
- * The arithmetic reuses services/burnCareService (Parkland timing scaled to
- * the ATLS rate, revised Baux, the burn-centre disposition, urine-output
- * thresholds and rate adjustments, the Lund–Browder chart) and the
+ * The arithmetic reuses services/burnCareService (the ATLS rate on Parkland
+ * timing, the child and major-burn thresholds, ABSI and its Tobiasen bands,
+ * revised Baux, the burn-centre disposition, urine-output targets and rate
+ * adjustments, the Lund–Browder chart) and the
  * Holliday–Segar maintenance from clinical/critical/calculations.
  *
- * Everything else here is DRAFT awaiting consultant sign-off: the red-flag
- * wording, shock and other-injury prompts, the ABSI computed here (Tobiasen
- * 1982), tetanus immunoglobulin, VTE floor for a major burn, the differentials
+ * Everything else here is content confirmed by the owner 30 Dec 2026: the red-flag
+ * wording, shock and other-injury prompts, the ABSI (Tobiasen 1982, computed
+ * by burnCareService), tetanus immunoglobulin, VTE floor for a major burn, the differentials
  * and the treatment checklist.
  */
 import { ans, has, multi, n, note, num, sel, text } from '../templates/common';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity, VteBand } from '../prescribing/quickPacks';
 import type { AgeProfile } from '../templates/paediatric';
-import { BURN_ALERT_THRESHOLDS, LUND_BROWDER_CHART, burnCareService, type BurnMechanism } from '../../services/burnCareService';
+import { LUND_BROWDER_CHART, burnCareService, type BurnMechanism } from '../../services/burnCareService';
 import { hollidaySegar } from '../critical/calculations';
-import type { BundleItem, ConditionReviewDef, Differential } from './types';
+import type { BundleItem, ConditionHandout, ConditionReviewDef, Differential } from './types';
 
 export const BURNS_ID = 'burns';
 
@@ -209,9 +210,9 @@ const healed = (a: Answers) => has(a, BURN, 'trajectory', 'Healed');
 const legsBurned = (a: Answers) => list(a, BURN, 'limbs').some(l => /leg/.test(l)) || special(a).includes('Feet');
 
 /** Child for burn fluids (ATLS 10th, owner-confirmed): under 14; age unknown, 30 kg or less. */
-export const isFluidChild = (ageYears: number | null, weightKg: number | null) => (ageYears != null ? ageYears < 14 : weightKg != null && weightKg <= 30);
+export const isFluidChild = (ageYears: number | null, weightKg: number | null) => burnCareService.isBurnChild(weightKg, ageYears);
 /** Major burn (owner decision): 15% TBSA or more in adults, 10% or more in children. */
-export const majorBurn = (a: Answers, ageYears: number | null) => (tbsaOf(a) ?? 0) >= (isFluidChild(ageYears, weightOf(a)) ? 10 : 15);
+export const majorBurn = (a: Answers, ageYears: number | null) => (tbsaOf(a) ?? 0) >= burnCareService.majorBurnThreshold(weightOf(a), ageYears);
 /** Resuscitation window: a major burn under 48 hours old, or the age of the burn not recorded. */
 export const resuscitating = (a: Answers, ageYears: number | null) => majorBurn(a, ageYears) && !healed(a) && ((hoursOf(a) ?? 0) < 48);
 
@@ -228,23 +229,23 @@ export interface BurnFluidPlan {
 }
 
 /**
- * The ATLS 10th starting volume (owner-confirmed rates), with the first-8-hour
- * timing from burnCareService.calculateParklandFormula scaled from its
- * 4 mL/kg/%TBSA to the ATLS rate.
+ * The ATLS 10th starting volume (owner-confirmed rates) and first-8-hour
+ * timing, straight from burnCareService.calculateParklandFormula (whose
+ * default rate is the ATLS one) — the same numbers as the burn care module
+ * and the clinician-assistant calculator.
  */
 export function burnFluidPlan(weightKg: number, tbsa: number, ageYears: number | null, hoursSince: number | null, hv: boolean, pigmentUrine = false): BurnFluidPlan {
   const child = isFluidChild(ageYears, weightKg);
-  const mlPerKg = hv ? 4 : child ? 3 : 2;
-  const k = mlPerKg / 4;
-  const pk = burnCareService.calculateParklandFormula(weightKg, tbsa, new Date(0), new Date(Math.max(0, hoursSince ?? 0) * 3600000), ageYears, { mlPerKg: 4 });
-  const total24h = Math.round(pk.totalVolume24h * k);
+  const mlPerKg = burnCareService.atlsMlPerKg(weightKg, ageYears, hv);
+  const pk = burnCareService.calculateParklandFormula(weightKg, tbsa, new Date(0), new Date(Math.max(0, hoursSince ?? 0) * 3600000), ageYears, { highVoltage: hv });
+  const total24h = pk.totalVolume24h;
   const maint = weightKg <= 30 ? hollidaySegar(weightKg) : null;
-  const uo = BURN_ALERT_THRESHOLDS.urineOutput;
+  const uo = burnCareService.urineOutputTarget(weightKg, ageYears, { pigment: pigmentUrine, highVoltage: hv });
   return {
     mlPerKg, total24h, first8h: Math.round(total24h / 2), next16h: total24h - Math.round(total24h / 2),
-    rateNow: hoursSince == null ? null : Math.round(pk.currentRate * k),
+    rateNow: hoursSince == null ? null : pk.currentRate,
     maintenanceMlPerHour: maint != null ? Math.round(maint / 24) : null,
-    urineTarget: hv || pigmentUrine ? '1–1.5 mL/kg/h until the urine is clear of pigment' : child ? `${uo.childLow} mL/kg/h (child)` : `${uo.adultLow} mL/kg/h (adult)`,
+    urineTarget: hv || pigmentUrine ? `${uo.min}–${uo.max} mL/kg/h until the urine is clear of pigment` : child ? `${uo.min} mL/kg/h (child)` : `${uo.min} mL/kg/h (adult)`,
   };
 }
 
@@ -263,20 +264,18 @@ const fluidText = (a: Answers, age: number | null): string => {
     + ` A starting estimate only: titrate hourly to urine output ${p.urineTarget}.`;
 };
 
-/** Tobiasen ABSI: female 1, male 0. Sex unknown gives a range, never an assumption. */
+/**
+ * Tobiasen ABSI: female 1, male 0 — burnCareService.calculateABSI, the same
+ * score the burn care module shows. Sex unknown gives a range, never an assumption.
+ */
 export function absiOf(ageYears: number, sex: 'male' | 'female' | null, tbsa: number, inh: boolean, ft: boolean): { min: number; max: number } {
-  const agePts = ageYears <= 20 ? 1 : ageYears <= 40 ? 2 : ageYears <= 60 ? 3 : ageYears <= 80 ? 4 : 5;
-  const tbsaPts = Math.max(1, Math.min(10, Math.ceil(tbsa / 10)));
-  const base = agePts + tbsaPts + (inh ? 1 : 0) + (ft ? 1 : 0);
-  return sex === 'female' ? { min: base + 1, max: base + 1 } : sex === 'male' ? { min: base, max: base } : { min: base, max: base + 1 };
+  const score = (s: 'male' | 'female') => burnCareService.calculateABSI(ageYears, s, tbsa, ft, inh).totalScore;
+  return sex ? { min: score(sex), max: score(sex) } : { min: score('male'), max: score('female') };
 }
-const absiBand = (s: number): { band: string; tone: 'ok' | 'warn' | 'danger' } =>
-  s <= 3 ? { band: 'Very low threat — survival about 99%', tone: 'ok' }
-    : s <= 5 ? { band: 'Moderate threat — survival about 98%', tone: 'ok' }
-      : s <= 7 ? { band: 'Moderately severe — survival about 80–90%', tone: 'warn' }
-        : s <= 9 ? { band: 'Serious — survival about 50–70%', tone: 'danger' }
-          : s <= 11 ? { band: 'Severe — survival about 20–40%', tone: 'danger' }
-            : { band: 'Maximum — survival 10% or less', tone: 'danger' };
+const absiBand = (s: number): { band: string; tone: 'ok' | 'warn' | 'danger' } => {
+  const b = burnCareService.interpretABSI(s);
+  return { band: `${b.label} — survival ${b.survival}`, tone: b.tone };
+};
 
 const sexOf = (a: Answers): 'male' | 'female' | null => {
   const s = String(ans(a, 'nutrition', 'sex') || '');
@@ -358,7 +357,7 @@ export const burnsScores = (age: AgeProfile): ScoreDef[] => [
       if (uo == null) return null;
       const child = isFluidChild(age.ageYears, weightOf(a));
       const adj = burnCareService.suggestFluidRateAdjustment(uo, 100, child);
-      const low = pigment(a) || highVoltage(a) ? 1 : child ? BURN_ALERT_THRESHOLDS.urineOutput.childLow : BURN_ALERT_THRESHOLDS.urineOutput.adultLow;
+      const low = burnCareService.urineOutputTarget(weightOf(a), age.ageYears, { pigment: pigment(a), highVoltage: highVoltage(a) }).min;
       return { value: `${uo} mL/kg/h`, band: uo < low ? `Below the ${low} mL/kg/h target` : 'At or above target', tone: uo < low ? 'danger' : 'ok', detail: adj.adjustment };
     },
   },
@@ -394,7 +393,7 @@ export const burnsFlags = (age: AgeProfile): FlagRule[] => [
   { severity: 'urgent', text: 'Carbon monoxide — 100% oxygen by non-rebreather; consider cyanide (lactate, enclosed-space fire)', when: coPoisoning },
   { severity: 'urgent', text: 'Shock or other injuries — burns rarely cause shock in the first hour: look for bleeding or another injury (ATLS primary and secondary survey)', when: (a) => shock(a) || emergency(a).includes(BU_EMERGENCY[5]) },
   { severity: 'urgent', text: 'Major burn — formal IV resuscitation timed from the burn, catheter and hourly urine output', when: (a) => resuscitating(a, age.ageYears) && !has(a, FLUID, 'route', 'IV resuscitation running') },
-  { severity: 'urgent', text: 'Urine output below target — increase the infusion and reassess in an hour', when: (a) => { const uo = n(a, FLUID, 'uo'); const low = pigment(a) || highVoltage(a) ? 1 : isFluidChild(age.ageYears, weightOf(a)) ? 1 : 0.5; return uo != null && uo < low && !healed(a); } },
+  { severity: 'urgent', text: 'Urine output below target — increase the infusion and reassess in an hour', when: (a) => { const uo = n(a, FLUID, 'uo'); const low = burnCareService.urineOutputTarget(weightOf(a), age.ageYears, { pigment: pigment(a), highVoltage: highVoltage(a) }).min; return uo != null && uo < low && !healed(a); } },
   { severity: 'urgent', text: 'Pigmented urine — myoglobinuria: urine target 1–1.5 mL/kg/h until clear; CK, potassium; check the compartments', when: pigment },
   { severity: 'urgent', text: 'Electrical injury with an abnormal ECG or loss of consciousness — continuous cardiac monitoring for at least 24 hours', when: (a) => electrical(a) && has(a, AIR, 'ecg', 'Abnormal, arrhythmia or loss of consciousness') },
   { severity: 'urgent', text: 'Tense compartments — fasciotomy now', when: (a) => has(a, AIR, 'compartments', 'Tense, or pain on passive stretch') },
@@ -430,7 +429,7 @@ export const burnsPlan = (age: AgeProfile): PlanRule[] => {
     { domain: 'Surgical / wound management', priority: 'urgent', text: (a) => fluidText(a, yrs), why: `Major burn in the resuscitation phase (${ATLS}; owner-confirmed rates)`,
       when: (a) => resuscitating(a, yrs) && weightOf(a) != null },
     { domain: 'Surgical / wound management', priority: 'urgent', text: 'Weigh the patient (or use a length-based estimate in a child): the resuscitation volume is set per kg — then follow the fluid plan', why: 'No weight recorded', when: (a) => resuscitating(a, yrs) && weightOf(a) == null },
-    { domain: 'Surgical / wound management', priority: 'urgent', text: (a) => `Urinary catheter; hourly urine output — target ${pigment(a) || highVoltage(a) ? '1–1.5 mL/kg/h until the urine is clear of pigment' : child(a) ? '1 mL/kg/h (child)' : '0.5 mL/kg/h (adult)'}; adjust the rate by 20–30% each hour off target`, why: `Resuscitation is titrated to urine output, not the formula (${ATLS})`,
+    { domain: 'Surgical / wound management', priority: 'urgent', text: (a) => `Urinary catheter; hourly urine output — target ${(() => { const u = burnCareService.urineOutputTarget(weightOf(a), yrs, { pigment: pigment(a), highVoltage: highVoltage(a) }); return pigment(a) || highVoltage(a) ? `${u.min}–${u.max} mL/kg/h until the urine is clear of pigment` : `${u.min} mL/kg/h (${child(a) ? 'child' : 'adult'})`; })()}; adjust the rate by 20–30% each hour off target`, why: `Resuscitation is titrated to urine output, not the formula (${ATLS})`,
       when: (a) => resuscitating(a, yrs) },
     { domain: 'Surgical / wound management', priority: 'urgent', text: 'Increase the infusion rate (about a quarter) and reassess in an hour; check the catheter; look for bleeding or another injury', why: 'Urine output below target',
       when: (a) => { const uo = n(a, FLUID, 'uo'); return uo != null && uo < (pigment(a) || highVoltage(a) || child(a) ? 1 : 0.5) && !healed(a); } },
@@ -537,6 +536,85 @@ export const burnsPlan = (age: AgeProfile): PlanRule[] => {
   ];
 };
 
+// ── patient handout (plain words, English) ───────────────────────────────
+
+export function burnsHandout(a: Answers, age: AgeProfile): ConditionHandout | null {
+  if (!mech(a) || tbsaOf(a) == null) return null;
+  const kid = age.under16;
+  const you = kid ? 'your child' : 'you';
+  const your = kid ? 'your child\'s' : 'your';
+  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  const heal = String(ans(a, BURN, 'healing_expected') || '');
+  const surgery = String(ans(a, CARE, 'surgery') || '');
+  const sections: ConditionHandout['sections'] = [];
+  const burn: string[] = [
+    heal === 'Within 2 weeks' ? 'We expect this burn to heal within about 2 weeks.'
+      : heal === 'In 2–3 weeks' ? 'We expect this burn to heal in 2 to 3 weeks.'
+      : heal.startsWith('Not within 3 weeks') ? 'Parts of this burn are deep and will not heal on their own within 3 weeks.'
+      : 'A burn shows how deep it is after 2 to 3 days, so we will check it again then.',
+    'Any part not healed by about 3 weeks needs a skin graft (thin skin taken from another part of the body), or it will scar badly.',
+  ];
+  if (/graft/i.test(surgery)) burn.push(`A skin graft operation is planned for ${your} burn.`);
+  if (/^Flap/.test(surgery)) burn.push('An operation to cover the deep part with a flap of healthy tissue is planned.');
+  sections.push({ title: kid ? 'Your child\'s burn' : 'Your burn', lines: burn });
+  if (!healed(a)) {
+    const dress: string[] = [
+      'Keep the dressing clean and dry.',
+      'Come back on the day we give you for the next dressing — sooner if it gets wet, smells or leaks.',
+      `${cap(you)} will get pain medicine before each dressing change.`,
+      'Do not put toothpaste, palm oil, raw egg, home honey, herbs, kerosene, petrol or dung on the burn.',
+    ];
+    if (special(a).some(s => /^(Face|Eyes|Ears)/.test(s))) dress.push('The face has no dressing: clean it twice a day and keep it moist with the ointment we give you.');
+    sections.push({ title: 'Dressings', lines: dress });
+  }
+  const move: string[] = [`Move every burned joint all the way, several times a day, even when it is sore. This stops the skin getting tight.`];
+  if (deep(a) || special(a).some(s => /^(Hands|Over a major joint|Face)/.test(s))) move.push(`Wear the splints as the therapist shows you, and keep ${your} body in the positions they teach.`);
+  sections.push({ title: 'Keep moving', lines: move });
+  sections.push({ title: 'Healed skin, itching and the sun', lines: [
+    'Rub moisturiser into the healed skin twice a day.',
+    'The healed skin may itch for months. This is normal; the moisturiser helps.',
+    `Keep the healed skin out of the sun for at least a year: cover it with clothes and a hat, and use sun cream (SPF 50 or more).`,
+  ] });
+  const scar = String(ans(a, CARE, 'scar') || '');
+  if (scar === 'Raised, red, firm or itchy (hypertrophic)') {
+    const s = [
+      'The scar is thick and raised. Pressure, silicone and massage help it flatten.',
+      `Wear the pressure garment about 23 hours a day — take it off only to wash. This often goes on for 12 to 18 months, until the scar is soft and pale.`,
+      'Use the silicone gel or sheet as shown, and massage the scar with moisturiser every day.',
+    ];
+    if (has(a, CARE, 'garment', 'Needed but not available or affordable')) s.push('If a ready-made garment costs too much, ask us about a garment sewn locally from elastic fabric, or an elastic bandage.');
+    sections.push({ title: 'The scar', lines: s });
+  } else if (scar === 'Tight across a joint (contracture)') {
+    sections.push({ title: 'The scar', lines: [
+      'The scar is pulling a joint tight. Stretching, splints and therapy are needed now.',
+      'If it stays tight or stops the joint working, an operation can release it.',
+    ] });
+  } else if (scar === 'Breaks down or ulcerates (unstable scar)') {
+    sections.push({ title: 'The scar', lines: ['A scar that keeps breaking open needs a small sample (biopsy) to check it. Please keep this appointment.'] });
+  }
+  const food: string[] = ['Eat a protein food at every meal: eggs, fish, beans, chicken, milk, groundnut. A burn uses up a lot of energy.'];
+  if (majorBurn(a, age.ageYears)) food.push(`A large burn needs extra food. If ${you} cannot eat enough, a feeding tube through the nose may be used.`);
+  if (hasDm(a)) food.push('Take your diabetes medicines and keep your sugar under control.');
+  sections.push({ title: 'Eat well', lines: food });
+  const safe = [
+    'Cook on a raised stove, not on the floor. Turn pot handles inwards.',
+    'Keep children out of the kitchen while cooking.',
+    'Store kerosene, petrol, gas and chemicals safely, away from children and fire.',
+    'Use safe electrical wiring — no naked wires.',
+  ];
+  if (history(a).includes('Epilepsy (burned during a fit)')) safe.unshift('Take the epilepsy medicine every day, without missing doses, and take extra care near fire and when cooking.');
+  sections.push({ title: 'Prevent another burn at home', lines: safe });
+  const back = [
+    'Fever or shivering.',
+    'Redness spreading around the burn.',
+    'A bad smell from the burn.',
+    'The dressing soaked through.',
+  ];
+  if (kid) back.push('Your child is drowsy, vomiting or not drinking.');
+  sections.push({ title: 'Come back the same day if', lines: back });
+  return { title: kid ? 'Looking after your child\'s burn' : 'Looking after your burn', sections };
+}
+
 // ── the condition ────────────────────────────────────────────────────────
 
 const MECH_WORD = (m: string) => m.startsWith('Scald') ? 'Scald' : m.startsWith('Contact') ? 'Contact' : m.startsWith('Flash') ? 'Flash'
@@ -566,6 +644,7 @@ export const BURNS_DEF: ConditionReviewDef = {
   scores: (age) => burnsScores(age),
   flags: (age) => burnsFlags(age),
   plan: (age) => burnsPlan(age),
+  healingChart: true,
   references: BURNS_REFS,
   confirmed: 'Content confirmed by the owner (30 Dec 2026). Suggestions only: the clinician examines, decides and signs.',
   counselling: [
@@ -619,6 +698,7 @@ export const BURNS_DEF: ConditionReviewDef = {
   nilByMouth: (a) => has(a, AIR, 'airway', 'Intubated') || has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed'),
   bleedingRisk: () => false,
   vteFloor: (a): { band: VteBand; why: string } | null => (majorBurn(a, null) && !healed(a) ? { band: 'high', why: 'a major burn (ISBI 2016)' } : null),
+  handout: (a, age) => burnsHandout(a, age),
   differentials: (age): Differential[] => [
     { id: 'nai', label: 'Non-accidental burn (maltreatment or neglect)', clue: 'story that does not fit, delay, immersion or patterned burns, other injuries', test: 'History from each carer separately, full examination, safeguarding lead (NICE CG89)', mustExclude: age.minor },
     { id: 'hidden_injury', label: 'Hidden injuries (blast, fall, road crash)', clue: 'explosion, jump from a burning building, shock out of proportion to the burn', test: 'ATLS primary and secondary survey; imaging as indicated', mustExclude: true },

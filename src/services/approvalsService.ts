@@ -1,0 +1,141 @@
+/**
+ * One queue of everything waiting for approval (owner, 30 Dec 2026) — the
+ * Approvals page. It only READS the existing queues; approving still happens
+ * where it always has (or, for clinical reviews, through the same sign action):
+ *
+ *   clinical reviews     GET /clinical-encounters?pending=1        (D6 sign roles + admins)
+ *   nutrition            GET /nutrition?resource=pending            (dietitian / consultant / SR; admins see it)
+ *   scribe plans         GET /scribe-plans?pending=1                (consultant / admins approve)
+ *   discharge summaries  GET /discharge-summaries?action=pending-approval (consultant / super_admin approve)
+ *
+ * Each queue is shown only to those who can act on it, and one queue failing
+ * (offline, a server error) never hides the others.
+ */
+import { apiClient } from './apiClient';
+import { clinicalEncounterService, type PendingReview } from './clinicalEncounterService';
+import { nutritionService } from './nutritionService';
+import { scribePlanService } from './scribe/scribePlanService';
+
+export type ApprovalKind = 'review' | 'nutrition_assessment' | 'meal_plan' | 'scribe_plan' | 'discharge_summary';
+
+export const APPROVAL_KIND_LABEL: Record<ApprovalKind, string> = {
+  review: 'Clinical review',
+  nutrition_assessment: 'Nutrition assessment',
+  meal_plan: 'Meal plan',
+  scribe_plan: 'Scribe treatment plan',
+  discharge_summary: 'Discharge summary',
+};
+
+export interface ApprovalItem {
+  key: string;
+  kind: ApprovalKind;
+  patientId: string;
+  patientName: string;
+  hospitalNumber: string | null;
+  title: string;
+  submitter: string | null;
+  submitterRole: string | null;
+  /** When it was submitted (or last changed, where the queue keeps no submit time). */
+  waitingSince: string | null;
+  /** Where it is opened and approved today. */
+  openHref: string;
+  /** Clinical reviews only: approved or returned straight from the queue. */
+  review?: PendingReview;
+}
+
+export interface ApprovalQueues {
+  items: ApprovalItem[];
+  /** Queues that could not be read just now (they are not "empty"). */
+  failed: ApprovalKind[];
+  canSignReviews: boolean;
+}
+
+/** Discharge summaries are approved by consultants (api/discharge-summaries.js); admins oversee the queue. */
+export const DISCHARGE_APPROVER_ROLES = ['consultant', 'super_admin', 'admin'];
+
+const nameOf = (x: { first_name?: string | null; last_name?: string | null }) =>
+  [x.first_name, x.last_name].filter(Boolean).join(' ').trim();
+const pid = (id: unknown) => encodeURIComponent(String(id ?? ''));
+
+export const waitedMs = (since: string | null | undefined, now = Date.now()) => {
+  const t = since ? Date.parse(since) : NaN;
+  return Number.isFinite(t) ? Math.max(0, now - t) : 0;
+};
+
+/** "3 h", "2 d 4 h", "12 min". */
+export function waitingLabel(since: string | null | undefined, now = Date.now()): string {
+  const ms = waitedMs(since, now);
+  const min = Math.floor(ms / 60000);
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `${h} h`;
+  const d = Math.floor(h / 24);
+  return h % 24 ? `${d} d ${h % 24} h` : `${d} d`;
+}
+
+export async function loadApprovalQueues(opts: {
+  role: string | null | undefined;
+  reviewTitle: (r: PendingReview) => string;
+  reviewLink: (r: PendingReview) => string;
+}): Promise<ApprovalQueues> {
+  const failed: ApprovalKind[] = [];
+  const items: ApprovalItem[] = [];
+  let canSignReviews = false;
+  const role = String(opts.role || '');
+
+  const reviews = clinicalEncounterService.pending().then((r) => {
+    canSignReviews = !!r.can_sign;
+    if (!r.can_sign) return;
+    for (const x of r.reviews || []) {
+      items.push({
+        key: `review:${x.id}`, kind: 'review', patientId: String(x.patient_id),
+        patientName: nameOf(x) || 'Patient', hospitalNumber: x.hospital_number || null,
+        title: opts.reviewTitle(x), submitter: x.created_by_name || null, submitterRole: x.created_by_role || null,
+        waitingSince: x.submitted_at || x.updated_at || null, openHref: opts.reviewLink(x), review: x,
+      });
+    }
+  }).catch(() => { failed.push('review'); });
+
+  const nutrition = nutritionService.pending().then((r) => {
+    for (const x of [...r.assessments, ...r.plans]) {
+      const kind: ApprovalKind = x.kind === 'plan' ? 'meal_plan' : 'nutrition_assessment';
+      items.push({
+        key: `${kind}:${x.id}`, kind, patientId: String(x.patient_id),
+        patientName: nameOf(x) || 'Patient', hospitalNumber: x.hospital_number || null,
+        title: APPROVAL_KIND_LABEL[kind], submitter: x.created_by_name || null, submitterRole: x.created_by_role || null,
+        waitingSince: x.updated_at || x.created_at || null, openHref: `/patients/${pid(x.patient_id)}?section=nutrition`,
+      });
+    }
+  }).catch(() => { failed.push('nutrition_assessment'); });
+
+  const scribe = scribePlanService.pending().then((r) => {
+    if (!r.can_approve) return;
+    for (const x of r.plans) {
+      items.push({
+        key: `scribe_plan:${x.id}`, kind: 'scribe_plan', patientId: String(x.patient_id),
+        patientName: nameOf(x) || 'Patient', hospitalNumber: x.hospital_number || null,
+        title: `Treatment plan v${x.version}`, submitter: x.generated_by_name || null, submitterRole: null,
+        waitingSince: x.generated_at || null, openHref: `/patients/${pid(x.patient_id)}?tab=summary`,
+      });
+    }
+  }).catch(() => { failed.push('scribe_plan'); });
+
+  const discharge = DISCHARGE_APPROVER_ROLES.includes(role)
+    ? apiClient.get<any>('/discharge-summaries?action=pending-approval', { freshRead: true }).then((r) => {
+      for (const x of Array.isArray(r?.summaries) ? r.summaries : []) {
+        items.push({
+          key: `discharge_summary:${x.id}`, kind: 'discharge_summary', patientId: String(x.patient_id),
+          patientName: x.patient_name || 'Patient', hospitalNumber: x.hospital_number || null,
+          title: x.primary_diagnosis ? `Discharge summary — ${String(x.primary_diagnosis).slice(0, 60)}` : 'Discharge summary',
+          submitter: x.prepared_by_name || x.discharging_doctor || null, submitterRole: null,
+          waitingSince: x.updated_at || x.created_at || null, openHref: `/patients/${pid(x.patient_id)}?section=discharge`,
+        });
+      }
+    }).catch(() => { failed.push('discharge_summary'); })
+    : Promise.resolve();
+
+  await Promise.all([reviews, nutrition, scribe, discharge]);
+  // Oldest first: the longest wait is the first thing to do.
+  items.sort((a, b) => waitedMs(b.waitingSince) - waitedMs(a.waitingSince));
+  return { items, failed, canSignReviews };
+}

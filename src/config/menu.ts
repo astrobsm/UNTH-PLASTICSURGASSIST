@@ -53,6 +53,7 @@ const S = {
   chat: { name: 'Chat', href: '/chat', icon: MessageSquare, description: 'Staff messaging rooms, with video calls' },
   conference: { name: 'Video Conference', href: '/conference', icon: Video, description: "The unit's standing video meeting room" },
   notifications: { name: 'Notifications', href: '/notifications', icon: Bell, description: 'Phone alerts on this device and reminder settings' },
+  approvals: { name: 'Approvals', href: '/approvals', icon: ShieldCheck, description: 'Everything waiting for your approval: reviews, nutrition, scribe plans, discharge summaries' },
 
   register: { name: 'Register a patient', href: '/patients?register=1', icon: UserPlus, description: 'New patient with admission risk screening: Caprini VTE, Braden pressure-injury and MUST nutrition' },
   bulkAdmit: { name: 'Bulk Register / Admit', href: '/bulk-admit', icon: UserPlus, description: 'Register and admit many patients at once' },
@@ -122,6 +123,7 @@ export const MENU_HUBS: MenuHub[] = [
     sections: [
       { title: 'On call', items: [S.consults, S.callDuty, S.noticeBoard] },
       { title: 'Team', items: [S.chat, S.conference, S.notifications] },
+      { title: 'Approvals', hint: 'Reviews and plans your team submitted for approval', items: [S.approvals] },
     ],
   },
   {

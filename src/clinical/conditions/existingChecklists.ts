@@ -3,7 +3,7 @@
  * (diabetic foot, pressure injury, tendons, hand infection), added 28 Dec 2026
  * when the owner asked that every review leave no diagnosis or treatment
  * missed. Drafted from the same guidelines as each review (IWGDF/IDSA 2023,
- * EPUAP/NPIAP 2019, BSSH, BOAST) — awaiting consultant sign-off.
+ * EPUAP/NPIAP 2019, BSSH, BOAST) — content confirmed by the owner 30 Dec 2026.
  */
 import { has } from '../templates/common';
 import type { BundleItem, Differential } from './types';

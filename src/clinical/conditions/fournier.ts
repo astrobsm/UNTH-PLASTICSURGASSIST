@@ -9,7 +9,7 @@
  * completed from the WSES/SIS-E 2018 necrotising soft-tissue infection
  * guideline, the EAU guidance on Fournier's gangrene, the Fournier's Gangrene
  * Severity Index (Laor 1995) and the Uludag FGSI (Yilmazlar 2010).
- * Awaiting consultant sign-off.
+ * Content confirmed by the owner 30 Dec 2026.
  *
  * Order: resuscitation red flags and bloods, the patient and the source, the
  * extent, then the surgical plan (debridement, diversion, cover).
@@ -19,7 +19,7 @@ import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import { lrinecIn } from './handInfection';
-import type { ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef } from './types';
 
 export const FOURNIER_ID = 'fournier';
 const RED = 'fg_red', PT = 'fg_pt', EXT = 'fg_ext', P = 'fg_plan';
@@ -220,6 +220,59 @@ const plan = (): PlanRule[] => [
   { domain: 'Follow-up and safety-netting', text: 'After discharge: wound and stoma review, urology follow-up for stricture, plan stoma reversal once healed', when: (a) => debrided(a) },
 ];
 
+// ── patient handout (plain words, English) ───────────────────────────────
+
+export function fournierHandout(a: Answers): ConditionHandout | null {
+  if (!areas(a).length) return null;
+  const stoma = String(ans(a, P, 'stoma') || '');
+  const wound = String(ans(a, P, 'wound') || '');
+  const cover = String(ans(a, P, 'cover') || '');
+  const sections: ConditionHandout['sections'] = [];
+  sections.push({ title: 'What is happening', lines: [
+    'Fournier\'s gangrene is a serious infection of the skin and the tissue under it, around the genitals and back passage. It spreads fast and kills the tissue.',
+    'The treatment is an operation to remove all the dead tissue, with strong antibiotics through a drip.',
+    'Most people need 2 to 4 operations. The team looks at the wound again in theatre 1 to 2 days after each one.',
+    ...(debrided(a) ? [] : ['The first operation must happen within hours. Waiting makes it more dangerous.']),
+  ] });
+  const tubes: string[] = [has(a, P, 'urinary', 'Suprapubic catheter') ? 'A tube through the lower belly drains urine from the bladder (a suprapubic catheter).' : 'A tube (catheter) drains urine from the bladder, so urine does not soil the wound.'];
+  if (stoma.startsWith('Diverting colostomy')) tubes.push('A colostomy (stool comes out into a bag on the belly) keeps stool away from the wound so it can heal. It can usually be closed again once you have healed.');
+  else if (stoma === 'Faecal management system') tubes.push('A soft tube collects stool so it does not soil the wound.');
+  sections.push({ title: 'Catheter and stool', lines: tubes });
+  const care: string[] = [];
+  if (wound === 'Packed, dressed twice daily') care.push('The wound is packed and dressed twice a day.');
+  if (wound === 'Negative-pressure wound therapy') care.push('A vacuum dressing (a small pump) draws fluid out of the wound and helps it shrink. Keep the pump switched on.');
+  care.push('You will get pain medicine before dressing changes.');
+  care.push('Do not put herbs or traditional medicines on the wound.');
+  if (cover === 'Split-thickness skin graft') care.push('Once the wound is clean, it will be covered with a skin graft (thin skin taken from another part of the body).');
+  else if (cover === 'Testes into thigh pockets') care.push('Once the wound is clean, the testicles may be placed in pockets under the skin of the thighs to keep them safe and covered.');
+  else if (/^Local flaps/.test(cover)) care.push('Once the wound is clean, it will be covered with nearby skin and tissue (a flap).');
+  else if (cover === 'Delayed primary / secondary closure') care.push('Once the wound is clean, it may be stitched closed.');
+  else if (cover === 'Heal by secondary intention') care.push('The wound will heal from the bottom up with dressings.');
+  sections.push({ title: 'The wound', lines: care });
+  const rec = [
+    'Eat plenty of protein and energy foods: eggs, fish, beans, chicken, milk, groundnut. The dietitian will help.',
+    'Start moving and walking as soon as the team says it is safe. The physiotherapist will help.',
+  ];
+  if (diabetic(a) || (n(a, RED, 'rbs') ?? 0) > 10) rec.push('High blood sugar feeds this infection. Your sugar will be controlled with insulin while you are unwell — keep it controlled at home too.');
+  sections.push({ title: 'Getting better', lines: rec });
+  sections.push({ title: 'Feelings, sex and passing urine', lines: [
+    'This infection and its operations can change how the genitals look, and can affect sex and passing urine.',
+    'It is normal to feel worried or low. Talk to us — support is available.',
+  ] });
+  if (debrided(a)) sections.push({ title: 'After you go home', lines: [
+    'Keep every wound and stoma check.',
+    'You will see the urology team to check for narrowing of the urine pipe (stricture).',
+    ...(stoma.startsWith('Diverting colostomy') ? ['Once you have healed, we will plan an operation to close the colostomy.'] : []),
+  ] });
+  sections.push({ title: 'Come back the same day if', lines: [
+    'Fever, shivering, or you feel very unwell, drowsy or confused.',
+    'Redness or swelling spreading again around the wound.',
+    'Skin turning dusky, purple or black, or blisters.',
+    'Pain much worse than before.',
+  ] });
+  return { title: 'Fournier\'s gangrene: what to expect', sections };
+}
+
 const REFS = [
   'Sartelli M et al. WSES/SIS-E consensus conference: recommendations for the management of skin and soft-tissue infections (2018)',
   'Laor E et al. Outcome prediction in patients with Fournier\'s gangrene (FGSI). J Urol 1995',
@@ -240,6 +293,7 @@ export const FOURNIER_DEF: ConditionReviewDef = {
   scores,
   flags,
   plan: () => plan(),
+  confirmed: 'Content confirmed by the owner (30 Dec 2026). Suggestions only: the clinician examines, decides and signs.',
   references: REFS,
   counselling: ['What Fournier\'s gangrene is and why surgery is urgent', 'Several operations and the relook', 'Catheter and possible stoma', 'Reconstruction and appearance', 'Sexual and urinary function', 'Diabetes control', 'Warning signs after discharge'],
   diagnosis: (a) => {
@@ -274,6 +328,7 @@ export const FOURNIER_DEF: ConditionReviewDef = {
   }),
   nilByMouth: (a) => has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed') || notYetDebrided(a),
   bleedingRisk: () => false,
+  handout: (a) => fournierHandout(a),
   differentials: () => [
     { id: 'cellulitis', label: 'Scrotal / perineal cellulitis without necrosis', clue: 'well-demarcated erythema, no crepitus, no skin necrosis, improving on antibiotics', test: 'Serial examination every 4–6 h with the margin marked; low threshold for exploration' },
     { id: 'abscess', label: 'Simple perianal, ischiorectal or scrotal abscess', clue: 'localised fluctuant swelling, no spreading necrosis', test: 'Examination under anaesthetic; ultrasound' },

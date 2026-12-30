@@ -2,7 +2,7 @@
  * Critical-care formulas the app did not yet have. Everything else (CKD-EPI,
  * Cockcroft–Gault, KDIGO creatinine staging, acid–base compensation, anion
  * gap, osmolality, total body water, replacement plans, qSOFA, NEWS2, MAP,
- * Parkland) is reused from the existing engines — see analyse.ts.
+ * burn fluids) is reused from the existing engines — see analyse.ts.
  *
  * All functions are pure and return null when an input is missing.
  */

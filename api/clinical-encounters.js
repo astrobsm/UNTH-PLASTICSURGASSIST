@@ -7,6 +7,10 @@
 //   POST ?action=save                 {id?, version?, patient_id, encounter_type, data, suggestions, summary, narrative}
 //   POST ?action=submit&id=           {version}  -> signed (signer) or pending_review (house officer)
 //   POST ?action=sign&id=             {version}  -> sign a pending encounter (D6 sign roles)
+//   POST ?action=return&id=           {version, comment} -> pending_review back to draft for its author (signers);
+//                                        the comment goes to the author's "For your action" inbox
+//   GET  ?action=approval_reminder    Vercel Cron only (Authorization: Bearer CRON_SECRET; also reached as
+//                                        /api/cron/approval-reminder) -> daily push to signers when reviews wait > 24 h
 //   POST ?action=error&id=            {reason}   -> entered in error
 //   POST ?action=problem&id=          {status, note}
 //   POST ?action=plan_item&id=        {status, note}
@@ -18,19 +22,34 @@ import { externalAiAllowed } from './_lib/governance.js';
 import { chatJSON, getAIKey, AIError, AI_MODEL } from './_lib/claude.js';
 import { deidentifyText, identifiersForPatient } from './_lib/deidentify.js';
 import { query } from './_lib/db.js';
+import { notifyUsers } from './_lib/notify.js';
+import { ensureCommentTable, insertRoutedComment } from './_lib/commentRouting.js';
 import { WOUND_AI_PROMPT_VERSION, WOUND_AI_SYSTEM_PROMPT, ageFrom, checkImages, contextText, normaliseWoundReview } from './_lib/woundAiReview.js';
 import {
   ensureEncounterTables, listForPatient, getEncounter, saveEncounter, submitEncounter, markEncounterInError,
   updateTracked, canSign, AI_SYSTEM_PROMPT, normaliseAiSuggestions, listPendingReviews,
+  notifyReviewSubmitted, sendApprovalReminder, cronAuthorised, returnEncounter, encounterTitle, reviewDeepLink,
 } from './_lib/clinicalEncounters.js';
 
 export default async function handler(req, res) {
   if (cors(req, res)) return;
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  const action = url.searchParams.get('action') || '';
+
+  // Vercel Cron (vercel.json "crons"): no user token, the CRON_SECRET bearer instead.
+  if (action === 'approval_reminder' || url.pathname.endsWith('/cron/approval-reminder')) {
+    if (!cronAuthorised(req)) return res.status(401).json({ error: 'Unauthorised' });
+    try {
+      return res.status(200).json(await sendApprovalReminder(notifyUsers));
+    } catch (e) {
+      console.error('approval reminder error:', e);
+      return res.status(500).json({ error: 'Internal server error' });
+    }
+  }
+
   const auth = authenticateRequest(req);
   if (!auth.authenticated) return res.status(401).json({ error: auth.error });
   const user = auth.user;
-  const url = new URL(req.url, `http://${req.headers.host}`);
-  const action = url.searchParams.get('action') || '';
   const id = url.searchParams.get('id');
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
@@ -70,7 +89,49 @@ export default async function handler(req, res) {
       const r = await submitEncounter(id, body.version, user, { sign: action === 'sign' });
       if (r.error) return res.status(r.status).json({ error: r.error });
       await auditClinical(user, { action: r.encounter.status === 'signed' ? 'sign' : 'submit', entity: 'clinical_encounters', entityId: r.encounter.id, patientId: r.encounter.patient_id });
+      // Waiting for approval: tell everyone who can approve it (never throws, never fails the submit).
+      if (r.encounter.status === 'pending_review') await notifyReviewSubmitted(r.encounter, user, notifyUsers);
       return res.status(200).json({ encounter: r.encounter, ...(await listForPatient(r.encounter.patient_id)) });
+    }
+
+    if (action === 'return') {
+      if (!id) return res.status(400).json({ error: 'id is required' });
+      const r = await returnEncounter(id, body.version, user, body.comment);
+      if (r.error) return res.status(r.status).json({ error: r.error });
+      const enc = r.encounter;
+      await auditClinical(user, { action: 'return', entity: 'clinical_encounters', entityId: enc.id, patientId: enc.patient_id, detail: { comment: r.comment.slice(0, 500) } });
+      // The comment goes through the consultant-comment system, so it is in the author's
+      // "For your action" inbox on their dashboard (routed to the submitter, else the patient's team).
+      const title = encounterTitle(enc);
+      let patientName = null, hospitalNumber = null;
+      try {
+        const p = await query('SELECT first_name, last_name, hospital_number FROM patients WHERE id::text = $1', [String(enc.patient_id)]);
+        patientName = [p.rows[0]?.first_name, p.rows[0]?.last_name].filter(Boolean).join(' ') || null;
+        hospitalNumber = p.rows[0]?.hospital_number || null;
+      } catch { /* the comment is still routed to the submitter */ }
+      let commentId = null, recipients = [];
+      try {
+        await ensureCommentTable(query);
+        const c = await insertRoutedComment(query, {
+          entity_type: 'encounter', entity_id: String(enc.id),
+          comment: `Returned for changes: ${r.comment}`,
+          patient_id: enc.patient_id, patient_name: patientName, hospital_number: hospitalNumber,
+          submitter_id: enc.created_by != null ? String(enc.created_by) : null, submitter_name: enc.created_by_name,
+          item_label: title,
+          item_snapshot: { kind: title, at: enc.created_at ? new Date(enc.created_at).toISOString() : null, by: enc.created_by_name, text: `Returned for changes: ${r.comment}` },
+        }, user);
+        commentId = c.row.id; recipients = c.route.recipients;
+      } catch (e) {
+        console.error('return comment not recorded:', e);
+      }
+      const by = user?.full_name || user?.name || 'A consultant';
+      await notifyUsers(recipients.length ? recipients : [enc.created_by], {
+        title: `Review returned: ${title}${patientName ? ` for ${patientName}` : ''}`,
+        body: `${by}: ${r.comment.slice(0, 160)}`,
+        url: reviewDeepLink(enc),
+        tag: `review-returned-${enc.id}`,
+      });
+      return res.status(200).json({ encounter: enc, comment_id: commentId });
     }
 
     if (action === 'error') {

@@ -19,14 +19,14 @@
  * Anything else — the LRINEC aid (reused from the hand infection review),
  * the hand / Fournier / leg ulcer pointers, pyomyositis, the differentials
  * and treatment checklist, and the extra imaging and culture questions — is
- * DRAFT awaiting consultant sign-off.
+ * content confirmed by the owner 30 Dec 2026.
  */
 import { ans, has, multi, n, note, num, sel, text } from '../templates/common';
 import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import { lrinecIn } from './handInfection';
-import type { ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef } from './types';
 
 export const CELLULITIS_ID = 'cellulitis';
 
@@ -327,6 +327,64 @@ const plan = (age: AgeProfile): PlanRule[] => [
   { domain: 'Follow-up and safety-netting', text: 'Come the same day for fever or shivering, redness spreading past the line, blisters, grey or black skin, very bad pain, or confusion' },
 ];
 
+// ── patient handout (plain words, English) ───────────────────────────────
+
+export function cellulitisHandout(a: Answers, age: AgeProfile): ConditionHandout | null {
+  const t = type(a);
+  if (!t) return null;
+  const kid = age.under16;
+  const your = kid ? 'your child\'s' : 'your';
+  const sections: ConditionHandout['sections'] = [];
+  const what: string[] = [];
+  if (t === TYPES[0] || t === TYPES[2]) what.push('Cellulitis is an infection of the skin and the layer under it. The skin goes red, hot, swollen and sore.');
+  if (hasAbscess(a)) {
+    what.push('An abscess is a pocket of pus under the skin.');
+    what.push(drained(a) ? 'The pus has been let out (drained). This is the main treatment.' : 'The pus must be let out (drained) — this is the main treatment.');
+    if (has(a, INF, 'packing', 'Loosely packed — remove in 24–48 h') || has(a, INF, 'packing', 'Wick / drain left in')) what.push('The packing in the wound will be removed or changed in 1 to 2 days. Keep that appointment.');
+  }
+  sections.push({ title: kid ? 'Your child\'s infection' : 'Your infection', lines: what });
+  sections.push({ title: 'The pen line', lines: [
+    'We drew a line around the edge of the redness, with the date and time.',
+    'In the first day of antibiotics the redness can look a little worse. Judge it by the line, not the colour.',
+    'If the redness spreads past the line, come back the same day.',
+  ] });
+  if (drainedOnly(a)) sections.push({ title: 'Antibiotics', lines: ['No antibiotic is needed after the pus has been drained. Come back in 2 days so we can check the wound.'] });
+  else if (!undrainedSimple(a)) sections.push({ title: 'Antibiotics', lines: [
+    ...(needsIv(a) ? ['Antibiotics are given through a drip at first. You change to tablets when the redness stops spreading and the fever settles.'] : []),
+    'Take every dose until the course is finished, even when the skin looks better.',
+    'Tell us if you are allergic to any medicine.',
+  ] });
+  sections.push({ title: 'Raise it', lines: [
+    onLeg(a) ? `Raise ${your} leg above the hip when sitting or lying down. This brings down the swelling.` : 'Keep the infected part raised when you can. This brings down the swelling.',
+  ] });
+  const prevent = [
+    'Keep the skin clean, and use a moisturiser on dry skin.',
+    'Cover cuts and scratches until they heal.',
+  ];
+  if (recurrence(a).includes("Athlete's foot (tinea pedis)") || cause(a) === "Broken skin: athlete's foot (tinea), eczema, scratching") prevent.push('Treat the athlete\'s foot: put the antifungal cream between the toes as shown. It is the way the infection got in.');
+  if (recurrence(a).includes('Lymphoedema or chronic leg swelling')) prevent.push('Once the infection has settled, we will send you to the lymphoedema clinic for the leg swelling.');
+  if (recurrence(a).includes('Cellulitis before in the same place')) prevent.push('If this keeps coming back, the consultant may talk with you about antibiotics to prevent it.');
+  if (diabetic(a)) prevent.push('Keep your sugar under control — high sugar makes infection worse.');
+  sections.push({ title: 'Stop it coming back', lines: prevent });
+  if (bite(a)) {
+    const b: string[] = [];
+    if (['Dog bite', 'Cat bite', 'Other animal bite'].includes(cause(a))) b.push('Rabies injections may be needed. Come for every injection on the days given — do not miss one.', 'Report the animal.');
+    if (cause(a) === 'Human bite') b.push('A human bite can pass on HIV and hepatitis. We will talk with you about blood tests and protective medicine.');
+    sections.push({ title: 'After a bite', lines: b });
+  }
+  sections.push({ title: 'Your next visit', lines: [needsIv(a) ? 'The team will check the infection every day while you are in hospital.' : 'Come back in 2 days (48 hours) so we can check the redness against the line.'] });
+  const back = [
+    'Fever or shivering.',
+    'Redness spreading past the pen line.',
+    'Blisters, or grey or black skin.',
+    'Very bad pain.',
+    kid ? 'Your child is confused or very sleepy.' : 'Confusion.',
+  ];
+  if (facial(a)) back.push('The eye is pushed forward, it hurts to move the eye, or vision is blurred or double.');
+  sections.push({ title: 'Come back the same day if', lines: back });
+  return { title: kid ? 'Your child\'s skin infection' : 'Looking after a skin infection', sections };
+}
+
 // ── the condition ────────────────────────────────────────────────────────
 
 const TYPE_WORD: Record<string, string> = { [TYPES[0]]: 'Cellulitis', [TYPES[1]]: 'Abscess', [TYPES[2]]: 'Abscess with cellulitis' };
@@ -403,6 +461,7 @@ export const CELLULITIS_DEF: ConditionReviewDef = {
   }),
   nilByMouth: (a) => has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed') || has(a, P, 'management', 'Theatre now — emergency exploration and debridement') || has(a, P, 'management', 'Theatre today — drainage'),
   bleedingRisk: () => false,
+  handout: (a, age) => cellulitisHandout(a, age),
   differentials: () => [
     { id: 'nsti', label: 'Necrotising soft-tissue infection', clue: 'pain out of proportion, rapid spread, bullae, grey skin, crepitus, numb skin, very unwell', test: 'Surgical exploration (finger test) — do not wait for imaging; LRINEC is an aid only', mustExclude: true },
     { id: 'dvt', label: 'Deep vein thrombosis', clue: 'swollen calf, little fever, recent immobility, surgery, pregnancy or cancer', test: 'Doppler ultrasound of the leg veins' },

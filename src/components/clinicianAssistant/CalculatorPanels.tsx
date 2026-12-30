@@ -330,6 +330,7 @@ export function BurnsPanel({ weightKg, ageYears }: { weightKg: number; ageYears:
   const [inhalation, setInhalation] = useState(false);
   const [fullThickness, setFullThickness] = useState(false);
   const [circumferential, setCircumferential] = useState(false);
+  const [highVoltage, setHighVoltage] = useState(false);
 
   const tbsa = useMemo(
     () => NINES.reduce((sum, r) => sum + Math.max(0, Math.min(num(areas[r.key] || ''), r.max)), 0),
@@ -342,14 +343,19 @@ export function BurnsPanel({ weightKg, ageYears }: { weightKg: number; ageYears:
     if (!weightKg || !tbsa) return null;
     // The service works from a burn time; derive it from hours elapsed so the
     // current rate reflects time already lost before presentation — which is
-    // the whole reason Parkland is anchored to injury, not to arrival.
+    // the whole reason burn fluid is anchored to injury, not to arrival.
+    // ATLS 10th rates (2 / 3 / 4 mL/kg/%TBSA) — the same plan as the burn
+    // care module and the burns review.
     const now = new Date();
     const burnTime = new Date(now.getTime() - elapsed * 3600_000);
-    return burnCareService.calculateParklandFormula(weightKg, tbsa, burnTime, now, ageYears);
-  }, [weightKg, tbsa, elapsed, ageYears]);
+    return burnCareService.calculateParklandFormula(weightKg, tbsa, burnTime, now, ageYears, { highVoltage });
+  }, [weightKg, tbsa, elapsed, ageYears, highVoltage]);
 
+  const majorThreshold = burnCareService.majorBurnThreshold(weightKg || null, ageYears || null);
+
+  // Revised Baux is derived in adults: not shown under 16 (as in the burns review).
   const baux = useMemo(
-    () => (ageYears && tbsa ? burnCareService.calculateRevisedBauxScore(ageYears, tbsa, inhalation) : null),
+    () => (ageYears && ageYears >= 16 && tbsa ? burnCareService.calculateRevisedBauxScore(ageYears, tbsa, inhalation) : null),
     [ageYears, tbsa, inhalation]
   );
 
@@ -392,6 +398,7 @@ export function BurnsPanel({ weightKg, ageYears }: { weightKg: number; ageYears:
         <label className="flex items-center gap-2"><input type="checkbox" checked={inhalation} onChange={e => setInhalation(e.target.checked)} /> Inhalation injury</label>
         <label className="flex items-center gap-2"><input type="checkbox" checked={fullThickness} onChange={e => setFullThickness(e.target.checked)} /> Full thickness</label>
         <label className="flex items-center gap-2"><input type="checkbox" checked={circumferential} onChange={e => setCircumferential(e.target.checked)} /> Circumferential</label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={highVoltage} onChange={e => setHighVoltage(e.target.checked)} /> High-voltage electrical</label>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -405,6 +412,13 @@ export function BurnsPanel({ weightKg, ageYears }: { weightKg: number; ageYears:
 
       {plan && (
         <div className="text-sm text-gray-700 space-y-1">
+          {tbsa < majorThreshold && (
+            <p className="text-amber-700">
+              Below the major-burn threshold ({majorThreshold}% TBSA {majorThreshold === 10 ? 'in a child under 14' : 'in an adult'}):
+              oral fluids, no formal IV resuscitation unless there are other injuries, vomiting or pigmented urine.
+              Figures below are for reference.
+            </p>
+          )}
           <p>
             <span className="font-medium">First 8 h from injury:</span> {plan.firstHalfVolume.toLocaleString()} mL ·
             {' '}<span className="font-medium">next 16 h:</span> {plan.secondHalfVolume.toLocaleString()} mL, Hartmann's.
@@ -420,9 +434,9 @@ export function BurnsPanel({ weightKg, ageYears }: { weightKg: number; ageYears:
               the first-phase volume in the time remaining, not restarted from arrival.
             </p>
           )}
-          {plan.notes && plan.notes.length > 1 && (
+          {plan.notes && plan.notes.length > 0 && (
             <ul className="list-disc pl-5 text-amber-800 space-y-0.5">
-              {plan.notes.slice(1).map(n => <li key={n}>{n}</li>)}
+              {plan.notes.map(n => <li key={n}>{n}</li>)}
             </ul>
           )}
         </div>
@@ -444,7 +458,7 @@ export function BurnsPanel({ weightKg, ageYears }: { weightKg: number; ageYears:
         </Note>
       )}
 
-      {!weightKg && <p className="text-xs text-amber-700">Enter a weight — Parkland cannot be calculated without it.</p>}
+      {!weightKg && <p className="text-xs text-amber-700">Enter a weight — burn resuscitation fluid cannot be calculated without it.</p>}
 
       <div className="pt-3 border-t">
         <ModuleLink to="/burn-care">Open the burn care module to chart fluids and monitor</ModuleLink>

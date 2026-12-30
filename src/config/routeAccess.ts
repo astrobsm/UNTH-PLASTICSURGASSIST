@@ -37,6 +37,16 @@ export const SUPERVISOR_ROLES = [
 /** May approve nutrition assessments and meal plans (api/_lib/nutrition.js APPROVER_ROLES). */
 export const NUTRITION_APPROVER_ROLES = [ROLES.dietitian, ROLES.consultant, ROLES.seniorRegistrar];
 
+/**
+ * May approve something on /approvals: the default D6 sign roles (registrars,
+ * consultants), administrators, and nutrition approvers. The unit can widen
+ * D6 in Clinical Governance; a role added there still gets the dashboard card,
+ * but needs adding here to see the Approvals page.
+ */
+export const APPROVAL_ROLES = [
+  ROLES.admin, ROLES.superAdmin, ROLES.consultant, ROLES.seniorRegistrar, ROLES.registrar, ROLES.juniorRegistrar, ROLES.dietitian,
+];
+
 /** Doctors on a rotation. */
 export const TRAINEE_ROLES = [
   ROLES.seniorRegistrar, ROLES.juniorRegistrar, ROLES.registrar, ROLES.houseOfficer,
@@ -61,6 +71,8 @@ export const ROUTE_ROLES: Record<string, readonly string[]> = {
   '/ward-list': [ROLES.admin, ROLES.superAdmin, ROLES.consultant],
   // De-identified research data (api/research.js RESEARCH_ROLES).
   '/research': [ROLES.admin, ROLES.superAdmin, ROLES.consultant, ROLES.seniorRegistrar, ROLES.registrar, ROLES.juniorRegistrar],
+  // One queue of everything awaiting approval (owner, 30 Dec 2026).
+  '/approvals': APPROVAL_ROLES,
 };
 
 /**

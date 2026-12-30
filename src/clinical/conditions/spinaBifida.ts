@@ -9,9 +9,10 @@
  * sign-off.
  */
 import { ans, has, multi, n, note, num, sel, text } from '../templates/common';
+import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
-import type { ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef } from './types';
 
 export const SB_ID = 'spina_bifida';
 const RED = 'sb_red', LES = 'sb_lesion', NEURO = 'sb_neuro', CARE = 'sb_care';
@@ -142,6 +143,83 @@ const plan = (): PlanRule[] => [
   { domain: 'Follow-up and safety-netting', text: 'Return at once for fever, vomiting, drowsiness, a bulging fontanelle, a fast-growing head, breathing or swallowing problems, or leaking from the back', when: () => true },
 ];
 
+// ── patient handout (plain words, English) ───────────────────────────────
+
+/** Always for the parents. */
+export function spinaBifidaHandout(a: Answers, age: AgeProfile): ConditionHandout | null {
+  const t = type(a);
+  if (!t) return null;
+  const baby = age.ageYears === null || age.ageYears < 2 ? 'your baby' : 'your child';
+  const Baby = baby.charAt(0).toUpperCase() + baby.slice(1);
+  const outlook = ambulationOutlook(String(ans(a, LES, 'level') || ''));
+  const shunt = has(a, NEURO, 'shunt', 'VP shunt');
+  const sections: ConditionHandout['sections'] = [];
+
+  sections.push({ title: 'About spina bifida', lines: [
+    t.startsWith('Lipomyelomeningocele')
+      ? `${Baby} was born with a fatty lump over the lower spine joined to the spinal cord, under the skin.`
+      : t.startsWith('Repaired')
+        ? `${Baby} was born with spina bifida: the bones of the back did not close. The opening on the back has been closed with an operation.`
+        : `${Baby} was born with spina bifida: the bones of the back did not close, and the spinal cord ${t.startsWith('Meningocele') ? 'covering pushes out' : 'is open'} on the back.`,
+    'It can affect the legs, the bladder and the bowel, and fluid can build up in the head (hydrocephalus).',
+    ...(outlook ? [`Walking: ${outlook}. This is a guide, not a promise — every child is different.`] : []),
+  ] });
+
+  if (open(a)) sections.push({ title: 'Before the operation', lines: [
+    `${Baby} lies on the tummy, with the back covered by a moist dressing and cling film.`,
+    'Do not touch or press on the back, and keep the baby warm.',
+    'The back is closed in an operation in the first 2 to 3 days of life. A large opening may need skin moved from nearby (flaps) to cover it.',
+  ] });
+
+  if (open(a) || t.startsWith('Repaired')) sections.push({ title: 'The back wound', lines: [
+    `Lay ${baby} on the tummy or side, not on the back, until the wound heals.`,
+    'Keep the wound clean and away from urine and stool — the nurses will show you how to protect it.',
+    'Look at the wound every day for leaking clear fluid, redness or the wound opening.',
+  ] });
+
+  sections.push({ title: 'The head', lines: [
+    'The head is measured often, to look for fluid building up (hydrocephalus).',
+    ...(shunt ? ['A shunt (a thin tube under the skin) drains the extra fluid. A blocked or infected shunt is an emergency — see the danger signs below.'] : []),
+  ] });
+
+  sections.push({ title: 'Bladder and bowel', lines: [
+    ...(!has(a, NEURO, 'bladder', 'Voiding normally') ? ['The bladder may not empty by itself. The nurses will teach you to empty it with a thin tube (catheter).'] : []),
+    'A kidney and bladder scan checks for problems.',
+    'A regular toilet routine for the bowel comes later, as the child grows.',
+  ] });
+
+  sections.push({ title: 'Legs and skin', lines: [
+    'Do the stretches and positions the physiotherapist teaches, every day.',
+    'The legs may not feel pain. Check the skin every day for sores, redness or burns.',
+    'Never use a hot water bottle on the legs.',
+  ] });
+
+  sections.push({ title: 'Latex (rubber) allergy', lines: [
+    'Children with spina bifida easily become allergic to latex.',
+    'Tell every doctor, nurse and dentist: latex-free gloves, catheters and equipment only.',
+  ] });
+
+  sections.push({ title: 'The next pregnancy', lines: [
+    'Spina bifida is more likely to happen again in the next baby.',
+    'Before the next pregnancy: take folic acid 5 mg every day from at least 1 month (ideally 3 months) before trying for a baby, until 12 weeks of pregnancy. See a doctor early for a scan.',
+  ] });
+
+  sections.push({ title: 'Support', lines: [
+    `${Baby} will be followed for life by a team: neurosurgery, urology, orthopaedics, physiotherapy and plastic surgery.`,
+    'Ask us about a spina bifida support group.',
+  ] });
+
+  sections.push({ title: 'Come back the same day if', lines: [
+    'Fever.',
+    'Vomiting, or drowsy and hard to wake.',
+    'The soft spot on the head bulges, or the head grows fast.',
+    'Noisy breathing, pauses in breathing, or problems sucking or swallowing.',
+    'Leaking from the back.',
+    ...(shunt ? ['Headache, vomiting, drowsiness, or swelling along the shunt — go to the emergency department now.'] : []),
+  ] });
+  return { title: `Caring for ${baby} with spina bifida`, sections };
+}
+
 const REFS = [
   'Spina Bifida Association. Guidelines for the Care of People with Spina Bifida (2018)',
   'AANS/CNS — management of myelomeningocele (Congress of Neurological Surgeons guideline 2019)',
@@ -160,6 +238,7 @@ export const SB_DEF: ConditionReviewDef = {
   scores: () => scores(),
   flags: () => flags(),
   plan: () => plan(),
+  confirmed: 'Content confirmed by the owner (30 Dec 2026). Suggestions only: the clinician examines, decides and signs.',
   references: REFS,
   counselling: ['What spina bifida is', 'The operation and the skin cover', 'Hydrocephalus and shunt warning signs', 'Walking, bladder and bowel', 'Latex allergy', 'Folic acid before the next pregnancy', 'Lifelong team follow-up'],
   diagnosis: (a) => {
@@ -185,6 +264,7 @@ export const SB_DEF: ConditionReviewDef = {
   }),
   nilByMouth: (a) => has(a, NEURO, 'swallow', 'Tube fed') || has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed'),
   bleedingRisk: () => false,
+  handout: (a, age) => spinaBifidaHandout(a, age),
   differentials: () => [
     { id: 'closed', label: 'Closed (skin-covered) dysraphism rather than an open defect', clue: 'skin-covered lump, hairy patch, dimple, lipoma', test: 'Examination; spinal ultrasound / MRI' },
     { id: 'sct', label: 'Sacrococcygeal teratoma', clue: 'mass below the sacrum, displaced anus, normal legs', test: 'Ultrasound / MRI; AFP', mustExclude: true },

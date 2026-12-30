@@ -4,6 +4,7 @@ import { userManagementService, ApprovedUser } from '../services/userManagementS
 import { loadDischargeDraft } from '../services/dischargeDraftService';
 import { localDraft } from '../services/clinicalEncounterService';
 import type { DischargeDraft, DraftMedication, DraftFollowUp } from '../clinical/discharge/dischargeDraft';
+import { DISCHARGE_ADVICE_DRAFT } from '../clinical/discharge/dischargeDraft';
 
 interface DischargePlanningProps {
   patientId: string;
@@ -381,7 +382,7 @@ export const DischargePlanning: React.FC<DischargePlanningProps> = ({
             <div className="text-sm text-green-900 bg-green-50 border border-green-200 rounded-md p-3" data-testid="discharge-sources">
               {resumedAt && <p className="font-medium">Your draft from {new Date(resumedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} (kept on this device). Use Rebuild to start again from the latest record.</p>}
               {sources.length > 0 && <p>Built from: {sources.join(' · ')}.</p>}
-              <p className="text-xs text-green-800 mt-1">Every line is a suggestion — check and edit it before saving. The advice wording (restrictions, warning signs) is a draft awaiting consultant sign-off.</p>
+              <p className="text-xs text-green-800 mt-1">Every line is a suggestion — check and edit it before saving.{DISCHARGE_ADVICE_DRAFT ? ' The advice wording (restrictions, warning signs) is a draft awaiting consultant sign-off.' : ' The advice wording was confirmed by the owner.'}</p>
             </div>
           )}
           {!building && missing.length > 0 && (

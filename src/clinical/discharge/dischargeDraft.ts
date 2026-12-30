@@ -7,14 +7,14 @@
  * Nothing here is final. Every line is a suggestion the reviewer edits
  * before saving and approving. Facts (diagnoses, drugs, operations, dates)
  * are copied from the record in the record's own words; the advice lines
- * (activity restrictions, warning signs) are DRAFT wording from the
- * condition rules below and await consultant sign-off.
+ * (activity restrictions, warning signs) were drafted from the
+ * condition rules below and confirmed by the owner (30 Dec 2026).
  */
 import { dressingPlanText } from '../wound/phaseProtocol';
 import { clinicDayAt, ymd } from '../../utils/unitWeek';
 
-/** Advice wording below is my draft from standard post-discharge guidance. */
-export const DISCHARGE_ADVICE_DRAFT = true;
+/** Advice wording below: drafted from standard post-discharge guidance, confirmed by the owner 30 Dec 2026. */
+export const DISCHARGE_ADVICE_DRAFT = false;
 
 export interface DraftMedication {
   name: string;
@@ -153,7 +153,7 @@ export function latestReviews(encounters: any[], since: number): ReviewInfo[] {
   return [...byKey.values()].sort((a, b) => b.at - a.at);
 }
 
-// ── advice rules (DRAFT wording) ───────────────────────────────────────────
+// ── advice rules (owner-confirmed wording) ───────────────────────────────────────────
 
 interface AdviceRule {
   id: string;

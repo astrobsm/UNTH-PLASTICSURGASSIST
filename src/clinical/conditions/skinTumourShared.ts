@@ -107,3 +107,42 @@ export const tumourPlan = (sec: string, risky: (a: Answers) => boolean): PlanRul
   { domain: 'Surgical / wound management', text: 'Neck / regional node dissection for confirmed nodal disease; adjuvant radiotherapy for extranodal extension, several nodes or close / involved margins (MDT)', when: (a) => !has(a, sec, 'nodes', 'None palpable') && !!ans(a, sec, 'nodes') },
   { domain: 'Counselling, education and consent', text: 'Skin cancer MDT discussion before definitive treatment of high-risk, recurrent or advanced tumours', when: (a) => risky(a) || has(a, sec, 'histology', 'Melanoma') || !has(a, sec, 'nodes', 'None palpable') },
 ];
+
+// ── patient handout pieces (plain words, English) ────────────────────────
+
+const HISTOLOGY_WORDS: Record<string, string> = {
+  'Squamous cell carcinoma': 'a skin cancer called squamous cell carcinoma (SCC)',
+  'Basal cell carcinoma': 'a skin cancer called basal cell carcinoma (BCC)',
+  Melanoma: 'a skin cancer called melanoma',
+  'Dermatofibrosarcoma protuberans': 'a rare skin cancer called dermatofibrosarcoma (DFSP)',
+  'Other sarcoma': 'a rare cancer of the soft tissue (a sarcoma)',
+  'Merkel cell carcinoma': 'a rare skin cancer called Merkel cell carcinoma',
+  'Adnexal tumour (cylindroma, porocarcinoma…)': 'a growth of the sweat or hair glands of the skin',
+  Other: 'a growth that the doctor will explain',
+};
+
+/**
+ * The result and treatment section shared by the scalp tumour and albinism
+ * skin cancer handouts, built only from the histology, margins and nodes.
+ */
+export function tumourResultSection(a: Answers, sec: string, risky: boolean, kid: boolean): { title: string; lines: string[] } {
+  const h = histology(a, sec);
+  const lines: string[] = [];
+  if (h === 'Not yet biopsied') lines.push(
+    'A small piece of the lump (a biopsy) is taken and tested in the laboratory.',
+    'Come back for the result — the treatment depends on it.',
+  );
+  else if (h === 'Benign (cyst, lipoma, pilomatrixoma)') lines.push('The laboratory test shows it is NOT a cancer.');
+  else if (h === 'Actinic keratosis / Bowen\'s (pre-malignant)') lines.push('The laboratory test shows sun damage that is not a cancer yet, but can turn into one — so it is treated.');
+  else lines.push(`The laboratory test shows ${HISTOLOGY_WORDS[h] || 'a skin growth'}.`);
+  const margins = String(ans(a, sec, 'margins') || '');
+  if (h !== 'Not yet biopsied' && h !== 'Benign (cyst, lipoma, pilomatrixoma)') {
+    if (margins === 'Not excised yet') lines.push('It is removed with a rim of normal skin around it, so that all of it comes out.');
+    if (margins === 'Clear') lines.push('The edges of what was removed are clear.');
+    if (margins === 'Close') lines.push('The edges of what was removed are close to the growth. The doctors will explain whether more treatment is needed.');
+    if (margins === 'Involved') lines.push('Some cells were left at the edge. A second operation (or radiotherapy) is needed to remove them.');
+  }
+  if (!has(a, sec, 'nodes', 'None palpable') && ans(a, sec, 'nodes')) lines.push('Lumps were felt in the glands (lymph nodes). Scans are needed, and the glands may need to be removed.');
+  if (risky || h === 'Melanoma' || (!has(a, sec, 'nodes', 'None palpable') && ans(a, sec, 'nodes'))) lines.push(`The skin cancer team will discuss ${kid ? 'your child\'s' : 'your'} treatment together before it starts.`);
+  return { title: 'The result and the treatment', lines };
+}

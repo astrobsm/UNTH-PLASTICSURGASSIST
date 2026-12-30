@@ -8,13 +8,13 @@
  * Committee Opinion 728 (Müllerian agenesis, 2018), the ESHRE/ESGE
  * classification of female genital anomalies (2013), the BritSPAG / RCOG
  * guidance on vaginal dilator therapy and WHO guidance on female genital
- * mutilation (2016) and obstetric fistula. Awaiting consultant sign-off.
+ * mutilation (2016) and obstetric fistula. Content confirmed by the owner 30 Dec 2026.
  */
 import { ans, has, multi, n, note, num, sel, text } from '../templates/common';
 import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
-import type { ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef } from './types';
 
 export const VA_ID = 'vaginal_atresia';
 const RED = 'va_red', HX = 'va_hx', EX = 'va_ex', INV = 'va_inv', PLAN = 'va_plan';
@@ -142,6 +142,78 @@ const plan = (age: AgeProfile): PlanRule[] => [
   { domain: 'Follow-up and safety-netting', text: 'Return early for fever, worsening pain, retention or leaking urine', when: () => true },
 ];
 
+// ── patient handout (plain words, English) ───────────────────────────────
+
+const VA_WORDS: [string, string][] = [
+  ['MRKH', 'the vagina and womb did not form fully before birth (MRKH)'],
+  ['distal vaginal atresia', 'the lower part of the vagina did not form, so period blood cannot come out'],
+  ['transverse vaginal septum', 'a wall of tissue blocks the vagina'],
+  ['imperforate hymen', 'the thin skin at the opening of the vagina has no opening, so period blood cannot come out'],
+  ['DSD', 'the private parts formed differently before birth'],
+  ['obstetric injury', 'scarring has narrowed the vagina after a difficult labour'],
+  ['cutting', 'scarring has narrowed the opening after female genital cutting'],
+  ['caustic', 'scarring has narrowed the vagina after something harsh (a chemical or herbal pessary) was put inside'],
+  ['radiation', 'scarring has narrowed the vagina after radiotherapy'],
+  ['lichen', 'a skin condition (lichen) has scarred and narrowed the vagina'],
+  ['after surgery', 'scarring has narrowed the vagina after an operation'],
+  ['infection / trauma', 'scarring has narrowed the vagina after an infection or injury'],
+];
+
+export function vaginalAtresiaHandout(a: Answers, age: AgeProfile): ConditionHandout | null {
+  const c = cause(a);
+  if (!c) return null;
+  const kid = age.under16;
+  const She = kid ? 'Your daughter' : 'You';
+  const what = VA_WORDS.find(([k]) => c.includes(k))?.[1] ?? 'the vagina is blocked or narrow — the cause is still being worked out';
+  const next = String(ans(a, PLAN, 'next') || '');
+  const dilators = mrkh(a) || next === 'Dilator therapy' || next === 'Release of stenosis with flaps / graft';
+  const sections: ConditionHandout['sections'] = [];
+
+  sections.push({ title: 'About the condition', lines: [
+    `${She} ${kid ? 'has' : 'have'} a condition where ${what}.`,
+    'Everything you tell us is private and confidential.',
+    ...(mrkh(a) ? [
+      'The ovaries work normally, so puberty and hormones are normal.',
+      `Without a womb there are no periods and pregnancy is not possible. But having a genetic child of ${kid ? 'her' : 'your'} own is possible through a surrogate mother.`,
+    ] : []),
+  ] });
+
+  const tx: string[] = [];
+  if (c.includes('imperforate') || c.includes('septum')) tx.push('A small operation in theatre opens the blockage and lets the blood out.', ...(c.includes('septum') ? ['Dilators are used afterwards so it does not narrow again.'] : []));
+  if (mrkh(a)) tx.push(`Dilators are tried first — they work for about 9 in 10 women with support. They are usually started after 16, when ${kid ? 'she feels' : 'you feel'} ready.`, `An operation to make a vagina is only done if dilators do not work or ${kid ? 'she does' : 'you do'} not want them — in a specialist centre.`);
+  if (c.includes('distal vaginal atresia')) tx.push('An operation in a specialist centre lets the blood out and joins the upper vagina to the opening.');
+  if (acquired(a)) tx.push(
+    ...(c.includes('caustic') ? ['Never put herbs, chemicals or anything harsh inside the vagina again.'] : []),
+    ...(c.includes('lichen') ? ['The skin condition is treated with a strong steroid ointment, as prescribed.'] : []),
+    `The scar can be released with an operation, then kept open with dilators${kid ? '' : ' (or with sex, if you are sexually active)'}.`,
+  );
+  if (c.includes('cutting')) tx.push('Opening the scar (deinfibulation) is best done before pregnancy, or in mid-pregnancy. It is not closed again afterwards.');
+  if (fistula(a)) tx.push('Leaking of urine or stool is treated at a fistula centre — you will be referred.', 'A fresh, small leak from the bladder may heal with a catheter left in for 4 to 6 weeks. Otherwise the repair is done after about 3 months.', 'Meanwhile, use pads and keep the skin clean and dry.');
+  if (next === 'Investigations first') tx.push('Some scans and tests are needed first.');
+  if (tx.length) sections.push({ title: 'Treatment', lines: tx });
+
+  if (dilators && !kid) sections.push({ title: 'Using your dilator', lines: [
+    'Use it once or twice a day, for 15 to 30 minutes each time.',
+    'Use the size, angle and gentle pressure the nurse taught you — follow the written instructions.',
+    'Clinic review every 1 to 3 months.',
+  ] });
+  else if (dilators) sections.push({ title: 'Dilators', lines: ['If dilators are needed, the nurse will teach your daughter how to use them when she is ready, with written instructions.'] });
+
+  if (!age.under13) sections.push({ title: 'Support', lines: [
+    'Feelings of worry or sadness are common. Talking to a counsellor can help — ask us.',
+    ...(!kid ? ['Your partner is welcome to come to the clinic with you.'] : []),
+    ...(mrkh(a) ? ['Ask us about a support group for women with MRKH.'] : []),
+  ] });
+
+  sections.push({ title: 'Come back the same day if', lines: [
+    'Fever.',
+    'Pain getting worse.',
+    `${She} cannot pass urine.`,
+    'Urine or stool leaking from the vagina.',
+  ] });
+  return { title: kid ? 'Your daughter\'s condition: vaginal blockage or narrowing' : 'Your condition: vaginal blockage or narrowing', sections };
+}
+
 const REFS = [
   'ACOG Committee Opinion 728: Müllerian agenesis — diagnosis, management and treatment (2018)',
   'Grimbizis GF et al. ESHRE/ESGE classification of female genital tract congenital anomalies (2013)',
@@ -161,6 +233,7 @@ export const VA_DEF: ConditionReviewDef = {
   scores: () => scores(),
   flags: () => flags(),
   plan,
+  confirmed: 'Content confirmed by the owner (30 Dec 2026). Suggestions only: the clinician examines, decides and signs.',
   references: REFS,
   counselling: ['What the condition is', 'Periods, sex and fertility', 'Dilators or surgery, and what each involves', 'Psychological support', 'Privacy and confidentiality'],
   diagnosis: (a) => {
@@ -182,6 +255,7 @@ export const VA_DEF: ConditionReviewDef = {
   nutrition: (a) => ({ stress: em(a, 'Fever with a pelvic mass') ? 'infection' : 'none' }),
   nilByMouth: (a) => has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed'),
   bleedingRisk: () => false,
+  handout: (a, age) => vaginalAtresiaHandout(a, age),
   differentials: () => [
     { id: 'ais', label: 'Androgen insensitivity (46,XY) rather than MRKH', clue: 'no uterus, scant pubic and axillary hair, normal breasts, inguinal swellings', test: 'Karyotype; testosterone', mustExclude: true },
     { id: 'septum', label: 'Transverse septum or distal atresia with a functioning uterus (not MRKH)', clue: 'cyclical pain, pelvic mass, cervix above the blockage', test: 'Pelvic ultrasound / MRI', mustExclude: true },

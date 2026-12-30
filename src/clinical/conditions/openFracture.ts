@@ -8,13 +8,13 @@
  * review — then completed from BOAST 4 / BAPRAS-BOA Standards for the
  * management of open fractures (2017, updated 2020), NICE NG37, the
  * Gustilo–Anderson classification and the Mangled Extremity Severity Score
- * (Johansen 1990). Awaiting consultant sign-off.
+ * (Johansen 1990). Content confirmed by the owner 30 Dec 2026.
  */
 import { ans, has, multi, n, note, num, sel, text } from '../templates/common';
 import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
-import type { ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef } from './types';
 
 export const OPEN_FRACTURE_ID = 'open_fracture';
 const RED = 'of_red', PT = 'of_pt', INJ = 'of_inj', P = 'of_plan';
@@ -182,6 +182,64 @@ const plan = (): PlanRule[] => [
   { domain: 'Follow-up and safety-netting', text: 'Fracture clinic and plastic surgery follow-up; watch for deep infection (pain, discharge, fever) and non-union', when: () => true },
 ];
 
+// ── patient handout (plain words, English) ───────────────────────────────
+
+export function openFractureHandout(a: Answers, age: AgeProfile): ConditionHandout | null {
+  const b = bones(a);
+  if (!b.length) return null;
+  const kid = age.under16;
+  const your = kid ? 'your child\'s' : 'your';
+  const limb = lowerLimb(a) ? 'leg' : 'arm';
+  const fix = String(ans(a, P, 'fixation') || '');
+  const frame = /external fix/i.test(fix);
+  const cover = String(ans(a, P, 'cover_plan') || '');
+  const sections: ConditionHandout['sections'] = [];
+
+  sections.push({ title: kid ? 'Your child\'s injury' : 'Your injury', lines: [
+    `An open fracture: the broken bone (${b.join(', ').toLowerCase()}) is open to the outside through a wound in the skin, so germs can reach the bone.`,
+    'It usually needs more than one operation: to clean the wound, to hold the bone still, and to cover the wound.',
+    ...(cover === 'Split-skin graft' ? ['The wound will be covered with a thin layer of skin taken from another part of the body (a skin graft).'] : []),
+    ...(['Local flap', 'Free flap', 'Fix and flap together (within 72 h)'].includes(cover) ? ['The wound will be covered with a flap — healthy skin and tissue moved over the bone with its own blood supply.'] : []),
+    'Healing takes months. The bone can be slow to join, and infection is the main risk.',
+  ] });
+
+  if (frame) sections.push({ title: 'The metal frame (external fixator)', lines: [
+    'The frame holds the bone still while it heals. Never loosen or adjust it.',
+    'The nurses will show you how to keep the skin around the pins clean.',
+    'Tell us if the skin around a pin goes red, swollen or painful, or leaks pus.',
+  ] });
+
+  sections.push({ title: 'Antibiotics', lines: [
+    'Antibiotics were given through a drip to prevent infection. They are stopped about 3 days after the injury, or once the wound is closed.',
+    'Take only the medicines on the discharge list.',
+  ] });
+
+  sections.push({ title: kid ? 'Looking after the ' + limb : `Looking after your ${limb}`, lines: [
+    `Keep the ${limb} raised on pillows when resting — it helps the swelling go down.`,
+    lowerLimb(a)
+      ? `Do not put weight on the leg until the bone doctors tell ${kid ? 'you how much your child may' : 'you how much you may'}. Use crutches or a frame as the physiotherapist shows.`
+      : 'Do not lift, push or lean on the arm until the bone doctors say so.',
+    'Do the exercises the physiotherapist teaches, every day.',
+    'Keep the dressing clean and dry, and do not open it yourself.',
+    ...(conds(a).includes('Smoker') && !kid ? ['Stop smoking — it doubles the chance of the bone not healing and of the flap failing. Ask us for help.'] : []),
+    ...(diabetic(a) ? ['Keep the blood sugar under control — take the diabetes medicines every day.'] : []),
+    'Eat a protein food at every meal: eggs, fish, beans, chicken, milk, groundnut.',
+  ] });
+
+  sections.push({ title: 'Your clinic visits', lines: [
+    `Keep every appointment at the fracture clinic and the plastic surgery clinic — ${your} bone and wound are checked each time.`,
+  ] });
+
+  sections.push({ title: 'Come back the same day if', lines: [
+    'Pain getting much worse, or not eased by the pain medicine.',
+    `The fingers or toes go cold, pale, blue or numb, or ${kid ? 'your child cannot' : 'you cannot'} move them.`,
+    'Fever, a bad smell, or pus or fluid leaking from the wound or a pin site.',
+    ...(lowerLimb(a) ? ['The calf swells or hurts, or chest pain or difficulty breathing (a possible blood clot).'] : []),
+    'Heavy bleeding — press firmly on it and come at once.',
+  ] });
+  return { title: kid ? 'Looking after your child\'s open fracture' : 'Looking after your open fracture', sections };
+}
+
 const REFS = [
   'BOAST 4 / BAPRAS–BOA Standards for the Management of Open Fractures (2017; 2020)',
   'NICE NG37 — Fractures (complex): assessment and management (2016)',
@@ -201,6 +259,7 @@ export const OPEN_FRACTURE_DEF: ConditionReviewDef = {
   scores,
   flags,
   plan: () => plan(),
+  confirmed: 'Content confirmed by the owner (30 Dec 2026). Suggestions only: the clinician examines, decides and signs.',
   references: REFS,
   counselling: ['What an open fracture means and why it is urgent', 'Operations: clean-out, fixation and cover', 'Infection and non-union risks', 'Stopping smoking', 'Rehabilitation and weight-bearing', 'Salvage or amputation (mangled limb)', 'Warning signs: pain, swelling, fever, discharge'],
   diagnosis: (a) => {
@@ -228,6 +287,7 @@ export const OPEN_FRACTURE_DEF: ConditionReviewDef = {
   nilByMouth: (a) => has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed') || !['Done', 'Done — immediately (gross contamination / vascular)'].includes(ans(a, P, 'debride_time')),
   bleedingRisk: (a) => emergency(a).includes('Haemorrhagic shock') || emergency(a).includes('Other life-threatening injury (head, chest, abdomen, pelvis)'),
   vteFloor: (a) => (lowerLimb(a) ? { band: 'high', why: 'lower-limb fracture / immobilisation (NICE NG89)' } : null),
+  handout: (a, age) => openFractureHandout(a, age),
   differentials: () => [
     { id: 'compartment', label: 'Compartment syndrome (an open wound does not decompress it)', clue: 'pain out of proportion, pain on passive stretch, tense compartment, rising analgesia needs', test: 'Clinical; compartment pressure (ΔP < 30 mmHg) if unclear — fasciotomy', mustExclude: true },
     { id: 'vascular', label: 'Arterial injury', clue: 'absent or asymmetric pulses, ABPI < 0.9, expanding haematoma, knee dislocation', test: 'Pulses, ABPI, CT angiogram; vascular surgery', mustExclude: true },

@@ -1126,7 +1126,7 @@ export const BNF_MEDICATIONS: BNFMedication[] = [
     dosages: [
       { indication: 'Fluid resuscitation', adult: '500ml-1L bolus over 15-30 min' },
       { indication: 'Peri-operative fluid', adult: '1-2ml/kg/h maintenance' },
-      { indication: 'Burns resuscitation (Parkland)', adult: '4ml/kg/% TBSA over first 24h (half in first 8h)' }
+      { indication: 'Burns resuscitation (ATLS 10th)', adult: '2ml/kg/% TBSA over first 24h from the burn (half in first 8h); 3ml children under 14, 4ml high-voltage electrical; titrate to urine output' }
     ],
     routes: ['IV'],
     frequencies: ['Continuous'],

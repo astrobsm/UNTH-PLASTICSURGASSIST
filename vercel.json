@@ -31,7 +31,17 @@
       "memory": 1024
     }
   },
+  "crons": [
+    {
+      "path": "/api/cron/approval-reminder",
+      "schedule": "0 6 * * *"
+    }
+  ],
   "rewrites": [
+    {
+      "source": "/api/cron/approval-reminder",
+      "destination": "/api/clinical-encounters?action=approval_reminder"
+    },
     {
       "source": "/api/consults/process-incoming",
       "destination": "/api/consults/process-incoming"

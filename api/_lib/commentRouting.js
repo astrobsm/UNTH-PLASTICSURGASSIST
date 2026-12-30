@@ -43,6 +43,73 @@ export const COMMENT_ALTERS = [
 const s = (v) => (v == null ? '' : String(v).trim());
 const uniq = (xs) => [...new Set(xs.map(s).filter(Boolean))];
 
+let commentTableEnsured = false;
+/** The consultant_comments table and its additive columns (idempotent; once per warm instance). */
+export async function ensureCommentTable(query) {
+  if (commentTableEnsured) return;
+  await query(`
+    CREATE TABLE IF NOT EXISTS consultant_comments (
+      id VARCHAR(100) PRIMARY KEY,
+      entity_type VARCHAR(50) NOT NULL,
+      entity_id VARCHAR(100) NOT NULL,
+      comment TEXT NOT NULL,
+      author_name VARCHAR(255),
+      author_role VARCHAR(100),
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_consultant_comments_entity ON consultant_comments(entity_type, entity_id);
+  `);
+  for (const stmt of COMMENT_ALTERS) await query(stmt);
+  commentTableEnsured = true;
+}
+
+// Everything but the copy of the item (that comes with ?id=).
+export const COMMENT_LIST_COLS = `id, entity_type, entity_id, comment, author_id, author_name, author_role, created_at,
+  patient_id, patient_name, hospital_number, submitter_id, submitter_name, item_label,
+  recipient_ids, recipients_source, watcher_ids, seen_at, seen_by_name,
+  reply, replied_at, replied_by, replied_by_name, closed_at, closed_by_name, follow_up_of`;
+
+/**
+ * Write one routed comment (the consultant-comments POST, and a review returned
+ * from the approval queue). Returns { row, inserted, route }; the caller sends
+ * the push, so each can word its own. A replayed offline save with the same id
+ * is an update (inserted = false), not a new comment.
+ */
+export async function insertRoutedComment(query, b, user) {
+  const nameOfUser = (u) => u?.full_name || u?.name || null;
+  const id = b.id || `cc_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+  const created_at = b.created_at || new Date().toISOString();
+  const author_name = b.author_name || nameOfUser(user) || 'Unknown';
+  const author_role = b.author_role || user?.role || '';
+  const author_id = user?.id != null ? String(user.id) : null;
+  const patient_id = b.patient_id || b.patientId || null;
+  const hospital_number = b.hospital_number || b.hospitalNumber || null;
+  const submitter_name = b.submitter_name || b.submitterName || null;
+
+  const route = await routeComment(query, {
+    authorId: author_id, submitterId: b.submitter_id || b.submitterId, submitterName: submitter_name,
+    patientId: patient_id, hospitalNumber: hospital_number,
+  });
+  const snapshot = cleanSnapshot(b.item_snapshot || b.itemSnapshot);
+
+  const result = await query(
+    `INSERT INTO consultant_comments (id, entity_type, entity_id, comment, author_name, author_role, created_at,
+        author_id, patient_id, patient_name, hospital_number, submitter_id, submitter_name, item_label, item_snapshot,
+        recipient_ids, recipients_source, watcher_ids, follow_up_of)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+     ON CONFLICT (id) DO UPDATE SET comment = EXCLUDED.comment
+     RETURNING ${COMMENT_LIST_COLS}, (xmax = 0) AS inserted`,
+    [id, b.entity_type || b.entityType, String(b.entity_id || b.entityId), String(b.comment || '').trim(), author_name, author_role, created_at,
+      author_id, patient_id ? String(patient_id) : null, b.patient_name || b.patientName || null, hospital_number,
+      route.submitterId, submitter_name, b.item_label || b.itemLabel || snapshot?.kind || null,
+      snapshot ? JSON.stringify(snapshot) : null, route.recipients, route.source, route.watchers, b.follow_up_of || null]
+  );
+  const row = result.rows[0];
+  const inserted = !!row.inserted;
+  delete row.inserted;
+  return { row, inserted, route };
+}
+
 /** A person's name as compared: no title, lower case, letters only, single spaces. */
 export function personKey(name) {
   return s(name).toLowerCase()

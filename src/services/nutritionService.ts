@@ -37,6 +37,12 @@ export interface PatientNutrition extends Permissions {
   intake: IntakeRecord[];
 }
 
+export interface PendingNutritionItem {
+  kind: 'assessment' | 'plan'; id: number; patient_id: string; version: number;
+  created_by_name?: string | null; created_by_role?: string | null; created_at: string; updated_at: string;
+  first_name?: string | null; last_name?: string | null; hospital_number?: string | null;
+}
+
 const BASE = '/nutrition';
 const arr = <T,>(x: any): T[] => (Array.isArray(x) ? x : []);
 
@@ -51,6 +57,11 @@ export const nutritionService = {
     };
   },
   async worklist() { return apiClient.get<any>(`${BASE}?resource=worklist`, { freshRead: true }); },
+  /** Assessments and meal plans awaiting approval, every patient (approvers and admins; empty otherwise). */
+  async pending(): Promise<{ assessments: PendingNutritionItem[]; plans: PendingNutritionItem[]; can_approve: boolean }> {
+    const r: any = await apiClient.get(`${BASE}?resource=pending`, { freshRead: true });
+    return { assessments: arr(r?.assessments), plans: arr(r?.plans), can_approve: !!r?.can_approve };
+  },
 
   async addMeasurement(m: { patient_id: string; kind: string; value: number; method?: string; measured_at?: string; note?: string }) {
     return (await apiClient.post<any>(`${BASE}?action=measurement`, m)).measurement as StoredMeasurement;

@@ -13,7 +13,7 @@ import { ans, has, multi, n, note, num, sel, text } from '../templates/common';
 import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
-import type { ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef } from './types';
 
 export const CHAND_ID = 'congenital_hand';
 const RED = 'ch_red', HAND = 'ch_hand', BODY = 'ch_body', PLAN = 'ch_plan';
@@ -154,6 +154,100 @@ const plan = (age: AgeProfile): PlanRule[] => [
   { domain: 'Follow-up and safety-netting', text: 'Review yearly through growth until skeletal maturity: deformity can recur or appear as the hand grows', when: () => (age.ageYears ?? 0) < 18 },
 ];
 
+// ── patient handout (plain words, English) ───────────────────────────────
+
+const CH_WORDS: [string, string][] = [
+  ['Syndactyly', 'fingers joined together (syndactyly)'],
+  ['Postaxial', 'an extra finger on the little-finger side (polydactyly)'],
+  ['Preaxial', 'an extra or split thumb (thumb duplication)'],
+  ['Central polydactyly', 'an extra finger in the middle of the hand'],
+  ['Thumb hypoplasia', 'a small or missing thumb, sometimes with a short forearm bone (radial deficiency)'],
+  ['Ulnar', 'a difference on the little-finger side of the forearm and hand (ulnar deficiency)'],
+  ['Cleft hand', 'a hand with a gap in the middle (cleft hand)'],
+  ['Symbrachydactyly', 'short or missing fingers (symbrachydactyly)'],
+  ['Constriction', 'tight rings (bands) around the fingers or arm (amniotic bands)'],
+  ['Trigger', 'a finger or thumb that stays bent (trigger digit)'],
+  ['Camptodactyly', 'a little finger that stays bent at the middle joint (camptodactyly)'],
+  ['Clinodactyly', 'a finger that curves sideways (clinodactyly)'],
+  ['Macrodactyly', 'an overgrown, large finger (macrodactyly)'],
+  ['Arthrogryposis', 'stiff joints present from birth (arthrogryposis)'],
+  ['Brachial plexus', 'weakness of the arm from a nerve injury at birth (brachial plexus injury)'],
+];
+
+/** Usual timing, in plain words — the same steps as chTiming. */
+function chTimingWords(a: Answers): string[] {
+  const d = dx(a);
+  if (d.startsWith('Syndactyly')) return has(a, HAND, 'digits', 'Border digits (thumb–index or ring–little)') ? ['Separating the fingers: usually at 6 to 12 months, because joined border fingers pull on each other as they grow.'] : ['Separating the fingers: usually at 12 to 18 months, one side of a finger at a time.'];
+  if (d.startsWith('Postaxial')) return has(a, HAND, 'polydactyly_type', 'Type B — small pedunculated nubbin') ? ['Removing the small extra finger: in infancy.'] : ['Removing the extra finger and repairing the joint: at 9 to 15 months.'];
+  if (d.startsWith('Preaxial')) return ['Rebuilding the thumb (keeping the better one): at 9 to 15 months.'];
+  if (d.startsWith('Thumb hypoplasia')) return ['Stretching and splinting start from birth.', 'Operations may follow: straightening the wrist at 6 to 12 months, or making a thumb from the index finger at 12 to 18 months — the surgeon will explain which.'];
+  if (d.startsWith('Constriction')) return emergency(a).some(e => e.startsWith('Constriction band')) ? ['The band needs to be released URGENTLY to save the finger or limb.'] : ['Releasing the band: at 6 to 12 months, sometimes in stages.'];
+  if (d.startsWith('Trigger')) return ['Watch and stretch until about 3 years — many get better on their own.', 'A small operation is done if it does not get better or stays locked.'];
+  if (d.startsWith('Camptodactyly')) return ['Stretching and splinting. An operation only if it is severe or getting worse.'];
+  if (d.startsWith('Clinodactyly')) return ['Usually just watched. An operation only if it affects how the hand works.'];
+  if (d.startsWith('Macrodactyly')) return ['Operations to slow or reduce the growth, timed as the finger grows — the surgeon will explain.'];
+  if (d.startsWith('Arthrogryposis')) return ['Therapy and splints or casts start early. Operations may come later.'];
+  if (d.startsWith('Brachial plexus')) return ['Therapy starts from birth. If the elbow is not bending by 3 to 6 months, nerve surgery may be offered.'];
+  return ['The hand surgeon will explain the timing.'];
+}
+
+export function congenitalHandHandout(a: Answers, age: AgeProfile): ConditionHandout | null {
+  const d = dx(a);
+  if (!d) return null;
+  const m = months(a, age);
+  const adult = m !== null && m >= 192;
+  const child = adult ? 'you' : 'your child';
+  const Child = adult ? 'You' : 'Your child';
+  const what = CH_WORDS.find(([k]) => d.startsWith(k))?.[1] ?? 'a difference in the hand present from birth';
+  const side = String(ans(a, HAND, 'side') || '');
+  const sections: ConditionHandout['sections'] = [];
+
+  sections.push({ title: 'About the hand', lines: [
+    `${Child} ${adult ? 'have' : 'has'} ${what}${side ? ` — ${side === 'Bilateral' ? 'both hands' : `${side.toLowerCase()} hand`}` : ''}.`,
+    ...(adult ? [] : ['It is nobody\'s fault — it is not caused by anything the parents did.', 'Most children adapt and use their hands well.']),
+    'Treatment aims first at how the hand works, then at how it looks.',
+  ] });
+
+  sections.push({ title: 'Treatment and timing', lines: [
+    ...chTimingWords(a),
+    ...(has(a, PLAN, 'next', 'Book surgery') ? ['The operation is being booked.'] : []),
+    ...(has(a, PLAN, 'next', 'Investigations first') ? ['Some tests are needed first.'] : []),
+    ...(has(a, RED, 'urti', 'Yes — consider postponing') ? ['A cough, cold or chest infection may mean the operation is put off. Tell us if your child is unwell before the operation.'] : []),
+  ] });
+
+  if (['Thumb hypoplasia', 'Camptodactyly', 'Arthrogryposis', 'Trigger', 'Brachial plexus', 'Ulnar'].some(p => d.startsWith(p))) sections.push({ title: 'Therapy at home', lines: [
+    'The hand therapist will teach you the stretches and exercises. Do them every day.',
+    'Wear the splint as the therapist shows you.',
+    `Let ${child} use the hand in play and daily tasks — it helps.`,
+  ] });
+
+  if (d.startsWith('Syndactyly') || d.startsWith('Preaxial')) sections.push({ title: 'After the operation', lines: [
+    d.startsWith('Syndactyly') ? 'A long-arm cast protects the hand for 2 to 3 weeks in a young child.' : 'A pin and a cast hold the thumb for 4 to 6 weeks.',
+    'Keep the cast on and dry until the clinic takes it off.',
+    ...(d.startsWith('Syndactyly') ? ['Skin grafts (often from the groin) cover the gaps between the fingers.'] : []),
+  ] });
+
+  if (radial(a)) sections.push({ title: 'Tests', lines: [
+    'A thumb difference can come with problems in the heart, blood, kidneys or spine.',
+    'So we check with a heart scan (echo), a blood count, a kidney scan and a spine X-ray.',
+  ] });
+
+  if (has(a, BODY, 'family', 'Yes') || assoc(a).length > 0 || has(a, HAND, 'side', 'Bilateral')) sections.push({ title: 'Genetics', lines: ['A genetics talk can explain the chance of the same difference in other children in the family.'] });
+
+  sections.push({ title: 'Follow-up', lines: [
+    ...(adult ? ['Keep your clinic appointments.'] : ['Clinic review every year while your child grows — the hand can change with growth.']),
+  ] });
+
+  sections.push({ title: 'Come back the same day if', lines: [
+    'A finger or the hand becomes swollen, pale, blue or cold — beyond a band or under a cast.',
+    'The cast feels too tight, or there is pain that does not settle.',
+    'Fever, a bad smell or fluid leaking from the wound or cast.',
+    'Unusual bleeding or bruising, or looking very pale.',
+    'Blue lips or difficulty breathing.',
+  ] });
+  return { title: adult ? 'Your hand difference' : 'Caring for your child\'s hand difference', sections };
+}
+
 const REFS = [
   'Oberg KC, Manske PR, Tonkin MA et al. OMT classification of congenital upper limb anomalies (IFSSH, updated 2020)',
   'Goldfarb CA et al. Radial longitudinal deficiency: associated conditions. J Hand Surg Am 2006',
@@ -173,6 +267,7 @@ export const CHAND_DEF: ConditionReviewDef = {
   scores: () => scores(),
   flags: () => flags(),
   plan,
+  confirmed: 'Content confirmed by the owner (30 Dec 2026). Suggestions only: the clinician examines, decides and signs.',
   references: REFS,
   counselling: ['What the difference is and that it is nobody\'s fault', 'How the child will use the hand', 'Timing and aims of surgery (function first)', 'Therapy at home', 'Growth and later revisions', 'Recurrence risk'],
   diagnosis: (a) => {
@@ -196,6 +291,7 @@ export const CHAND_DEF: ConditionReviewDef = {
   }),
   nilByMouth: (a) => has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed'),
   bleedingRisk: (a) => has(a, BODY, 'fbc', 'Low platelets'),
+  handout: (a, age) => congenitalHandHandout(a, age),
   differentials: () => [
     { id: 'syndrome', label: 'A syndrome rather than an isolated hand difference', clue: 'both hands / feet, face, heart, kidney, growth or development affected', test: 'Full examination; genetics', mustExclude: true },
     { id: 'blood', label: 'TAR or Fanconi anaemia with a radial deficiency', clue: 'bruising, pallor, café-au-lait spots, short stature; thumb present in TAR', test: 'FBC; chromosome breakage test', mustExclude: true },

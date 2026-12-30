@@ -5,7 +5,7 @@
  * Surgery; Koshy & Bell, Hand infections, J Hand Surg Eur 2019), the IDSA 2014
  * skin and soft-tissue infection guideline, Kanavel's signs for flexor
  * tenosynovitis, the LRINEC score (Wong 2004) as an aid only, and WHO rabies
- * post-exposure guidance (2018) for animal bites. Awaiting consultant sign-off.
+ * post-exposure guidance (2018) for animal bites. Content confirmed by the owner 30 Dec 2026.
  *
  * Red flags and the bloods first (they also give LRINEC), then the patient,
  * the infection and its type, imaging and cultures, then today's plan.
@@ -14,7 +14,7 @@ import { ans, has, multi, n, note, num, sel, text } from '../templates/common';
 import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
-import type { ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef } from './types';
 
 export const HAND_INFECTION_ID = 'hand_infection';
 
@@ -218,6 +218,77 @@ const plan = (age: AgeProfile): PlanRule[] => [
   { domain: 'Follow-up and safety-netting', text: 'Review in 24–48 h, then until healed; return the same day if the redness passes the mark, the pain or swelling increases, or a fever starts', when: (a) => !!type(a) },
 ];
 
+// ── patient handout (plain words, English) ───────────────────────────────
+
+const HAND_WORDS: Record<string, string> = {
+  'Cellulitis (no collection)': 'an infection of the skin of the hand, with no pus collection',
+  'Acute paronychia': 'an infection beside the nail (paronychia)',
+  'Chronic paronychia': 'a long-lasting soreness and swelling beside the nail (chronic paronychia), often from wet work',
+  'Felon (pulp space abscess)': 'a pus collection in the tip of the finger (felon)',
+  'Herpetic whitlow': 'a virus infection of the finger (herpetic whitlow), the same virus as cold sores',
+  'Flexor tenosynovitis': 'an infection inside the tunnel of the tendon that bends the finger. It can damage the tendon quickly',
+  'Deep space — thenar': 'a pus collection deep in the palm near the thumb',
+  'Deep space — midpalmar': 'a pus collection deep in the middle of the palm',
+  'Web space (collar-button) abscess': 'a pus collection in the web between the fingers',
+  'Dorsal subcutaneous / subaponeurotic abscess': 'a pus collection on the back of the hand',
+  'Septic arthritis': 'an infection inside a joint of the hand',
+  'Osteomyelitis': 'an infection of the bone',
+  'Bite wound infection': 'an infected bite wound',
+  'Necrotising fasciitis': 'a very serious, fast-spreading infection that kills tissue',
+  'Not yet clear': 'a hand infection; the exact type is still being worked out',
+};
+
+export function handInfectionHandout(a: Answers, age: AgeProfile): ConditionHandout | null {
+  const t = type(a);
+  if (!t) return null;
+  const kid = age.under16;
+  const your = kid ? 'your child\'s' : 'your';
+  const sections: ConditionHandout['sections'] = [];
+  const about = [`${kid ? 'Your child has' : 'You have'} ${HAND_WORDS[t] || 'a hand infection'}.`];
+  if (needsTheatre(a)) about.push('It needs an operation to let the pus out and wash the infection away. Sometimes more than one operation is needed.', 'Afterwards the hand can be stiff. Exercises and hand therapy help it work again.');
+  sections.push({ title: kid ? 'Your child\'s hand' : 'Your hand', lines: about });
+  if (!herpetic(a)) {
+    const up = [
+      `Keep ${your} hand up in the high arm sling. This brings the swelling down.`,
+      'We drew a line around the edge of the redness, with the time. If the redness spreads past it, come back the same day.',
+    ];
+    if (ans(a, P, 'splint') && ans(a, P, 'splint') !== 'None') up.push(age.ageYears !== null && age.ageYears < 12 ? 'Keep the splint on until the swelling settles.' : 'Wear the splint as it was fitted. Do not take it off unless we tell you.');
+    sections.push({ title: 'Raise and rest the hand', lines: up });
+  }
+  if (needsTheatre(a) || collection(a)) sections.push({ title: 'After the pus is let out', lines: [
+    'Start moving the fingers 1 to 2 days (24 to 48 hours) after the drainage. The hand therapist will show you the exercises.',
+    'Soak the hand or change the dressing every day, as shown, until the wound closes.',
+    ...(age.ageYears !== null && age.ageYears < 12 ? ['A parent should do the soaks and dressings with the child.'] : []),
+  ] });
+  if (t === 'Acute paronychia' && !collection(a)) sections.push({ title: 'Warm soaks', lines: ['Soak the finger in warm water as the nurse shows you.'] });
+  if (t === 'Chronic paronychia') sections.push({ title: 'Keep the hands dry', lines: [
+    'Keep your hands dry. For wet work (washing, cooking), wear rubber gloves with cotton gloves inside.',
+    'Use the cream we give you on the nail fold.',
+  ] });
+  if (herpetic(a)) sections.push({ title: 'The virus infection', lines: [
+    'This must NOT be cut open — that spreads the virus.',
+    'Keep the finger covered.',
+    'No contact sports, and no nursing or caring work, until the blisters have crusted over.',
+  ] });
+  if (!herpetic(a) && t !== 'Chronic paronychia') sections.push({ title: 'Antibiotics', lines: [
+    'Take every dose of the antibiotic until the course is finished, even when the hand looks better.',
+    'Come back in 1 to 2 days (24 to 48 hours) so we can check the hand.',
+  ] });
+  const bite: string[] = [];
+  if (animalBite(a)) bite.push('Rabies injections may be needed. Come for every injection on the days given — do not miss one.', 'Report the animal.');
+  if (cause(a) === 'Human bite / fight bite (punch to the mouth)') bite.push('A human bite can pass on HIV and hepatitis. We will talk with you about blood tests and protective medicine.');
+  if (bite.length) sections.push({ title: 'After a bite', lines: bite });
+  if (diabetic(a)) sections.push({ title: 'Diabetes', lines: ['Infection spreads faster with diabetes. Keep your sugar under control and check it as the clinic shows you.'] });
+  sections.push({ title: 'Come back the same day if', lines: [
+    'The redness spreads past the pen line.',
+    'The pain or swelling gets worse.',
+    'Fever or shivering.',
+    'A red line spreading up the arm.',
+    'A finger goes pale or cold.',
+  ] });
+  return { title: kid ? 'Your child\'s hand infection' : 'Looking after a hand infection', sections };
+}
+
 // ── the condition ────────────────────────────────────────────────────────
 
 export const HAND_INFECTION_DEF: ConditionReviewDef = {
@@ -231,6 +302,7 @@ export const HAND_INFECTION_DEF: ConditionReviewDef = {
   scores: () => scores,
   flags: () => flags,
   plan: (age) => plan(age),
+  confirmed: 'Content confirmed by the owner (30 Dec 2026). Suggestions only: the clinician examines, decides and signs.',
   references: [
     'Koshy JC, Bell B. Hand infections. J Hand Surg Am 2019;44(1):46–54',
     'Stevens DL et al. IDSA practice guidelines for skin and soft tissue infections (2014)',
@@ -284,4 +356,5 @@ export const HAND_INFECTION_DEF: ConditionReviewDef = {
   }),
   nilByMouth: (a) => has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed') || has(a, P, 'management', 'Theatre now — emergency debridement'),
   bleedingRisk: () => false,
+  handout: (a, age) => handInfectionHandout(a, age),
 };

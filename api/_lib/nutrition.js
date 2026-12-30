@@ -660,3 +660,21 @@ export async function worklist() {
   const plans = await query(`SELECT id, patient_id, status, targets, created_at, created_by_name FROM nutrition_meal_plans WHERE status IN ('draft','pending_review') ORDER BY created_at DESC LIMIT 200`);
   return { assessments: r.rows, pending_plans: plans.rows };
 }
+
+/**
+ * Assessments and meal plans submitted for approval (status pending_review),
+ * every patient, oldest first — the cross-patient Approvals page (owner, 30 Dec 2026).
+ */
+export async function pendingApprovals(limit = 100) {
+  await ensureNutritionTables();
+  const n = Math.max(1, Math.min(200, Number(limit) || 100));
+  const sql = (table, kind) => `
+    SELECT '${kind}' AS kind, x.id, x.patient_id, x.version, x.created_by, x.created_by_name, x.created_by_role, x.created_at, x.updated_at,
+           p.first_name, p.last_name, p.hospital_number
+      FROM ${table} x
+      LEFT JOIN patients p ON p.id::text = x.patient_id
+     WHERE x.status = 'pending_review'
+     ORDER BY x.updated_at ASC LIMIT ${n}`;
+  const [a, m] = await Promise.all([query(sql('nutrition_assessments', 'assessment')), query(sql('nutrition_meal_plans', 'plan'))]);
+  return { assessments: a.rows, plans: m.rows };
+}
