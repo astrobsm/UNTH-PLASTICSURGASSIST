@@ -12,6 +12,12 @@ const FAKE: Record<string, unknown> = {
         row('RBC', '2.88', '10^12/L', '3.5—5.5'), row('WBC', '16.92', '10^9/L', '4—10'), row('NEU%', '78.2', '%', '50—70'), row('LYM%', '15.9', '%', '20—40'), row('PLT', '264', '10^9/L', '100—300')] },
     { id: 2, patient_id: '7', upload_type: 'result', status: 'completed', test_name: 'Electrolytes, urea, creatinine', created_at: new Date().toISOString(),
       results: [row('Sodium', '110', 'mmol/l', '135—145'), row('Potassium', '2.7', 'mmol/l', '3.5—5'), row('Chloride', '87', 'mmol/l', '96—110'), row('Bicarbonate', '24', 'mmol/l', '22—30'), row('Urea', '12', 'mg/dl', '< 40'), row('Creatinine', '-0.9', 'mg/dl', '< 1.6')] },
+    { id: 3, patient_id: '7', upload_type: 'result', status: 'completed', test_name: 'LFT, clotting, blood gas', created_at: new Date().toISOString(),
+      results: [row('T. BIL', '45', 'umol/L', '3 - 17'), row('D. BIL', '32', 'umol/L', '0 - 5'), row('ALT', '180', 'U/L', '0 - 40'), row('ALP', '120', 'U/L', '40 - 130'),
+        row('T. PROTEIN', '82', 'g/L', '60 - 80'), row('ALBUMIN', '24', 'g/L', '35 - 50'), row('Calcium', '1.85', 'mmol/L', '2.20 - 2.60'),
+        row('INR', '2.1', '', '0.8 - 1.2'), row('KCCT', '48', 'sec', '25 - 35'), row('Fibrinogen', '0.9', 'g/L', '2 - 4'),
+        row('pH', '7.21', '', ''), row('pCO2', '28', 'mmHg', ''), row('HCO3', '11', 'mmol/L', ''), row('BE', '-15', 'mmol/L', ''), row('Lactate', '5.2', 'mmol/L', ''),
+        row('HbA1c', '75', 'mmol/mol', ''), row('CRP', '180', 'mg/L', '< 6')] },
   ] },
   '/vital-signs': { vitals: [{ patient_id: '7', weight: 60, date: new Date().toISOString() }] },
 };
@@ -28,9 +34,9 @@ test('a blood count and electrolytes result get a midpoint review and correction
   await page.goto('/e2e-harness/patient-profile.html');
   await expect(page.getByText('Test Patient').first()).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: /Investigations/ }).first().click();
-  await page.getByRole('button', { name: /Available Results \(2\)/ }).click();
+  await page.getByRole('button', { name: /Available Results \(3\)/ }).click();
   const open = page.getByTestId('lab-review-open');
-  await expect(open).toHaveCount(2, { timeout: 60_000 });
+  await expect(open).toHaveCount(3, { timeout: 60_000 });
 
   // Electrolytes: the weight comes from the latest vitals; deficits to the midpoint.
   await open.nth(1).click();
@@ -54,6 +60,23 @@ test('a blood count and electrolytes result get a midpoint review and correction
   await expect(page.getByTestId('fbc-interpretation')).toContainText('Mentzer');
   await expect(page.getByTestId('correction-hb')).toContainText('Ganzoni');
   await page.screenshot({ path: `${SHOTS}/lab-review-fbc.png`, fullPage: true });
+  await page.getByRole('button', { name: /close/i }).first().click();
+  await expect(sheet).toHaveCount(0);
+
+  // Liver, proteins, calcium, clotting, gas, HbA1c, CRP in one result.
+  await open.nth(2).click();
+  await expect(sheet.getByTestId('lab-review-table')).toContainText('Clotting profile');
+  await expect(sheet.getByTestId('lab-review-table')).toContainText('Calcium (albumin-corrected)');
+  await expect(page.getByTestId('correction-albumin')).toContainText('≈ 111 g');
+  await expect(page.getByTestId('correction-calcium')).toContainText('10% calcium gluconate');
+  await expect(page.getByTestId('correction-inr')).toContainText('FFP 15 mL/kg = 900 mL');
+  await expect(page.getByTestId('correction-fibrinogen')).toContainText('cryoprecipitate');
+  await expect(page.getByTestId('correction-ph')).toContainText('270 mmol');
+  await expect(page.getByTestId('correction-hba1c')).toContainText('mmol/mol');
+  await expect(page.getByTestId('panel-liver')).toContainText('R ratio');
+  await expect(page.getByTestId('panel-gas')).toContainText('Metabolic acidosis');
+  await expect(page.getByTestId('panel-clotting')).toContainText('Surgery readiness');
+  await page.screenshot({ path: `${SHOTS}/lab-review-panels.png`, fullPage: true });
   expect(await page.getByTestId('crash').count()).toBe(0);
   expect(errors).toEqual([]);
 });

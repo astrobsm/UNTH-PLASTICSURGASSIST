@@ -1,14 +1,16 @@
 /**
- * The review of a scanned blood count / electrolytes result: every value
- * against the midpoint of its range, the deficit or excess calculated, the
- * correction or measures built, and the blood count interpreted.
+ * The review of a scanned result (blood count, electrolytes, liver, proteins,
+ * clotting, glucose/HbA1c, calcium/magnesium/phosphate, blood gas,
+ * inflammatory markers): every value against the midpoint of its range, the
+ * deficit or excess calculated, the correction or measures built, and each
+ * panel interpreted.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { apiClient } from '../../services/apiClient';
 import toast from 'react-hot-toast';
 import { AlertTriangle, ClipboardCopy, Printer } from 'lucide-react';
 import { Sheet } from '../motion';
-import { LAB_REVIEW_DRAFT, labReviewText, reviewLabRows, type Correction, type LabRow, type ReviewPatient } from '../../clinical/labs/labReview';
+import { LAB_REVIEW_DRAFT, PANEL_TITLE, labReviewText, reviewLabRows, type Correction, type LabRow, type PanelKey, type ReviewPatient, type ReviewedValue } from '../../clinical/labs/labReview';
 import { ROUTE_LABEL } from '../../services/clinicianAssistant/engine/replacement';
 
 const STATUS_STYLE: Record<string, string> = {
@@ -53,6 +55,14 @@ export const LabReviewSheet: React.FC<{
     knownCKD: patient.knownCKD,
   }), [weight, age, sex, patient.knownCKD]);
   const rv = useMemo(() => reviewLabRows(rows, who), [rows, who]);
+  const groups = useMemo(() => {
+    const out: [PanelKey, ReviewedValue[]][] = [];
+    for (const v of rv.values.filter(x => x.key)) {
+      const g = out.find(([p]) => p === v.panel);
+      if (g) g[1].push(v); else out.push([v.panel, [v]]);
+    }
+    return out;
+  }, [rv]);
 
   const copy = async () => {
     try { await navigator.clipboard.writeText(labReviewText(rv)); toast.success('Review copied — paste it into the notes'); }
@@ -106,15 +116,20 @@ export const LabReviewSheet: React.FC<{
               <th className="py-1 pr-2">Test</th><th className="pr-2">Result</th><th className="pr-2">Range</th><th className="pr-2">Target (mid)</th><th className="pr-2">From target</th><th>Status</th>
             </tr></thead>
             <tbody>
-              {rv.values.filter(v => v.key).map((v, i) => (
+              {groups.map(([panel, list]) => (
+                <React.Fragment key={panel}>
+                  {groups.length > 1 && <tr className="bg-gray-50"><td colSpan={6} className="py-1 font-semibold text-gray-700">{PANEL_TITLE[panel]}</td></tr>}
+                  {list.map((v, i) => (
                 <tr key={i} className="border-b last:border-0">
                   <td className="py-1 pr-2">{v.label}</td>
                   <td className="pr-2">{v.printed}</td>
                   <td className="pr-2">{rangeText(v.low, v.high)}{v.low !== null || v.high !== null ? <span className="text-gray-400"> {v.unit}</span> : ''} {v.rangeSource === 'built-in' ? <span className="text-gray-400">(built-in)</span> : ''}</td>
                   <td className="pr-2">{v.target ?? <span className="text-gray-400" title={v.note}>— (one-sided)</span>}</td>
                   <td className="pr-2">{v.gap !== null ? (v.gap > 0 ? `+${v.gap}` : v.gap) : ''}</td>
-                  <td className={STATUS_STYLE[v.status]}>{v.status === 'unknown' ? (v.note ? 'check' : '—') : v.status}</td>
+                  <td className={STATUS_STYLE[v.status]} title={v.note}>{v.status === 'unknown' ? (v.note ? 'check' : '—') : v.status}</td>
                 </tr>
+                  ))}
+                </React.Fragment>
               ))}
             </tbody>
           </table>
@@ -168,6 +183,13 @@ export const LabReviewSheet: React.FC<{
             <List items={[...rv.renal.pattern, ...rv.renal.actions]} />
           </section>
         )}
+        {rv.panels.map(p => (
+          <section key={p.key} className="border rounded-lg p-3 space-y-2" data-testid={`panel-${p.key}`}>
+            <h3 className="font-semibold text-gray-900">{p.title}</h3>
+            <List items={p.pattern} />
+            {p.actions.length > 0 && <><p className="text-xs font-semibold text-gray-700 pt-1">Planned actions</p><List items={p.actions} /></>}
+          </section>
+        ))}
         {rv.findings.length > 0 && (
           <details className="text-xs">
             <summary className="cursor-pointer text-gray-600">Result-by-result findings ({rv.findings.length})</summary>

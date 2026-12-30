@@ -1,5 +1,8 @@
 /**
- * Review of a scanned full blood count and electrolytes, urea and creatinine.
+ * Review of a scanned result: full blood count, electrolytes/urea/creatinine,
+ * and (labReviewPanels.ts) liver function and serum proteins, clotting,
+ * glucose and HbA1c, calcium/magnesium/phosphate, blood gases and the
+ * inflammatory markers.
  *
  * The owner's rule: every result is measured against the MIDDLE of its normal
  * range. A value below the range has a deficit to that midpoint, which is
@@ -30,6 +33,10 @@ import type { CorrectionPlan } from '../../services/clinicianAssistant/engine/re
 import { emptyPatient, severityRank, type Analyte, type Finding, type PatientContext } from '../../services/clinicianAssistant/engine/types';
 import { toCanonical, unitRecognised, unitRuleForName } from '../../services/clinicianAssistant/engine/units';
 import { adrogueMadias, bicarbonateDeficit } from '../critical/calculations';
+import { reviewPanels, type PanelInterpretation } from './labReviewPanels';
+import { dp, f, ok, r10, rd } from './labReviewUtil';
+
+export type { PanelInterpretation } from './labReviewPanels';
 
 export const LAB_REVIEW_DRAFT = true;
 
@@ -66,8 +73,32 @@ export interface ReviewedValue {
   gap: number | null;
   status: Status;
   rangeSource: 'report' | 'built-in' | 'none';
+  /** Which panel the table groups it under. */
+  panel: PanelKey;
   note?: string;
 }
+
+export type PanelKey = 'fbc' | 'eucr' | 'liver' | 'proteins' | 'clotting' | 'glucose' | 'minerals' | 'gas' | 'inflammation' | 'other';
+export const PANEL_TITLE: Record<PanelKey, string> = {
+  fbc: 'Full blood count', eucr: 'Electrolytes, urea and creatinine', liver: 'Liver function', proteins: 'Serum proteins',
+  clotting: 'Clotting profile', glucose: 'Glucose and HbA1c', minerals: 'Calcium, magnesium and phosphate',
+  gas: 'Blood gas', inflammation: 'Inflammatory markers', other: 'Other',
+};
+const PANEL_KEYS: Record<Exclude<PanelKey, 'other'>, string[]> = {
+  fbc: ['hb', 'hct', 'rbc', 'mcv', 'mch', 'mchc', 'rdw', 'rdw_sd', 'wbc', 'plt', 'neut', 'lymph', 'mono', 'eos', 'baso', 'neut%', 'lymph%', 'mono%', 'eos%', 'baso%', 'mpv', 'pdw', 'pct', 'retic'],
+  eucr: ['na', 'k', 'cl', 'hco3', 'urea', 'creatinine', 'egfr', 'uricAcid', 'osmolality'],
+  liver: ['alt', 'ast', 'alp', 'ggt', 'bilirubinTotal', 'bilirubinDirect', 'bili_indirect'],
+  proteins: ['albumin', 'totalProtein', 'globulin', 'ag_ratio'],
+  clotting: ['pt', 'inr', 'aptt', 'apttRatio', 'tt', 'fibrinogen', 'ddimer', 'antixa', 'bleedingTime', 'clottingTime'],
+  glucose: ['glucose', 'hba1c'],
+  minerals: ['calcium', 'calcium_corr', 'ionisedCalcium', 'magnesium', 'phosphate'],
+  gas: ['ph', 'paco2', 'pao2', 'baseExcess', 'lactate', 'sao2', 'fio2', 'cohb', 'methb'],
+  inflammation: ['crp', 'esr', 'procalcitonin', 'ferritin', 'iron', 'tsat', 'b12', 'folate'],
+};
+const PANEL_OF: Record<string, PanelKey> = Object.fromEntries(
+  (Object.entries(PANEL_KEYS) as [PanelKey, string[]][]).flatMap(([p, keys]) => keys.map(key => [key, p])),
+);
+const panelOf = (key: string | null): PanelKey => (key && PANEL_OF[key]) || 'other';
 
 export interface Correction {
   key: string;
@@ -93,6 +124,8 @@ export interface LabReview {
   corrections: Correction[];
   fbc: Interpretation | null;
   renal: Interpretation | null;
+  /** Liver, proteins, clotting, glucose, minerals, gas, inflammation. */
+  panels: PanelInterpretation[];
   alerts: string[];
   checks: string[];
   findings: Finding[];
@@ -102,12 +135,6 @@ export interface LabReview {
 
 // ─────────────────────────────── helpers ───────────────────────────────
 
-const ok = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
-const rd = (x: number, d = 1) => Math.round(x * 10 ** d) / 10 ** d;
-const r10 = (x: number) => Math.round(x / 10) * 10;
-const DP: Record<string, number> = { plt: 0, creatinine: 0, na: 0, cl: 0, hco3: 0, rbc: 2, k: 2 };
-const dp = (key: string) => DP[key] ?? 1;
-const f = (x: number | null | undefined, key = '') => (ok(x) ? String(rd(x, dp(key))) : '—');
 
 /** "4.5 - 17.0", "11—16", "< 40", "> 90" → bounds (exported for tests). */
 export function parseRange(text: string | undefined): { low?: number; high?: number } | null {
@@ -145,6 +172,52 @@ function diffKey(name: string, unit: string): { key: string; label: string } | n
 const FBC_KEYS = new Set(['hb', 'hct', 'rbc', 'mcv', 'mch', 'mchc', 'rdw', 'wbc', 'plt', 'neut', 'lymph', 'mono', 'eos', 'baso', 'neut%', 'lymph%', 'mono%', 'eos%', 'baso%']);
 const EUCR_KEYS = new Set(['na', 'k', 'cl', 'hco3', 'urea', 'creatinine']);
 
+/**
+ * Tests the engine has no analyte for. Read here, with their own range and
+ * unit conversion, rather than added to the engine's dictionary (which the
+ * report parsers share).
+ */
+interface LocalDef { label: string; unit: string; range: [number, number]; plausible: [number, number]; re: RegExp; convert?: (x: number, unit: string, raw: number) => number }
+const LOCAL: Record<string, LocalDef> = {
+  // HbA1c: % (NGSP) is canonical; mmol/mol (IFCC) converts as % = 0.0915 × mmol/mol + 2.15.
+  hba1c: {
+    label: 'HbA1c', unit: '%', range: [4.0, 5.6], plausible: [2.5, 20],
+    re: /hba1c|\ba1c\b|glycated|glycosylated|glyco\s*hb|haemoglobin\s*a1c|hemoglobin\s*a1c/i,
+    convert: (x, unit, raw) => (/mmol\s*\/\s*mol/i.test(unit) || (!unit && raw > 20) ? rd(0.0915 * x + 2.15, 1) : x),
+  },
+  ag_ratio: { label: 'Albumin : globulin ratio', unit: '', range: [1.0, 2.2], plausible: [0.1, 6], re: /^a\s*\/\s*g\b|albumin\s*[:/]?\s*globulin|a\s*:\s*g\s*ratio/i },
+  globulin: { label: 'Globulin', unit: 'g/L', range: [20, 35], plausible: [5, 120], re: /^glob/i, convert: (x, unit) => (/g\s*\/\s*dl/i.test(unit) ? x * 10 : x) },
+  bili_indirect: { label: 'Bilirubin (unconjugated)', unit: 'µmol/L', range: [0, 17], plausible: [0, 1000], re: /indirect|unconj/i, convert: (x, unit) => (/mg\s*\/\s*dl/i.test(unit) ? rd(x * 17.1, 0) : x) },
+};
+
+/** Report abbreviations the engine's synonyms miss → engine key. */
+const ALIAS: [RegExp, string][] = [
+  [/^(t\.?\s*bil|tbil|total\s*bil)/i, 'bilirubinTotal'],
+  [/^(d\.?\s*bil|dbil|c\.?\s*bil|conj\w*\s*bil|direct\s*bil)/i, 'bilirubinDirect'],
+  [/^(t\.?\s*p(rot(ein)?)?\.?|tp|total\s*prot\w*)$/i, 'totalProtein'],
+  [/^alb(\.|umin)?$/i, 'albumin'],
+  [/^(mg|mg\+\+|mg2\+|mag\w*)$/i, 'magnesium'],
+  [/^(phos\w*|inorg\w*\s*phos\w*|po4|p04)$/i, 'phosphate'],
+  [/^(fbs|fbg|fpg|f\.?b\.?s\.?|fasting\b.*(sugar|glucose)|.*sugar.*|rbg|glu|gluc)$/i, 'glucose'],
+  [/^(k\.?c\.?c?\.?t\.?|kaolin)/i, 'aptt'],
+  [/^(fib|fibrin\b)/i, 'fibrinogen'],
+  [/^(p\.?t\.?)$/i, 'pt'],
+  [/^(be|b\.e\.?|base\s*exc\w*)$/i, 'baseExcess'],
+  [/^(lac|lact\w*)$/i, 'lactate'],
+];
+const TUMOUR_MARKER = /^ca\s*-?\s*(125|15|19|27|72|242)/i;
+const URINALYSIS = /nitrite|leu[ck]ocyte|specific\s*gravity|urobilinogen|ketones?\b|\bs\.?g\.?$/i;
+
+function localKey(name: string): string | null {
+  for (const [key, d] of Object.entries(LOCAL)) if (d.re.test(name)) return key;
+  return null;
+}
+function aliasDef(name: string) {
+  const n = name.trim().replace(/\s*\(.*\)\s*$/, '');
+  const hit = ALIAS.find(([re]) => re.test(n));
+  return hit ? ANALYTE_BY_KEY[hit[1]] ?? null : null;
+}
+
 // ─────────────────────────── reading the rows ───────────────────────────
 
 function readRows(rows: LabRow[], patient: PatientContext) {
@@ -152,6 +225,7 @@ function readRows(rows: LabRow[], patient: PatientContext) {
   const checks: string[] = [];
   const analytes: Analyte[] = [];
 
+  const urinalysis = (rows || []).some(r => URINALYSIS.test(String(r?.test_name ?? r?.name ?? '')));
   for (const row of rows || []) {
     const name = String(row.test_name ?? row.name ?? '').trim();
     if (!name) continue;
@@ -161,12 +235,38 @@ function readRows(rows: LabRow[], patient: PatientContext) {
     const range = parseRange(rangeText);
     const raw = parseFloat(printedValue.replace(/[^0-9.+-]/g, ''));
     const printed = `${printedValue || '—'}${unit ? ` ${unit}` : ''}`;
-    const base: ReviewedValue = { key: null, name, label: name, printed, value: null, unit, low: null, high: null, target: null, gap: null, status: 'unknown', rangeSource: 'none' };
+    const base: ReviewedValue = { key: null, name, label: name, printed, value: null, unit, low: null, high: null, target: null, gap: null, status: 'unknown', rangeSource: 'none', panel: 'other' };
+
+    if (TUMOUR_MARKER.test(name)) { values.push({ ...base, note: 'Tumour marker — not interpreted here.' }); continue; }
+
+    // Tests the engine does not hold.
+    const lk = localKey(name);
+    if (lk) {
+      const d = LOCAL[lk];
+      const v: ReviewedValue = { ...base, key: lk, label: d.label, unit: d.unit, panel: panelOf(lk) };
+      if (!Number.isFinite(raw)) {
+        if (printedValue && !/^[-—–\s]*$/.test(printedValue)) checks.push(`${name} "${printedValue}" is not a number — check the report.`);
+        values.push(v);
+        continue;
+      }
+      const conv = (x: number) => (d.convert ? d.convert(x, unit, raw) : x);
+      const value = conv(raw);
+      if (value < d.plausible[0] || value > d.plausible[1]) {
+        checks.push(`${name} ${printed} is outside what is physically possible — almost certainly a misread. Check the report; it is left out of every calculation.`);
+        values.push({ ...v, note: 'Implausible — not used.' });
+        continue;
+      }
+      v.value = value;
+      if (range && ok(range.low) && ok(range.high)) { v.low = conv(range.low); v.high = conv(range.high); v.rangeSource = 'report'; }
+      else { v.low = range?.low !== undefined ? conv(range.low) : d.range[0]; v.high = range?.high !== undefined ? conv(range.high) : d.range[1]; v.rangeSource = range ? 'report' : 'built-in'; }
+      values.push(finish(v));
+      continue;
+    }
 
     // Differential percentages stay percentages; the absolute count is derived below.
     const d = diffKey(name, unit);
     if (d) {
-      const v: ReviewedValue = { ...base, key: `${d.key}%`, label: d.label, unit: '%' };
+      const v: ReviewedValue = { ...base, key: `${d.key}%`, label: d.label, unit: '%', panel: 'fbc' };
       const [bl, bh] = DIFF_RANGE[d.key];
       v.low = range?.low ?? bl; v.high = range?.high ?? bh; v.rangeSource = range ? 'report' : 'built-in';
       if (Number.isFinite(raw) && raw >= 0 && raw <= 100) v.value = raw;
@@ -175,12 +275,17 @@ function readRows(rows: LabRow[], patient: PatientContext) {
       continue;
     }
 
-    const def = matchAnalyte(name);
+    const def = matchAnalyte(name) ?? aliasDef(name);
     if (!def) { values.push({ ...base, note: 'Not a test this review interprets.' }); continue; }
+    if (urinalysis && ['glucose', 'bilirubinTotal', 'ph', 'totalProtein'].includes(def.key)) { values.push({ ...base, note: 'Urine test — not interpreted here.' }); continue; }
+    // A name only the aliases know is read through the engine under its own synonym.
+    const engineName = matchAnalyte(name) ? name : def.synonyms[0];
     const rule = unitRuleForName(def.unitRule, name);
     // RDW-SD is in femtolitres; the engine's RDW is the percentage (RDW-CV).
     const rdwSd = def.key === 'rdw' && (/sd/i.test(name) || /fl/i.test(unit));
-    const v: ReviewedValue = { ...base, key: rdwSd ? 'rdw_sd' : def.key, label: rdwSd ? 'RDW-SD' : def.label, unit: rdwSd ? 'fL' : def.unit };
+    const fasting = def.key === 'glucose' && /fast|fbs|fbg|fpg|f\.b\.s/i.test(name);
+    const vkey = rdwSd ? 'rdw_sd' : def.key;
+    const v: ReviewedValue = { ...base, key: vkey, label: rdwSd ? 'RDW-SD' : fasting ? 'Glucose (fasting)' : def.label, unit: rdwSd ? 'fL' : def.unit, panel: panelOf(vkey) };
 
     if (!Number.isFinite(raw)) {
       if (printedValue && !/^[-—–\s]*$/.test(printedValue)) checks.push(`${name} "${printedValue}" is not a number — check the report.`);
@@ -192,13 +297,14 @@ function readRows(rows: LabRow[], patient: PatientContext) {
       values.push({ ...v, unit });
       continue;
     }
+    // pH alone is usually a urine pH; it is read as a blood gas only beside gas tensions (checked below).
     if (rdwSd) {
       v.value = raw;
       v.low = range?.low ?? 35; v.high = range?.high ?? 56; v.rangeSource = range ? 'report' : 'built-in';
       values.push(finish(v));
       continue;
     }
-    const m = toAnalyte(name, raw, unit);
+    const m = toAnalyte(engineName, raw, unit);
     if (!m.analyte) {
       checks.push(`${name} ${printed} is outside what is physically possible${raw < 0 ? ' (a negative value)' : ''} — almost certainly a misread or a typing slip. Check the report; it is left out of every calculation.`);
       values.push({ ...v, note: 'Implausible — not used.' });
@@ -208,6 +314,8 @@ function readRows(rows: LabRow[], patient: PatientContext) {
     const conv = (n: number | undefined) => (ok(n) ? toCanonical(rule, n, unit).value : undefined);
     if (range) {
       v.low = conv(range.low) ?? null; v.high = conv(range.high) ?? null; v.rangeSource = 'report';
+    } else if (fasting) {
+      v.low = 3.9; v.high = 5.5; v.rangeSource = 'built-in';
     } else {
       const ref = refForPatient(def, patient);
       if (ref) { v.low = ref.low ?? null; v.high = ref.high ?? null; v.rangeSource = 'built-in'; }
@@ -232,6 +340,39 @@ function readRows(rows: LabRow[], patient: PatientContext) {
       if (!def || analytes.some(a => a.key === key)) continue;
       analytes.push({ key, label: def.label, value: rd(wbc * (p.value as number) / 100, 2), unit: def.unit, rawText: `${p.name} ${p.value}% of WBC ${wbc}`, confidence: 1, edited: false });
     }
+  }
+  // pH without any gas tension is not treated as a blood gas (often a urine pH).
+  const isGas = values.some(v => ['paco2', 'pao2', 'baseExcess'].includes(v.key ?? '') && ok(v.value));
+  if (!isGas) {
+    for (const v of values) if (v.key === 'ph' && ok(v.value)) {
+      Object.assign(v, { value: null, status: 'unknown', target: null, gap: null, note: 'pH without PaCO₂/PaO₂ — not read as a blood gas (it may be a urine pH).' });
+    }
+    for (let i = analytes.length - 1; i >= 0; i--) if (analytes[i].key === 'ph') analytes.splice(i, 1);
+  }
+
+  // Derived rows: albumin-corrected calcium, globulin and the A/G ratio.
+  const has = (key: string) => values.find(v => v.key === key && ok(v.value));
+  const ca = has('calcium'), alb = has('albumin'), tp = has('totalProtein');
+  if (ca && alb) {
+    const corr = rd((ca.value as number) + 0.02 * (40 - (alb.value as number)), 2);
+    values.splice(values.indexOf(ca) + 1, 0, finish({
+      key: 'calcium_corr', name: 'Corrected calcium', label: 'Calcium (albumin-corrected)', printed: 'calculated', value: corr, unit: 'mmol/L',
+      low: ca.low, high: ca.high, target: null, gap: null, status: 'unknown', rangeSource: ca.rangeSource, panel: 'minerals',
+    }));
+  }
+  let glob = has('globulin');
+  if (!glob && tp && alb && (tp.value as number) > (alb.value as number)) {
+    glob = finish({
+      key: 'globulin', name: 'Globulin', label: 'Globulin (total protein − albumin)', printed: 'calculated', value: rd((tp.value as number) - (alb.value as number), 0), unit: 'g/L',
+      low: LOCAL.globulin.range[0], high: LOCAL.globulin.range[1], target: null, gap: null, status: 'unknown', rangeSource: 'built-in', panel: 'proteins',
+    });
+    values.splice(values.indexOf(tp) + 1, 0, glob);
+  }
+  if (!has('ag_ratio') && alb && glob && (glob.value as number) > 0) {
+    values.splice(values.indexOf(glob) + 1, 0, finish({
+      key: 'ag_ratio', name: 'A/G ratio', label: 'Albumin : globulin ratio', printed: 'calculated', value: rd((alb.value as number) / (glob.value as number), 2), unit: '',
+      low: LOCAL.ag_ratio.range[0], high: LOCAL.ag_ratio.range[1], target: null, gap: null, status: 'unknown', rangeSource: 'built-in', panel: 'proteins',
+    }));
   }
   return { values, checks, analytes };
 }
@@ -260,7 +401,7 @@ export function reviewLabRows(rows: LabRow[], who: ReviewPatient): LabReview {
   const extraction = { ...emptyExtraction(), analytes };
   const engine = analytes.length ? engineAnalyse(patient, extraction, []) : null;
   const findings = (engine?.modules || [])
-    .filter(m => ['fbc', 'electrolytes', 'renal'].includes(m.module))
+    .filter(m => ['fbc', 'electrolytes', 'renal', 'lft', 'coagulation', 'abg', 'inflammatory'].includes(m.module))
     .flatMap(m => m.findings)
     .sort((a, b) => severityRank(b.severity) - severityRank(a.severity));
 
@@ -271,7 +412,6 @@ export function reviewLabRows(rows: LabRow[], who: ReviewPatient): LabReview {
   const corrections: Correction[] = [];
   const alerts: string[] = [];
   const W = who.weightKg && who.weightKg > 0 ? who.weightKg : null;
-  if (!W && (hasEucr || get('hb')?.status === 'low')) checks.push('Enter the patient\'s weight: the sodium, potassium, chloride, bicarbonate and iron deficits are calculated from it.');
   const tbw = W ? totalBodyWater(W, who.sex ?? 'male', who.age) : null;
   const engineFor = (id: string) => findings.find(x => x.id === id)?.correction;
 
@@ -519,9 +659,22 @@ export function reviewLabRows(rows: LabRow[], who: ReviewPatient): LabReview {
   // ── Full blood count ──
   const fbc = hasFbc ? interpretFbc(values, get, who, W, corrections, alerts) : null;
 
+  // ── Liver, proteins, clotting, glucose, minerals, gas, inflammation ──
+  const crv = cr?.value as number | undefined;
+  const egfr = ok(crv) && who.age ? ckdEpi2021(crv, who.age, patient.sex) : null;
+  const panels = reviewPanels({
+    values, get, who, W, egfr: ok(egfr) ? egfr : null, corrections, alerts, checks, engineFor,
+    findingIds: new Set(findings.map(x => x.id)),
+  });
+
+  if (!W && corrections.some(c => c.calculation.some(l => /Enter the weight/.test(l)))) {
+    checks.push('Enter the patient\'s weight: the deficits, doses and volumes are calculated from it.');
+  }
+
   return {
     values, corrections, fbc,
     renal: hasEucr ? { pattern: renalPattern, actions: renalActions } : null,
+    panels,
     alerts, checks, findings, hasFbc, hasEucr,
   };
 }
@@ -676,15 +829,20 @@ function interpretFbc(
   return { pattern, actions: [...new Set(actions)] };
 }
 
-/** Cheap check (no engine run): does a result hold a blood count or electrolytes/urea/creatinine? */
+/** Results that open the review on their own (pH and saturation only beside other gas values). */
+const TRIGGER_EXCLUDE = new Set(['ph', 'sao2', 'fio2', 'egfr', 'osmolality']);
+
+/** Cheap check (no engine run): does a result hold any panel this review interprets? */
 export function hasReviewableTests(rows: unknown): rows is LabRow[] {
   if (!Array.isArray(rows)) return false;
+  if (rows.some((r: any) => URINALYSIS.test(String(r?.test_name ?? r?.name ?? '')))) return false;
   return rows.some((r: any) => {
-    const name = String(r?.test_name ?? r?.name ?? '');
-    if (!name) return false;
+    const name = String(r?.test_name ?? r?.name ?? '').trim();
+    if (!name || TUMOUR_MARKER.test(name)) return false;
     if (diffKey(name, String(r?.unit ?? ''))) return true;
-    const key = matchAnalyte(name)?.key;
-    return !!key && (FBC_KEYS.has(key) || EUCR_KEYS.has(key));
+    if (localKey(name)) return true;
+    const key = (matchAnalyte(name) ?? aliasDef(name))?.key;
+    return !!key && panelOf(key) !== 'other' && !TRIGGER_EXCLUDE.has(key);
   });
 }
 
@@ -702,5 +860,6 @@ export function labReviewText(rv: LabReview): string {
   }
   if (rv.fbc) out.push('', 'FULL BLOOD COUNT — INTERPRETATION:', ...rv.fbc.pattern.map(x => `- ${x}`), 'Planned actions:', ...rv.fbc.actions.map(x => `- ${x}`));
   if (rv.renal) out.push('', 'ELECTROLYTES, UREA, CREATININE:', ...rv.renal.pattern.map(x => `- ${x}`), ...rv.renal.actions.map(x => `- ${x}`));
+  for (const p of rv.panels) out.push('', `${p.title.toUpperCase()}:`, ...p.pattern.map(x => `- ${x}`), ...p.actions.map(x => `- ${x}`));
   return out.join('\n');
 }
