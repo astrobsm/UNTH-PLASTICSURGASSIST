@@ -141,9 +141,10 @@ function antibiotics(s: PackState): Draft[] {
       item({ key: 'ceftriaxone_pro', name: 'Ceftriaxone', dosage: '1 g', route: 'IV', frequency: 'Single dose at induction', duration: 'Single dose', group: 'prophylaxis' }),
       item({ key: 'clindamycin_pro', name: 'Clindamycin', dosage: '600 mg', route: 'IV', frequency: 'Single dose at induction', duration: 'Single dose (repeat if surgery > 6 h)', notes: 'For penicillin allergy', suggested: pen, group: 'prophylaxis' }),
     ];
+    // Owner decision 30 Dec 2026: cloxacillin first; co-amoxiclav for the face, bites or a high-risk patient.
     case 'ssti_oral': return [
-      coAmox(!pen),
-      item({ key: 'cloxacillin_po', name: 'Cloxacillin', dosage: '500 mg', route: 'oral', frequency: 'QDS (6-hourly)', duration: '5–7 days', notes: 'On an empty stomach' }),
+      item({ key: 'cloxacillin_po', name: 'Cloxacillin', dosage: '500 mg', route: 'oral', frequency: 'QDS (6-hourly)', duration: '5–7 days', notes: 'On an empty stomach', suggested: !pen }),
+      { ...coAmox(false), notes: 'For the face, bites or a high-risk patient (diabetes, immunosuppression)' },
       item({ key: 'clindamycin_po', name: 'Clindamycin', dosage: '300 mg', route: 'oral', frequency: 'QDS (6-hourly)', duration: '5–7 days', notes: 'For penicillin allergy', suggested: pen }),
     ];
     case 'ssti_iv': return [

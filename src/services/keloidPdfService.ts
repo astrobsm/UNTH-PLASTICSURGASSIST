@@ -164,7 +164,7 @@ class KeloidPdfService {
     doc.setTextColor(0, 0, 0);
     doc.text(`- Number of sessions: ${plan.preop_triamcinolone_count || 0}`, margin + 2, yPos);
     yPos += 5;
-    doc.text(`- Interval: Every ${plan.preop_injection_interval_weeks || 3} weeks`, margin + 2, yPos);
+    doc.text(`- Interval: Every ${plan.preop_injection_interval_weeks || 4} weeks`, margin + 2, yPos);
     yPos += 7;
 
     if (plan.surgery_planned) {
@@ -178,7 +178,7 @@ class KeloidPdfService {
       doc.setTextColor(0, 0, 0);
       doc.text(`- Number of sessions: ${plan.postop_triamcinolone_count || 0}`, margin + 2, yPos);
       yPos += 5;
-      doc.text(`- Interval: Every ${plan.postop_injection_interval_weeks || 3} weeks`, margin + 2, yPos);
+      doc.text(`- Interval: Every ${plan.postop_injection_interval_weeks || 4} weeks`, margin + 2, yPos);
       yPos += 7;
     }
 
@@ -551,7 +551,7 @@ class KeloidPdfService {
       doc.setFont('times', 'normal');
       doc.text(`Number of sessions: ${plan.preop_triamcinolone_count}`, margin, yPos);
       yPos += 5;
-      doc.text(`Interval: Every ${plan.preop_injection_interval_weeks || 3} weeks`, margin, yPos);
+      doc.text(`Interval: Every ${plan.preop_injection_interval_weeks || 4} weeks`, margin, yPos);
       yPos += 8;
 
       doc.setFillColor(240, 240, 240);
@@ -568,7 +568,7 @@ class KeloidPdfService {
       for (let i = 0; i < plan.preop_triamcinolone_count; i++) {
         checkBreak(7);
         const scheduledDate = new Date(startDate);
-        scheduledDate.setDate(scheduledDate.getDate() + (i * (plan.preop_injection_interval_weeks || 3) * 7));
+        scheduledDate.setDate(scheduledDate.getDate() + (i * (plan.preop_injection_interval_weeks || 4) * 7));
         doc.text(`#${i + 1}`, margin + 2, yPos);
         doc.text(format(scheduledDate, 'dd MMM yyyy'), margin + 25, yPos);
         doc.text('[ ] Completed', margin + 75, yPos);
@@ -609,7 +609,7 @@ class KeloidPdfService {
         doc.setFont('times', 'normal');
         doc.text(`Number of sessions: ${plan.postop_triamcinolone_count}`, margin, yPos);
         yPos += 5;
-        doc.text(`Interval: Every ${plan.postop_injection_interval_weeks || 3} weeks`, margin, yPos);
+        doc.text(`Interval: Every ${plan.postop_injection_interval_weeks || 4} weeks`, margin, yPos);
         yPos += 5;
         doc.text('(Starting from surgery date)', margin, yPos);
         yPos += 8;
@@ -628,7 +628,7 @@ class KeloidPdfService {
         for (let i = 0; i < plan.postop_triamcinolone_count; i++) {
           checkBreak(7);
           const scheduledDate = new Date(surgeryDate);
-          scheduledDate.setDate(scheduledDate.getDate() + ((i + 1) * (plan.postop_injection_interval_weeks || 3) * 7));
+          scheduledDate.setDate(scheduledDate.getDate() + ((i + 1) * (plan.postop_injection_interval_weeks || 4) * 7));
           doc.text(`#${i + 1}`, margin + 2, yPos);
           doc.text(format(scheduledDate, 'dd MMM yyyy'), margin + 25, yPos);
           doc.text('[ ] Completed', margin + 75, yPos);

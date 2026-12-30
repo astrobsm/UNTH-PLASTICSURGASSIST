@@ -34,7 +34,7 @@ describe('hand infection review', () => {
     expect(txt).toMatch(/Take pus \/ tissue for culture before the first dose/);
     expect(txt).toMatch(/Review the response at 24–48 h/);
     expect(HAND_INFECTION_DEF.infection(base())).toBe('ssti_oral');
-    expect(suggestedItems('antibiotics', packStateFor(HAND_INFECTION_DEF, base(), 38)).map(i => i.name)).toContain('Amoxicillin-clavulanate (co-amoxiclav)');
+    expect(suggestedItems('antibiotics', packStateFor(HAND_INFECTION_DEF, base(), 38)).map(i => i.name)).toContain('Cloxacillin');
   });
 
   it('Kanavel 4/4 is flexor tenosynovitis: urgent alert, sheath irrigation, IV pack', () => {

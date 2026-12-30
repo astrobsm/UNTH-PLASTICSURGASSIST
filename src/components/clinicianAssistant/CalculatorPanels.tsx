@@ -397,7 +397,7 @@ export function BurnsPanel({ weightKg, ageYears }: { weightKg: number; ageYears:
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <Stat label="TBSA" value={tbsa ? tbsa.toFixed(1) : '—'} unit="%"
           tone={tbsa >= 20 ? 'bg-red-50 border-red-300' : tbsa >= 10 ? 'bg-amber-50 border-amber-300' : undefined} />
-        <Stat label="Parkland 24 h" value={plan?.totalVolume24h?.toLocaleString() ?? '—'} unit="mL" />
+        <Stat label="Burn fluid 24 h (ATLS)" value={plan?.totalVolume24h?.toLocaleString() ?? '—'} unit="mL" />
         <Stat label="Current rate" value={plan?.currentRate?.toLocaleString() ?? '—'} unit="mL/hr" />
         <Stat label="Revised Baux" value={baux ?? '—'}
           tone={baux != null && baux >= 100 ? 'bg-red-50 border-red-300' : undefined} />

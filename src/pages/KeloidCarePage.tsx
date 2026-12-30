@@ -906,7 +906,7 @@ const OverviewTab: React.FC<{ plan: KeloidCarePlan }> = ({ plan }) => {
         <div className="bg-blue-50 rounded-lg p-4">
           <h4 className="font-medium text-blue-900 mb-2">Pre-Op Injections</h4>
           <p className="text-lg sm:text-2xl font-bold text-blue-600">{plan.preop_triamcinolone_count || 0}</p>
-          <p className="text-sm text-blue-700">Every {plan.preop_injection_interval_weeks || 3} weeks</p>
+          <p className="text-sm text-blue-700">Every {plan.preop_injection_interval_weeks || 4} weeks</p>
           {plan.injection_stats && (
             <p className="text-xs text-blue-600 mt-1">{plan.injection_stats.preop_completed} completed</p>
           )}
@@ -921,7 +921,7 @@ const OverviewTab: React.FC<{ plan: KeloidCarePlan }> = ({ plan }) => {
         <div className="bg-green-50 rounded-lg p-4">
           <h4 className="font-medium text-green-900 mb-2">Post-Op Injections</h4>
           <p className="text-lg sm:text-2xl font-bold text-green-600">{plan.postop_triamcinolone_count || 0}</p>
-          <p className="text-sm text-green-700">Every {plan.postop_injection_interval_weeks || 3} weeks</p>
+          <p className="text-sm text-green-700">Every {plan.postop_injection_interval_weeks || 4} weeks</p>
           {plan.injection_stats && (
             <p className="text-xs text-green-600 mt-1">{plan.injection_stats.postop_completed} completed</p>
           )}
@@ -1745,13 +1745,13 @@ const CreatePlanModal: React.FC<CreatePlanModalProps> = ({ patients, initialPati
     has_no_comorbidities: false,
     risk_factors: [] as string[],
     preop_triamcinolone_count: 4,
-    preop_injection_interval_weeks: 3,
+    preop_injection_interval_weeks: 4,
     surgery_planned: false,
     surgery_date: '',
     surgery_technique: '',
     surgery_notes: '',
     postop_triamcinolone_count: 4,
-    postop_injection_interval_weeks: 3,
+    postop_injection_interval_weeks: 4,
     silicone_sheet_start_date: '',
     silicone_sheet_duration_months: 6,
     compression_therapy_start_date: '',
@@ -2014,10 +2014,10 @@ const CreatePlanModal: React.FC<CreatePlanModalProps> = ({ patients, initialPati
                     <label className="block text-sm text-blue-700 mb-1">Interval (weeks)</label>
                     <input
                       type="number"
-                      min="2"
+                      min="4"
                       max="6"
                       value={formData.preop_injection_interval_weeks}
-                      onChange={(e) => setFormData({ ...formData, preop_injection_interval_weeks: parseInt(e.target.value) || 3 })}
+                      onChange={(e) => setFormData({ ...formData, preop_injection_interval_weeks: parseInt(e.target.value) || 4 })}
                       className="w-full px-3 py-2 border rounded-lg"
                       title="Injection interval in weeks"
                     />
@@ -2103,10 +2103,10 @@ const CreatePlanModal: React.FC<CreatePlanModalProps> = ({ patients, initialPati
                       <label className="block text-sm text-green-700 mb-1">Interval (weeks)</label>
                       <input
                         type="number"
-                        min="2"
+                        min="4"
                         max="6"
                         value={formData.postop_injection_interval_weeks}
-                        onChange={(e) => setFormData({ ...formData, postop_injection_interval_weeks: parseInt(e.target.value) || 3 })}
+                        onChange={(e) => setFormData({ ...formData, postop_injection_interval_weeks: parseInt(e.target.value) || 4 })}
                         className="w-full px-3 py-2 border rounded-lg"
                         title="Post-op injection interval in weeks"
                       />

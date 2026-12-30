@@ -14,8 +14,8 @@
  *   ABPI 0.5–0.79: reduced compression (about 20–25 mmHg) only with vascular advice;
  *   ABPI under 0.5, or over 1.3 (calcified arteries): no compression, vascular referral.
  * The lowest leg decides; a reading over 1.3 on either leg is unreliable.
- * The arterial, Buruli, vasculitic and malignant parts are drafted from
- * ESVS / WHO / standard practice and await consultant sign-off.
+ * The arterial, Buruli, vasculitic and biopsy parts were drafted from
+ * ESVS / WHO / standard practice and confirmed by the owner on 30 Dec 2026.
  *
  * Diabetic foot ulcers and sickle cell ulcers have their own reviews; this
  * one points to them when that is the cause.
@@ -518,6 +518,7 @@ export const LEG_ULCER_DEF: ConditionReviewDef = {
   bleedingRisk: (a) => emergency(a).includes(LU_EMERGENCY[4]),
   handout: (a) => legUlcerHandout(a),
   healingChart: true,
+  confirmed: 'Content confirmed by the owner (30 Dec 2026): venous rules as in CAREBRIDGE; arterial, Buruli and biopsy lines confirmed. Suggestions only: the clinician examines, decides and signs.',
   differentials: () => [
     { id: 'arterial', label: 'Arterial disease (arterial or mixed ulcer)', clue: 'absent pulses, rest pain, punched-out ulcer on the foot or shin, cold pale foot, claudication, smoker', test: 'ABPI of both legs (toe pressures if over 1.3); arterial duplex', mustExclude: true },
     { id: 'marjolin', label: 'Malignant change (Marjolin ulcer / SCC / BCC)', clue: 'long-standing ulcer, raised or rolled edge, contact bleeding, exuberant tissue, growth despite care', test: 'Edge biopsy (wedge or punch, at the edge)' },

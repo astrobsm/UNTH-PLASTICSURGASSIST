@@ -528,14 +528,16 @@ class BurnCareService {
   ): ABSIScore {
     // Age points
     let agePoints = 0;
-    if (age < 20) agePoints = 1;
-    else if (age < 40) agePoints = 2;
-    else if (age < 60) agePoints = 3;
-    else if (age < 80) agePoints = 4;
+    // Tobiasen 1982: 0–20 y 1, 21–40 2, 41–60 3, 61–80 4, over 80 5.
+    if (age <= 20) agePoints = 1;
+    else if (age <= 40) agePoints = 2;
+    else if (age <= 60) agePoints = 3;
+    else if (age <= 80) agePoints = 4;
     else agePoints = 5;
 
     // Sex points
-    const sexPoints = gender === 'female' ? 0 : 1;
+    // Tobiasen: female 1, male 0 (was the wrong way round — fixed 30 Dec 2026, owner decision).
+    const sexPoints = gender === 'female' ? 1 : 0;
 
     // TBSA points
     let tbsaPoints = 0;
@@ -560,15 +562,13 @@ class BurnCareService {
 
     // Mortality risk interpretation
     let mortalityRisk = '';
-    if (totalScore <= 2) mortalityRisk = '<1%';
-    else if (totalScore <= 3) mortalityRisk = '2%';
-    else if (totalScore <= 4) mortalityRisk = '3%';
-    else if (totalScore <= 5) mortalityRisk = '10-20%';
-    else if (totalScore <= 6) mortalityRisk = '30-50%';
-    else if (totalScore <= 7) mortalityRisk = '50-70%';
-    else if (totalScore <= 8) mortalityRisk = '70-80%';
-    else if (totalScore <= 9) mortalityRisk = '80-90%';
-    else mortalityRisk = '>90%';
+    // Tobiasen survival bands: 2–3 ≥99%, 4–5 98%, 6–7 80–90%, 8–9 50–70%, 10–11 20–40%, 12+ ≤10%.
+    if (totalScore <= 3) mortalityRisk = '≤1%';
+    else if (totalScore <= 5) mortalityRisk = '~2%';
+    else if (totalScore <= 7) mortalityRisk = '10-20%';
+    else if (totalScore <= 9) mortalityRisk = '30-50%';
+    else if (totalScore <= 11) mortalityRisk = '60-80%';
+    else mortalityRisk = '≥90%';
 
     return {
       agePoints,
@@ -581,9 +581,18 @@ class BurnCareService {
     };
   }
 
+  /** ATLS 10th starting rate (owner decision, 30 Dec 2026): 2 mL/kg/%TBSA adults, 3 mL children under 14, 4 mL high-voltage electrical. */
+  atlsMlPerKg(weightKg: number, ageYears?: number | null, highVoltage = false): number {
+    if (highVoltage) return 4;
+    const child = ageYears != null ? ageYears < 14 : weightKg <= 30;
+    return child ? 3 : 2;
+  }
+
   /**
    * Calculate Parkland Formula for fluid resuscitation
-   * Total 24h fluid = 4 mL × weight (kg) × %TBSA
+   * Total 24h fluid = rate × weight (kg) × %TBSA, rate from ATLS 10th
+   * (2 mL adults, 3 mL children under 14, 4 mL high-voltage electrical)
+   * unless opts.mlPerKg is given (owner decision, 30 Dec 2026)
    * First half in first 8 hours from time of burn
    * Second half in next 16 hours
    */
@@ -592,10 +601,12 @@ class BurnCareService {
     tbsa: number,
     timeOfBurn: Date,
     currentTime: Date = new Date(),
-    ageYears?: number | null
+    ageYears?: number | null,
+    opts: { mlPerKg?: number; highVoltage?: boolean } = {}
   ): ResuscitationPlan {
-    const notes: string[] = ['Parkland is a starting estimate — titrate hourly to urine output (ABA / ATLS).'];
-    const totalVolume24h = 4 * weightKg * tbsa;
+    const mlPerKg = opts.mlPerKg ?? this.atlsMlPerKg(weightKg, ageYears, !!opts.highVoltage);
+    const notes: string[] = [`${mlPerKg} mL/kg/%TBSA (ATLS 10th: 2 mL adults, 3 mL children under 14, 4 mL high-voltage electrical) is a starting estimate — titrate hourly to urine output.`];
+    const totalVolume24h = mlPerKg * weightKg * tbsa;
     const firstHalfVolume = totalVolume24h / 2;
     const secondHalfVolume = totalVolume24h / 2;
 
@@ -661,7 +672,7 @@ class BurnCareService {
     tbsa: number,
     timeOfBurn: Date
   ): ResuscitationPlan {
-    const plan = this.calculateParklandFormula(weightKg, tbsa, timeOfBurn);
+    const plan = this.calculateParklandFormula(weightKg, tbsa, timeOfBurn, new Date(), null, { mlPerKg: 4 });
 
     // Modified Brooke uses 2 mL instead of 4 mL
     plan.protocol = 'modified_brooke';

@@ -38,7 +38,8 @@ import { dp, f, ok, r10, rd } from './labReviewUtil';
 
 export type { PanelInterpretation } from './labReviewPanels';
 
-export const LAB_REVIEW_DRAFT = true;
+/** Owner confirmed every panel's targets, thresholds and doses on 30 Dec 2026. */
+export const LAB_REVIEW_DRAFT = false;
 
 export interface LabRow {
   test_name?: string; name?: string;

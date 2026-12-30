@@ -104,7 +104,9 @@ export function ConditionCarePlan({ def, data, patientId, patientMeta, ctx, user
   const t = nut.targets;
   return (
     <div className="space-y-3" data-testid="condition-care-plan">
-      <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1">{SIGNOFF}</p>
+      {def.confirmed
+        ? <p className="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded px-2 py-1" data-testid="care-confirmed">{def.confirmed}</p>
+        : <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1">{SIGNOFF}</p>}
 
       <Card title="Working diagnosis" testId="care-diagnosis">
         {diagnosis ? <p className="font-medium">{diagnosis}</p> : <p className="text-gray-500">Builds as you record the side, site and findings.</p>}

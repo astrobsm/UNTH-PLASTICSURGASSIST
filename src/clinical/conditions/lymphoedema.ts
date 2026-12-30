@@ -494,6 +494,7 @@ export const LYMPHOEDEMA_DEF: ConditionReviewDef = {
   flags: (age) => lymphoedemaFlags(age),
   plan: (age) => lymphoedemaPlan(age),
   references: LYMPHOEDEMA_REFS,
+  confirmed: 'Content confirmed by the owner (30 Dec 2026). Suggestions only: the clinician examines, decides and signs.',
   counselling: [
     'Daily washing and skin care to prevent attacks', 'Wearing compression every day', 'Exercise and raising the limb',
     'What to do at the first sign of an attack', 'Shoes and socks every day (podoconiosis)', 'Weight and healthy eating',

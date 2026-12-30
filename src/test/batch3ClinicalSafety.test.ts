@@ -75,3 +75,21 @@ describe('Parkland', () => {
     expect(p.urineOutputTarget).toEqual({ min: 1.0, max: 1.5 });
   });
 });
+
+describe('burn fluids and ABSI (owner decisions 30 Dec 2026)', () => {
+  const t0 = new Date('2026-10-18T00:00:00Z');
+  it('ATLS 10th rates: 2 mL adults, 3 mL children under 14, 4 mL high-voltage', () => {
+    expect(burnCareService.calculateParklandFormula(70, 30, t0, t0, 40).totalVolume24h).toBe(4200);
+    expect(burnCareService.calculateParklandFormula(20, 20, t0, t0, 6).totalVolume24h).toBe(1200);
+    expect(burnCareService.calculateParklandFormula(70, 30, t0, t0, 40, { highVoltage: true }).totalVolume24h).toBe(8400);
+    expect(burnCareService.calculateModifiedBrookeFormula(70, 30, t0).totalVolume24h).toBe(4200);
+  });
+  it('ABSI: female scores 1, male 0 (Tobiasen)', () => {
+    const f = burnCareService.calculateABSI(30, 'female', 25, true, false);
+    const m = burnCareService.calculateABSI(30, 'male', 25, true, false);
+    expect(f.sexPoints).toBe(1);
+    expect(m.sexPoints).toBe(0);
+    expect(f.totalScore).toBe(2 + 1 + 3 + 1);
+    expect(f.mortalityRisk).toBe('10-20%');
+  });
+});

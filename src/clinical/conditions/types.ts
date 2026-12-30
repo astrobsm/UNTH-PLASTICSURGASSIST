@@ -71,6 +71,8 @@ export interface ConditionReviewDef {
   handout?: (a: Answers, age: AgeProfile) => ConditionHandout | null;
   /** Show the Wound Monitor healing chart (the 4-week check) in the care plan. */
   healingChart?: boolean;
+  /** Set when the owner / consultant has confirmed the content: shown instead of the draft banner. */
+  confirmed?: string;
 }
 
 export interface Differential {

@@ -425,6 +425,7 @@ export const KELOID_DEF: ConditionReviewDef = {
   flags: (age) => keloidFlags(age),
   plan: (age) => keloidPlan(age),
   references: KELOID_REFS,
+  confirmed: 'Content confirmed by the owner (30 Dec 2026). Suggestions only: the clinician examines, decides and signs.',
   counselling: [
     'Why surgery alone is not enough and what the adjuvant schedule involves', 'The realistic chance of recurrence at this site',
     'Steroid injection effects on dark skin', 'Silicone and pressure: how long, how many hours a day',

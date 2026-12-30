@@ -468,8 +468,8 @@ const BurnCarePage: React.FC = () => {
             </h3>
             <div className="space-y-3 text-sm">
               <div className="flex justify-between p-2 bg-gray-50 rounded">
-                <span className="text-gray-600">Parkland Formula</span>
-                <span className="font-medium">4 mL × kg × %TBSA</span>
+                <span className="text-gray-600">Resuscitation fluid (ATLS 10th)</span>
+                <span className="font-medium">2 mL (adult) / 3 mL (child &lt;14) / 4 mL (high-voltage) × kg × %TBSA</span>
               </div>
               <div className="flex justify-between p-2 bg-gray-50 rounded">
                 <span className="text-gray-600">Adult Urine Output</span>

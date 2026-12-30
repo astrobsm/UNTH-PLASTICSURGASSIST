@@ -259,7 +259,7 @@ const BurnAdmissionForm: React.FC<BurnAdmissionFormProps> = ({ onComplete, onCan
     setAbsiScore(burnCareService.calculateABSI(age, gender, calculatedTBSA, hasFullThickness, hasInhalation));
     
     if (calculatedTBSA > 0) {
-      const plan = burnCareService.calculateParklandFormula(weight, calculatedTBSA, new Date(timeOfBurn));
+      const plan = burnCareService.calculateParklandFormula(weight, calculatedTBSA, new Date(timeOfBurn), new Date(), age);
       setResuscitationPlan(plan);
     }
 
@@ -924,7 +924,7 @@ const BurnAdmissionForm: React.FC<BurnAdmissionFormProps> = ({ onComplete, onCan
                       {resuscitationPlan.totalVolume24h.toLocaleString()} mL
                     </div>
                     <div className="text-xs text-blue-600 mt-1">
-                      Parkland: 4 × {weight}kg × {calculatedTBSA}%
+                      ATLS: {burnCareService.atlsMlPerKg(weight, age)} mL × {weight}kg × {calculatedTBSA}%
                     </div>
                   </div>
                   

@@ -236,7 +236,7 @@ export function burnFluidPlan(weightKg: number, tbsa: number, ageYears: number |
   const child = isFluidChild(ageYears, weightKg);
   const mlPerKg = hv ? 4 : child ? 3 : 2;
   const k = mlPerKg / 4;
-  const pk = burnCareService.calculateParklandFormula(weightKg, tbsa, new Date(0), new Date(Math.max(0, hoursSince ?? 0) * 3600000), ageYears);
+  const pk = burnCareService.calculateParklandFormula(weightKg, tbsa, new Date(0), new Date(Math.max(0, hoursSince ?? 0) * 3600000), ageYears, { mlPerKg: 4 });
   const total24h = Math.round(pk.totalVolume24h * k);
   const maint = weightKg <= 30 ? hollidaySegar(weightKg) : null;
   const uo = BURN_ALERT_THRESHOLDS.urineOutput;
@@ -567,6 +567,7 @@ export const BURNS_DEF: ConditionReviewDef = {
   flags: (age) => burnsFlags(age),
   plan: (age) => burnsPlan(age),
   references: BURNS_REFS,
+  confirmed: 'Content confirmed by the owner (30 Dec 2026). Suggestions only: the clinician examines, decides and signs.',
   counselling: [
     'What the burn depth means and how long it takes to heal', 'Dressings and keeping them clean and dry', 'Why skin grafting may be needed',
     'Moving the burned joints and wearing splints', 'Scars, pressure garments, silicone and sun protection', 'Food and protein for healing',

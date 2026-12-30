@@ -72,9 +72,13 @@ export const LabReviewSheet: React.FC<{
   return (
     <Sheet open onClose={onClose} size="4xl" title={title || 'Result review and correction plan'}>
       <div className="p-4 space-y-4 text-sm" data-testid="lab-review">
-        {LAB_REVIEW_DRAFT && (
+        {LAB_REVIEW_DRAFT ? (
           <p className="text-xs bg-yellow-50 border border-yellow-300 text-yellow-900 rounded px-3 py-2">
             DRAFT decision support — targets are the midpoint of each normal range. Check every value against the report and the patient before acting; the prescriber decides the doses.
+          </p>
+        ) : (
+          <p className="text-xs bg-emerald-50 border border-emerald-200 text-emerald-900 rounded px-3 py-2" data-testid="lab-review-confirmed">
+            Decision support confirmed by the owner (30 Dec 2026) — targets are the midpoint of each normal range unless a safer target is shown. Check every value against the report and the patient before acting; the prescriber decides the doses.
           </p>
         )}
 

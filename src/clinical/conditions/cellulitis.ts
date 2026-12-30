@@ -353,6 +353,7 @@ export const CELLULITIS_DEF: ConditionReviewDef = {
   flags: () => flags,
   plan: (age) => plan(age),
   references: CELLULITIS_REFS,
+  confirmed: 'Content confirmed by the owner (30 Dec 2026). Suggestions only: the clinician examines, decides and signs.',
   counselling: ['The pen line and when to come back', 'Keeping the part raised', 'Antibiotics — finishing the course', "Skin care and athlete's foot", 'Leg swelling and recurrence', 'Bites: rabies / HIV / hepatitis protection', 'Diabetes control'],
   diagnosis: (a) => {
     const t = type(a), s = site(a);
