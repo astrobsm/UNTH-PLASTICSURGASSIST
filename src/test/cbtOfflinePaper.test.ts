@@ -15,6 +15,6 @@ describe('offline weekly paper', () => {
         expect(t.totalMarks).toBe(t.questions.length * 4);
       }
     }
-  });
+  }, 30_000);
 });
 

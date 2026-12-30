@@ -367,6 +367,13 @@ test('the last six reviews open from the picker and build a working diagnosis', 
 test('a chronic leg ulcer review: no compression until the ABPI is in, then full compression for a venous ulcer', async ({ page }) => {
   await page.route(/\/api\/(?!_lib\/)/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
   await page.setViewportSize({ width: 1280, height: 900 });
+  await page.route(/\/api\/wounds\?/, (r) => {
+    const u = r.request().url();
+    const body = /action=timeline/.test(u)
+      ? [{ id: 1, wound_id: 1, patient_id: 1, assessed_at: '2026-11-01T09:00:00Z', area_cm2: '20.00' }, { id: 2, wound_id: 1, patient_id: 1, assessed_at: '2026-11-15T09:00:00Z', area_cm2: '17.5' }, { id: 3, wound_id: 1, patient_id: 1, assessed_at: '2026-11-29T09:00:00Z', area_cm2: '15.0' }]
+      : [{ id: 1, patient_id: 1, label: 'Right leg ulcer', anatomical_location: 'Medial gaiter', status: 'active' }];
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
   await page.goto('/e2e-harness/condition-review.html?new');
   await page.getByTestId('pick-condition-leg_ulcer').click();
   await expect(page.getByRole('heading', { name: /Chronic leg ulcer review/ })).toBeVisible();
@@ -383,5 +390,31 @@ test('a chronic leg ulcer review: no compression until the ABPI is in, then full
   await expect(page.getByText('Treatment checklist — nothing missed').first()).toBeVisible();
   await care.scrollIntoViewIfNeeded();
   await expect(care.getByTestId('care-diagnosis')).toContainText('venous leg ulcer');
+  // The Wound Monitor chart: 25% smaller at 4 weeks — not on track.
+  await expect(care.getByTestId('healing-verdict')).toContainText('Only 25% smaller at about 4 weeks');
+  await expect(care.getByTestId('care-handout').getByRole('button', { name: 'Print the handout' })).toBeVisible();
+  if (process.env.SHOTS) await care.getByTestId('care-healing').screenshot({ path: `${process.env.SHOTS}/leg-ulcer-healing.png` });
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/review-leg_ulcer.png`, fullPage: false });
+});
+
+test('burns, cellulitis, lymphoedema and keloid reviews open from the picker with the complete assessment', async ({ page }) => {
+  test.setTimeout(200_000);
+  await page.route(/\/api\/(?!_lib\/)/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  const cases: Array<[string, RegExp]> = [
+    ['burns', /Burns review/], ['cellulitis', /Cellulitis \/ abscess \/ necrotising infection review/],
+    ['lymphoedema', /Lymphoedema review/], ['keloid_scar', /Keloid \/ hypertrophic scar review/],
+  ];
+  for (const [id, heading] of cases) {
+    await page.goto('/e2e-harness/condition-review.html?new');
+    await page.getByTestId(`pick-condition-${id}`).click();
+    await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+    await expect(page.getByText('Complete assessment — nothing missed').first()).toBeVisible();
+    await expect(page.getByText('Treatment checklist — nothing missed').first()).toBeVisible();
+    await expect(page.getByTestId('condition-care-plan')).toBeVisible();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/review-${id}.png` });
+  }
+  expect(errors).toEqual([]);
 });

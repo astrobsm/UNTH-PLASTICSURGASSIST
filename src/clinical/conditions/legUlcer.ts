@@ -25,7 +25,7 @@ import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../
 import { areaScore, infectionLevel, infectionScore, pushScore, woundArea, woundSections } from '../templates/woundReview';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import type { AgeProfile } from '../templates/paediatric';
-import type { ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef } from './types';
 
 export const LEG_ULCER_ID = 'leg_ulcer';
 
@@ -366,6 +366,68 @@ export const legUlcerPlan = (age: AgeProfile): PlanRule[] => [
   { domain: 'Follow-up and safety-netting', text: 'Come back the same day if the toes go blue, white, cold or numb under the bandage, if pain gets much worse, or for spreading redness or fever' },
 ];
 
+// ── patient handout (plain words, English) ───────────────────────────────
+
+export function legUlcerHandout(a: Answers): ConditionHandout | null {
+  if (!cause(a)) return null;
+  const band = compressionBand(a);
+  const venous = venousCause(a);
+  const mx = (a.manage || {}) as Record<string, any>;
+  const dressing = [...(mx.primary || []), ...(mx.secondary || [])].join(' + ');
+  const sections: ConditionHandout['sections'] = [];
+  sections.push({ title: 'Your ulcer', lines: [
+    `What we think caused it: ${venous ? 'weak valves in the leg veins, so blood pools in the lower leg (a venous ulcer)' : isCause(a, 'Arterial') ? 'poor blood flow in the arteries of the leg (an arterial ulcer)' : (CAUSE_WORD[cause(a)] || 'still being worked out') + ' — your doctor will explain'}.`,
+    'Leg ulcers heal slowly — often over 3 to 6 months. Keep every appointment.',
+    ...(dressing ? [`Your dressing: ${dressing}${mx.frequency ? `, changed ${String(mx.frequency).toLowerCase()}` : ''}.`] : []),
+  ] });
+  if (venous) {
+    sections.push({ title: 'The bandage or stocking (compression)', lines: band === 'full' || band === 'reduced' ? [
+      'The bandage squeezes the leg and pushes blood back up to the heart. This is what heals the ulcer.',
+      'Keep it on day and night, as the nurse says. Do not cut it or take it off yourself.',
+      'Keep it dry: cover it with a plastic bag to bathe.',
+      'Take it off and come the same day if your toes go blue, white, cold or numb, or the pain gets much worse.',
+    ] : [
+      'You need a simple blood-flow test of the legs (ABPI) before a compression bandage can be used safely.',
+      'Until then, do not wrap the leg tightly yourself.',
+    ] });
+    sections.push({ title: 'Help the blood flow', lines: [
+      'Walk every day, a little at a time.',
+      'Move your foot up and down 10 times every hour when you sit.',
+      'Raise your legs above the level of your hip for 30 minutes, 3 or 4 times a day — and at night, raise the foot of the bed.',
+      'Do not stand still for long, and do not sit with your legs crossed.',
+    ] });
+  } else if (arterialProblem(a)) {
+    sections.push({ title: 'Blood flow to the leg', lines: [
+      'Do NOT use a tight bandage or stocking on this leg.',
+      'Keep the leg level or slightly down when you sleep; do not raise it high.',
+      'Stop smoking — it is the most important thing you can do for this leg.',
+      'Keep the foot warm, but never use a hot water bottle or fire on it.',
+    ] });
+  }
+  sections.push({ title: 'Skin care', lines: [
+    'Wash the leg gently with water; pat it dry.',
+    'Use a simple moisturiser (emollient) on the leg skin every day — not on the ulcer itself.',
+    'Do not put herbs, powders, hot water, salt, kerosene or bleach on the ulcer.',
+    'Protect the leg from knocks and scratches.',
+  ] });
+  sections.push({ title: 'Eat well and look after your health', lines: [
+    'Eat a protein food at every meal: eggs, fish, beans, chicken, milk, groundnut.',
+    ...(hasDm(a) ? ['Keep your sugar under control — take your diabetes medicines every day.'] : []),
+    ...(has(a, PT, 'smoking', 'Current smoker') ? ['Stop smoking — ask us for help.'] : []),
+  ] });
+  if (venous) sections.push({ title: 'After it heals', lines: [
+    'Wear your compression stockings every day for life. Most venous ulcers come back if the stockings are stopped.',
+    'Get new stockings every 3 to 6 months.',
+  ] });
+  sections.push({ title: 'Come back the same day if', lines: [
+    'Fever, shivering, or you feel very unwell.',
+    'Redness or swelling spreading up the leg, or a bad smell.',
+    'Toes cold, pale, blue or numb (take the bandage off first).',
+    'Heavy bleeding — lie down, raise the leg and press firmly on it.',
+  ] });
+  return { title: 'Looking after your leg ulcer', sections };
+}
+
 // ── the condition ────────────────────────────────────────────────────────
 
 const EXUDATE: Record<string, 'none' | 'low' | 'moderate' | 'high'> = { None: 'none', Light: 'low', Moderate: 'moderate', Heavy: 'high' };
@@ -454,6 +516,8 @@ export const LEG_ULCER_DEF: ConditionReviewDef = {
   }),
   nilByMouth: (a) => has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed'),
   bleedingRisk: (a) => emergency(a).includes(LU_EMERGENCY[4]),
+  handout: (a) => legUlcerHandout(a),
+  healingChart: true,
   differentials: () => [
     { id: 'arterial', label: 'Arterial disease (arterial or mixed ulcer)', clue: 'absent pulses, rest pain, punched-out ulcer on the foot or shin, cold pale foot, claudication, smoker', test: 'ABPI of both legs (toe pressures if over 1.3); arterial duplex', mustExclude: true },
     { id: 'marjolin', label: 'Malignant change (Marjolin ulcer / SCC / BCC)', clue: 'long-standing ulcer, raised or rolled edge, contact bleeding, exuberant tissue, growth despite care', test: 'Edge biopsy (wedge or punch, at the edge)' },

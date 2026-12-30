@@ -25,6 +25,7 @@ import { ReviewMedicines } from '../templates/ReviewMedicines';
 import { loadCatalog } from '../../nutrition/QuickMealPlan';
 import { DayCard } from '../../nutrition/MealPlanPanel';
 import { conditionDiagnosis } from '../../../clinical/templates/engine';
+import { HealingChart } from './HealingChart';
 
 interface Props {
   def: ConditionReviewDef;
@@ -85,6 +86,19 @@ export function ConditionCarePlan({ def, data, patientId, patientMeta, ctx, user
     try { await loadPdfLibrary(); } catch { toast.error('Could not download the PDF tool. Check the connection and try again.'); return; }
     const meta = { patientName: patientMeta.patientName, hospitalNumber: patientMeta.hospitalNumber, ageSex: patientMeta.ageSex, author: userName };
     savePdf(buildPatientPlanPdf(plan, meta, { fluidMl: hydration?.ml ?? null, restrictions: nut.targets.restrictions }), meta, 'meal_plan');
+  };
+
+  const handout = useMemo(() => def.handout?.(a, ageProfile(age)) ?? null, [key, age]); // eslint-disable-line react-hooks/exhaustive-deps
+  const printHandout = () => {
+    if (!handout) return;
+    const esc = (s: string) => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
+    const w = window.open('', '_blank');
+    if (!w) { toast.error('Allow pop-ups to print the handout'); return; }
+    w.document.write(`<!DOCTYPE html><html><head><title>${esc(handout.title)} — ${esc(patientMeta.patientName)}</title><style>body{font-family:Arial,sans-serif;font-size:14px;margin:24px;max-width:720px}h1{font-size:20px}h2{font-size:15px;margin:14px 0 4px}li{margin:3px 0}</style></head><body>
+      <h1>${esc(handout.title)}</h1><p>${esc(patientMeta.patientName)}${patientMeta.hospitalNumber ? ` · ${esc(patientMeta.hospitalNumber)}` : ''}</p>
+      ${handout.sections.map(s => `<h2>${esc(s.title)}</h2><ul>${s.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>`).join('')}
+      <script>window.onload=()=>window.print()</script></body></html>`);
+    w.document.close();
   };
 
   const t = nut.targets;
@@ -160,6 +174,19 @@ export function ConditionCarePlan({ def, data, patientId, patientMeta, ctx, user
           </>
         ) : <p className="text-gray-600">Needs a weight to calculate.</p>}
       </Card>
+
+      {def.healingChart && (
+        <Card title="Healing chart — the 4-week check" testId="care-healing">
+          <HealingChart patientId={patientId} />
+        </Card>
+      )}
+
+      {handout && (
+        <Card title="Patient handout" testId="care-handout">
+          <p className="text-xs text-gray-600">{handout.sections.map(s => s.title).join(' · ')}</p>
+          <button type="button" onClick={printHandout} className="text-xs px-2 py-1 rounded border border-emerald-300 text-emerald-800">Print the handout</button>
+        </Card>
+      )}
 
       <Card title="DVT prophylaxis" testId="care-vte">
         {child ? <p>Child: early mobilisation and hydration; LMWH only on haematology advice.</p>

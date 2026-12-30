@@ -95,8 +95,8 @@ describe('Skin tumours (shared staging)', () => {
     expect(buildPlan(t, a).some(l => l.text.startsWith('Field treatment of actinic keratoses'))).toBe(true);
   });
 
-  it('all 18 reviews are in the Quick Actions list, each with differentials and a checklist', () => {
-    expect(CONDITIONS).toHaveLength(18);
+  it('all 22 reviews are in the Quick Actions list, each with differentials and a checklist', () => {
+    expect(CONDITIONS).toHaveLength(22);
     for (const c of CONDITIONS) {
       expect(c.differentials, c.id).toBeTruthy();
       expect(c.bundle, c.id).toBeTruthy();

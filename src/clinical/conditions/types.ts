@@ -67,6 +67,10 @@ export interface ConditionReviewDef {
   differentials?: (age: AgeProfile) => Differential[];
   /** The treatment steps most often missed for this condition ("Treatment checklist"). */
   bundle?: (age: AgeProfile) => BundleItem[];
+  /** A printable patient handout built from the answers (plain words, English). */
+  handout?: (a: Answers, age: AgeProfile) => ConditionHandout | null;
+  /** Show the Wound Monitor healing chart (the 4-week check) in the care plan. */
+  healingChart?: boolean;
 }
 
 export interface Differential {
@@ -87,6 +91,11 @@ export interface BundleItem {
   /** Applies only when this is true (default: always). */
   when?: (a: Answers) => boolean;
   urgent?: boolean;
+}
+
+export interface ConditionHandout {
+  title: string;
+  sections: { title: string; lines: string[] }[];
 }
 
 export interface ConditionDecision {
