@@ -401,7 +401,7 @@ export function generateLabRecommendations(results: LabResultInput[]): ClinicalR
     // ── Sodium ──
     if (name.includes('sodium') || name === 'na+' || name === 'na') {
       if (val < 120) {
-        recs.push({ specialty: 'Nephrology', severity: 'critical', recommendation: 'Severe hyponatraemia. Fluid restrict to 500mL/24h. Consider 3% NaCl 100mL over 10min if seizures. Correct slowly (max 8mmol/24h to avoid osmotic demyelination).', rationale: `Na⁺ ${val} mmol/L — seizure and cerebral oedema risk.` });
+        recs.push({ specialty: 'Nephrology', severity: 'critical', recommendation: 'Severe hyponatraemia. Assess volume status first: if euvolaemic (SIADH), fluid restrict to 750–1000 mL/24h; if dry, 0.9% saline. Consider 3% NaCl 100mL over 10min if seizures. Correct slowly (max 8mmol/24h to avoid osmotic demyelination).', rationale: `Na⁺ ${val} mmol/L — seizure and cerebral oedema risk.` });
         recs.push({ specialty: 'Endocrinology', severity: 'urgent', recommendation: 'Assess volume status. Check serum and urine osmolality. Consider SIADH, adrenal insufficiency, hypothyroidism.', rationale: `Severe hyponatraemia — etiology must guide treatment.` });
       } else if (val < 130) {
         recs.push({ specialty: 'Internal Medicine', severity: 'urgent', recommendation: `Hyponatraemia (Na⁺ ${val}). Fluid restrict. Check serum/urine osmolality and urine Na⁺. Assess volume status. Correct slowly.`, rationale: `Na⁺ ${val} mmol/L — risk of confusion, falls, seizures.` });
