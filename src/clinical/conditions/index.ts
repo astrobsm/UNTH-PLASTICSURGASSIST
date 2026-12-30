@@ -5,6 +5,7 @@
  */
 import { DFU_DEF } from './dfu';
 import { PRESSURE_DEF } from './pressure';
+import { LEG_ULCER_DEF } from './legUlcer';
 import { TENDON_LL_DEF, TENDON_UL_DEF } from './tendon';
 import { HAND_INFECTION_DEF } from './handInfection';
 import { FOURNIER_DEF } from './fournier';
@@ -28,7 +29,7 @@ const withChecklist = (d: ConditionReviewDef): ConditionReviewDef => {
   return x && !d.differentials ? { ...d, differentials: () => x.differentials, bundle: () => x.bundle } : d;
 };
 
-export const CONDITIONS: ConditionReviewDef[] = [DFU_DEF, PRESSURE_DEF, TENDON_UL_DEF, TENDON_LL_DEF, HAND_INFECTION_DEF, FOURNIER_DEF, OPEN_FRACTURE_DEF, SJS_DEF, DRUG_REACTION_DEF, HS_DEF, ABDO_DEF, CLEFT_DEF, CHAND_DEF, SB_DEF, VA_DEF, SCALP_DEF, ALB_DEF].map(withChecklist);
+export const CONDITIONS: ConditionReviewDef[] = [DFU_DEF, PRESSURE_DEF, TENDON_UL_DEF, TENDON_LL_DEF, HAND_INFECTION_DEF, LEG_ULCER_DEF, FOURNIER_DEF, OPEN_FRACTURE_DEF, SJS_DEF, DRUG_REACTION_DEF, HS_DEF, ABDO_DEF, CLEFT_DEF, CHAND_DEF, SB_DEF, VA_DEF, SCALP_DEF, ALB_DEF].map(withChecklist);
 export const CONDITION_BY_ID: Record<string, ConditionReviewDef> = Object.fromEntries(CONDITIONS.map(c => [c.id, c]));
 export type { ConditionReviewDef } from './types';
 export { SIGNOFF } from './types';

@@ -363,3 +363,25 @@ test('the last six reviews open from the picker and build a working diagnosis', 
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/review-${id}.png` });
   }
 });
+
+test('a chronic leg ulcer review: no compression until the ABPI is in, then full compression for a venous ulcer', async ({ page }) => {
+  await page.route(/\/api\/(?!_lib\/)/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/e2e-harness/condition-review.html?new');
+  await page.getByTestId('pick-condition-leg_ulcer').click();
+  await expect(page.getByRole('heading', { name: /Chronic leg ulcer review/ })).toBeVisible();
+  await page.getByLabel(/^Leg\b/).first().selectOption('Right');
+  await page.getByLabel(/^Ulcer site/).first().selectOption('Gaiter area — medial (above the inner ankle)');
+  await page.getByLabel(/^Most likely cause/).first().selectOption('Venous');
+  await expect(page.getByTestId('working-diagnosis')).toContainText('Right medial gaiter venous leg ulcer');
+  const care = page.getByTestId('condition-care-plan');
+  await expect(page.getByText('No compression until the ABPI is measured', { exact: false }).first()).toBeVisible();
+  await page.getByLabel(/^ABPI of the ulcer leg/).first().fill('0.92');
+  await expect(page.getByTestId('working-diagnosis')).toContainText('ABPI 0.92');
+  await expect(page.getByText('Full compression, about 40 mmHg', { exact: false }).first()).toBeVisible();
+  await expect(page.getByText('Complete assessment — nothing missed').first()).toBeVisible();
+  await expect(page.getByText('Treatment checklist — nothing missed').first()).toBeVisible();
+  await care.scrollIntoViewIfNeeded();
+  await expect(care.getByTestId('care-diagnosis')).toContainText('venous leg ulcer');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/review-leg_ulcer.png`, fullPage: false });
+});
