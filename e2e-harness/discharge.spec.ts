@@ -1,9 +1,10 @@
-/** "Complete Discharge" records the discharge and closes the admission — after a confirmation. */
+/** Finishing the discharge ("Save and send for approval", testid discharge-finish) records the discharge and closes the admission — after a confirmation. */
 import { test, expect } from '@playwright/test';
 
 test('complete discharge: confirm, record the summary, close the admission', async ({ page }) => {
   const seen: Array<{ method: string; path: string; body: any }> = [];
-  await page.route(/\/api\//, async (route) => {
+  // Not /api/_lib/: the app imports shared rules from there as source modules.
+  await page.route(/\/api\/(?!_lib\/)/, async (route) => {
     const req = route.request();
     const u = new URL(req.url());
     const p = u.pathname.replace(/^.*\/api/, '');
@@ -15,20 +16,22 @@ test('complete discharge: confirm, record the summary, close the admission', asy
     if (p === '/admissions/42') return json({ admission: { id: 42, status: 'discharged' } });
     return json({});
   });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/e2e-harness/discharge.html');
-  for (let i = 0; i < 3; i++) {
-    const next = page.getByRole('button', { name: 'Next' });
-    if (await next.isVisible()) await next.click();
-  }
+  // Wait until the plan has been built from the record, then go to the last step.
+  await expect(page.getByTestId('discharge-rebuild')).toContainText('Rebuild from latest record', { timeout: 120_000 });
+  await page.getByRole('button', { name: 'Step 3' }).click();
+  await expect(page.getByTestId('discharge-finish')).toHaveText('Save and send for approval');
   let asked = '';
   page.once('dialog', (d) => { asked = d.message(); d.dismiss(); });
-  await page.getByRole('button', { name: 'Complete Discharge' }).click();
+  await page.getByTestId('discharge-finish').click();
   await expect.poll(() => asked).toMatch(/closes the current admission/);
   // Declined: nothing is sent.
   expect(seen.some((s) => s.path === '/admissions/42')).toBe(false);
 
   page.once('dialog', (d) => d.accept());
-  await page.getByRole('button', { name: 'Complete Discharge' }).click();
+  await page.getByTestId('discharge-finish').click();
   await page.waitForFunction(() => (window as any).__outcome);
   const summary = seen.find((s) => s.path === '/discharge-summaries')!;
   expect(summary.method).toBe('POST');
@@ -37,4 +40,5 @@ test('complete discharge: confirm, record the summary, close the admission', asy
   expect(close.method).toBe('PUT');
   expect(close.body).toMatchObject({ status: 'discharged' });
   expect(await page.evaluate(() => (window as any).__outcome)).toMatchObject({ admissionClosed: true, summaryRecorded: true, queued: false });
+  expect(errors).toEqual([]);
 });

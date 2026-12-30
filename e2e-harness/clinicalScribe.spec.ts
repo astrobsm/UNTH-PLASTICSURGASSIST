@@ -16,7 +16,7 @@ const vitals = [
 async function api(page: Page, opts: { claude?: 'ok' | 'fail' } = {}) {
   const saved: any[] = [];
   await page.addInitScript(() => localStorage.setItem('auth_token', 'test-token'));
-  await page.route(/\/api\//, async (route: Route) => {
+  await page.route(/\/api\/(?!_lib\/)/, async (route: Route) => {
     const u = new URL(route.request().url());
     const p = u.pathname.replace(/^.*\/api/, '');
     const json = (body: any, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });

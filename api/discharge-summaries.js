@@ -408,7 +408,16 @@ async function handlePut(req, res, userId, userRole) {
         return res.status(403).json({ error: 'Only consultants can approve discharge summaries' });
       }
       
-      const { summaryId: approvalSummaryId, feedback, amendments } = body;
+      const { summaryId: approvalSummaryId, feedback, amendments, fromQueue } = body;
+
+      // From the approval queue (summary not opened): act only on one still waiting.
+      if (fromQueue) {
+        const st = await query(`SELECT status FROM discharge_summaries WHERE id = $1`, [approvalSummaryId]);
+        if (!st.rows[0]) return res.status(404).json({ error: 'Summary not found' });
+        if (st.rows[0].status !== 'pending_approval') {
+          return res.status(409).json({ error: `This summary is no longer waiting for approval (it is ${String(st.rows[0].status).replace(/_/g, ' ')})` });
+        }
+      }
       
       await query(
         `UPDATE discharge_summaries 
@@ -422,9 +431,10 @@ async function handlePut(req, res, userId, userRole) {
         [userId, feedback, JSON.stringify(amendments || []), approvalSummaryId]
       );
       
-      // Update the admission status if linked
+      // Update the admission status if linked. Keep the real discharge date if the
+      // admission was already closed: approving days later must not move it.
       await query(
-        `UPDATE admissions SET status = 'discharged', discharge_date = CURRENT_TIMESTAMP
+        `UPDATE admissions SET status = 'discharged', discharge_date = COALESCE(discharge_date, CURRENT_TIMESTAMP)
          WHERE id = (SELECT admission_id FROM discharge_summaries WHERE id = $1)`,
         [approvalSummaryId]
       );
@@ -437,7 +447,16 @@ async function handlePut(req, res, userId, userRole) {
         return res.status(403).json({ error: 'Only consultants can reject discharge summaries' });
       }
       
-      const { summaryId: rejectSummaryId, reason, requiredChanges } = body;
+      const { summaryId: rejectSummaryId, reason, requiredChanges, fromQueue: rejectFromQueue } = body;
+
+      if (rejectFromQueue) {
+        if (String(reason || '').trim().length < 3) return res.status(400).json({ error: 'Say what needs changing' });
+        const st = await query(`SELECT status FROM discharge_summaries WHERE id = $1`, [rejectSummaryId]);
+        if (!st.rows[0]) return res.status(404).json({ error: 'Summary not found' });
+        if (st.rows[0].status !== 'pending_approval') {
+          return res.status(409).json({ error: `This summary is no longer waiting for approval (it is ${String(st.rows[0].status).replace(/_/g, ' ')})` });
+        }
+      }
       
       await query(
         `UPDATE discharge_summaries 

@@ -28,7 +28,7 @@ function sectionReply(id: string) {
 
 async function serve(page: Page, failSetting = { count: 2 }) {
   const asked: string[] = [];
-  await page.route(/\/api\//, async (route) => {
+  await page.route(/\/api\/(?!_lib\/)/, async (route) => {
     const url = route.request().url();
     if (url.includes('/api/clinical-conference')) {
       const body = route.request().postDataJSON();

@@ -10,7 +10,7 @@ const PAGE = '/e2e-harness/prescribing-safety.html';
 
 async function serve(page: Page, store: { screen: any }) {
   await page.addInitScript(() => localStorage.setItem('auth_token', 'test-token'));
-  await page.route(/\/api\//, async (route) => {
+  await page.route(/\/api\/(?!_lib\/)/, async (route) => {
     const req = route.request();
     const json = (b: any, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
     if (!/prescribing-screen/.test(req.url())) return json({});

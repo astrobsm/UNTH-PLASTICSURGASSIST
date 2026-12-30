@@ -15,7 +15,7 @@ const LIST = `*WARD 1*
 
 test('reconcile a ward round list', async ({ page }) => {
   let applied: any = null;
-  await page.route(/\/api\//, async (route) => {
+  await page.route(/\/api\/(?!_lib\/)/, async (route) => {
     const u = new URL(route.request().url());
     const json = (b: any) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(b) });
     if (u.searchParams.get('action') === 'preview') {

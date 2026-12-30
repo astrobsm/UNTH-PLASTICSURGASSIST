@@ -45,7 +45,7 @@ for (const device of [
 for (const form of ['initial', 'followup']) {
   for (const device of [{ name: 'desktop', viewport: { width: 1280, height: 800 } }, { name: 'phone', viewport: { width: 390, height: 844 } }]) {
     test(`${form} encounter form scrolls (${device.name})`, async ({ page }) => {
-      await page.route(/\/api\//, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+      await page.route(/\/api\/(?!_lib\/)/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
       await page.setViewportSize(device.viewport);
       await page.goto(`/e2e-harness/clinical-review.html?form=${form}`);
       const dialog = page.getByRole('dialog').first();

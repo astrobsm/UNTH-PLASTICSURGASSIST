@@ -41,6 +41,8 @@ export interface ApprovalItem {
   openHref: string;
   /** Clinical reviews only: approved or returned straight from the queue. */
   review?: PendingReview;
+  /** Discharge summaries only: approved or sent back straight from the queue (consultant / super_admin). */
+  dischargeSummaryId?: number;
 }
 
 export interface ApprovalQueues {
@@ -52,6 +54,16 @@ export interface ApprovalQueues {
 
 /** Discharge summaries are approved by consultants (api/discharge-summaries.js); admins oversee the queue. */
 export const DISCHARGE_APPROVER_ROLES = ['consultant', 'super_admin', 'admin'];
+/** Only these may approve or send back a discharge summary (the server refuses others). */
+export const DISCHARGE_SIGN_ROLES = ['consultant', 'super_admin'];
+
+/** Approve a pending discharge summary from the queue (refused if it is no longer pending). */
+export const approveDischargeSummary = (summaryId: number) =>
+  apiClient.put<any>('/discharge-summaries?action=approve', { summaryId, fromQueue: true });
+
+/** Send a pending discharge summary back to draft with what needs changing. */
+export const returnDischargeSummary = (summaryId: number, reason: string) =>
+  apiClient.put<any>('/discharge-summaries?action=reject', { summaryId, reason, fromQueue: true });
 
 const nameOf = (x: { first_name?: string | null; last_name?: string | null }) =>
   [x.first_name, x.last_name].filter(Boolean).join(' ').trim();
@@ -129,6 +141,7 @@ export async function loadApprovalQueues(opts: {
           title: x.primary_diagnosis ? `Discharge summary — ${String(x.primary_diagnosis).slice(0, 60)}` : 'Discharge summary',
           submitter: x.prepared_by_name || x.discharging_doctor || null, submitterRole: null,
           waitingSince: x.updated_at || x.created_at || null, openHref: `/patients/${pid(x.patient_id)}?section=discharge`,
+          ...(DISCHARGE_SIGN_ROLES.includes(role) && Number.isFinite(Number(x.id)) ? { dischargeSummaryId: Number(x.id) } : {}),
         });
       }
     }).catch(() => { failed.push('discharge_summary'); })

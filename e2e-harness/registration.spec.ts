@@ -7,7 +7,7 @@ import { test, expect } from '@playwright/test';
 
 test('register with no phone and an age (estimated date of birth)', async ({ page }) => {
   let created: any = null;
-  await page.route(/\/api\//, async (route) => {
+  await page.route(/\/api\/(?!_lib\/)/, async (route) => {
     const req = route.request();
     const u = new URL(req.url());
     const p = u.pathname.replace(/^.*\/api/, '');
@@ -47,7 +47,7 @@ test('register with no phone and an age (estimated date of birth)', async ({ pag
 test('an in-patient is admitted under the unit chosen, with no phone', async ({ page }) => {
   let created: any = null;
   let admission: any = null;
-  await page.route(/\/api\//, async (route) => {
+  await page.route(/\/api\/(?!_lib\/)/, async (route) => {
     const req = route.request();
     const u = new URL(req.url());
     const p = u.pathname.replace(/^.*\/api/, '');

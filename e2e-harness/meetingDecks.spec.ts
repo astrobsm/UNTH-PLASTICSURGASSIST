@@ -30,7 +30,7 @@ function reply(deck: string, id: string) {
 
 async function serve(page: Page) {
   const asked: any[] = [];
-  await page.route(/\/api\//, async (route) => {
+  await page.route(/\/api\/(?!_lib\/)/, async (route) => {
     const u = new URL(route.request().url());
     const json = (b: any) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(b) });
     if (u.pathname.endsWith('/clinical-conference')) {

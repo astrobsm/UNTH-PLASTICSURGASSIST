@@ -2,7 +2,8 @@
  * Approvals — one queue of everything waiting for approval (owner, 30 Dec 2026):
  * clinical reviews, nutrition assessments and meal plans, scribe treatment
  * plans and discharge summaries. Oldest first. Each row opens the record where
- * it is approved today; clinical reviews can also be approved or returned here.
+ * it is approved today; clinical reviews and discharge summaries can also be
+ * approved or sent back here.
  * Each queue is shown only to those who can approve it (services/approvalsService).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -14,6 +15,7 @@ import {
 } from '../services/approvalsService';
 import { reviewLink, reviewTitle } from '../components/PendingReviewsCard';
 import ReviewApprovalActions from '../components/ReviewApprovalActions';
+import DischargeApprovalActions from '../components/DischargeApprovalActions';
 
 const DAY = 24 * 3600000;
 const KIND_TONE: Record<ApprovalKind, string> = {
@@ -106,6 +108,9 @@ export default function ApprovalsPage() {
                   </p>
                   {i.review && (
                     <ReviewApprovalActions review={i.review} label={`${i.title} — ${i.patientName}`} onDone={() => remove(i.key)} />
+                  )}
+                  {i.dischargeSummaryId != null && (
+                    <DischargeApprovalActions summaryId={i.dischargeSummaryId} label={`${i.title} — ${i.patientName}`} preparedBy={i.submitter} onDone={() => remove(i.key)} />
                   )}
                 </div>
                 <Link to={i.openHref} className="text-sm text-primary-700 hover:underline flex items-center gap-1 flex-shrink-0" data-testid={`open-${i.key}`}>

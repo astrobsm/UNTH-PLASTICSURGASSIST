@@ -10,6 +10,7 @@ const returnToAuthor = vi.fn();
 const nutritionPending = vi.fn();
 const scribePending = vi.fn();
 const apiGet = vi.fn();
+const apiPut = vi.fn();
 
 vi.mock('../services/clinicalEncounterService', async (orig) => ({
   ...(await orig<any>()),
@@ -19,7 +20,7 @@ vi.mock('../services/nutritionService', async (orig) => ({ ...(await orig<any>()
 vi.mock('../services/scribe/scribePlanService', async (orig) => ({ ...(await orig<any>()), scribePlanService: { pending: () => scribePending() } }));
 vi.mock('../services/apiClient', async (orig) => {
   const real = await orig<any>();
-  return { ...real, apiClient: { ...real.apiClient, get: (...a: any[]) => apiGet(...a) } };
+  return { ...real, apiClient: { ...real.apiClient, get: (...a: any[]) => apiGet(...a), put: (...a: any[]) => apiPut(...a) } };
 });
 let role = 'consultant';
 vi.mock('../store/authStore', () => ({ useAuthStore: () => ({ user: { id: 2, role, full_name: 'Dr Test Consultant' } }) }));
@@ -39,7 +40,8 @@ const review = (x: any = {}) => ({
 
 beforeEach(() => {
   role = 'consultant';
-  for (const f of [pending, submit, returnToAuthor, nutritionPending, scribePending, apiGet]) f.mockReset();
+  for (const f of [pending, submit, returnToAuthor, nutritionPending, scribePending, apiGet, apiPut]) f.mockReset();
+  apiPut.mockResolvedValue({ success: true });
   pending.mockResolvedValue({ can_sign: true, reviews: [review()] });
   nutritionPending.mockResolvedValue({ can_approve: true, assessments: [{ kind: 'assessment', id: 11, version: 1, patient_id: 'p-2', created_by_name: 'Test Dietitian', created_at: hoursAgo(30), updated_at: hoursAgo(30), first_name: 'Bayo', last_name: 'Sample' }], plans: [] });
   scribePending.mockResolvedValue({ can_approve: true, plans: [{ id: 21, version: 2, patient_id: 'p-3', generated_by_name: 'Test Scribe', generated_at: hoursAgo(5), first_name: 'Chi', last_name: 'Example' }] });
@@ -103,6 +105,38 @@ describe('/approvals', () => {
     fireEvent.click(send);
     await waitFor(() => expect(returnToAuthor).toHaveBeenCalledWith(7, 3, 'Add the ABPI result'));
     await waitFor(() => expect(screen.queryByTestId('approval-review:7')).toBeNull());
+  });
+
+  it('approves a pending discharge summary from the queue after a confirm', async () => {
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('approve-discharge-31')).toBeTruthy());
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    fireEvent.click(screen.getByTestId('approve-discharge-31'));
+    expect(confirm.mock.calls[0][0]).toMatch(/admission is marked discharged/);
+    expect(apiPut).not.toHaveBeenCalled();
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByTestId('approve-discharge-31'));
+    await waitFor(() => expect(apiPut).toHaveBeenCalledWith('/discharge-summaries?action=approve', { summaryId: 31, fromQueue: true }));
+    await waitFor(() => expect(screen.queryByTestId('approval-discharge_summary:31')).toBeNull());
+  });
+
+  it('sends a discharge summary back only with a reason', async () => {
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('return-discharge-31')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('return-discharge-31'));
+    const send = screen.getByTestId('send-discharge-return-31') as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    fireEvent.change(screen.getByTestId('discharge-reason-31'), { target: { value: 'Add the follow-up date' } });
+    fireEvent.click(send);
+    await waitFor(() => expect(apiPut).toHaveBeenCalledWith('/discharge-summaries?action=reject', { summaryId: 31, reason: 'Add the follow-up date', fromQueue: true }));
+    await waitFor(() => expect(screen.queryByTestId('approval-discharge_summary:31')).toBeNull());
+  });
+
+  it('shows discharge summaries to an admin without the approve buttons (the server refuses admins)', async () => {
+    role = 'admin';
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('approval-discharge_summary:31')).toBeTruthy());
+    expect(screen.queryByTestId('approve-discharge-31')).toBeNull();
   });
 
   it('formats the wait', () => {
