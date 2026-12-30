@@ -14,6 +14,7 @@ import { ans, has, multi, n, note, num, sel, text } from '../templates/common';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import type { ConditionHandout, ConditionReviewDef } from './types';
+import { refer, UNIT } from './referralUnits';
 
 export const ABDO_ID = 'abdominal_wound';
 const RED = 'aw_red', OP = 'aw_op', WOUND = 'aw_wound', PLAN = 'aw_plan';
@@ -156,7 +157,7 @@ const plan = (): PlanRule[] => [
   { domain: W, text: 'Fistula (SNAP): Sepsis control first → Nutrition → Anatomy (fistulogram / CT) → Plan. Protect the skin (barrier paste, wound manager or stoma bag), measure output; most low-output fistulas close with conservative care in 4–6 weeks; definitive surgery after 3–6 months if they do not', why: 'ESCP; ASPEN–FELANPE', when: fistula },
   { domain: W, text: 'Macerated skin: barrier film / zinc paste, wound manager or stoma appliance to contain the effluent', when: (a) => has(a, WOUND, 'skin', 'Macerated / excoriated') },
   { domain: W, text: 'Abdominal binder for comfort and support; avoid straining; cough with a pillow pressed on the wound', when: (a) => !has(a, PLAN, 'binder', 'Not needed') },
-  { domain: 'Infection control and antimicrobials', text: 'Antibiotics only for spreading cellulitis, sepsis or deep infection — after cultures; cover Gram-negatives and anaerobes for gut-related infection; review at 48–72 h', why: 'NICE NG125', when: (a) => infected(a) || sepsis(a) || peritonitis(a) },
+  { domain: 'Infection control and antimicrobials', text: 'Antibiotics only for spreading cellulitis, sepsis or deep infection — after cultures; cover Gram-negatives and anaerobes for gut-related infection (ceftriaxone + metronidazole; piperacillin-tazobactam if hospital-acquired or in septic shock); review at 48–72 h', why: 'NICE NG125; SIS/IDSA intra-abdominal infection', when: (a) => infected(a) || sepsis(a) || peritonitis(a) },
   { domain: 'Infection control and antimicrobials', text: 'Wound swab / pus for culture before antibiotics', kind: 'investigation', when: (a) => infected(a) || list(a, WOUND, 'discharge').includes('Pus') },
   { domain: 'Investigations', kind: 'investigation', text: 'FBC, CRP, urea / creatinine / electrolytes (with magnesium if fistula), albumin, glucose', when: (a) => n(a, RED, 'albumin') === null || n(a, RED, 'crp') === null },
   { domain: 'Investigations', kind: 'investigation', text: 'Ultrasound or CT abdomen for a collection or leak', when: (a) => sepsis(a) || fistula(a) || peritonitis(a) || infected(a) },
@@ -164,7 +165,7 @@ const plan = (): PlanRule[] => [
   { domain: 'Comorbidity and metabolic optimisation', text: 'Fluid balance chart; replace fistula and NG losses mL for mL with balanced crystalloid; daily U&E and magnesium', when: (a) => fistula(a) || burst(a) },
   { domain: 'Comorbidity and metabolic optimisation', text: 'High output: PPI twice daily, loperamide (up to 16 mg/day, higher with specialist advice) ± codeine; restrict oral hypotonic fluids to 500 mL/day and give oral rehydration solution', when: (a) => fistula(a) && fistulaBand(output(a)) === 'high' },
   { domain: 'Comorbidity and metabolic optimisation', text: 'Glucose control (target 6–10 mmol/L); correct anaemia; stop smoking; review steroids', when: (a) => risks(a).some(r => ['Diabetes', 'Anaemia', 'Smoking', 'Steroids or immunosuppression'].includes(r)) || (n(a, RED, 'rbs') ?? 0) > 10 },
-  { domain: 'Nutrition', text: 'Protein 1.5–2 g/kg/day; dietitian; enteral route if the gut works (distal fistula feeding or fistuloclysis possible); parenteral nutrition for high-output or proximal fistula', when: (a) => fistula(a) || fascial(a) || (n(a, RED, 'albumin') ?? 99) < 30 },
+  { referrals: refer(UNIT.dietetics, 'urgent'), domain: 'Nutrition', text: 'Protein 1.5–2 g/kg/day; dietitian; enteral route if the gut works (distal fistula feeding or fistuloclysis possible); parenteral nutrition for high-output or proximal fistula', when: (a) => fistula(a) || fascial(a) || (n(a, RED, 'albumin') ?? 99) < 30 },
   { domain: 'Counselling, education and consent', text: 'Explain the wound plan and expected healing time; incisional hernia is common after fascial dehiscence — repair later once healed and nutrition restored', when: (a) => fascial(a) },
   { domain: 'Follow-up and safety-netting', text: 'Daily wound review while in hospital; return urgently for fever, pink or bowel-coloured fluid, a bulge, or vomiting', when: () => true },
 ];
@@ -245,7 +246,7 @@ export const ABDO_DEF: ConditionReviewDef = {
     if (sepsis(a)) parts.push('sepsis');
     return parts.join('; ');
   },
-  infection: (a): InfectionKind | null => (sepsis(a) || peritonitis(a) || has(a, WOUND, 'infection', 'Spreading cellulitis') ? 'ssti_iv' : has(a, WOUND, 'infection', 'Pus / abscess') ? 'ssti_oral' : null),
+  infection: (a): InfectionKind | null => (sepsis(a) || peritonitis(a) ? 'intra_abdominal' : has(a, WOUND, 'infection', 'Spreading cellulitis') ? 'ssti_iv' : has(a, WOUND, 'infection', 'Pus / abscess') ? 'ssti_oral' : null),
   pain: (a): PainSeverity | null => { const p = n(a, WOUND, 'pain'); return p === null ? (burst(a) ? 'severe' : null) : p >= 7 ? 'severe' : p >= 4 ? 'moderate' : 'mild'; },
   allergies: (a) => String(ans(a, OP, 'allergies') || ''),
   comorbidityText: (a) => risks(a).filter(r => ['Diabetes', 'Cancer', 'HIV', 'Jaundice', 'Ascites'].includes(r)).join(' ').toLowerCase(),

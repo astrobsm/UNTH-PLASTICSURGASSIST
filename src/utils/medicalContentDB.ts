@@ -134,7 +134,7 @@ const topicDatabase: Record<string, ClinicalTopicContent> = {
       'Urinalysis — myoglobinuria in electrical/deep burns',
     ],
     treatmentPrinciples: [
-      'Fluid resuscitation: Parkland formula (4 mL × kg × %TBSA, half in first 8 hrs)',
+      'Fluid resuscitation: ATLS 10th edition (2 mL × kg × %TBSA adults, 3 mL children, 4 mL high-voltage electrical; half in first 8 hrs from burn; titrate to urine output). Parkland 4 mL is the historical formula, replaced by ATLS 2 mL for adult thermal burns',
       'Wound care: debridement, silver sulfadiazine or mafenide acetate',
       'Early excision and grafting (within 72 hrs) for deep burns',
       'Split-thickness skin grafts (STSG) for wound coverage',

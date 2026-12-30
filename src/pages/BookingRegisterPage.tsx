@@ -14,7 +14,7 @@ import {
   CreditCard, Stethoscope, ListChecks,
   Upload, X, CalendarDays, FlaskConical, 
   ChevronLeft, ChevronRight, AlertOctagon, Droplets, Heart,
-  Activity, Utensils, Zap, Save, Check, RefreshCw, FileImage,
+  Activity, Utensils, Zap, Save, Check, FileImage,
   Scissors, Minus, Camera, TestTube
 } from 'lucide-react';
 const PreoperativePlanningModule = lazy(() => import('../components/procedures/PreoperativePlanningModule'));
@@ -39,6 +39,8 @@ import { bmiCalc, lossPct3to6m, muacBmiBand, weightOf } from '../clinical/nutrit
 import { mustOf } from '../clinical/nutrition/screening';
 import { NutritionSummaryCard } from '../components/nutrition/NutritionSummaryCard';
 import WardSelect from '../components/WardSelect';
+import EcgReadingFields from '../components/booking/EcgReadingFields';
+import { isPlaceholderEcgReading } from '../utils/ecgPlaceholder';
 // ============================
 // TYPES & INTERFACES
 // ============================
@@ -672,7 +674,7 @@ export default function BookingRegisterPage({ embedded = false }: { embedded?: b
           investigations: d.ordered_investigations.length > 0,
           procedure: !!d.procedure_name,
           results: d.investigation_results.length > 0,
-          ecg: !!d.ecg_image,
+          ecg: !!d.ecg_image || (!!d.ecg_interpretation && !isPlaceholderEcgReading(d.ecg_interpretation)),
           payment: !!d.payment_evidence,
           checklist: Object.values(d.checklist).some(v => v),
         });
@@ -979,18 +981,10 @@ export default function BookingRegisterPage({ embedded = false }: { embedded?: b
     }
   }, [planData, updatePlan]);
 
-  // ECG AI Interpretation placeholder
-  const interpretECG = useCallback(async () => {
-    if (!planData?.ecg_image) return;
-    toast.loading('Analyzing ECG...');
-    // Simulate AI interpretation - in production connect to an ECG interpretation API
-    await new Promise(r => setTimeout(r, 1500));
-    toast.dismiss();
-    const interpretation = 'Normal sinus rhythm. Rate: 72 bpm. PR interval: 0.16s. QRS duration: 0.08s. QTc: 420ms. No ST-T changes. No significant abnormality detected.';
-    const recommendations = 'ECG within normal limits. No cardiac contraindication to surgery.';
-    updatePlan({ ecg_interpretation: interpretation, ecg_recommendations: recommendations });
-    toast.success('ECG interpretation complete');
-  }, [planData, updatePlan]);
+  // ECG reading: typed by the clinician (EcgReadingFields). The old
+  // automatic-interpretation button read nothing and wrote a fixed
+  // "normal" text; it was removed and saved copies are flagged by
+  // isPlaceholderEcgReading().
 
   // ============================
   // READINESS CHECK & AUTO-BOOK
@@ -2505,7 +2499,7 @@ export default function BookingRegisterPage({ embedded = false }: { embedded?: b
                       {!planData.ecg_image ? (
                         <div className="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center">
                           <Activity size={40} className="mx-auto text-gray-300 mb-3" />
-                          <p className="text-sm text-gray-500 mb-3">Upload ECG image for AI interpretation</p>
+                          <p className="text-sm text-gray-500 mb-3">Upload the ECG image, then type your reading below</p>
                           <button onClick={() => ecgInputRef.current?.click()} className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700 mx-auto">
                             <Upload size={16} /> Upload ECG Image
                           </button>
@@ -2522,27 +2516,14 @@ export default function BookingRegisterPage({ embedded = false }: { embedded?: b
                             </button>
                           </div>
 
-                          {!planData.ecg_interpretation ? (
-                            <button onClick={interpretECG} className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700">
-                              <Zap size={16} /> Run AI ECG Interpretation
-                            </button>
-                          ) : (
-                            <div className="space-y-3">
-                              <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                                <h4 className="text-sm font-semibold text-blue-800 mb-1">ECG Interpretation</h4>
-                                <p className="text-sm text-blue-700">{planData.ecg_interpretation}</p>
-                              </div>
-                              <div className="bg-green-50 border border-green-200 rounded-lg p-3">
-                                <h4 className="text-sm font-semibold text-green-800 mb-1">Recommendations</h4>
-                                <p className="text-sm text-green-700">{planData.ecg_recommendations}</p>
-                              </div>
-                              <button onClick={interpretECG} className="text-sm text-blue-600 hover:text-blue-800 flex items-center gap-1">
-                                <RefreshCw size={14} /> Re-interpret
-                              </button>
-                            </div>
-                          )}
                         </div>
                       )}
+
+                      <EcgReadingFields
+                        interpretation={planData.ecg_interpretation}
+                        recommendations={planData.ecg_recommendations}
+                        onChange={updatePlan}
+                      />
                     </div>
                   )}
 

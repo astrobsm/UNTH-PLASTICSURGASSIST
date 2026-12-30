@@ -7,6 +7,7 @@
  */
 import { has } from '../templates/common';
 import type { BundleItem, Differential } from './types';
+import { refer, UNIT } from './referralUnits';
 
 type Extra = { differentials: Differential[]; bundle: BundleItem[] };
 
@@ -21,7 +22,7 @@ export const EXISTING_CHECKLISTS: Record<string, Extra> = {
       { id: 'nsti', label: 'Necrotising soft-tissue infection', clue: 'pain out of proportion, crepitus, rapidly spreading erythema or necrosis, systemic toxicity', test: 'Urgent surgical exploration (finger test); LRINEC supports but never excludes', mustExclude: true },
       { id: 'charcot', label: 'Active Charcot neuro-osteoarthropathy', clue: 'warm, swollen, red foot in a neuropathic patient, often with intact skin; temperature > 2 °C above the other foot', test: 'Foot X-ray, then MRI if X-ray normal; total-contact cast until settled' },
       { id: 'osteo', label: 'Osteomyelitis', clue: 'probe-to-bone positive, sausage toe, ulcer over bone > 2 weeks, raised ESR', test: 'Probe-to-bone, X-ray (repeat at 2–3 weeks), MRI; bone biopsy for culture' },
-      { id: 'cli', label: 'Chronic limb-threatening ischaemia', clue: 'absent pulses, rest pain, pallor on elevation, ABPI < 0.5 or non-compressible vessels', test: 'ABPI and toe pressures / TcPO2, arterial duplex; vascular referral', mustExclude: true },
+      { referrals: refer(UNIT.vascular), id: 'cli', label: 'Chronic limb-threatening ischaemia', clue: 'absent pulses, rest pain, pallor on elevation, ABPI < 0.5 or non-compressible vessels', test: 'ABPI and toe pressures / TcPO2, arterial duplex; vascular referral', mustExclude: true },
       { id: 'gout', label: 'Gout or pseudogout mimicking infection', clue: 'acute hot red joint (1st MTP), previous attacks, raised urate', test: 'Joint aspiration for crystals; serum urate' },
       marjolin,
     ],

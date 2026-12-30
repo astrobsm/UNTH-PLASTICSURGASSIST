@@ -16,7 +16,7 @@
 import type { NutritionInputs } from '../nutrition/types';
 import type { InfectionKind, PainSeverity, VteBand } from '../prescribing/quickPacks';
 import type { AgeProfile } from '../templates/paediatric';
-import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
+import type { Answers, FlagRule, PlanReferral, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 
 export interface ConditionReviewDef {
   /** Stored as the review's procedureId. */
@@ -67,8 +67,13 @@ export interface ConditionReviewDef {
   differentials?: (age: AgeProfile) => Differential[];
   /** The treatment steps most often missed for this condition ("Treatment checklist"). */
   bundle?: (age: AgeProfile) => BundleItem[];
-  /** A printable patient handout built from the answers (plain words, English). */
-  handout?: (a: Answers, age: AgeProfile) => ConditionHandout | null;
+  /**
+   * A printable patient handout built from the answers (plain words). English
+   * by default; defs listing `handoutLangs` also build it in those languages.
+   */
+  handout?: (a: Answers, age: AgeProfile, lang?: HandoutLang) => ConditionHandout | null;
+  /** Languages the handout can be printed in ('en' first). Absent = English only. */
+  handoutLangs?: HandoutLang[];
   /** Show the Wound Monitor healing chart (the 4-week check) in the care plan. */
   healingChart?: boolean;
   /** Set when the owner / consultant has confirmed the content: shown instead of the draft banner. */
@@ -84,6 +89,8 @@ export interface Differential {
   test: string;
   /** Must be actively excluded: required, and an urgent alert while open. */
   mustExclude?: boolean;
+  /** The unit(s) the work-up asks to see the patient (consult letters on signing). */
+  referrals?: PlanReferral[];
 }
 
 export interface BundleItem {
@@ -95,9 +102,19 @@ export interface BundleItem {
   urgent?: boolean;
 }
 
+/** Handout languages: English, Igbo, Nigerian Pidgin. */
+export type HandoutLang = 'en' | 'ig' | 'pcm';
+
 export interface ConditionHandout {
   title: string;
   sections: { title: string; lines: string[] }[];
+  /** Set when not English. */
+  lang?: HandoutLang;
+  /**
+   * Printed at the top of a translated handout: the draft notice in English and
+   * in the handout's language (translations await a native speaker's check).
+   */
+  draftNotice?: string[];
 }
 
 export interface ConditionDecision {

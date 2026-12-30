@@ -135,6 +135,7 @@ export function PrescriptionBuilder({ patient, prescriber, onSave, initialItems 
         patientId={patient.id}
         allergyText={patient.allergies || ''}
         medications={medNames}
+        ageYears={patient.age === undefined || patient.age === '' || !Number.isFinite(Number(patient.age)) ? null : Number(patient.age)}
         onChange={setGate}
       />
       {/* What has been written so far */}

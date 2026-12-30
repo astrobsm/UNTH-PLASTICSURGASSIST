@@ -16,6 +16,7 @@ import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import type { ConditionHandout, ConditionReviewDef } from './types';
+import { refer, UNIT } from './referralUnits';
 
 export const TENDON_UL_ID = 'tendon_ul';
 export const TENDON_LL_ID = 'tendon_ll';
@@ -88,7 +89,7 @@ const painOf = (s: string) => (a: Answers): PainSeverity | null => { const p = n
 const sharedPlan = (planSection: string): PlanRule[] => [
   { domain: 'Infection control and antimicrobials', text: 'Tetanus: toxoid booster now; add tetanus immunoglobulin if never immunised and the wound is tetanus-prone', priority: 'urgent', when: (a) => isOpen(a) && has(a, PT, 'tetanus', 'Not up to date / unknown') },
   { domain: 'Infection control and antimicrobials', text: 'Clean, sharp wound: a single prophylactic dose at surgery; no course of antibiotics', why: 'BOAST open hand injuries', when: (a) => isOpen(a) && has(a, WND, 'contamination', 'Clean') && !bite(a) && has(a, WND, 'infected', 'None') },
-  { domain: 'Infection control and antimicrobials', text: 'Bite: washout and debridement in theatre, leave the wound open, co-amoxiclav (penicillin allergy: ciprofloxacin + clindamycin)', priority: 'urgent', when: bite },
+  { domain: 'Infection control and antimicrobials', text: 'Bite: washout and debridement in theatre, leave the wound open, co-amoxiclav (penicillin allergy: doxycycline 100 mg twice daily + metronidazole 400 mg three times daily; in pregnancy or under 12 years choose with microbiology)', why: 'NICE NG184', priority: 'urgent', when: bite },
   { domain: 'Surgical / wound management', text: 'Irrigate, remove foreign material and dress the wound now; elevate; formal exploration under tourniquet in theatre — not in the emergency room', when: isOpen },
   { domain: 'Comorbidity and metabolic optimisation', text: 'Stop smoking — it slows tendon and wound healing', when: (a) => has(a, PT, 'smoking', 'Current smoker') },
   { domain: 'Comorbidity and metabolic optimisation', text: 'Glycaemic control around surgery: capillary glucose before meals; target 6–10 mmol/L', when: diabetic },
@@ -236,7 +237,7 @@ const ulPlan = (age: AgeProfile): PlanRule[] => [
     when: (a) => ulFlexor(a) && ulOperative(a) && (age.ageYears === null || age.ageYears >= 10) },
   { domain: 'Rehabilitation and function', text: 'Extensor repair zones IV–VII: relative-motion extension splint with early active motion; zones I–III: splint the joint straight for 6 weeks', when: (a) => ulExtensor(a) && isOpen(a) },
   { domain: 'Rehabilitation and function', text: 'Young child: protect the repair in a cast for about 4 weeks (an early active motion programme needs cooperation)', when: (a) => age.ageYears !== null && age.ageYears < 10 && (ulFlexor(a) || ulExtensor(a)) },
-  { domain: 'Rehabilitation and function', text: 'Hand therapy referral so the first session is on day 3–5', when: (a) => !has(a, UL_P, 'therapy', 'Referred') && (ulFlexor(a) || ulExtensor(a) || !!closedType(a)) },
+  { referrals: refer(UNIT.physio, 'urgent'), domain: 'Rehabilitation and function', text: 'Hand therapy referral so the first session is on day 3–5', when: (a) => !has(a, UL_P, 'therapy', 'Referred') && (ulFlexor(a) || ulExtensor(a) || !!closedType(a)) },
   { domain: 'Rehabilitation and function', text: 'High arm sling and elevation for the first days; move the shoulder and elbow', when: (a) => ulFlexor(a) || ulExtensor(a) },
   // Investigations
   { domain: 'Investigations', kind: 'investigation', text: 'Hand X-ray (fracture, glass or metal)', when: (a) => isOpen(a) && notDone(a, WND, 'xray') && !/Mallet/.test(closedType(a)) },
@@ -487,19 +488,19 @@ const llFlags: FlagRule[] = [
 
 const llPlan: PlanRule[] = [
   // Surgery
-  { domain: 'Surgical / wound management', priority: 'urgent', text: 'Threatened limb: vascular repair / fasciotomy first, then the tendons', when: (a) => llEmergency(a).some(e => /Cold|Compartment/.test(e)) },
+  { referrals: refer(UNIT.vascular, 'emergency'), domain: 'Surgical / wound management', priority: 'urgent', text: 'Threatened limb: vascular repair / fasciotomy first, then the tendons', when: (a) => llEmergency(a).some(e => /Cold|Compartment/.test(e)) },
   { domain: 'Surgical / wound management', text: 'Achilles (closed, acute): shared decision — non-operative functional rehabilitation gives similar function and re-rupture rates to surgery, without the wound risk; surgery is favoured for insertional / avulsion injuries, re-ruptures, late presentation or a gap that will not close in equinus', why: 'BOAST 2021; UKSTAR (Costa 2020)',
     when: (a) => closedAchilles(a) && (days(a) ?? 0) <= 14 },
   { domain: 'Surgical / wound management', text: 'Chronic Achilles rupture: reconstruction (V–Y advancement, turndown or FHL transfer)', when: (a) => closedAchilles(a) && (days(a) ?? 0) > 42 },
   { domain: 'Surgical / wound management', text: 'Open Achilles laceration: washout and debridement, repair in equinus, tension-free skin closure — local flap if needed', when: (a) => achilles(a) && isOpen(a) },
   { domain: 'Surgical / wound management', text: 'Patellar / quadriceps tendon rupture: early surgical repair (transosseous sutures or anchors)', when: extMech },
   { domain: 'Surgical / wound management', text: 'Repair the cut tendons (tibialis anterior, EHL, EDL, peroneal, tibialis posterior) at exploration; protect in a backslab', when: (a) => isOpen(a) && llTendons(a).some(t => !['Achilles', 'Patellar tendon', 'Quadriceps tendon'].includes(t)) },
-  { domain: 'Surgical / wound management', text: 'Closed tibialis posterior / peroneal / tibialis anterior rupture: orthopaedic foot and ankle opinion', when: (a) => ['Tibialis posterior rupture', 'Peroneal tendon tear / dislocation', 'Tibialis anterior rupture'].includes(closedType(a)) },
+  { referrals: refer(UNIT.orthopaedics), domain: 'Surgical / wound management', text: 'Closed tibialis posterior / peroneal / tibialis anterior rupture: orthopaedic foot and ankle opinion', when: (a) => ['Tibialis posterior rupture', 'Peroneal tendon tear / dislocation', 'Tibialis anterior rupture'].includes(closedType(a)) },
   // Rehabilitation
   { domain: 'Rehabilitation and function', text: 'Achilles functional rehabilitation: boot with heel wedges (about 2 cm), weight-bearing as tolerated from the start; reduce the wedges every 2 weeks from week 4–6; out of the boot at 8–10 weeks; no stretching of the calf for 12 weeks; return to sport at 6–9 months', why: 'BOAST 2021',
     when: (a) => achilles(a) && !has(a, LL_P, 'management', 'Non-operative — cast') },
   { domain: 'Rehabilitation and function', text: 'Patellar / quadriceps repair: knee brace locked straight, weight-bearing as tolerated; progressive bending from about week 2–6 with physiotherapy', when: extMech },
-  { domain: 'Rehabilitation and function', text: 'Physiotherapy referral', when: (a) => llTendons(a).length > 0 || !!closedType(a) },
+  { referrals: refer(UNIT.physio), domain: 'Rehabilitation and function', text: 'Physiotherapy referral', when: (a) => llTendons(a).length > 0 || !!closedType(a) },
   { domain: 'Rehabilitation and function', text: 'Ankle tendon repair (tibialis anterior / EHL): backslab with the ankle dorsiflexed, then a boot; protected weight-bearing 6 weeks', when: (a) => llTendons(a).some(t => ['Tibialis anterior', 'Extensor hallucis longus', 'Extensor digitorum longus'].includes(t)) },
   // VTE — shown in the VTE domain alongside the Caprini line
   { domain: 'VTE prophylaxis', text: 'Lower-limb immobilisation: LMWH while immobilised (NICE NG89), unless the bleeding risk outweighs it; stop when out of the cast / boot and fully weight-bearing', why: 'NICE NG89', when: (a) => llImmobilised(a) && !anticoagulated(a) },

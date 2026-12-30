@@ -17,6 +17,7 @@ import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../
 import { areaScore, infectionLevel, infectionScore, pushScore, woundArea, woundSections } from '../templates/woundReview';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import type { ConditionHandout, ConditionReviewDef } from './types';
+import { refer, UNIT } from './referralUnits';
 
 export const PRESSURE_ID = 'pressure_injury';
 
@@ -216,7 +217,7 @@ export const pressurePlan: PlanRule[] = [
   { domain: 'Rehabilitation and function', text: 'Sitting: pressure-redistributing cushion; limit sitting to 60 minutes up to 3 times a day while an ischial / sacral injury is open; pressure-relief lifts or leans every 15 minutes', why: 'EPUAP/NPIAP 2019 — seating',
     when: (a) => sitting(a) && !has(a, RISK, 'cushion', 'Not sitting yet') },
   { domain: 'Rehabilitation and function', text: 'Off-load the heels completely: heel-suspension boot, or a pillow under the calves with the knee slightly bent', when: (a) => heel(a) || has(a, RISK, 'heels', 'Resting on the mattress') },
-  { domain: 'Rehabilitation and function', text: 'Spasticity / contractures: physiotherapy, positioning splints; review antispasmodics (baclofen) with the rehabilitation team', when: (a) => ['Spasms / spasticity', 'Fixed contractures', 'Both'].includes(ans(a, PT, 'spasm')) },
+  { referrals: refer(UNIT.physio, UNIT.rehab), domain: 'Rehabilitation and function', text: 'Spasticity / contractures: physiotherapy, positioning splints; review antispasmodics (baclofen) with the rehabilitation team', when: (a) => ['Spasms / spasticity', 'Fixed contractures', 'Both'].includes(ans(a, PT, 'spasm')) },
   { domain: 'Rehabilitation and function', text: 'Medical device injury: reposition or pad the device, rotate the site, check under it twice a day', when: (a) => site(a) === 'Under a medical device' },
   // The wound
   { domain: 'Surgical / wound management', text: 'Stage 1 / deep tissue injury: off-load completely, protect the skin (film or silicone foam), no massage; recheck daily', when: (a) => stageOf(a) === 1 || stageOf(a) === 'DTI' },
@@ -257,7 +258,7 @@ export const pressurePlan: PlanRule[] = [
   // Education and follow-up
   { domain: 'Counselling, education and consent', text: 'Teach the patient and carers: turning schedule, skin checks twice a day (mirror for the sacrum / ischium), keeping skin clean and dry, the equipment needed at home', when: (a) => !!stageOf(a) },
   { domain: 'Counselling, education and consent', text: 'Before flap surgery: explain the weeks of strict off-loading afterwards, the progressive sitting programme, and the high recurrence if pressure is not kept off', when: (a) => has(a, CARE, 'surgery', 'Candidate for debridement and flap closure') },
-  { domain: 'Psychological and social care', text: 'Home equipment (mattress, cushion, commode) and carer training arranged with the social worker before discharge', when: (a) => fullThickness(a) || has(a, PT, 'carer', 'Lives alone — no carer') },
+  { referrals: refer(UNIT.socialWork), domain: 'Psychological and social care', text: 'Home equipment (mattress, cushion, commode) and carer training arranged with the social worker before discharge', when: (a) => fullThickness(a) || has(a, PT, 'carer', 'Lives alone — no carer') },
   { domain: 'Follow-up and safety-netting', text: 'Reassess, measure (PUSH) and photograph weekly; if no progress in 2 weeks, re-evaluate the plan', why: 'EPUAP/NPIAP 2019', when: (a) => !!stageOf(a) },
   { domain: 'Follow-up and safety-netting', text: 'Come back the same day for fever, spreading redness, a new smell or discharge, or a new red / dark area that does not fade', when: (a) => !!stageOf(a) },
 ];

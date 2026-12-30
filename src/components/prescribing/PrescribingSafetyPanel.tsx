@@ -11,6 +11,7 @@ import {
   SAFETY_CONDITIONS, CONDITION_LABEL, checkMedications, screenFromRecord, screenSummary,
   type ConditionId, type PrescribingScreen, type SafetyFinding,
 } from '../../clinical/prescribing/safety';
+import { checkAntimicrobialCombinations, type AntimicrobialWarning } from '../../clinical/prescribing/antimicrobialCombos';
 import { getScreen, saveScreen } from '../../services/prescribingScreenService';
 
 export interface SafetyGateState {
@@ -38,11 +39,15 @@ interface Props {
   medications: string[];
   onChange: (state: SafetyGateState) => void;
   className?: string;
+  /** Age in years, for the antimicrobial age rules (neonate, child); unknown → skipped. */
+  ageYears?: number | null;
+  /** Medicines the patient is already on (not being prescribed now), checked in combination. */
+  otherMedications?: string[];
 }
 
 const GROUPS = [...new Set(SAFETY_CONDITIONS.map((c) => c.group))];
 
-export function PrescribingSafetyPanel({ patientId, allergyText = '', comorbidityText = '', medications, onChange, className = '' }: Props) {
+export function PrescribingSafetyPanel({ patientId, allergyText = '', comorbidityText = '', medications, onChange, className = '', ageYears = null, otherMedications = [] }: Props) {
   const [screen, setScreen] = React.useState<PrescribingScreen | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [editing, setEditing] = React.useState(false);
@@ -71,6 +76,12 @@ export function PrescribingSafetyPanel({ patientId, allergyText = '', comorbidit
   const medsKey = medications.join('|');
   const findings = React.useMemo(() => checkMedications(medications, editing ? null : screen), [medsKey, screen, editing]); // eslint-disable-line react-hooks/exhaustive-deps
   const avoid = findings.filter((f) => f.level === 'avoid');
+  // Antimicrobial combinations: warnings only, never part of "ready".
+  const otherKey = otherMedications.join('|');
+  const combos = React.useMemo<AntimicrobialWarning[]>(
+    () => checkAntimicrobialCombinations([...medications, ...otherMedications], { ageYears }),
+    [medsKey, otherKey, ageYears], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const keyOf = (f: SafetyFinding) => `${f.medication} (${f.conditionLabel})`;
   const ready = !!screen && !editing && avoid.every((f) => (overrides[keyOf(f)] || '').trim().length >= 5);
 
@@ -199,6 +210,27 @@ export function PrescribingSafetyPanel({ patientId, allergyText = '', comorbidit
       ) : medications.length > 0 ? (
         <p className="mt-2 flex items-center gap-1.5 text-xs text-emerald-800"><CheckCircle2 className="h-4 w-4" /> No conflicts with the safety screen for the medicines listed.</p>
       ) : null}
+      {combos.length > 0 && (
+        <div className="mt-3" aria-label="Antimicrobial combination check">
+          <p className="text-xs font-semibold uppercase tracking-wide text-amber-900">Antimicrobial check — warnings, you may proceed</p>
+          <ul className="mt-1 space-y-2">
+            {combos.map((w) => (
+              <li key={`${w.drugs.join('+')}:${w.reason}`} className="rounded-lg border border-amber-200 bg-white p-2.5 text-sm">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                  <div className="min-w-0">
+                    <p className="font-medium">
+                      <span className="mr-1.5 rounded bg-amber-200 px-1.5 text-[11px] uppercase text-amber-900">{w.severity}</span>
+                      {w.drugs.join(' + ')}
+                    </p>
+                    <p className="text-gray-700">{w.reason}. {w.advice}</p>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }

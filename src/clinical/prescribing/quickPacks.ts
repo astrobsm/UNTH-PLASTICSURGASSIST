@@ -15,11 +15,13 @@
  * Adult regimens. Change a regimen here and every quick pack follows.
  */
 import { checkMedications, screenFromRecord, type ConditionId, type PrescribingScreen } from './safety';
+import { checkAntimicrobialCombinations } from './antimicrobialCombos';
 
 export type PackKind = 'analgesia' | 'antibiotics' | 'vte';
 export type PainSeverity = 'mild' | 'moderate' | 'severe';
 export type InfectionKind =
-  | 'prophylaxis' | 'ssti_oral' | 'ssti_iv' | 'necrotising' | 'diabetic_foot' | 'open_fracture' | 'bite' | 'burn';
+  | 'prophylaxis' | 'ssti_oral' | 'ssti_iv' | 'necrotising' | 'intra_abdominal' | 'diabetic_foot' | 'diabetic_foot_severe'
+  | 'open_fracture' | 'bite' | 'lymphoedema_attack' | 'burn' | 'burn_invasive' | 'sjs_sepsis';
 export type VteBand = 'low' | 'moderate' | 'high' | 'highest';
 
 export const INFECTION_LABEL: Record<InfectionKind, string> = {
@@ -27,10 +29,15 @@ export const INFECTION_LABEL: Record<InfectionKind, string> = {
   ssti_oral: 'Cellulitis / wound infection — oral',
   ssti_iv: 'Severe cellulitis / abscess — IV',
   necrotising: 'Necrotising soft-tissue infection / sepsis',
+  intra_abdominal: 'Abdominal / pelvic sepsis (gut or pelvic source)',
   diabetic_foot: 'Diabetic foot infection',
+  diabetic_foot_severe: 'Diabetic foot infection — severe (SIRS)',
   open_fracture: 'Open fracture / contaminated wound',
   bite: 'Human or animal bite',
+  lymphoedema_attack: 'Lymphoedema — acute attack (cellulitis)',
   burn: 'Burn wound',
+  burn_invasive: 'Invasive burn wound infection',
+  sjs_sepsis: 'SJS / TEN — infection or sepsis',
 };
 
 export interface PackState {
@@ -45,6 +52,14 @@ export interface PackState {
   bleedingRisk: boolean;
   /** Major cancer surgery: extended prophylaxis. */
   cancerSurgery: boolean;
+  /** The penicillin allergy is mild (rash only): a cephalosporin may be used (IV skin pack). */
+  mildPenicillinAllergy?: boolean;
+}
+
+/** A recorded penicillin reaction that is mild (rash only) and nothing suggesting a severe one. */
+export function isMildPenicillinAllergy(allergyText: string): boolean {
+  const t = (allergyText || '').toLowerCase();
+  return /\b(mild|rash)\b/.test(t) && !/severe|anaphyla|angio-?oedema|angioedema|sjs|stevens|\bten\b|dress|blister|wheez|collapse/.test(t);
 }
 
 export interface PackItem {
@@ -92,11 +107,13 @@ export function vteBandFromCaprini(score: number): VteBand {
 /** The likely infection from the diagnosis text; the clinician can change it. */
 export function infectionFromDiagnosis(text: string): InfectionKind {
   const t = (text || '').toLowerCase();
+  if (/peritonitis|intra-?abdominal|anastomotic leak|pyocolpos|pyometra|pelvic abscess/.test(t)) return 'intra_abdominal';
   if (/necroti[sz]|fournier|gangrene|sepsis|septic/.test(t)) return 'necrotising';
   if (/diabetic foot|dfu|diabetic ulcer/.test(t)) return 'diabetic_foot';
   if (/open fracture|gustilo|degloving|crush|contaminated|traumatic wound|laceration/.test(t)) return 'open_fracture';
   if (/\bbite\b/.test(t)) return 'bite';
-  if (/burn/.test(t)) return 'burn';
+  if (/lymph(o)?edema|lymphoedema/.test(t) && /cellulitis|attack|adla|erysipelas/.test(t)) return 'lymphoedema_attack';
+  if (/burn/.test(t)) return /invasive|burn wound sepsis/.test(t) ? 'burn_invasive' : 'burn';
   if (/abscess|severe cellulitis/.test(t)) return 'ssti_iv';
   if (/cellulitis|wound infection|infected|ssi\b|surgical site infection/.test(t)) return 'ssti_oral';
   return 'prophylaxis';
@@ -131,10 +148,17 @@ function analgesia(s: PackState): Draft[] {
 }
 
 // ── Antibiotics (by indication) ────────────────────────────────────────────
+// Regimens owner-confirmed 30 Dec 2026 (proposals P1–P17 of the antimicrobial audit):
+// IDSA SSTI 2014, WSES/SIS-E 2018, IWGDF/IDSA 2023, BAPRAS/BOAST open fractures,
+// NICE NG184 bites, BLS 2016 lymphoedema, SIS/IDSA intra-abdominal, ISBI 2018, WHO AWaRe 2023.
 function antibiotics(s: PackState): Draft[] {
   const pen = has(s, 'penicillin_allergy');
   const coAmox = (suggested: boolean) => item({ key: 'coamox', name: 'Amoxicillin-clavulanate (co-amoxiclav)', dosage: '625 mg', route: 'oral', frequency: 'TDS (8-hourly)', duration: '5–7 days', suggested });
+  const coAmoxIv = (suggested: boolean, duration: string, notes: string, group?: string) => item({ key: 'coamox_iv', name: 'Amoxicillin-clavulanate (co-amoxiclav)', dosage: '1.2 g', route: 'IV', frequency: 'TDS (8-hourly)', duration, notes, suggested, group });
   const metroIv = (suggested: boolean, duration = '5–7 days') => item({ key: 'metronidazole_iv', name: 'Metronidazole', dosage: '500 mg', route: 'IV', frequency: 'TDS (8-hourly)', duration, notes: 'Anaerobic cover', suggested });
+  const pipTaz = (suggested: boolean, frequency: string, duration: string, notes: string, group?: string) => item({ key: 'piptaz', name: 'Piperacillin-tazobactam', dosage: '4.5 g', route: 'IV', frequency, duration, notes, suggested, group });
+  const vanco = (notes: string) => item({ key: 'vancomycin', name: 'Vancomycin', dosage: '15–20 mg/kg (loading 25–30 mg/kg in severe sepsis)', route: 'IV', frequency: 'BD (12-hourly)', duration: 'Review with culture', notes: `${notes}; infuse slowly; dose to AUC 400–600 (or trough levels) and kidney function` });
+  const tetanus = (notes = 'If not up to date') => item({ key: 'tetanus', name: 'Tetanus toxoid', dosage: '0.5 ml', route: 'IM', frequency: 'Once', duration: 'Single dose', notes, suggested: true });
   switch (s.infection) {
     case 'prophylaxis': return [
       item({ key: 'cefuroxime_pro', name: 'Cefuroxime', dosage: '1.5 g', route: 'IV', frequency: 'Single dose at induction', duration: 'Single dose (repeat if surgery > 4 h)', suggested: !pen, group: 'prophylaxis' }),
@@ -147,40 +171,79 @@ function antibiotics(s: PackState): Draft[] {
       { ...coAmox(false), notes: 'For the face, bites or a high-risk patient (diabetes, immunosuppression)' },
       item({ key: 'clindamycin_po', name: 'Clindamycin', dosage: '300 mg', route: 'oral', frequency: 'QDS (6-hourly)', duration: '5–7 days', notes: 'For penicillin allergy', suggested: pen }),
     ];
+    // P2: cloxacillin first; ceftriaxone only for a mild penicillin allergy; clindamycin for a severe one.
     case 'ssti_iv': return [
-      item({ key: 'ceftriaxone', name: 'Ceftriaxone', dosage: '2 g', route: 'IV', frequency: 'OD (once daily)', duration: '5–7 days; step down to oral when improving', suggested: !pen }),
-      item({ key: 'cloxacillin_iv', name: 'Cloxacillin', dosage: '2 g', route: 'IV', frequency: 'QDS (6-hourly)', duration: '5–7 days; step down to oral when improving' }),
-      item({ key: 'clindamycin_iv', name: 'Clindamycin', dosage: '600 mg', route: 'IV', frequency: 'TDS (8-hourly)', duration: '5–7 days', notes: 'For penicillin allergy', suggested: pen }),
+      item({ key: 'cloxacillin_iv', name: 'Cloxacillin', dosage: '2 g', route: 'IV', frequency: 'QDS (6-hourly)', duration: '5–7 days; step down to oral when improving', suggested: !pen, group: 'iv_skin' }),
+      coAmoxIv(false, '5–7 days; step down to oral when improving', 'For the face, bites or a high-risk patient (diabetes, immunosuppression)', 'iv_skin'),
+      item({ key: 'ceftriaxone', name: 'Ceftriaxone', dosage: '2 g', route: 'IV', frequency: 'OD (once daily)', duration: '5–7 days; step down to oral when improving', notes: 'Only for a mild penicillin allergy (rash only)', suggested: pen && !!s.mildPenicillinAllergy, group: 'iv_skin' }),
+      item({ key: 'clindamycin_iv', name: 'Clindamycin', dosage: '600 mg', route: 'IV', frequency: 'TDS (8-hourly)', duration: '5–7 days', notes: 'For a severe penicillin allergy (anaphylaxis, angioedema, severe skin reaction)', suggested: pen && !s.mildPenicillinAllergy, group: 'iv_skin' }),
     ];
+    // P1 + P17: ceftriaxone + metronidazole + clindamycin; pip-taz or meropenem + clindamycin when resistant organisms are likely.
     case 'necrotising': return [
-      item({ key: 'ceftriaxone', name: 'Ceftriaxone', dosage: '2 g', route: 'IV', frequency: 'OD (once daily)', duration: 'Until debridement complete and afebrile 48 h; review with culture', suggested: true, group: 'broad' }),
-      item({ key: 'meropenem', name: 'Meropenem', dosage: '1 g', route: 'IV', frequency: 'TDS (8-hourly)', duration: 'Review with culture at 48–72 h', notes: 'Instead of ceftriaxone + metronidazole when resistant organisms are likely', group: 'broad' }),
-      metroIv(true, 'With ceftriaxone'),
+      item({ key: 'ceftriaxone', name: 'Ceftriaxone', dosage: '2 g', route: 'IV', frequency: 'OD (once daily)', duration: 'Until no further debridement is needed, clinically better and afebrile 48–72 h; review with culture', suggested: true, group: 'broad' }),
+      pipTaz(false, 'QDS (6-hourly)', 'Review with culture at 48–72 h', 'Instead of ceftriaxone + metronidazole if hospital-acquired, catheterised, recent antibiotics or immunocompromised', 'broad'),
+      item({ key: 'meropenem', name: 'Meropenem', dosage: '1 g', route: 'IV', frequency: 'TDS (8-hourly)', duration: 'Review with culture at 48–72 h', notes: 'Instead of ceftriaxone + metronidazole when resistant (ESBL) organisms are likely', group: 'broad' }),
+      { ...metroIv(true, 'With ceftriaxone'), notes: 'Anaerobic cover with ceftriaxone — not with piperacillin-tazobactam or meropenem (they already cover anaerobes)' },
       item({ key: 'clindamycin_iv', name: 'Clindamycin', dosage: '600–900 mg', route: 'IV', frequency: 'TDS (8-hourly)', duration: 'With the beta-lactam', notes: 'Suppresses toxin production', suggested: true }),
-      item({ key: 'vancomycin', name: 'Vancomycin', dosage: '15–20 mg/kg', route: 'IV', frequency: 'BD (12-hourly)', duration: 'Review with culture', notes: 'If MRSA is suspected; infuse slowly; trough levels' }),
+      vanco('If MRSA is suspected'),
     ];
+    // P5: gut-related sepsis (abdominal wound, peritonitis) and pelvic collections (pyocolpos).
+    case 'intra_abdominal': return [
+      item({ key: 'ceftriaxone', name: 'Ceftriaxone', dosage: '2 g', route: 'IV', frequency: 'OD (once daily)', duration: 'Review with culture at 48–72 h; usually 4–7 days after source control', suggested: true, group: 'abdo' }),
+      { ...metroIv(true, 'With ceftriaxone'), notes: 'Anaerobic cover with ceftriaxone — not with piperacillin-tazobactam' },
+      pipTaz(false, 'TDS (8-hourly)', 'Review with culture at 48–72 h', 'Instead of ceftriaxone + metronidazole if hospital-acquired or in septic shock', 'abdo'),
+    ];
+    // P7: moderate infection; severe (SIRS) has its own pack below.
     case 'diabetic_foot': return [
       item({ key: 'ceftriaxone', name: 'Ceftriaxone', dosage: '2 g', route: 'IV', frequency: 'OD (once daily)', duration: '1–2 weeks (6 weeks if osteomyelitis)', notes: 'Moderate / severe infection', suggested: !pen }),
       metroIv(!pen, 'With ceftriaxone'),
       coAmox(false),
-      item({ key: 'ciprofloxacin', name: 'Ciprofloxacin', dosage: '500 mg', route: 'oral', frequency: 'BD (12-hourly)', duration: '1–2 weeks', notes: 'For penicillin allergy, with clindamycin', suggested: pen }),
+      pipTaz(false, 'TDS (8-hourly)', '1–2 weeks; review with culture', 'Pseudomonas cultured before, or a severe infection (tropical climate) — instead of ceftriaxone + metronidazole'),
+      item({ key: 'ciprofloxacin', name: 'Ciprofloxacin', dosage: '500 mg', route: 'oral', frequency: 'BD (12-hourly)', duration: '1–2 weeks', notes: 'For penicillin allergy, with clindamycin; 750 mg BD for Pseudomonas or bone infection', suggested: pen }),
       item({ key: 'clindamycin_po', name: 'Clindamycin', dosage: '300 mg', route: 'oral', frequency: 'QDS (6-hourly)', duration: '1–2 weeks', notes: 'For penicillin allergy, with ciprofloxacin', suggested: pen }),
     ];
-    case 'open_fracture': return [
-      item({ key: 'cefuroxime', name: 'Cefuroxime', dosage: '1.5 g', route: 'IV', frequency: 'TDS (8-hourly)', duration: '24–72 hours', suggested: !pen }),
-      item({ key: 'clindamycin_iv', name: 'Clindamycin', dosage: '600 mg', route: 'IV', frequency: 'TDS (8-hourly)', duration: '24–72 hours', notes: 'For penicillin allergy', suggested: pen }),
-      metroIv(false, '24–72 hours'),
-      item({ key: 'gentamicin', name: 'Gentamicin', dosage: '5 mg/kg', route: 'IV', frequency: 'OD (once daily)', duration: '≤ 72 hours', notes: 'Gustilo III. Levels if more than one dose.' }),
-      item({ key: 'tetanus', name: 'Tetanus toxoid', dosage: '0.5 ml', route: 'IM', frequency: 'Once', duration: 'Single dose', notes: 'Plus tetanus immunoglobulin if not immunised and the wound is tetanus-prone', suggested: true }),
+    case 'diabetic_foot_severe': return [
+      item({ key: 'ceftriaxone', name: 'Ceftriaxone', dosage: '2 g', route: 'IV', frequency: 'OD (once daily)', duration: '2–3 weeks (6 weeks if osteomyelitis); IV until stable, then oral', notes: 'Severe infection', suggested: !pen }),
+      metroIv(!pen, 'With ceftriaxone'),
+      pipTaz(false, 'TDS (8-hourly)', '2–3 weeks; review with culture', 'Pseudomonas cultured before, or a severe infection (tropical climate) — instead of ceftriaxone + metronidazole'),
+      item({ key: 'clindamycin_iv', name: 'Clindamycin', dosage: '600 mg', route: 'IV', frequency: 'TDS (8-hourly)', duration: 'IV until stable, then oral', notes: 'For penicillin allergy, with IV ciprofloxacin', suggested: pen }),
+      item({ key: 'ciprofloxacin_iv', name: 'Ciprofloxacin', dosage: '400 mg', route: 'IV', frequency: 'BD (12-hourly)', duration: 'IV until stable, then 750 mg BD oral for Pseudomonas or bone', notes: 'For penicillin allergy, with IV clindamycin', suggested: pen }),
+      vanco('If MRSA is suspected'),
     ];
+    // P4: BAPRAS / BOAST open fractures.
+    case 'open_fracture': return [
+      item({ key: 'cefuroxime', name: 'Cefuroxime', dosage: '1.5 g', route: 'IV', frequency: 'TDS (8-hourly)', duration: 'Until soft-tissue closure, at most 72 hours from injury', suggested: !pen, group: 'open_fx' }),
+      coAmoxIv(false, 'Until soft-tissue closure, at most 72 hours from injury', 'Alternative to cefuroxime', 'open_fx'),
+      item({ key: 'clindamycin_iv', name: 'Clindamycin', dosage: '600 mg', route: 'IV', frequency: 'TDS (8-hourly)', duration: 'Until soft-tissue closure, at most 72 hours from injury', notes: 'For penicillin allergy', suggested: pen, group: 'open_fx' }),
+      { ...metroIv(false, 'Until soft-tissue closure, at most 72 hours'), notes: 'With cefuroxime for heavy soil / farmyard contamination — not with co-amoxiclav' },
+      item({ key: 'gentamicin', name: 'Gentamicin', dosage: '1.5 mg/kg', route: 'IV', frequency: 'Single dose at first debridement (Gustilo III); again at definitive fixation / closure', duration: 'Single doses only', notes: 'At definitive fixation / soft-tissue closure (all open fractures) with vancomycin' }),
+      item({ key: 'vancomycin', name: 'Vancomycin', dosage: '1 g', route: 'IV', frequency: 'Single dose at definitive fixation / soft-tissue closure', duration: 'Single dose', notes: 'With gentamicin 1.5 mg/kg, all open fractures (or teicoplanin 800 mg); infuse over at least 60 minutes' }),
+      tetanus('Plus tetanus immunoglobulin if not immunised and the wound is tetanus-prone'),
+    ];
+    // P3: NICE NG184 — co-amoxiclav; penicillin allergy doxycycline + metronidazole.
     case 'bite': return [
       coAmox(!pen),
-      item({ key: 'ciprofloxacin', name: 'Ciprofloxacin', dosage: '500 mg', route: 'oral', frequency: 'BD (12-hourly)', duration: '5 days', notes: 'For penicillin allergy, with clindamycin', suggested: pen }),
-      item({ key: 'clindamycin_po', name: 'Clindamycin', dosage: '300 mg', route: 'oral', frequency: 'QDS (6-hourly)', duration: '5 days', notes: 'For penicillin allergy, with ciprofloxacin', suggested: pen }),
-      item({ key: 'tetanus', name: 'Tetanus toxoid', dosage: '0.5 ml', route: 'IM', frequency: 'Once', duration: 'Single dose', notes: 'If not up to date', suggested: true }),
+      item({ key: 'doxycycline', name: 'Doxycycline', dosage: '100 mg', route: 'oral', frequency: 'BD (12-hourly)', duration: '5 days', notes: 'For penicillin allergy, with metronidazole (not in pregnancy or under 12 years)', suggested: pen }),
+      item({ key: 'metronidazole_po', name: 'Metronidazole', dosage: '400 mg', route: 'oral', frequency: 'TDS (8-hourly)', duration: '5 days', notes: 'For penicillin allergy, with doxycycline', suggested: pen }),
+      tetanus(),
     ];
-    case 'burn': return [
-      item({ key: 'tetanus', name: 'Tetanus toxoid', dosage: '0.5 ml', route: 'IM', frequency: 'Once', duration: 'Single dose', notes: 'If not up to date', suggested: true }),
+    // P6: BLS 2016 — acute attack of cellulitis in lymphoedema.
+    case 'lymphoedema_attack': return [
+      item({ key: 'amoxicillin', name: 'Amoxicillin', dosage: '500 mg', route: 'oral', frequency: 'TDS (8-hourly)', duration: 'At least 14 days, and until the attack has settled', suggested: !pen, group: 'lymph' }),
+      item({ key: 'flucloxacillin', name: 'Flucloxacillin', dosage: '500 mg–1 g', route: 'oral', frequency: 'QDS (6-hourly)', duration: 'At least 14 days, and until the attack has settled', notes: 'If Staph. aureus is evident (pus, crusting, folliculitis); on an empty stomach', group: 'lymph' }),
+      item({ key: 'clindamycin_po', name: 'Clindamycin', dosage: '300 mg', route: 'oral', frequency: 'QDS (6-hourly)', duration: 'At least 14 days, and until the attack has settled', notes: 'For penicillin allergy', suggested: pen, group: 'lymph' }),
+    ];
+    case 'burn': return [tetanus()];
+    // P9: invasive burn wound infection — by the burns-unit antibiogram.
+    case 'burn_invasive': return [
+      pipTaz(true, 'QDS (6-hourly)', 'Review with culture at 48–72 h', 'Covers Staphylococcus (MSSA) and Pseudomonas — follow the burns-unit antibiogram and narrow by culture'),
+      vanco('Add if MRSA is suspected or cultured'),
+      tetanus(),
+    ];
+    // P8: SJS / TEN with infection — by culture; anti-pseudomonal after day 7, never a beta-lactam if one was the culprit.
+    case 'sjs_sepsis': return [
+      pipTaz(true, 'QDS (6-hourly)', 'Review with culture at 48–72 h', 'By culture (skin and blood); Pseudomonas is common after day 7 — not if the culprit was a beta-lactam (choose with microbiology)'),
+      vanco('Add if MRSA is suspected or cultured'),
     ];
   }
 }
@@ -211,8 +274,8 @@ const NOTES: Record<PackKind, (s: PackState) => string[]> = {
     ...(s.nilByMouth ? ['Nil by mouth: parenteral routes chosen; change to oral when eating.'] : []),
   ],
   antibiotics: (s) => [
-    s.infection === 'burn'
-      ? 'Systemic prophylactic antibiotics are not recommended for burns: treat proven infection (send swabs; choose by culture).'
+    s.infection === 'burn' || s.infection === 'burn_invasive'
+      ? 'Systemic prophylactic antibiotics are not recommended for burns: treat proven infection (send swabs; choose by culture and the burns-unit antibiogram).'
       : 'Send cultures before the first dose when infection is established; review the choice at 48–72 h.',
     ...(s.infection === 'necrotising' ? ['Necrotising infection is a surgical emergency: antibiotics do not replace urgent debridement.'] : []),
   ],
@@ -230,6 +293,8 @@ export function buildPack(kind: PackKind, s: PackState): Pack {
     const findings = d.route === 'other' ? [] : checkMedications([d.name], s.screen);
     const avoid = findings.find((f) => f.level === 'avoid');
     const cautions = findings.filter((f) => f.level === 'caution').map((f) => `${f.conditionLabel}: ${f.reason}${f.advice ? ` — ${f.advice}` : ''}`);
+    // Age rules for antimicrobials (fluoroquinolone under 18, tetracycline under 12): a caution, never an exclusion.
+    if (kind === 'antibiotics') for (const w of checkAntimicrobialCombinations([d.name], { ageYears: s.ageYears })) cautions.push(`${w.reason} — ${w.advice}`);
     let excluded = avoid ? `${avoid.conditionLabel}: ${avoid.reason}` : undefined;
     // Pharmacological prophylaxis is withheld for a bleeding risk (the general rule only cautions).
     if (!excluded && kind === 'vte' && d.group === 'anticoagulant' && s.bleedingRisk) excluded = 'Bleeding risk: use mechanical prophylaxis';
@@ -244,6 +309,10 @@ export function buildPack(kind: PackKind, s: PackState): Pack {
       const alt = members.find((m) => !m.excluded);
       if (alt) alt.suggested = true;
     }
+  }
+  // A beta-lactam that already covers anaerobes makes metronidazole redundant (e.g. the fallback when ceftriaxone is excluded).
+  if (items.some((i) => i.suggested && ['piptaz', 'meropenem', 'coamox', 'coamox_iv'].includes(i.key))) {
+    for (const i of items) if (i.key.startsWith('metronidazole') && i.suggested) i.suggested = false;
   }
   return { kind, title: TITLE[kind], items, notes: NOTES[kind](s) };
 }

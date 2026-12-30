@@ -524,7 +524,7 @@ Treatment: take blood for cortisol if this causes no delay, then give **hydrocor
         },
         {
           title: 'Fluid formulae',
-          content: `The **Parkland formula** gives the crystalloid volume (Ringer's lactate or Hartmann's) for the first 24 hours: **4 mL × body weight (kg) × %TBSA**, half given in the first 8 hours from the time of the burn (not from arrival) and the rest over the next 16 hours. Superficial (erythema-only) burns are excluded from the %TBSA. The ATLS 10th edition and several burn associations now start at **2 mL/kg/%TBSA** for adults with thermal burns (3 mL/kg/%TBSA in children, 4 mL/kg/%TBSA for high-voltage electrical injury), recognising that the formula is only a starting estimate.
+          content: `The unit protocol is the **ATLS 10th edition** rate, which gives the crystalloid volume (Ringer's lactate or Hartmann's) for the first 24 hours: **2 mL × body weight (kg) × %TBSA** for adults with thermal burns, **3 mL** for children under 14 (or 30 kg or less when the age is unknown) and **4 mL** for high-voltage electrical injury, half given in the first 8 hours from the time of the burn (not from arrival) and the rest over the next 16 hours. Superficial (erythema-only) burns are excluded from the %TBSA. The historical **Parkland formula** (4 mL × weight × %TBSA for every thermal burn) has been replaced by ATLS 2 mL for adult thermal burns because it led to over-resuscitation. Any formula is only a starting estimate: titrate hourly to urine output (0.5–1 mL/kg/h adults, 1–1.5 mL/kg/h children and with pigmenturia or high-voltage injury).
 
 Children also need maintenance fluid containing glucose in addition to resuscitation fluid, because of limited glycogen stores. Use the Lund and Browder chart (not the rule of nines) to estimate %TBSA in children, and the palmar surface of the patient's hand (including fingers), about 1% TBSA, for scattered burns.`
         },
@@ -631,7 +631,7 @@ From about 20 weeks' gestation, the gravid uterus compresses the inferior vena c
     'Be ready to write the oxygen delivery equation and the ATLS haemorrhage class table, including the fact that blood pressure falls only in class III',
     'Draw a table of cardiac output, SVR, filling pressure and SvO2 for each type of shock; it answers many short questions and vivas',
     'Know the exact Sepsis-3 definitions of sepsis and septic shock, the hour-1 bundle, and that qSOFA is not recommended as a single screening tool',
-    'Quote doses precisely: tranexamic acid 1 g over 10 minutes then 1 g over 8 hours within 3 hours; IM adrenaline 0.5 mg of 1 mg/mL in adults; hydrocortisone 100 mg for adrenal crisis; Parkland 4 mL/kg/%TBSA with half in the first 8 hours from the burn',
+    'Quote doses precisely: tranexamic acid 1 g over 10 minutes then 1 g over 8 hours within 3 hours; IM adrenaline 0.5 mg of 1 mg/mL in adults; hydrocortisone 100 mg for adrenal crisis; ATLS burn fluids 2 mL/kg/%TBSA in adults (3 mL children under 14, 4 mL high-voltage electrical) with half in the first 8 hours from the burn',
     'Distinguish neurogenic shock (haemodynamic: hypotension with bradycardia) from spinal shock (neurological: areflexia below the lesion)',
     'In a trauma vignette with shock and distended neck veins, think tension pneumothorax or tamponade before cardiogenic causes'
   ],
@@ -740,16 +740,16 @@ From about 20 weeks' gestation, the gravid uterus compresses the inferior vena c
     },
     {
       id: 'q6',
-      question: 'A 35 kg 9-year-old boy is admitted 2 hours after a 30% TBSA deep partial-thickness flame burn. Using the Parkland formula, what crystalloid volume should he receive in the first 8 hours after the burn, in addition to maintenance fluid?',
+      question: 'A 35 kg 9-year-old boy is admitted 2 hours after a 30% TBSA deep partial-thickness flame burn. Using the ATLS 10th edition rate, what crystalloid volume should he receive in the first 8 hours after the burn, in addition to maintenance fluid?',
       options: [
-        '2,100 mL over the next 6 hours',
-        '2,100 mL over the next 8 hours',
-        '4,200 mL over the next 6 hours',
-        '1,050 mL over the next 8 hours',
-        '4,200 mL over the next 16 hours'
+        '1,575 mL over the next 6 hours',
+        '1,575 mL over the next 8 hours',
+        '3,150 mL over the next 6 hours',
+        '1,050 mL over the next 6 hours',
+        '2,100 mL over the next 6 hours'
       ],
       correctAnswer: 0,
-      explanation: 'Parkland gives 4 × 35 × 30 = 4,200 mL in 24 hours, half (2,100 mL) in the first 8 hours from the time of the burn. Two hours have passed, so 2,100 mL must be given over the remaining 6 hours. Spreading it over 8 hours from arrival miscalculates the timing. 4,200 mL is the 24-hour total. 1,050 mL is a quarter of the total. Children also need glucose-containing maintenance fluid, and the infusion rate is then titrated hourly to urine output.'
+      explanation: 'He is under 14, so the ATLS child rate of 3 mL applies even though he weighs more than 30 kg: 3 × 35 × 30 = 3,150 mL in 24 hours, half (1,575 mL) in the first 8 hours from the time of the burn. Two hours have passed, so 1,575 mL must be given over the remaining 6 hours. Spreading it over 8 hours from arrival miscalculates the timing. 3,150 mL is the 24-hour total. 1,050 mL uses the adult rate of 2 mL, and 2,100 mL is the historical Parkland 4 mL figure. Children also need glucose-containing maintenance fluid, and the infusion rate is then titrated hourly to urine output.'
     },
     {
       id: 'q7',

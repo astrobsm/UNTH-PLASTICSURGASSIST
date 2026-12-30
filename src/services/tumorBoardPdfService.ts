@@ -191,12 +191,27 @@ export function generateBoardSummaryPdf(args: {
 // ── 2. Referral letter ───────────────────────────────────────────────────
 
 export function generateReferralLetterPdf(letter: ReferralLetter, meta: DocHeader): void {
-  const doc = createPDF();
-  let y = header(doc, { ...meta, title: `Referral — ${letter.specialtyLabel}` });
+  generateLetterPdf({
+    title: `Referral — ${letter.specialtyLabel}`, subject: letter.subject, body: letter.body,
+    urgencyLabel: letter.urgency === 'routine' ? null : letter.urgency === 'two_week' ? 'URGENT — CANCER PATHWAY' : 'URGENT',
+    fileName: `referral-${letter.specialty}-${meta.hospitalNumber || 'patient'}.pdf`,
+  }, meta);
+}
 
-  if (letter.urgency !== 'routine') {
+/**
+ * Any referral / consult letter as a one-letter PDF: the shared banner and
+ * patient block, an urgency bar when not routine, the subject and the body.
+ * Used by the tumour board and by the condition reviews' consult letters.
+ * Call after loadPdfLibrary() (jsPDF is not in the first-load bundle).
+ */
+export function generateLetterPdf(letter: { title: string; subject?: string; body: string; urgencyLabel?: string | null; fileName: string },
+  meta: Omit<DocHeader, 'title'> & { title?: string }): void {
+  const doc = createPDF();
+  let y = header(doc, { ...meta, title: letter.title });
+
+  if (letter.urgencyLabel) {
     // Urgency has to be impossible to miss on a printed letter.
-    const label = letter.urgency === 'two_week' ? 'URGENT — CANCER PATHWAY' : 'URGENT';
+    const label = letter.urgencyLabel;
     doc.setFillColor(254, 226, 226);
     doc.setDrawColor(220, 38, 38);
     doc.rect(PDF_MARGINS.left, y - 5, doc.internal.pageSize.getWidth() - PDF_MARGINS.left - PDF_MARGINS.right, 10, 'FD');
@@ -208,12 +223,15 @@ export function generateReferralLetterPdf(letter: ReferralLetter, meta: DocHeade
     y += 14;
   }
 
-  y = writeBlock(doc, letter.subject, y, { bold: true });
-  y += 4;
-  writeBlock(doc, letter.body, y);
+  if (letter.subject) {
+    y = writeBlock(doc, letter.subject, y, { bold: true });
+    y += 4;
+  }
+  // Paragraph by paragraph, so the letter's line breaks survive.
+  for (const para of letter.body.split('\n')) y = para.trim() ? writeBlock(doc, para, y) : y + 3;
 
   addFooter(doc);
-  doc.save(`referral-${letter.specialty}-${meta.hospitalNumber || 'patient'}.pdf`);
+  doc.save(letter.fileName);
 }
 
 /** Every letter in one file, each starting on a fresh page for separation. */

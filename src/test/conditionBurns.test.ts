@@ -137,7 +137,10 @@ describe('the burns review', () => {
     expect(BURNS_DEF.infection(local)).toBe('burn');
     expect(packStateFor(BURNS_DEF, local, 35).infection).toBe('burn');
     const inv = set(adult(), 'bu_care', { wound_infection: 'Wound changing colour, graft or healing lost, or the patient is unwell (fever, fast pulse, confusion)' });
-    expect(planText(t, inv)).toMatch(/IV antibiotics now by the burns unit antibiogram/);
+    expect(planText(t, inv)).toMatch(/IV antibiotics now by the burns-unit antibiogram .*piperacillin-tazobactam 4\.5 g 6-hourly ± vancomycin/);
+    // Owner decision P9 (30 Dec 2026): the invasive-infection pack suggests piperacillin-tazobactam, not tetanus alone.
+    expect(BURNS_DEF.infection(inv)).toBe('burn_invasive');
+    expect(planText(t, inv)).toMatch(/Suggested antibiotics \(invasive burn wound infection\).*Piperacillin-tazobactam 4\.5 g IV QDS/);
     expect(templateFlags(t, inv).some(f => f.severity === 'urgent' && /Invasive burn wound infection/.test(f.text))).toBe(true);
   });
 

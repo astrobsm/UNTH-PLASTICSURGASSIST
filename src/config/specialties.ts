@@ -54,6 +54,7 @@ export const SPECIALTY_GROUPS: SpecialtyGroup[] = [
       'Geriatric Medicine',
       'Medical Oncology',
       'Clinical Oncology (Radiotherapy)',
+      'Clinical Genetics',
       'Psychiatry',
       'Emergency Medicine',
       'Family Medicine',
@@ -168,6 +169,8 @@ const ALIASES: Record<string, string> = {
   painandpalliativeunit: 'Pain and Palliative Care',
   painmanagement: 'Pain and Palliative Care',
   dietetics: 'Dietetics and Nutrition',
+  genetics: 'Clinical Genetics',
+  medicalgenetics: 'Clinical Genetics',
 };
 
 const BY_SQUASH = new Map<string, string>(SPECIALTY_NAMES.map((n) => [squash(n), n]));

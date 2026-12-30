@@ -13,8 +13,10 @@ import { ans, has, multi, n, note, num, sel, text } from '../templates/common';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import { areaScore, woundArea, woundSections } from '../templates/woundReview';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
-import type { ConditionDecision, ConditionHandout, ConditionReviewDef } from './types';
+import type { ConditionDecision, ConditionHandout, ConditionReviewDef, HandoutLang } from './types';
+import { finishHandout, handoutT, HANDOUT_LANGS } from './handoutLanguages';
 import { isAmputation, limbSalvageFromDfu, type DfuReadings, type LimbSalvageResult } from './dfuLimbSalvage';
+import { refer, UNIT } from './referralUnits';
 
 export const DFU_ID = 'dfu';
 
@@ -292,13 +294,14 @@ export const dfuPlan: PlanRule[] = [
     when: (a) => plantarFore(a) && (infected(a) || padPresent(a)) && !charcot(a) },
   { domain: 'Rehabilitation and function', text: 'Heel offloading: knee-high device or heel-offloading boot; float the heel in bed', when: (a) => has(a, ULC, 'site', 'Heel / hindfoot') },
   { domain: 'Rehabilitation and function', text: 'Remove the source of pressure: change or modify footwear, toe spacers / orthoses', when: (a) => ['Toe(s)', 'Forefoot — dorsal', 'Malleolus / ankle'].includes(ans(a, ULC, 'site')) },
-  { domain: 'Rehabilitation and function', text: 'Limit standing and walking; crutches or wheelchair as needed; physiotherapy for safe transfers', when: (a) => !!ans(a, OFF, 'offload') },
+  { referrals: refer(UNIT.physio), domain: 'Rehabilitation and function', text: 'Limit standing and walking; crutches or wheelchair as needed; physiotherapy for safe transfers', when: (a) => !!ans(a, OFF, 'offload') },
   { domain: 'Counselling, education and consent', text: 'Explain why the offloading device must be worn at all times — every unprotected step reopens the ulcer', when: (a) => ['Partly', 'No'].includes(ans(a, OFF, 'adherence')) },
   // Infection
   { domain: 'Infection control and antimicrobials', text: 'No antibiotics for an uninfected ulcer', why: 'IWGDF / IDSA 2023', when: (a) => iwgdfGrade(a) === 1 },
   { domain: 'Infection control and antimicrobials', text: 'Deep tissue sample (curettage or biopsy after cleansing and debridement) for culture before the first dose — not a surface swab', why: 'IWGDF / IDSA 2023', when: (a) => infected(a) && notDone(a, INF, 'culture') },
   { domain: 'Infection control and antimicrobials', text: 'Mild infection: oral antibiotic covering streptococci and Staph. aureus for 1–2 weeks', when: (a) => iwgdfGrade(a) === 2 },
   { domain: 'Infection control and antimicrobials', text: 'Moderate / severe infection: IV antibiotics; review with cultures at 48–72 h; oral when improving; 1–2 weeks in total (up to 3–4 if slow)', when: moderatePlus },
+  { domain: 'Infection control and antimicrobials', text: 'Pseudomonas: piperacillin-tazobactam 4.5 g IV 8-hourly instead of ceftriaxone + metronidazole if Pseudomonas was cultured before or the infection is severe (tropical climate); ciprofloxacin 750 mg twice daily by mouth for Pseudomonas or bone infection. Severe infection with a penicillin allergy: clindamycin 600 mg IV 8-hourly + ciprofloxacin 400 mg IV 12-hourly', why: 'IWGDF / IDSA 2023', when: moderatePlus },
   { domain: 'Infection control and antimicrobials', text: 'Osteomyelitis: 6 weeks of antibiotics without bone resection, or 3 weeks after resection with residual infected bone; bone biopsy if the organism is unclear', why: 'IWGDF / IDSA 2023', when: osteomyelitis },
   // Investigations
   { domain: 'Investigations', kind: 'investigation', text: 'Full blood count', when: (a) => n(a, RED, 'wbc') === null },
@@ -312,16 +315,16 @@ export const dfuPlan: PlanRule[] = [
     priority: undefined, when: (a) => notDone(a, PERF, 'doppler') && !!ans(a, ULC, 'site') },
   { domain: 'Investigations', kind: 'investigation', priority: 'urgent', text: 'Blood cultures before antibiotics', when: (a) => iwgdfGrade(a) === 4 && notDone(a, INF, 'blood_cx') },
   // Metabolic and vascular
-  { domain: 'Comorbidity and metabolic optimisation', text: 'Glycaemic control: capillary glucose before meals and at bedtime; target 6–10 mmol/L; insulin (basal-bolus) while infected or if glucose stays above 15; diabetes team review', when: hasDm },
-  { domain: 'Comorbidity and metabolic optimisation', priority: 'urgent', text: 'Urgent vascular surgery referral for imaging and revascularisation', why: 'IWGDF 2023 PAD — toe pressure < 30, ABPI < 0.5 or absent pulses', when: severeIschaemia },
-  { domain: 'Comorbidity and metabolic optimisation', text: 'Vascular assessment for revascularisation if the ulcer has not improved in 4–6 weeks despite good care', why: 'IWGDF 2023 PAD', when: (a) => padPresent(a) && !severeIschaemia(a) },
+  { referrals: refer(UNIT.endocrinology), domain: 'Comorbidity and metabolic optimisation', text: 'Glycaemic control: capillary glucose before meals and at bedtime; target 6–10 mmol/L; insulin (basal-bolus) while infected or if glucose stays above 15; diabetes team review', when: hasDm },
+  { referrals: refer(UNIT.vascular, 'urgent'), domain: 'Comorbidity and metabolic optimisation', priority: 'urgent', text: 'Urgent vascular surgery referral for imaging and revascularisation', why: 'IWGDF 2023 PAD — toe pressure < 30, ABPI < 0.5 or absent pulses', when: severeIschaemia },
+  { referrals: refer(UNIT.vascular), domain: 'Comorbidity and metabolic optimisation', text: 'Vascular assessment for revascularisation if the ulcer has not improved in 4–6 weeks despite good care', why: 'IWGDF 2023 PAD', when: (a) => padPresent(a) && !severeIschaemia(a) },
   { domain: 'Comorbidity and metabolic optimisation', text: 'Statin and an antiplatelet (low-dose aspirin or clopidogrel) for peripheral arterial disease unless contraindicated; blood pressure control', when: padPresent },
   { domain: 'Comorbidity and metabolic optimisation', text: 'Stop smoking — cessation support and nicotine replacement', when: (a) => has(a, DM, 'smoking', 'Current smoker') },
   { domain: 'Comorbidity and metabolic optimisation', text: 'Kidney disease: renally adjusted doses, avoid NSAIDs and other nephrotoxins, U&E twice weekly on antibiotics', when: ckd },
   // Counselling and follow-up
   { domain: 'Counselling, education and consent', text: 'Daily foot check by the patient or a carer (mirror if needed); never barefoot, even indoors; check shoes before wearing; test bath water with the elbow', when: (a) => !!ans(a, ULC, 'site') },
   { domain: 'Counselling, education and consent', text: 'Honest discussion of the risk to the limb and the options (including minor or major amputation) with the patient and family', when: (a) => (wagnerOf(a) ?? 0) >= 4 || iwgdfGrade(a) === 4 || severeIschaemia(a) },
-  { domain: 'Follow-up and safety-netting', text: 'Weekly review in the multidisciplinary foot clinic (surgeon, wound nurse, orthotist, diabetes team); measure the area each visit', when: (a) => !!ans(a, ULC, 'site') },
+  { referrals: refer(UNIT.orthotics, UNIT.endocrinology), domain: 'Follow-up and safety-netting', text: 'Weekly review in the multidisciplinary foot clinic (surgeon, wound nurse, orthotist, diabetes team); measure the area each visit', when: (a) => !!ans(a, ULC, 'site') },
   { domain: 'Follow-up and safety-netting', text: 'After healing: protective footwear / insoles, foot checks every 1–3 months — 4 in 10 ulcers recur within a year', why: 'IWGDF 2023 prevention', when: (a) => !!ans(a, ULC, 'site') },
   { domain: 'Follow-up and safety-netting', text: 'Come back the same day for fever, spreading redness, new pain, black skin or a cold foot', when: (a) => !!ans(a, ULC, 'site') },
 ];
@@ -376,25 +379,26 @@ export const dfuDecision = (a: Answers, ageYears: number | null): ConditionDecis
   };
 };
 
-// ── patient handout (plain words, English) ───────────────────────────────
+// ── patient handout (plain words; English, Igbo, Pidgin) ───────────────────────────────
 
-export function dfuHandout(a: Answers): ConditionHandout | null {
+export function dfuHandout(a: Answers, lang: HandoutLang = 'en'): ConditionHandout | null {
   const site = ans(a, ULC, 'site');
   if (!site) return null;
+  const T = handoutT(lang);
   const cause = ans(a, ULC, 'cause');
   const off = String(ans(a, OFF, 'offload') || '');
   const mx = (a.manage || {}) as Record<string, any>;
   const dressing = [...(mx.primary || []), ...(mx.secondary || [])].join(' + ');
   const sections: ConditionHandout['sections'] = [];
-  sections.push({ title: 'Your foot ulcer', lines: [
-    cause === 'Neuropathic' ? 'Diabetes has damaged the nerves in your foot, so you do not feel pain there. You can hurt the foot without knowing.'
+  sections.push({ title: T('Your foot ulcer'), lines: [
+    T(cause === 'Neuropathic' ? 'Diabetes has damaged the nerves in your foot, so you do not feel pain there. You can hurt the foot without knowing.'
       : cause === 'Ischaemic' ? 'Not enough blood is reaching your foot, so it heals slowly.'
       : cause === 'Neuro-ischaemic' ? 'Diabetes has damaged the nerves in your foot, and not enough blood is reaching it. Both slow healing.'
-      : 'Diabetes has made your foot slow to heal. Your doctor will explain the cause.',
-    'Come to the foot clinic every week. We measure the ulcer each time to check it is healing.',
-    ...(dressing ? [`Your dressing: ${dressing}${mx.frequency ? `, changed ${String(mx.frequency).toLowerCase()}` : ''}.`] : []),
-    'Do not put herbs, powders, hot water, salt, kerosene or bleach on the ulcer.',
-    ...(severeIschaemia(a) ? ['Keep any dry black skin dry and covered. Do not pick at it or soak it.'] : []),
+      : 'Diabetes has made your foot slow to heal. Your doctor will explain the cause.'),
+    T('Come to the foot clinic every week. We measure the ulcer each time to check it is healing.'),
+    ...(dressing ? [T('Your dressing: {dressing}{freq}.', { dressing, freq: mx.frequency ? T(', changed {f}', { f: T(String(mx.frequency).toLowerCase()) }) : '' })] : []),
+    T('Do not put herbs, powders, hot water, salt, kerosene or bleach on the ulcer.'),
+    ...(severeIschaemia(a) ? [T('Keep any dry black skin dry and covered. Do not pick at it or soak it.')] : []),
   ] });
   const offLines: string[] = [];
   if (charcot(a)) offLines.push('Your foot may have a Charcot problem: the bones are soft and can collapse.', 'You will have a cast from the foot to the knee. Do not stand or walk on that foot until we say so.');
@@ -404,29 +408,29 @@ export function dfuHandout(a: Answers): ConditionHandout | null {
   if (['Toe(s)', 'Forefoot — dorsal', 'Malleolus / ankle'].includes(site)) offLines.push('Your shoe must not press on the ulcer. We will help you change or adjust your footwear.');
   if (off) offLines.push('Stand and walk as little as you can. Use crutches or a wheelchair if we gave you one.');
   offLines.push('Every step on an unprotected ulcer opens it again.');
-  sections.push({ title: 'Keep weight off the ulcer', lines: offLines });
-  sections.push({ title: 'Check your feet every day', lines: [
+  sections.push({ title: T('Keep weight off the ulcer'), lines: offLines.map(l => T(l)) });
+  sections.push({ title: T('Check your feet every day'), lines: [
     'Look at both feet every day, also between the toes. Use a mirror, or ask someone to look.',
     'Never walk barefoot, even inside the house.',
     'Shake out and feel inside your shoes before you put them on.',
     'Test bath water with your elbow, not your foot.',
-  ] });
+  ].map(l => T(l)) });
   const health: string[] = ['Eat a protein food at every meal: eggs, fish, beans, chicken, milk, groundnut.'];
   if (hasDm(a)) health.push('Take your diabetes medicines every day and check your sugar as the clinic shows you. High sugar slows healing and makes infection worse.');
   if (has(a, DM, 'smoking', 'Current smoker')) health.push('Stop smoking — it cuts the blood flow to your foot. Ask us for help.');
   if (infected(a)) health.push('Take all of your antibiotics, even when the foot looks better.');
-  sections.push({ title: 'Look after your health', lines: health });
-  sections.push({ title: 'After it heals', lines: [
+  sections.push({ title: T('Look after your health'), lines: health.map(l => T(l)) });
+  sections.push({ title: T('After it heals'), lines: [
     'Wear the special shoes or insoles we advise, every day.',
     'Keep your foot checks every 1 to 3 months. About 4 in 10 foot ulcers come back within a year.',
-  ] });
-  sections.push({ title: 'Come back the same day if', lines: [
+  ].map(l => T(l)) });
+  sections.push({ title: T('Come back the same day if'), lines: [
     'Fever, shivering, or you feel very unwell.',
     'Redness spreading around the ulcer or up the foot.',
     'New pain in the foot.',
     'Skin turning black, or the foot going cold.',
-  ] });
-  return { title: 'Looking after your diabetic foot ulcer', sections };
+  ].map(l => T(l)) });
+  return finishHandout({ title: T('Looking after your diabetic foot ulcer'), sections }, lang);
 }
 
 // ── the condition ────────────────────────────────────────────────────────
@@ -482,7 +486,7 @@ export const DFU_DEF: ConditionReviewDef = {
     const g = iwgdfGrade(a);
     if (g === null || g === 1) return null;
     if (emergency(a).some(e => /Crepitus|necrosis/.test(e)) || has(a, ULC, 'gangrene', 'Wet gangrene')) return 'necrotising';
-    return g === 2 ? 'ssti_oral' : 'diabetic_foot';
+    return g === 2 ? 'ssti_oral' : g === 4 ? 'diabetic_foot_severe' : 'diabetic_foot';
   },
   pain: (a): PainSeverity | null => { const p = n(a, OFF, 'pain'); return p === null ? null : p >= 7 ? 'severe' : p >= 4 ? 'moderate' : 'mild'; },
   allergies: (a) => String(ans(a, DM, 'allergies') || ''),
@@ -510,5 +514,6 @@ export const DFU_DEF: ConditionReviewDef = {
   },
   nilByMouth: (a) => has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed'),
   bleedingRisk: () => false,
-  handout: (a) => dfuHandout(a),
+  handout: (a, _age, lang) => dfuHandout(a, lang),
+  handoutLangs: HANDOUT_LANGS,
 };

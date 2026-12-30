@@ -12,7 +12,7 @@ import { careNutrition, hydrationPlan, packStateFor, suggestedItems } from '../c
 import { CONDITIONS } from '../clinical/conditions';
 import { collectRequests } from '../clinical/templates/fieldRequests';
 import { catalogueDrugIdFor } from '../services/prescriptionSaveService';
-import { buildPack, type InfectionKind } from '../clinical/prescribing/quickPacks';
+import { buildPack, INFECTION_LABEL, type InfectionKind } from '../clinical/prescribing/quickPacks';
 import type { Answers } from '../clinical/templates/types';
 
 const base = (): Answers => ({
@@ -166,7 +166,8 @@ describe('requests from the review', () => {
 
 describe('Prescribe: pack medicines resolve to catalogue drugs', () => {
   it('every drug the DFU-relevant packs can suggest has a catalogue entry', () => {
-    const kinds: InfectionKind[] = ['ssti_oral', 'diabetic_foot', 'necrotising'];
+    // Every pack kind, so a new regimen cannot slip in without a catalogue entry.
+    const kinds = Object.keys(INFECTION_LABEL) as InfectionKind[];
     const screen = { conditions: [] as any[], otherAllergies: '' };
     const names = new Set<string>();
     for (const infection of kinds) for (const pen of [false, true]) {
@@ -174,7 +175,7 @@ describe('Prescribe: pack medicines resolve to catalogue drugs', () => {
       for (const k of ['antibiotics', 'analgesia', 'vte'] as const) buildPack(k, s).items.filter(i => i.route !== 'other').forEach(i => names.add(i.name));
     }
     // Not in the prescribing catalogue: prescribed as written, without the catalogue's "how to take it" line.
-    const NOT_IN_CATALOGUE = ['Pantoprazole'];
+    const NOT_IN_CATALOGUE = ['Pantoprazole', 'Flucloxacillin', 'Tetanus toxoid'];
     const missing = [...names].filter(n => !catalogueDrugIdFor(n) && !NOT_IN_CATALOGUE.includes(n));
     expect(missing).toEqual([]);
     expect(catalogueDrugIdFor('Unfractionated heparin')).toBeTruthy();

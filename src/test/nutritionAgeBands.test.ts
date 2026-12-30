@@ -202,6 +202,7 @@ describe('the assessment, by age', () => {
   it('infants under 6 months and dialysis stay with the specialist', () => {
     expect(assessNutrition({ ageYears: 0, ageMonths: 3, weightKg: 5 }).scope.inScope).toBe(false);
     expect(assessNutrition({ ageYears: 0, weightKg: 5 }).scope.reasons[0]).toMatch(/age in months/);
+    expect(assessNutrition({ ageYears: 0, ageMonths: 3, weightKg: 5 }).scope.reasons[0]).toMatch(/diluted F-100 = F-100 \+ 35% water/);
   });
 });
 

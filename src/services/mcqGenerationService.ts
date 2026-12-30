@@ -297,7 +297,7 @@ export const WACS_CURRICULUM_TOPICS = {
     {
       title: "Burns: Acute Management",
       category: "Part II - Plastic Surgery",
-      content: "Major burns resuscitation (Parkland formula), airway management in burns, escharotomy, early excision and grafting"
+      content: "Major burns resuscitation (ATLS 10th edition fluid rates: 2 mL/kg/%TBSA adults, 3 mL children, 4 mL high-voltage electrical, half in the first 8 hours; Parkland 4 mL is the historical formula now replaced for adult thermal burns), airway management in burns, escharotomy, early excision and grafting"
     },
     {
       title: "Burns: Reconstruction",

@@ -13,6 +13,7 @@ import React, { useState } from 'react';
 import toast from 'react-hot-toast';
 import { CheckCircle2, Loader2, Undo2 } from 'lucide-react';
 import { clinicalEncounterService, type PendingReview } from '../services/clinicalEncounterService';
+import { announceApprovalsChanged } from '../services/approvalsService';
 
 const errText = (e: any, fallback: string) => e?.data?.error || e?.response?.data?.error || e?.message || fallback;
 
@@ -32,6 +33,7 @@ const ReviewApprovalActions: React.FC<{ review: PendingReview; label: string; on
     try {
       await clinicalEncounterService.submit(review.id, version, true);
       toast.success('Review approved and signed');
+      announceApprovalsChanged();
       onDone(review.id, 'approved');
     } catch (e) {
       toast.error(errText(e, 'Could not approve it — open the review and try again'));
@@ -48,6 +50,7 @@ const ReviewApprovalActions: React.FC<{ review: PendingReview; label: string; on
       await clinicalEncounterService.returnToAuthor(review.id, version, text);
       toast.success(`Returned to ${review.created_by_name || 'the author'}`);
       setReturning(false); setComment('');
+      announceApprovalsChanged();
       onDone(review.id, 'returned');
     } catch (e) {
       toast.error(errText(e, 'Could not return it — try again'));

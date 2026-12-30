@@ -4,9 +4,14 @@
 //   GET  ?patient_id=                 -> encounters, problems, plan items, can_sign
 //   GET  ?id=                         -> one encounter
 //   GET  ?pending=1                   -> reviews awaiting approval, all patients (signers only)
+//   GET  ?approval_counts=1           -> {counts, total}: items waiting on /approvals for this user (menu badge)
+//   GET  ?approval_turnaround=1&days= -> submission→approval wait, median + longest, by type and approver
+//                                        (admin / super_admin / consultant; read-only)
 //   POST ?action=save                 {id?, version?, patient_id, encounter_type, data, suggestions, summary, narrative}
 //   POST ?action=submit&id=           {version}  -> signed (signer) or pending_review (house officer)
 //   POST ?action=sign&id=             {version}  -> sign a pending encounter (D6 sign roles)
+//   POST ?action=referrals&id=        signed condition review: (re)create its consult letters, MDT units,
+//                                        weekly unit reviews and pending meal plan (idempotent; signers)
 //   POST ?action=return&id=           {version, comment} -> pending_review back to draft for its author (signers);
 //                                        the comment goes to the author's "For your action" inbox
 //   GET  ?action=approval_reminder    Vercel Cron only (Authorization: Bearer CRON_SECRET; also reached as
@@ -30,6 +35,26 @@ import {
   updateTracked, canSign, AI_SYSTEM_PROMPT, normaliseAiSuggestions, listPendingReviews,
   notifyReviewSubmitted, sendApprovalReminder, cronAuthorised, returnEncounter, encounterTitle, reviewDeepLink,
 } from './_lib/clinicalEncounters.js';
+import { approvalCounts, approvalTurnaround, TURNAROUND_ROLES } from './_lib/approvalQueue.js';
+import { onReviewSigned } from './_lib/reviewReferrals.js';
+import { ensureNutritionTables } from './_lib/nutrition.js';
+
+/** The sign hook (api/_lib/reviewReferrals.js): logged and audited, never thrown. */
+async function signedReviewReferrals(enc, user) {
+  if (enc?.status !== 'signed' || enc?.encounter_type !== 'condition_review') return null;
+  try {
+    const out = await onReviewSigned(enc, user, { notify: notifyUsers, ensureNutrition: ensureNutritionTables });
+    if (out.errors.length) console.error('review referrals:', enc.id, out.errors);
+    if (out.consults.length || out.meal_plan) {
+      await auditClinical(user, { action: 'review_referrals', entity: 'clinical_encounters', entityId: enc.id, patientId: enc.patient_id,
+        detail: { units: out.consults.map(c => c.unit), meal_plan: out.meal_plan?.id ?? null, errors: out.errors.length } });
+    }
+    return out;
+  } catch (e) {
+    console.error('review referrals failed:', enc.id, e);
+    return { consults: [], mdt: [], meal_plan: null, notified: 0, errors: [String(e?.message || e)] };
+  }
+}
 
 export default async function handler(req, res) {
   if (cors(req, res)) return;
@@ -59,6 +84,14 @@ export default async function handler(req, res) {
     await ensureEncounterTables();
 
     if (req.method === 'GET') {
+      // The badge on the "Approvals" menu item: counts only, the same queues and rules as the page.
+      if (url.searchParams.get('approval_counts')) {
+        return res.status(200).json(await approvalCounts(query, user, { canSignReviews: await canSign(user) }));
+      }
+      if (url.searchParams.get('approval_turnaround')) {
+        if (!TURNAROUND_ROLES.includes(user?.role)) return res.status(403).json({ error: 'Only consultants and administrators can see approval turnaround' });
+        return res.status(200).json(await approvalTurnaround(query, url.searchParams.get('days')));
+      }
       if (url.searchParams.get('pending')) {
         // Only those who can approve see the queue; everyone else gets an empty list.
         if (!(await canSign(user))) return res.status(200).json({ reviews: [], can_sign: false });
@@ -91,7 +124,18 @@ export default async function handler(req, res) {
       await auditClinical(user, { action: r.encounter.status === 'signed' ? 'sign' : 'submit', entity: 'clinical_encounters', entityId: r.encounter.id, patientId: r.encounter.patient_id });
       // Waiting for approval: tell everyone who can approve it (never throws, never fails the submit).
       if (r.encounter.status === 'pending_review') await notifyReviewSubmitted(r.encounter, user, notifyUsers);
-      return res.status(200).json({ encounter: r.encounter, ...(await listForPatient(r.encounter.patient_id)) });
+      // Signed condition review: its consult letters, MDT units, weekly reviews and meal plan (never fails the sign).
+      const referrals = await signedReviewReferrals(r.encounter, user);
+      return res.status(200).json({ encounter: r.encounter, ...(referrals ? { referrals } : {}), ...(await listForPatient(r.encounter.patient_id)) });
+    }
+
+    if (action === 'referrals') {
+      if (!id) return res.status(400).json({ error: 'id is required' });
+      if (!(await canSign(user))) return res.status(403).json({ error: 'Only those who can sign reviews can create the consult letters' });
+      const enc = await getEncounter(id);
+      if (!enc) return res.status(404).json({ error: 'Encounter not found' });
+      if (enc.status !== 'signed' || enc.encounter_type !== 'condition_review') return res.status(409).json({ error: 'Only a signed condition review has consult letters to create' });
+      return res.status(200).json({ referrals: await signedReviewReferrals(enc, user) });
     }
 
     if (action === 'return') {

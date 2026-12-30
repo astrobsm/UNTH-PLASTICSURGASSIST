@@ -27,6 +27,7 @@
 import { ASA_OPTIONS, ans, has, multi, n, note, num, sel, text } from './common';
 import { HEALING_FACTORS, counsellingSection, healingSection, psychSection } from './holistic';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateQuestion, TemplateSection } from './types';
+import { refer, UNIT } from '../conditions/referralUnits';
 
 // ── who counts as a child ─────────────────────────────────────────────────
 
@@ -341,7 +342,7 @@ export const childPostopFlags = (ageYears: number): FlagRule[] => [
 ];
 
 export const CHILD_HOLISTIC_PLAN: PlanRule[] = [
-  { domain: 'Nutrition', text: 'Dietitian referral; full nutritional assessment on WHO growth charts; feeding plan before elective surgery', why: 'STRONGkids ≥ 4', when: (a) => (strongKidsOf(a) ?? 0) >= 4 },
+  { referrals: refer(UNIT.dietetics), domain: 'Nutrition', text: 'Dietitian referral; full nutritional assessment on WHO growth charts; feeding plan before elective surgery', why: 'STRONGkids ≥ 4', when: (a) => (strongKidsOf(a) ?? 0) >= 4 },
   { domain: 'Nutrition', text: 'Weigh twice a week and review intake; dietitian if no improvement in a week', why: 'STRONGkids 1–3', when: (a) => { const s = strongKidsOf(a); return s !== null && s >= 1 && s <= 3; } },
   { domain: 'Psychological and social care', text: 'Follow the child protection procedure; inform the consultant and the safeguarding lead today', priority: 'urgent', when: (a) => has(a, 'psych', 'safeguarding', 'Concern — follow the child protection procedure') },
   { domain: 'Psychological and social care', text: 'Prepare the child with play and an age-appropriate explanation; parent present at induction', when: (a) => ['Anxious — prepare with play and explanation', 'Very distressed — specialist support'].includes(ans(a, 'psych', 'child_coping')) },
@@ -352,7 +353,7 @@ export const CHILD_HOLISTIC_PLAN: PlanRule[] = [
 
 export const childAcuteMalnutritionPlan = (ageYears: number): PlanRule[] => [
   { domain: 'Nutrition', text: 'Severe acute malnutrition: treat with paediatrics per WHO protocol (F-75 / F-100 or RUTF); defer elective surgery', priority: 'urgent', why: 'WHO MUAC / oedema', when: (a) => acuteMalnutritionOf(a, ageYears) === 'severe' },
-  { domain: 'Nutrition', text: 'Moderate acute malnutrition: supplementary feeding and dietitian review before elective surgery', why: 'MUAC 11.5–12.4 cm', when: (a) => acuteMalnutritionOf(a, ageYears) === 'moderate' },
+  { referrals: refer(UNIT.dietetics, 'urgent'), domain: 'Nutrition', text: 'Moderate acute malnutrition: supplementary feeding and dietitian review before elective surgery', why: 'MUAC 11.5–12.4 cm', when: (a) => acuteMalnutritionOf(a, ageYears) === 'moderate' },
 ];
 
 export const CHILD_PREOP_PLAN: PlanRule[] = [

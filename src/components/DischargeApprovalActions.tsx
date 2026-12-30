@@ -11,24 +11,32 @@
 import React, { useState } from 'react';
 import toast from 'react-hot-toast';
 import { CheckCircle2, Loader2, Undo2 } from 'lucide-react';
-import { approveDischargeSummary, returnDischargeSummary } from '../services/approvalsService';
+import { approveDischargeSummary, returnDischargeSummary, announceApprovalsChanged } from '../services/approvalsService';
 
 const errText = (e: any, fallback: string) => e?.data?.error || e?.response?.data?.error || e?.message || fallback;
 
 export const DISCHARGE_APPROVE_CONFIRM_TEXT =
   'Approve this discharge summary without opening it? Your name goes on it as the approver, and the admission is marked discharged.';
+/** On the patient's Discharge section, where the summary can be read first. */
+export const DISCHARGE_APPROVE_CONFIRM_TEXT_OPENED =
+  'Approve this discharge summary? Your name goes on it as the approver, and the admission is marked discharged.';
 
-const DischargeApprovalActions: React.FC<{ summaryId: number; label: string; preparedBy?: string | null; onDone: () => void }> = ({ summaryId, label, preparedBy, onDone }) => {
+const DischargeApprovalActions: React.FC<{
+  summaryId: number; label: string; preparedBy?: string | null; onDone: () => void;
+  /** Shown beside the summary itself (patient page), not on the queue. */
+  opened?: boolean;
+}> = ({ summaryId, label, preparedBy, onDone, opened = false }) => {
   const [busy, setBusy] = useState<'approve' | 'return' | null>(null);
   const [returning, setReturning] = useState(false);
   const [reason, setReason] = useState('');
 
   const approve = async () => {
-    if (!window.confirm(`${DISCHARGE_APPROVE_CONFIRM_TEXT}\n\n${label}`)) return;
+    if (!window.confirm(`${opened ? DISCHARGE_APPROVE_CONFIRM_TEXT_OPENED : DISCHARGE_APPROVE_CONFIRM_TEXT}\n\n${label}`)) return;
     setBusy('approve');
     try {
       await approveDischargeSummary(summaryId);
       toast.success('Discharge summary approved');
+      announceApprovalsChanged();
       onDone();
     } catch (e) {
       toast.error(errText(e, 'Could not approve it — open the summary and try again'));
@@ -45,6 +53,7 @@ const DischargeApprovalActions: React.FC<{ summaryId: number; label: string; pre
       await returnDischargeSummary(summaryId, text);
       toast.success(`Sent back to ${preparedBy || 'the author'}`);
       setReturning(false); setReason('');
+      announceApprovalsChanged();
       onDone();
     } catch (e) {
       toast.error(errText(e, 'Could not send it back — try again'));
@@ -68,7 +77,7 @@ const DischargeApprovalActions: React.FC<{ summaryId: number; label: string; pre
       {returning && (
         <div className="mt-2 space-y-1">
           <label className="block text-[11px] text-gray-600" htmlFor={`discharge-reason-${summaryId}`}>
-            What needs changing? The summary goes back to draft with this note.
+            What needs changing? The summary goes back to draft with this note, and {preparedBy || 'its author'} sees it on their dashboard.
           </label>
           <textarea id={`discharge-reason-${summaryId}`} value={reason} onChange={e => setReason(e.target.value)} rows={2}
             className="w-full border rounded p-1.5 text-sm" data-testid={`discharge-reason-${summaryId}`} />

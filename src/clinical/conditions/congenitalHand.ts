@@ -14,6 +14,7 @@ import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import type { ConditionHandout, ConditionReviewDef } from './types';
+import { refer, UNIT } from './referralUnits';
 
 export const CHAND_ID = 'congenital_hand';
 const RED = 'ch_red', HAND = 'ch_hand', BODY = 'ch_body', PLAN = 'ch_plan';
@@ -145,11 +146,11 @@ const plan = (age: AgeProfile): PlanRule[] => [
   { domain: 'Surgical / wound management', text: (a) => `Timing: ${chTiming(a)}`, why: 'Consensus timing (consultant to confirm)', when: (a) => !!dx(a) },
   { domain: 'Surgical / wound management', text: 'Syndactyly release: zig-zag flaps and full-thickness skin grafts (groin); release one side of a digit at a time to protect blood supply; long-arm cast 2–3 weeks in a young child', when: (a) => is(a, 'Syndactyly') },
   { domain: 'Surgical / wound management', text: 'Thumb duplication: keep the better-aligned (usually ulnar) thumb, reconstruct the radial collateral ligament from the excised thumb, centralise tendons; pin and cast 4–6 weeks', why: 'Wassel 1969', when: (a) => is(a, 'Preaxial') },
-  { domain: 'Rehabilitation and function', text: 'Hand therapy: stretching, splinting and play-based use; teach the parents the exercises', when: (a) => ['Thumb hypoplasia', 'Camptodactyly', 'Arthrogryposis', 'Trigger', 'Brachial plexus', 'Ulnar'].some(p => is(a, p)) },
+  { referrals: refer(UNIT.physio), domain: 'Rehabilitation and function', text: 'Hand therapy: stretching, splinting and play-based use; teach the parents the exercises', when: (a) => ['Thumb hypoplasia', 'Camptodactyly', 'Arthrogryposis', 'Trigger', 'Brachial plexus', 'Ulnar'].some(p => is(a, p)) },
   { domain: 'Investigations', kind: 'investigation', text: 'X-ray of both hands (and forearms) — bone joins, extra bones and growth plates decide the operation', when: (a) => !has(a, BODY, 'xray', 'Done') && !is(a, 'Trigger') },
   { domain: 'Investigations', kind: 'investigation', text: 'Echocardiogram, FBC (platelets), renal ultrasound and spine X-ray; chromosome breakage test where available', when: radial },
   { domain: 'Investigations', kind: 'investigation', text: 'FBC before surgery', when: (a) => has(a, BODY, 'fbc', 'Not done') && has(a, PLAN, 'next', 'Book surgery') },
-  { domain: 'Counselling, education and consent', text: 'Genetics referral / counselling (recurrence risk; syndromes)', when: (a) => has(a, BODY, 'family', 'Yes') || assoc(a).length > 0 || has(a, HAND, 'side', 'Bilateral') },
+  { referrals: refer(UNIT.genetics), domain: 'Counselling, education and consent', text: 'Genetics referral / counselling (recurrence risk; syndromes)', when: (a) => has(a, BODY, 'family', 'Yes') || assoc(a).length > 0 || has(a, HAND, 'side', 'Bilateral') },
   { domain: 'Psychological and social care', text: 'Explain that most children adapt and function well; surgery aims at function first, then appearance; parents\' feelings (guilt, worry about school) addressed', when: () => true },
   { domain: 'Follow-up and safety-netting', text: 'Review yearly through growth until skeletal maturity: deformity can recur or appear as the hand grows', when: () => (age.ageYears ?? 0) < 18 },
 ];
@@ -293,7 +294,7 @@ export const CHAND_DEF: ConditionReviewDef = {
   bleedingRisk: (a) => has(a, BODY, 'fbc', 'Low platelets'),
   handout: (a, age) => congenitalHandHandout(a, age),
   differentials: () => [
-    { id: 'syndrome', label: 'A syndrome rather than an isolated hand difference', clue: 'both hands / feet, face, heart, kidney, growth or development affected', test: 'Full examination; genetics', mustExclude: true },
+    { referrals: refer(UNIT.genetics), id: 'syndrome', label: 'A syndrome rather than an isolated hand difference', clue: 'both hands / feet, face, heart, kidney, growth or development affected', test: 'Full examination; genetics', mustExclude: true },
     { id: 'blood', label: 'TAR or Fanconi anaemia with a radial deficiency', clue: 'bruising, pallor, café-au-lait spots, short stature; thumb present in TAR', test: 'FBC; chromosome breakage test', mustExclude: true },
     { id: 'heart', label: 'Holt–Oram / VACTERL cardiac anomaly', clue: 'murmur, radial-side anomaly', test: 'Echocardiogram' },
     { id: 'band', label: 'Constriction ring rather than a true failure of formation', clue: 'normal proximal parts, ring grooves, distal syndactyly with sinuses (acrosyndactyly)', test: 'Examination; X-ray' },

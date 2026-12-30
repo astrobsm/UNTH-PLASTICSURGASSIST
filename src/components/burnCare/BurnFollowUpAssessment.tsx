@@ -1,16 +1,19 @@
 /**
  * Burn Follow-Up Assessment Component
  * 
- * AI-powered wound healing assessment and tracking for burn patients
+ * Wound healing assessment and tracking for burn patients
  * Features:
  * - Compare current wound status to previous assessments
- * - AI analysis of healing trajectory
- * - Wound image capture and analysis
+ * - Clinician's assessment of healing trajectory, infection and grafting
+ * - Wound photos stored for comparison (never read by the app)
  * - Vancouver Scar Scale scoring
- * - Treatment recommendations
+ * - Treatment recommendations derived from the clinician's entries
+ *
+ * The old "AI Analysis" step returned random values; it was removed on
+ * 30 Dec 2026 (see src/utils/burnAIPlaceholder.ts).
  */
 
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import {
   Camera,
   Upload,
@@ -19,7 +22,6 @@ import {
   Minus,
   AlertTriangle,
   CheckCircle,
-  Clock,
   Activity,
   Thermometer,
   Droplet,
@@ -29,8 +31,8 @@ import {
   RefreshCw,
   X,
   Save,
-  
-  Brain,
+
+  Stethoscope,
   FileText,
   BarChart3,
   AlertCircle,
@@ -49,10 +51,13 @@ import {
   GraftStatus,
   
   VancouverScarScale,
-  FollowUpAIAnalysis,
-  
+  FollowUpClinicianInput,
+  HealingTrajectory,
+  ClinicianInfectionGrade,
+  GraftNeeded,
+  FOLLOW_UP_PHOTO_NOTICE,
+
   FollowUpImage,
-  HealingProgressReport
 } from '../../services/burnExpertAIService';
 import { AnatomicalRegion, TBSARegion } from '../../services/burnCareService';
 import { ChoosePatientPhoto } from '../photos/ChoosePatientPhoto';
@@ -62,6 +67,8 @@ interface BurnFollowUpAssessmentProps {
   patientName: string;
   injuryDate: Date;
   initialTBSA: number;
+  /** Full-thickness TBSA from the admission chart, if known. */
+  fullThicknessTBSA?: number | null;
   initialRegions: TBSARegion[];
   previousAssessments: FollowUpAssessment[];
   currentUser: string;
@@ -125,6 +132,7 @@ const BurnFollowUpAssessment: React.FC<BurnFollowUpAssessmentProps> = ({
   patientName,
   injuryDate,
   initialTBSA,
+  fullThicknessTBSA,
   initialRegions,
   previousAssessments,
   currentUser,
@@ -169,10 +177,40 @@ const BurnFollowUpAssessment: React.FC<BurnFollowUpAssessmentProps> = ({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   
-  // AI Analysis
-  const [aiAnalysis, setAiAnalysis] = useState<FollowUpAIAnalysis | null>(null);
-  const [progressReport, setProgressReport] = useState<HealingProgressReport | null>(null);
-  
+  // Clinician's assessment (replaces the old random "AI analysis")
+  const [trajectory, setTrajectory] = useState<HealingTrajectory | null>(null);
+  const [infectionGrade, setInfectionGrade] = useState<ClinicianInfectionGrade | null>(null);
+  const [infectionSignsNoted, setInfectionSignsNoted] = useState('');
+  const [percentHealed, setPercentHealed] = useState('');
+  const [remainingOpen, setRemainingOpen] = useState('');
+  const [graftNeeded, setGraftNeeded] = useState<GraftNeeded | null>(null);
+
+  const clinicianInput: FollowUpClinicianInput = useMemo(() => {
+    const num = (v: string) => (v.trim() === '' ? null : Number(v));
+    return {
+      healingTrajectory: trajectory,
+      infectionGrade,
+      infectionSignsNoted,
+      percentHealed: num(percentHealed),
+      remainingOpenAreaPercent: num(remainingOpen),
+      graftNeeded,
+      note: notes,
+    };
+  }, [trajectory, infectionGrade, infectionSignsNoted, percentHealed, remainingOpen, graftNeeded, notes]);
+
+  const clinicianSummary = useMemo(
+    () => burnExpertAIService.summariseFollowUp(
+      clinicianInput,
+      { totalTBSA: initialTBSA, fullThicknessTBSA: fullThicknessTBSA ?? null },
+      capturedImages.length,
+    ),
+    [clinicianInput, initialTBSA, fullThicknessTBSA, capturedImages.length],
+  );
+  const clinicianEnteredSomething =
+    trajectory !== null || infectionGrade !== null || graftNeeded !== null ||
+    percentHealed.trim() !== '' || remainingOpen.trim() !== '' ||
+    infectionSignsNoted.trim() !== '' || notes.trim() !== '';
+
   // Calculate days since injury
   const daysSinceInjury = Math.floor((new Date().getTime() - new Date(injuryDate).getTime()) / (1000 * 60 * 60 * 24));
   
@@ -208,7 +246,7 @@ const BurnFollowUpAssessment: React.FC<BurnFollowUpAssessmentProps> = ({
     { title: 'Images', icon: <Camera className="h-5 w-5" /> },
     { title: 'Infection Check', icon: <Thermometer className="h-5 w-5" /> },
     { title: 'Graft/Scar', icon: <Scissors className="h-5 w-5" /> },
-    { title: 'AI Analysis', icon: <Brain className="h-5 w-5" /> },
+    { title: 'Your Assessment', icon: <Stethoscope className="h-5 w-5" /> },
     { title: 'Summary', icon: <FileText className="h-5 w-5" /> },
   ];
 
@@ -325,30 +363,6 @@ const BurnFollowUpAssessment: React.FC<BurnFollowUpAssessmentProps> = ({
       : null);
   };
 
-  // Run AI Analysis
-  const runAIAnalysis = async () => {
-    setIsProcessing(true);
-    setError(null);
-    
-    try {
-      // Analyze images if available
-      const analysis = await burnExpertAIService.analyzeFollowUpImages(capturedImages);
-      setAiAnalysis(analysis);
-      
-      // Generate progress report
-      const report = burnExpertAIService.generateHealingProgressReport(
-        burnPatientId,
-        previousAssessments,
-        initialTBSA
-      );
-      setProgressReport(report);
-    } catch (err) {
-      setError('Failed to complete AI analysis. Please try again.');
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
   // Save assessment
   const saveAssessment = async () => {
     setIsProcessing(true);
@@ -369,8 +383,17 @@ const BurnFollowUpAssessment: React.FC<BurnFollowUpAssessmentProps> = ({
       assessment.functionalStatus = functionalStatus;
       assessment.vancouverScarScore = vancouverScore || undefined;
       assessment.images = capturedImages;
-      assessment.aiAnalysis = aiAnalysis || undefined;
-      
+      // The clinician's own assessment; no "AI analysis" is ever saved now.
+      if (clinicianEnteredSomething) {
+        const summary = burnExpertAIService.summariseFollowUp(
+          clinicianInput,
+          { totalTBSA: initialTBSA, fullThicknessTBSA: fullThicknessTBSA ?? null },
+          capturedImages.length,
+        );
+        assessment.clinicianSummary = summary;
+        if (summary.nextReviewDate) assessment.nextFollowUpDate = summary.nextReviewDate;
+      }
+
       onSaveAssessment(assessment);
     } catch (err) {
       setError('Failed to save assessment. Please try again.');
@@ -495,7 +518,8 @@ const BurnFollowUpAssessment: React.FC<BurnFollowUpAssessmentProps> = ({
         return (
           <div className="space-y-4">
             <h3 className="font-semibold text-gray-900">Capture Wound Images</h3>
-            
+            <p className="text-sm text-gray-600" data-testid="burn-photo-notice">{FOLLOW_UP_PHOTO_NOTICE}</p>
+
             {/* Hidden video element */}
             <video ref={videoRef} autoPlay playsInline muted style={{ display: 'none' }} />
             <canvas ref={canvasRef} style={{ display: 'none' }} />
@@ -743,108 +767,149 @@ const BurnFollowUpAssessment: React.FC<BurnFollowUpAssessmentProps> = ({
           </div>
         );
 
-      case 4: // AI Analysis
+      case 4: // Clinician's assessment (the old random "AI Analysis" is gone)
         return (
           <div className="space-y-4">
-            <h3 className="font-semibold text-gray-900">AI Wound Healing Analysis</h3>
-            
-            {!aiAnalysis && !isProcessing && (
-              <div className="text-center py-8">
-                <Brain className="h-16 w-16 text-purple-300 mx-auto mb-4" />
-                <p className="text-gray-600 mb-4">Run AI analysis to get healing trajectory prediction and recommendations</p>
-                <button
-                  onClick={runAIAnalysis}
-                  className="px-6 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 flex items-center gap-2 mx-auto"
+            <h3 className="font-semibold text-gray-900">Your Assessment</h3>
+            <p className="text-sm text-gray-600" data-testid="burn-photo-notice-assessment">{FOLLOW_UP_PHOTO_NOTICE}</p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="text-sm text-gray-600">
+                Healing trajectory
+                <select
+                  value={trajectory ?? ''}
+                  onChange={(e) => setTrajectory(e.target.value === '' ? null : e.target.value as HealingTrajectory)}
+                  className="w-full border rounded-lg px-3 py-2 mt-1"
+                  data-testid="followup-trajectory"
                 >
-                  <Brain className="h-5 w-5" />
-                  Run AI Analysis
-                </button>
+                  <option value="">Not recorded</option>
+                  <option value="ahead_of_schedule">Ahead of expected</option>
+                  <option value="on_track">On track</option>
+                  <option value="delayed">Delayed</option>
+                  <option value="stalled">Stalled</option>
+                </select>
+              </label>
+              <label className="text-sm text-gray-600">
+                Infection
+                <select
+                  value={infectionGrade ?? ''}
+                  onChange={(e) => setInfectionGrade(e.target.value === '' ? null : e.target.value as ClinicianInfectionGrade)}
+                  className="w-full border rounded-lg px-3 py-2 mt-1"
+                  data-testid="followup-infection"
+                >
+                  <option value="">Not recorded</option>
+                  <option value="none">None</option>
+                  <option value="local">Local</option>
+                  <option value="spreading">Spreading</option>
+                  <option value="systemic">Systemic</option>
+                </select>
+              </label>
+              {infectionGrade && infectionGrade !== 'none' && (
+                <label className="text-sm text-gray-600 sm:col-span-2">
+                  Signs seen
+                  <input
+                    type="text"
+                    value={infectionSignsNoted}
+                    onChange={(e) => setInfectionSignsNoted(e.target.value)}
+                    placeholder="e.g. spreading erythema 3 cm beyond the edge, pus, fever 38.6 °C"
+                    className="w-full border rounded-lg px-3 py-2 mt-1"
+                  />
+                </label>
+              )}
+              <label className="text-sm text-gray-600">
+                % healed (if measured)
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={percentHealed}
+                  onChange={(e) => setPercentHealed(e.target.value)}
+                  className="w-full border rounded-lg px-3 py-2 mt-1"
+                />
+              </label>
+              <label className="text-sm text-gray-600">
+                Remaining open area, % TBSA (if measured)
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.5"
+                  value={remainingOpen}
+                  onChange={(e) => setRemainingOpen(e.target.value)}
+                  className="w-full border rounded-lg px-3 py-2 mt-1"
+                />
+              </label>
+              <label className="text-sm text-gray-600">
+                Graft needed
+                <select
+                  value={graftNeeded ?? ''}
+                  onChange={(e) => setGraftNeeded(e.target.value === '' ? null : e.target.value as GraftNeeded)}
+                  className="w-full border rounded-lg px-3 py-2 mt-1"
+                >
+                  <option value="">Not recorded</option>
+                  <option value="yes">Yes</option>
+                  <option value="no">No</option>
+                  <option value="maybe">Maybe</option>
+                </select>
+              </label>
+              <label className="text-sm text-gray-600 sm:col-span-2">
+                Note
+                <textarea
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  rows={3}
+                  className="w-full border rounded-lg px-3 py-2 mt-1"
+                  placeholder="Your observations..."
+                />
+              </label>
+            </div>
+
+            {/* Derived only from what was entered above and the recorded TBSA */}
+            <div className="bg-gray-50 border rounded-lg p-3 text-sm space-y-1">
+              <p>
+                <span className="font-medium">Complication risk: </span>
+                {clinicianSummary.complicationRisk ? clinicianSummary.complicationRisk.toUpperCase() : 'not given'}
+                <span className="text-gray-500"> — {clinicianSummary.complicationRiskBasis}</span>
+              </p>
+              <p>
+                <span className="font-medium">Next review: </span>
+                {clinicianSummary.nextReviewInDays === null
+                  ? 'not suggested'
+                  : clinicianSummary.nextReviewInDays === 0
+                    ? 'today'
+                    : `in ${clinicianSummary.nextReviewInDays} day${clinicianSummary.nextReviewInDays === 1 ? '' : 's'}`}
+                <span className="text-gray-500"> — {clinicianSummary.nextReviewBasis}</span>
+              </p>
+            </div>
+
+            {clinicianSummary.warnings.length > 0 && (
+              <div className="bg-red-50 border border-red-200 rounded-lg p-3">
+                <h4 className="font-medium text-red-800 flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4" />
+                  Warnings (from your entries and the recorded TBSA)
+                </h4>
+                <ul className="mt-2 space-y-1 text-sm text-red-700">
+                  {clinicianSummary.warnings.map((w, i) => (
+                    <li key={i}>{w}</li>
+                  ))}
+                </ul>
               </div>
             )}
-            
-            {isProcessing && (
-              <div className="text-center py-8">
-                <RefreshCw className="h-12 w-12 text-purple-500 animate-spin mx-auto mb-4" />
-                <p className="text-gray-600">Analyzing wound images and healing data...</p>
-              </div>
-            )}
-            
-            {aiAnalysis && (
-              <div className="space-y-4">
-                {/* Healing Trajectory */}
-                <div className={`p-4 rounded-lg ${
-                  aiAnalysis.healingTrajectory === 'ahead_of_schedule' ? 'bg-green-50 border-green-200' :
-                  aiAnalysis.healingTrajectory === 'on_track' ? 'bg-blue-50 border-blue-200' :
-                  aiAnalysis.healingTrajectory === 'delayed' ? 'bg-yellow-50 border-yellow-200' :
-                  'bg-red-50 border-red-200'
-                } border`}>
-                  <div className="flex items-center gap-3">
-                    {aiAnalysis.healingTrajectory === 'ahead_of_schedule' && <TrendingUp className="h-6 w-6 text-green-600" />}
-                    {aiAnalysis.healingTrajectory === 'on_track' && <CheckCircle className="h-6 w-6 text-blue-600" />}
-                    {aiAnalysis.healingTrajectory === 'delayed' && <Clock className="h-6 w-6 text-yellow-600" />}
-                    {aiAnalysis.healingTrajectory === 'stalled' && <AlertTriangle className="h-6 w-6 text-red-600" />}
-                    <div>
-                      <p className="font-medium capitalize">{aiAnalysis.healingTrajectory.replace('_', ' ')}</p>
-                      <p className="text-sm opacity-75">AI Confidence: {Math.round(aiAnalysis.aiConfidence * 100)}%</p>
-                    </div>
-                  </div>
-                </div>
-                
-                {/* Progress Metrics */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="bg-gray-50 rounded-lg p-3 text-center">
-                    <p className="text-lg sm:text-2xl font-bold text-green-600">
-                      {Math.round(aiAnalysis.comparisonToBaseline.tbsaReduction)}%
-                    </p>
-                    <p className="text-xs text-gray-600">TBSA Reduction</p>
-                  </div>
-                  <div className="bg-gray-50 rounded-lg p-3 text-center">
-                    <p className="text-lg sm:text-2xl font-bold text-blue-600">
-                      {Math.round(aiAnalysis.comparisonToBaseline.overallProgress)}%
-                    </p>
-                    <p className="text-xs text-gray-600">Overall Progress</p>
-                  </div>
-                  <div className="bg-gray-50 rounded-lg p-3 text-center">
-                    <p className={`text-sm font-bold ${
-                      aiAnalysis.infectionRisk === 'low' ? 'text-green-600' :
-                      aiAnalysis.infectionRisk === 'moderate' ? 'text-yellow-600' : 'text-red-600'
-                    }`}>
-                      {aiAnalysis.infectionRisk.toUpperCase()}
-                    </p>
-                    <p className="text-xs text-gray-600">Infection Risk</p>
-                  </div>
-                </div>
-                
-                {/* Warnings */}
-                {aiAnalysis.warnings.length > 0 && (
-                  <div className="bg-red-50 border border-red-200 rounded-lg p-3">
-                    <h4 className="font-medium text-red-800 flex items-center gap-2">
-                      <AlertTriangle className="h-4 w-4" />
-                      Warnings
-                    </h4>
-                    <ul className="mt-2 space-y-1 text-sm text-red-700">
-                      {aiAnalysis.warnings.map((w, i) => (
-                        <li key={i}>{w}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                
-                {/* Recommendations */}
-                <div className="bg-green-50 border border-green-200 rounded-lg p-3">
-                  <h4 className="font-medium text-green-800 flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4" />
-                    AI Recommendations
-                  </h4>
-                  <ul className="mt-2 space-y-1 text-sm text-green-700">
-                    {aiAnalysis.recommendations.map((r, i) => (
-                      <li key={i} className="flex items-start gap-2">
-                        <ArrowRight className="h-3 w-3 mt-1 flex-shrink-0" />
-                        {r}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+
+            {clinicianSummary.recommendations.length > 0 && (
+              <div className="bg-green-50 border border-green-200 rounded-lg p-3">
+                <h4 className="font-medium text-green-800 flex items-center gap-2">
+                  <CheckCircle className="h-4 w-4" />
+                  Suggestions (from your entries)
+                </h4>
+                <ul className="mt-2 space-y-1 text-sm text-green-700">
+                  {clinicianSummary.recommendations.map((r, i) => (
+                    <li key={i} className="flex items-start gap-2">
+                      <ArrowRight className="h-3 w-3 mt-1 flex-shrink-0" />
+                      {r}
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
           </div>
@@ -900,16 +965,13 @@ const BurnFollowUpAssessment: React.FC<BurnFollowUpAssessmentProps> = ({
               </div>
             </div>
             
-            {/* Notes */}
-            <div>
-              <label className="text-sm font-medium text-gray-700">Additional Notes</label>
-              <textarea
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                rows={3}
-                className="w-full border rounded-lg px-3 py-2 mt-1"
-                placeholder="Enter any additional observations..."
-              />
+            {/* Your assessment (entered on the previous step) */}
+            <div className="bg-gray-50 rounded-lg p-4 text-sm space-y-1">
+              <h4 className="font-medium mb-2">Your Assessment</h4>
+              <p><span className="text-gray-600">Trajectory: </span>{trajectory ? trajectory.replace(/_/g, ' ') : 'not recorded'}</p>
+              <p><span className="text-gray-600">Infection: </span>{infectionGrade ?? 'not recorded'}{infectionSignsNoted.trim() ? ` (${infectionSignsNoted.trim()})` : ''}</p>
+              <p><span className="text-gray-600">Graft needed: </span>{graftNeeded ?? 'not recorded'}</p>
+              {notes.trim() && <p><span className="text-gray-600">Note: </span>{notes.trim()}</p>}
             </div>
             
             {/* Save Button */}

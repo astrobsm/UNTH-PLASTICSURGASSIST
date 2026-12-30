@@ -15,6 +15,7 @@ import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import type { ConditionHandout, ConditionReviewDef } from './types';
+import { refer, UNIT } from './referralUnits';
 
 export const HAND_INFECTION_ID = 'hand_infection';
 
@@ -178,7 +179,7 @@ const plan = (age: AgeProfile): PlanRule[] => [
   // General
   { domain: 'Surgical / wound management', text: 'Elevate in a high arm sling, splint in the safe position, mark the edge of the redness with the time', why: 'Standard hand infection care', when: (a) => !!type(a) && !herpetic(a) },
   // By type
-  { domain: 'Surgical / wound management', priority: 'urgent', text: 'Necrotising fasciitis: emergency radical debridement to bleeding healthy tissue, send tissue for culture and histology; ICU review; planned re-look in 24 h', when: necrotising },
+  { referrals: refer(UNIT.icu, 'emergency'), domain: 'Surgical / wound management', priority: 'urgent', text: 'Necrotising fasciitis: emergency radical debridement to bleeding healthy tissue, send tissue for culture and histology; ICU review; planned re-look in 24 h', when: necrotising },
   { domain: 'Surgical / wound management', priority: 'urgent', text: 'Flexor sheath irrigation in theatre: proximal (A1) and distal incisions, catheter irrigation with saline until clear; splint; start movement at 24–48 h', why: 'Koshy & Bell 2019',
     when: (a) => flexorSheath(a) && !necrotising(a) },
   { domain: 'Surgical / wound management', text: 'Early, mild flexor sheath infection (under 48 h): IV antibiotics, splint and elevation with a hand-surgeon review within 12–24 h — theatre if not clearly better', when: (a) => flexorSheath(a) && (n(a, INF, 'days') ?? 99) <= 2 && (kanavelCount(a) ?? 4) <= 2 },
@@ -212,7 +213,7 @@ const plan = (age: AgeProfile): PlanRule[] => [
   { domain: 'Comorbidity and metabolic optimisation', text: 'Kidney disease: renally adjusted doses; avoid NSAIDs', when: ckd },
   { domain: 'Analgesia and comfort', text: 'Elevation, regular paracetamol ± NSAID, digital / regional block for drainage', when: (a) => (n(a, P, 'pain') ?? 0) >= 4 },
   // Rehabilitation and counselling
-  { domain: 'Rehabilitation and function', text: 'Start finger movement 24–48 h after drainage, with hand therapy; daily soaks or dressing changes until the wound closes', when: (a) => needsTheatre(a) || collection(a) },
+  { referrals: refer(UNIT.physio), domain: 'Rehabilitation and function', text: 'Start finger movement 24–48 h after drainage, with hand therapy; daily soaks or dressing changes until the wound closes', when: (a) => needsTheatre(a) || collection(a) },
   { domain: 'Rehabilitation and function', text: 'Child: a parent-supervised soak and dressing routine; splint until the swelling settles', when: () => age.ageYears !== null && age.ageYears < 12 },
   { domain: 'Counselling, education and consent', text: 'Consent: may need more than one operation, stiffness, tendon loss after sheath infection, and amputation of a finger in neglected or necrotising infection', when: needsTheatre },
   { domain: 'Follow-up and safety-netting', text: 'Review in 24–48 h, then until healed; return the same day if the redness passes the mark, the pain or swelling increases, or a fever starts', when: (a) => !!type(a) },

@@ -424,7 +424,7 @@ export const PROCEDURES: ProcedureSpec[] = [
     followUp: [num('area', 'Wound area', 'cm²'), sel('cover', 'Definitive cover', ['Healed', 'Grafted', 'Flap', 'Awaiting cover'])],
     flags: { preop_review: [{ severity: 'urgent', text: 'Suspected NSTI — surgical emergency: theatre within hours, broad-spectrum antibiotics including clindamycin', when: (a) => has(a, P, 'nsti', 'Yes — LRINEC / clinical') }] },
     plan: {
-      preop_review: [{ domain: 'Infection control and antimicrobials', text: 'Broad-spectrum IV antibiotics (e.g. piperacillin–tazobactam + clindamycin ± MRSA cover) after blood cultures', priority: 'urgent', when: (a) => has(a, P, 'nsti', 'Yes — LRINEC / clinical') }],
+      preop_review: [{ domain: 'Infection control and antimicrobials', text: 'Broad-spectrum IV antibiotics after blood cultures (necrotising pack): ceftriaxone + metronidazole + clindamycin; piperacillin–tazobactam or meropenem + clindamycin if hospital-acquired, catheterised, recent antibiotics or immunocompromised; add vancomycin for MRSA risk', priority: 'urgent', when: (a) => has(a, P, 'nsti', 'Yes — LRINEC / clinical') }],
       postop_review: [{ domain: 'Surgical / wound management', text: 'Planned relook debridement every 24–48 h until no further necrosis' }],
     },
     references: ['IDSA 2014 — Skin and soft-tissue infections', 'WSES / SIS-E 2018 — Necrotising soft-tissue infections', 'IWII 2022 — Wound infection in clinical practice'],

@@ -895,7 +895,7 @@ export const PS_TREATMENT_PROTOCOLS: PressureSoreTreatment[] = [
         frequency: '6 hourly',
         duration: '7-14 days for soft tissue infection',
         indication: 'Cellulitis surrounding pressure ulcer (staphylococcal coverage)',
-        alternatives: ['Cephalexin 500mg QDS', 'Clindamycin 300mg TDS (penicillin allergy)'],
+        alternatives: ['Cephalexin 500mg QDS', 'Clindamycin 300mg QDS (penicillin allergy)'],
       },
       {
         drug: 'Amoxicillin-Clavulanate',
@@ -908,7 +908,7 @@ export const PS_TREATMENT_PROTOCOLS: PressureSoreTreatment[] = [
       },
       {
         drug: 'Ciprofloxacin',
-        dose: '500mg',
+        dose: '750mg',
         route: 'Oral',
         frequency: '12 hourly',
         duration: '6-8 WEEKS for osteomyelitis',

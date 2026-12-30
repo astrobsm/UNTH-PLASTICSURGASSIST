@@ -15,6 +15,7 @@ import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import { highRisk, histology, stagingQuestions, tumourPlan, tumourResultSection, tumourStage } from './skinTumourShared';
 import type { ConditionHandout, ConditionReviewDef } from './types';
+import { refer, UNIT } from './referralUnits';
 
 export const ALB_ID = 'albinism_skin_cancer';
 const RED = 'al_red', PT = 'al_pt', SKIN = 'al_skin', TUM = 'al_tumour', PLAN = 'al_plan';
@@ -122,9 +123,9 @@ const plan = (age: AgeProfile): PlanRule[] => [
   { domain: 'Surgical / wound management', text: 'Actinic cheilitis: emollient lip balm with sunscreen; 5-FU / cryotherapy; vermilionectomy for severe or dysplastic change', when: (a) => has(a, SKIN, 'lip', 'Actinic cheilitis (crusted, scaly)') },
   { domain: 'Counselling, education and consent', priority: 'urgent', text: 'Sun protection every day: wide-brimmed hat, long sleeves and trousers, broad-spectrum sunscreen SPF 30+ (ideally 50) reapplied every 2 hours outdoors, shade between 10 am and 4 pm, sunglasses; indoor or shaded work where possible', why: 'Albinism skin-cancer programmes; BAD', when: () => true },
   { domain: 'Follow-up and safety-netting', text: 'Lifelong whole-skin checks every 3–6 months (sooner for any new or changing lesion); teach self / family skin checks with a mirror and photos', when: () => true },
-  { domain: 'Rehabilitation and function', text: 'Ophthalmology / low-vision review (refraction, magnifiers, tinted lenses); letter to the school or employer for reasonable adjustments', when: (a) => !has(a, PT, 'vision', 'Low vision — aided (glasses / magnifiers)') },
-  { domain: 'Psychological and social care', text: 'Link with an albinism association for free sunscreen, hats and support; social work for safety concerns; psychological support for stigma or low mood', when: (a) => social(a).length > 0 || !has(a, PT, 'sunscreen_access', 'Yes, regularly') },
-  { domain: 'Counselling, education and consent', text: 'Genetic counselling: albinism is usually autosomal recessive — each further child of the same parents has a 1 in 4 chance', when: () => !age.under13 },
+  { referrals: refer(UNIT.ophthalmology), domain: 'Rehabilitation and function', text: 'Ophthalmology / low-vision review (refraction, magnifiers, tinted lenses); letter to the school or employer for reasonable adjustments', when: (a) => !has(a, PT, 'vision', 'Low vision — aided (glasses / magnifiers)') },
+  { referrals: refer(UNIT.socialWork, UNIT.psychology), domain: 'Psychological and social care', text: 'Link with an albinism association for free sunscreen, hats and support; social work for safety concerns; psychological support for stigma or low mood', when: (a) => social(a).length > 0 || !has(a, PT, 'sunscreen_access', 'Yes, regularly') },
+  { referrals: refer(UNIT.genetics), domain: 'Counselling, education and consent', text: 'Genetic counselling: albinism is usually autosomal recessive — each further child of the same parents has a 1 in 4 chance', when: () => !age.under13 },
   { domain: 'Comorbidity and metabolic optimisation', text: 'HIV test (opt-out) — immunosuppression makes skin cancers more aggressive', when: (a) => !has(a, PT, 'hiv', 'Negative') && !has(a, PT, 'hiv', 'Positive') },
   { domain: 'Comorbidity and metabolic optimisation', text: 'Vitamin D: dietary sources or a supplement, as strict sun avoidance lowers it', when: () => true },
 ];

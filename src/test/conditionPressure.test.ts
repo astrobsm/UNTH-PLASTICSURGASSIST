@@ -78,7 +78,8 @@ describe('the pressure sore review', () => {
     expect(txt).toMatch(/Flap reconstruction once optimised/);
     expect(PRESSURE_DEF.infection(a)).toBe('ssti_iv');
     const items = suggestedItems('antibiotics', packStateFor(PRESSURE_DEF, a, 34)).map(i => i.name);
-    expect(items).toContain('Ceftriaxone');
+    // Owner decision P2 (30 Dec 2026): the IV skin pack starts with cloxacillin.
+    expect(items).toContain('Cloxacillin');
   });
 
   it('sepsis and crepitus are emergencies; faecal soiling and hospital-acquired injuries are flagged', () => {

@@ -10,6 +10,14 @@
  *
  * Each queue is shown only to those who can act on it, and one queue failing
  * (offline, a server error) never hides the others.
+ *
+ * Approving straight from the queue (unread, after a confirm): clinical reviews,
+ * discharge summaries, nutrition assessments / meal plans (approvers only — admins
+ * see that queue but cannot approve it) and scribe plans (approved unchanged; the
+ * server falls back to the submitted plan when no edited plan is sent).
+ *
+ *   badge        GET /clinical-encounters?approval_counts=1           (counts only)
+ *   turnaround   GET /clinical-encounters?approval_turnaround=1&days= (admin / super_admin / consultant)
  */
 import { apiClient } from './apiClient';
 import { clinicalEncounterService, type PendingReview } from './clinicalEncounterService';
@@ -43,6 +51,10 @@ export interface ApprovalItem {
   review?: PendingReview;
   /** Discharge summaries only: approved or sent back straight from the queue (consultant / super_admin). */
   dischargeSummaryId?: number;
+  /** Nutrition only, and only for those who may approve it: what the approve call needs. */
+  nutrition?: { kind: 'assessment' | 'plan'; id: number; version: number };
+  /** Scribe plans only (the queue is shown only to those who may approve): approve / reject from the queue. */
+  scribePlanId?: number;
 }
 
 export interface ApprovalQueues {
@@ -64,6 +76,37 @@ export const approveDischargeSummary = (summaryId: number) =>
 /** Send a pending discharge summary back to draft with what needs changing. */
 export const returnDischargeSummary = (summaryId: number, reason: string) =>
   apiClient.put<any>('/discharge-summaries?action=reject', { summaryId, reason, fromQueue: true });
+
+// The menu badge's count and change event live in a small module the Layout can load cheaply.
+export { APPROVALS_CHANGED_EVENT, announceApprovalsChanged, fetchApprovalCount, type ApprovalCounts } from './approvalCount';
+
+export interface TurnaroundRow { n: number; median_secs: number | null; max_secs: number | null }
+export interface ApprovalTurnaround {
+  days: number;
+  sources: string[];
+  all: TurnaroundRow | null;
+  by_type: (TurnaroundRow & { kind: string })[];
+  by_approver: (TurnaroundRow & { approver_id: string; approver_name: string })[];
+}
+/** Who may read the turnaround report (the server refuses others). */
+export const TURNAROUND_ROLES = ['admin', 'super_admin', 'consultant'];
+
+export async function fetchApprovalTurnaround(days: number): Promise<ApprovalTurnaround> {
+  const r: any = await apiClient.get(`/clinical-encounters?approval_turnaround=1&days=${encodeURIComponent(String(days))}`, { freshRead: true } as any);
+  return {
+    days: Number(r?.days) || days,
+    sources: Array.isArray(r?.sources) ? r.sources : [],
+    all: r?.all || null,
+    by_type: Array.isArray(r?.by_type) ? r.by_type : [],
+    by_approver: Array.isArray(r?.by_approver) ? r.by_approver : [],
+  };
+}
+
+/** "45 min", "6 h", "2 d 3 h" from seconds. */
+export function durationLabel(secs: number | null | undefined): string {
+  if (secs == null || !Number.isFinite(Number(secs))) return '—';
+  return waitingLabel(new Date(0).toISOString(), Number(secs) * 1000);
+}
 
 const nameOf = (x: { first_name?: string | null; last_name?: string | null }) =>
   [x.first_name, x.last_name].filter(Boolean).join(' ').trim();
@@ -111,11 +154,13 @@ export async function loadApprovalQueues(opts: {
   const nutrition = nutritionService.pending().then((r) => {
     for (const x of [...r.assessments, ...r.plans]) {
       const kind: ApprovalKind = x.kind === 'plan' ? 'meal_plan' : 'nutrition_assessment';
+      const canAct = r.can_approve && Number.isFinite(Number(x.id)) && Number.isFinite(Number(x.version));
       items.push({
         key: `${kind}:${x.id}`, kind, patientId: String(x.patient_id),
         patientName: nameOf(x) || 'Patient', hospitalNumber: x.hospital_number || null,
         title: APPROVAL_KIND_LABEL[kind], submitter: x.created_by_name || null, submitterRole: x.created_by_role || null,
         waitingSince: x.updated_at || x.created_at || null, openHref: `/patients/${pid(x.patient_id)}?section=nutrition`,
+        ...(canAct ? { nutrition: { kind: x.kind === 'plan' ? 'plan' : 'assessment', id: Number(x.id), version: Number(x.version) } } : {}),
       });
     }
   }).catch(() => { failed.push('nutrition_assessment'); });
@@ -128,6 +173,7 @@ export async function loadApprovalQueues(opts: {
         patientName: nameOf(x) || 'Patient', hospitalNumber: x.hospital_number || null,
         title: `Treatment plan v${x.version}`, submitter: x.generated_by_name || null, submitterRole: null,
         waitingSince: x.generated_at || null, openHref: `/patients/${pid(x.patient_id)}?tab=summary`,
+        ...(Number.isFinite(Number(x.id)) ? { scribePlanId: Number(x.id) } : {}),
       });
     }
   }).catch(() => { failed.push('scribe_plan'); });

@@ -9,6 +9,7 @@ import { db } from '../db/database';
 import { patientService } from '../services/patientService';
 import { useOnSelectedPatient } from '../hooks/useSelectedPatient';
 import { nutritionService } from '../services/nutritionService';
+import { UnitWeeklyReviews } from '../components/mdt/UnitWeeklyReviews';
 import { safeFormatDate, calculateAge } from '../utils/dateUtils';
 import {
   createPDF,
@@ -544,6 +545,9 @@ const PatientSummariesPage: React.FC = () => {
               })}
             </div>
           </div>
+
+          {/* Weekly reviews of the MDT units invited from signed condition reviews */}
+          <UnitWeeklyReviews patientId={selectedPatient} />
 
           {/* Timeline Cards */}
           <div className="space-y-3">

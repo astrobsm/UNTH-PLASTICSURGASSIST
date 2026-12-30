@@ -523,9 +523,9 @@ The rule of nines is quick but inaccurate in children, whose heads are proportio
         },
         {
           title: 'Using Burn Area to Plan Fluids',
-          content: `The Parkland formula estimates crystalloid (usually Ringer's lactate or Hartmann's solution) for the first 24 hours: 4 mL multiplied by body weight in kg multiplied by the percentage TBSA, with half given in the first 8 hours from the time of the burn, not from the time of arrival, and the rest over the next 16 hours. The ATLS 10th edition recommends starting at 2 mL/kg/%TBSA for adults with thermal burns, 3 mL/kg/%TBSA for children and 4 mL/kg/%TBSA for electrical burns; burn units differ in which starting figure they use, so follow your local protocol. In electrical injury with dark urine (myoglobinuria), a higher urine output target of about 1–1.5 mL/kg/h is aimed for until the urine clears.
+          content: `The unit protocol is the ATLS 10th edition. It estimates crystalloid (usually Ringer's lactate or Hartmann's solution) for the first 24 hours as a rate multiplied by body weight in kg multiplied by the percentage TBSA: 2 mL/kg/%TBSA for adults with thermal burns, 3 mL/kg/%TBSA for children under 14 (or 30 kg or less when the age is unknown) and 4 mL/kg/%TBSA for high-voltage electrical burns. Half is given in the first 8 hours from the time of the burn, not from the time of arrival, and the rest over the next 16 hours. The historical Parkland formula (4 mL/kg/%TBSA for every thermal burn) is now replaced by ATLS 2 mL for adult thermal burns, because it led to over-resuscitation (fluid creep). In electrical injury with dark urine (myoglobinuria), a higher urine output target of about 1–1.5 mL/kg/h is aimed for until the urine clears.
 
-Whatever starting formula is used, it is only a starting point. The infusion is titrated hourly to urine output: about 0.5 mL/kg/h in adults (roughly 30–50 mL/h) and about 1 mL/kg/h in children weighing under 30 kg. Excess fluid causes "fluid creep", with oedema, compartment syndromes and respiratory failure, so a urine output well above target should lead to a reduction in rate. Formal intravenous resuscitation is generally indicated for burns over about 15% TBSA in adults and 10% in children in UK burn guidance; ATLS uses a threshold of 20% in adults, so thresholds differ between guidelines. Children also need maintenance fluid containing glucose in addition to the resuscitation fluid.`,
+Whatever starting formula is used, it is only a starting point. The infusion is titrated hourly to urine output: 0.5–1 mL/kg/h in adults (35–70 mL/h for a 70 kg adult) and 1–1.5 mL/kg/h in children under 14 (or 30 kg or less when the age is unknown). Excess fluid causes "fluid creep", with oedema, compartment syndromes and respiratory failure, so a urine output well above target should lead to a reduction in rate. Formal intravenous resuscitation is generally indicated for burns over about 15% TBSA in adults and 10% in children in UK burn guidance; ATLS uses a threshold of 20% in adults, so thresholds differ between guidelines. Children also need maintenance fluid containing glucose in addition to the resuscitation fluid.`,
         },
       ],
     },
@@ -655,7 +655,7 @@ When handing over or escalating, use a structured format such as SBAR (Situation
     'In a lump or ulcer case, begin with site, size in two dimensions and position relative to bony landmarks; examiners notice when a candidate measures rather than guesses.',
     'For any scrotal swelling, state whether you can get above it, whether the testis is separately palpable and whether it transilluminates; these three answers usually make the diagnosis.',
     'When asked to calculate an ABPI, say aloud that you use the higher of the two brachial pressures and the higher ankle pressure for each leg.',
-    'Know the rule of nines for adults and why it fails in children, and state that the Parkland volume is timed from the burn, not from arrival.',
+    'Know the rule of nines for adults and why it fails in children, and state that the resuscitation volume is timed from the burn, not from arrival.',
     'Give the GCS in components and know the descriptors for each motor score; misgrading localising and normal flexion is a common error.',
     'Distinguish true from apparent limb shortening clearly, and name the landmarks used for each measurement.',
     'In viva questions on postoperative oliguria, the expected first steps are to check catheter patency and assess volume status, not to give furosemide.',
@@ -675,7 +675,7 @@ When handing over or escalating, use a structured format such as SBAR (Situation
     'Using a standard adult cuff on an obese arm and treating the resulting falsely high blood pressure.',
     'Counting the respiratory rate for 10–15 seconds, or writing a default value of 18 without counting.',
     'Overestimating burn area by including erythema or by using the adult rule of nines in a small child, leading to fluid overload.',
-    'Timing the first half of the Parkland volume from arrival at hospital rather than from the time of the burn.',
+    'Timing the first half of the resuscitation volume from arrival at hospital rather than from the time of the burn.',
     'Using the lower brachial pressure to calculate the ABPI, or accepting a high ABPI in a diabetic as proof of normal perfusion.',
     'Failing to weigh patients and then dosing drugs and fluids on guessed weights.',
     'Giving diuretics for postoperative oliguria without first excluding a blocked catheter and hypovolaemia.',
@@ -740,16 +740,16 @@ When handing over or escalating, use a structured format such as SBAR (Situation
     },
     {
       id: 'q4',
-      question: 'A 70 kg man sustains flame burns to the whole anterior trunk and the whole right upper limb, all partial thickness. He reaches hospital two hours after the injury. Your unit uses the Parkland formula. How much crystalloid should he receive in the period up to eight hours after the burn?',
+      question: 'A 70 kg man sustains flame burns to the whole anterior trunk and the whole right upper limb, all partial thickness. He reaches hospital two hours after the injury. Your unit uses the ATLS 10th edition rate. How much crystalloid should he receive in the period up to eight hours after the burn?',
       options: [
-        '3,780 mL over the eight hours after arrival',
-        '7,560 mL over the eight hours after the burn',
-        '1,890 mL over the eight hours after the burn',
-        '2,520 mL over the first two hours after arrival',
-        '3,780 mL, timed from the burn, so it must be given over the six hours after arrival',
+        '1,890 mL over the eight hours after arrival',
+        '3,780 mL over the eight hours after the burn',
+        '945 mL over the eight hours after the burn',
+        '7,560 mL over the 24 hours after the burn',
+        '1,890 mL, timed from the burn, so it must be given over the six hours after arrival',
       ],
       correctAnswer: 4,
-      explanation: 'The burn is 18% plus 9%, or 27% TBSA. Parkland gives 4 × 70 × 27 = 7,560 mL in 24 hours, half (3,780 mL) in the first 8 hours from the time of the burn. Because two hours have passed, that volume is given over the remaining six hours, then titrated to urine output. Timing from arrival is a common error. 7,560 mL is the full 24-hour volume. 1,890 mL halves the correct figure again. Other guidelines, such as ATLS, start lower, so follow local protocol.',
+      explanation: 'The burn is 18% plus 9%, or 27% TBSA. ATLS gives 2 × 70 × 27 = 3,780 mL in 24 hours for an adult thermal burn, half (1,890 mL) in the first 8 hours from the time of the burn. Because two hours have passed, that volume is given over the remaining six hours, then titrated to urine output. Timing from arrival is a common error. 3,780 mL is the full 24-hour volume. 945 mL halves the correct figure again. 7,560 mL is the historical Parkland 4 mL figure, now replaced by ATLS 2 mL for adult thermal burns.',
     },
     {
       id: 'q5',

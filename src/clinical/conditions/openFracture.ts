@@ -15,6 +15,7 @@ import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import type { ConditionHandout, ConditionReviewDef } from './types';
+import { refer, UNIT } from './referralUnits';
 
 export const OPEN_FRACTURE_ID = 'open_fracture';
 const RED = 'of_red', PT = 'of_pt', INJ = 'of_inj', P = 'of_plan';
@@ -160,21 +161,21 @@ const flags = (age: AgeProfile): FlagRule[] => [
 // ── plan ─────────────────────────────────────────────────────────────────
 
 const plan = (): PlanRule[] => [
-  { domain: 'Infection control and antimicrobials', priority: 'urgent', text: 'IV antibiotics within 1 hour of injury (open-fracture pack: co-amoxiclav or cefuroxime; clindamycin if penicillin allergic), continued until the first debridement; at debridement add gentamicin (+ vancomycin / teicoplanin for MRSA risk); stop 72 h after injury or at definitive cover', why: 'BOAST 4', when: () => true },
+  { domain: 'Infection control and antimicrobials', priority: 'urgent', text: 'IV antibiotics within 1 hour of injury (open-fracture pack: co-amoxiclav 1.2 g 8-hourly or cefuroxime 1.5 g 8-hourly; clindamycin 600 mg 8-hourly if penicillin allergic), continued until soft-tissue closure, at most 72 h from injury; gentamicin 1.5 mg/kg at the first debridement (Gustilo III); gentamicin 1.5 mg/kg + vancomycin 1 g (or teicoplanin 800 mg) at definitive fixation / soft-tissue closure for every open fracture, not continued after', why: 'BAPRAS / BOAST open fractures', when: () => true },
   { domain: 'Infection control and antimicrobials', text: 'Tetanus toxoid ± human tetanus immunoglobulin (contaminated or delayed wounds)', when: (a) => has(a, PT, 'tetanus', 'Not up to date / unknown') || gross(a) },
   { domain: 'Surgical / wound management', text: 'Emergency room: remove gross contamination only, photograph, cover with saline-soaked gauze and an occlusive film, splint, document neurovascular status before and after splinting', why: 'BOAST 4', when: (a) => !has(a, INJ, 'dressing', 'Gross contamination removed, saline-soaked gauze and film, splinted') },
-  { domain: 'Surgical / wound management', priority: 'urgent', text: (a) => `Debridement by senior orthopaedic and plastic surgeons together: ${gross(a) || pulseless(a) ? 'IMMEDIATELY (gross contamination / vascular injury)' : grade3(a) ? 'within 12 hours (high-energy)' : 'within 24 hours (low-energy)'}`, why: 'BOAST 4', when: (a) => !has(a, P, 'debride_time', 'Done') && !has(a, P, 'debride_time', 'Done — immediately (gross contamination / vascular)') },
+  { referrals: refer(UNIT.orthopaedics, 'emergency'), domain: 'Surgical / wound management', priority: 'urgent', text: (a) => `Debridement by senior orthopaedic and plastic surgeons together: ${gross(a) || pulseless(a) ? 'IMMEDIATELY (gross contamination / vascular injury)' : grade3(a) ? 'within 12 hours (high-energy)' : 'within 24 hours (low-energy)'}`, why: 'BOAST 4', when: (a) => !has(a, P, 'debride_time', 'Done') && !has(a, P, 'debride_time', 'Done — immediately (gross contamination / vascular)') },
   { domain: 'Surgical / wound management', text: 'Debridement technique: extend the wound along fasciotomy lines, excise all devitalised tissue and bone fragments without soft-tissue attachment, washout with 6 L+ of saline (low pressure), tissue samples for culture', when: () => true },
   { domain: 'Surgical / wound management', text: 'Skeletal stabilisation at the first debridement (temporary external fixator if definitive cover is not done at the same time)', when: () => true },
   { domain: 'Surgical / wound management', text: 'Definitive soft-tissue cover within 72 hours (and definitive fixation with it — "fix and flap"); negative-pressure dressing only as a short bridge', why: 'BOAST 4', when: grade3 },
-  { domain: 'Surgical / wound management', priority: 'urgent', text: 'Arterial injury: temporary vascular shunt to restore flow within 3–4 hours, then fixation and definitive repair; four-compartment fasciotomy after revascularisation', when: pulseless },
+  { referrals: refer(UNIT.vascular, 'emergency'), domain: 'Surgical / wound management', priority: 'urgent', text: 'Arterial injury: temporary vascular shunt to restore flow within 3–4 hours, then fixation and definitive repair; four-compartment fasciotomy after revascularisation', when: pulseless },
   { domain: 'Investigations', kind: 'investigation', text: 'X-rays: two orthogonal views including the joints above and below', when: (a) => !has(a, INJ, 'xray', 'Two views incl. joints above and below') },
   { domain: 'Investigations', kind: 'investigation', text: 'CT for intra-articular or complex fractures (and the trauma CT in polytrauma)', when: (a) => has(a, INJ, 'ct', 'Requested') || bones(a).some(b => /Ankle|Patella|Pelvis|Wrist/.test(b)) },
   { domain: 'Investigations', kind: 'investigation', text: 'CT angiogram if pulses are absent or asymmetric and the limb is perfused (do not delay a shunt for an ischaemic limb)', when: (a) => has(a, INJ, 'perfusion', 'Reduced pulse, perfusion normal') || has(a, INJ, 'vessel', 'Not yet assessed') },
   { domain: 'Investigations', kind: 'investigation', text: 'Full blood count, urea and electrolytes, group and cross-match, coagulation', when: (a) => n(a, RED, 'hb') === null },
   { domain: 'Investigations', kind: 'investigation', text: 'Blood glucose / HbA1c', when: diabetic },
   { domain: 'Rehabilitation and function', text: 'Neurovascular and compartment observations hourly for 24 h (pain on passive stretch, pressure, pulses, sensation)', when: () => true },
-  { domain: 'Rehabilitation and function', text: 'Elevate the limb; physiotherapy and a weight-bearing plan from the orthopaedic team after fixation', when: () => true },
+  { referrals: refer(UNIT.physio), domain: 'Rehabilitation and function', text: 'Elevate the limb; physiotherapy and a weight-bearing plan from the orthopaedic team after fixation', when: () => true },
   { domain: 'Comorbidity and metabolic optimisation', text: 'Stop smoking — it doubles non-union and flap failure; nicotine replacement', when: (a) => conds(a).includes('Smoker') },
   { domain: 'Comorbidity and metabolic optimisation', text: 'Glycaemic control: capillary glucose before meals; target 6–10 mmol/L', when: diabetic },
   { domain: 'Analgesia and comfort', text: 'Analgesia early (IV opioid titrated; regional block only after the neurovascular and compartment assessment is documented)', when: () => true },
@@ -290,7 +291,7 @@ export const OPEN_FRACTURE_DEF: ConditionReviewDef = {
   handout: (a, age) => openFractureHandout(a, age),
   differentials: () => [
     { id: 'compartment', label: 'Compartment syndrome (an open wound does not decompress it)', clue: 'pain out of proportion, pain on passive stretch, tense compartment, rising analgesia needs', test: 'Clinical; compartment pressure (ΔP < 30 mmHg) if unclear — fasciotomy', mustExclude: true },
-    { id: 'vascular', label: 'Arterial injury', clue: 'absent or asymmetric pulses, ABPI < 0.9, expanding haematoma, knee dislocation', test: 'Pulses, ABPI, CT angiogram; vascular surgery', mustExclude: true },
+    { referrals: refer(UNIT.vascular, 'emergency'), id: 'vascular', label: 'Arterial injury', clue: 'absent or asymmetric pulses, ABPI < 0.9, expanding haematoma, knee dislocation', test: 'Pulses, ABPI, CT angiogram; vascular surgery', mustExclude: true },
     { id: 'nerve', label: 'Nerve injury', clue: 'numbness, weakness distal to the fracture', test: 'Document sensation and power before any block; explore at debridement' },
     { id: 'missed', label: 'Missed injuries elsewhere (other fractures, head, chest, abdomen, spine)', clue: 'high-energy mechanism, distracting injury, reduced consciousness', test: 'ATLS primary and secondary survey; tertiary survey within 24 h', mustExclude: true },
     { id: 'pathological', label: 'Pathological fracture (tumour, osteomyelitis, sickle bone)', clue: 'low-energy injury, pre-existing pain, lytic lesion on X-ray', test: 'X-ray review; biopsy at debridement if suspicious' },

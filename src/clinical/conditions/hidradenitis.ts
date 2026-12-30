@@ -14,6 +14,7 @@ import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import type { ConditionHandout, ConditionReviewDef } from './types';
+import { refer, UNIT } from './referralUnits';
 
 export const HS_ID = 'hidradenitis';
 const RED = 'hs_red', PT = 'hs_pt', EXT = 'hs_ext', QOL = 'hs_qol', RES = 'hs_res';
@@ -314,20 +315,20 @@ const plan = (age: AgeProfile): PlanRule[] => {
     { domain: MET, text: RX.spironolactone, why: P, when: (a) => female(a) && (finding(a, 'Premenstrual') || finding(a, 'PCOS')) && ok('spironolactone', a, age) && !off(a, 'Spironolactone') },
     { domain: MET, text: RX.zinc, why: P, when: (a) => cat(a) !== null },
     { domain: 'Counselling, education and consent', text: 'Rifampicin makes her hormonal contraception unreliable: condoms / IUD during and for 4 weeks after', when: (a) => list(a, PT, 'current').includes('Hormonal contraception') && cat(a) === 'moderate' && moderateStep(a) === 'cr' },
-    { domain: MET, text: 'HIV clinic: CD4 and viral load; check every new HS drug (especially rifampicin) against the ART regimen; higher infection risk with biologics', when: (a) => conds(a).includes('HIV') },
-    { domain: MET, text: 'Bowel symptoms / IBD: gastroenterology assessment (IL-17 biologics need caution)', when: (a) => conds(a).includes('Inflammatory bowel disease') || finding(a, 'Bowel symptoms') },
+    { referrals: refer(UNIT.infectious), domain: MET, text: 'HIV clinic: CD4 and viral load; check every new HS drug (especially rifampicin) against the ART regimen; higher infection risk with biologics', when: (a) => conds(a).includes('HIV') },
+    { referrals: refer(UNIT.gastro), domain: MET, text: 'Bowel symptoms / IBD: gastroenterology assessment (IL-17 biologics need caution)', when: (a) => conds(a).includes('Inflammatory bowel disease') || finding(a, 'Bowel symptoms') },
     { domain: MET, text: 'Joint pain / back stiffness: assess for spondyloarthritis', when: (a) => finding(a, 'Joint pain') },
-    { domain: MET, text: 'Sickle cell disease: avoid dehydration with procedures; infection risk; haematology input before major surgery', when: (a) => conds(a).includes('Sickle cell disease') },
+    { referrals: refer(UNIT.haematology), domain: MET, text: 'Sickle cell disease: avoid dehydration with procedures; infection risk; haematology input before major surgery', when: (a) => conds(a).includes('Sickle cell disease') },
     { domain: MET, text: 'Pregnancy: washes, topical clindamycin, intralesional triamcinolone, oral clindamycin, amoxicillin(-clavulanate), erythromycin / azithromycin, metformin, minor surgery under local and paracetamol are allowed; review postpartum', when: pregnant },
-    { domain: MET, text: 'Under 12: paediatric / endocrine review (precocious puberty, obesity); weight-based clindamycin; adalimumab from 12 years and 30 kg (specialist)', when: () => age.ageYears !== null && age.ageYears < 12 },
+    { referrals: refer(UNIT.paedEndocrinology), domain: MET, text: 'Under 12: paediatric / endocrine review (precocious puberty, obesity); weight-based clindamycin; adalimumab from 12 years and 30 kg (specialist)', when: () => age.ageYears !== null && age.ageYears < 12 },
     // Analgesia
     { domain: 'Analgesia and comfort', text: (a) => `Paracetamol 1 g oral every 6–8 hours as needed (max 4 g/day; 2–3 g/day if low weight, liver disease or alcohol use)${ok('ibuprofen', a, age) ? ' ± ibuprofen 400 mg three times daily with food' : ` — no NSAID (${hsExclusion('ibuprofen', a, age)})`}. Warm compress for acute nodules; avoid long-term opioids`, why: P, when: () => true },
     { domain: 'Analgesia and comfort', text: 'Neuropathic features: consider amitriptyline 10–25 mg at night, or gabapentin (specialist titration)', when: (a) => finding(a, 'Neuropathic') },
     // Lifestyle, mood
     { domain: 'Counselling, education and consent', text: 'HS is chronic and inflammatory — not an infection, not poor hygiene, not contagious; early treatment prevents tunnels and scarring. Clip, don\'t shave over lesions; loose cotton clothing; avoid friction', why: P, when: () => true },
     { domain: 'Counselling, education and consent', text: 'Smoking cessation: brief advice, plus referral or pharmacotherapy if available', when: (a) => has(a, PT, 'smoker', 'Yes') },
-    { domain: 'Nutrition', text: (a) => `BMI ${hsBmi(a)}: aim for 5–10% weight loss${off(a, 'Dietitian') ? '' : '; dietitian / weight programme'}; avoid a high glycaemic load diet`, when: (a) => (hsBmi(a) ?? 0) >= 25 },
-    { domain: 'Psychological and social care', text: (a) => (off(a, 'Psychological') ? 'Low mood: follow up at each visit with PHQ (no psychological service available here)' : 'Low mood: psychological support / mental health service'), when: (a) => (n(a, QOL, 'phq2') ?? 0) >= 3 || (n(a, QOL, 'phq9') ?? 0) >= 10 },
+    { referrals: refer(UNIT.dietetics), domain: 'Nutrition', text: (a) => `BMI ${hsBmi(a)}: aim for 5–10% weight loss${off(a, 'Dietitian') ? '' : '; dietitian / weight programme'}; avoid a high glycaemic load diet`, when: (a) => (hsBmi(a) ?? 0) >= 25 },
+    { referrals: refer(UNIT.psychology), domain: 'Psychological and social care', text: (a) => (off(a, 'Psychological') ? 'Low mood: follow up at each visit with PHQ (no psychological service available here)' : 'Low mood: psychological support / mental health service'), when: (a) => (n(a, QOL, 'phq2') ?? 0) >= 3 || (n(a, QOL, 'phq9') ?? 0) >= 10 },
     // Screening
     { domain: INV, kind: 'investigation', text: 'HbA1c or fasting glucose, fasting lipids, FBC, CRP / ESR; HIV test (opt-out); BMI, waist and BP (baseline, then yearly)', why: P, when: () => true },
     { domain: INV, kind: 'investigation', text: 'Pregnancy test before any teratogen (tetracycline, spironolactone, acitretin)', when: childbearing },
@@ -450,7 +451,7 @@ export const HS_DEF: ConditionReviewDef = {
     { id: 'furuncle', label: 'Furunculosis / carbuncle', clue: 'single episode, hair-bearing skin anywhere, no tunnels or double comedones', test: 'Pattern over time; swab' },
     { id: 'tb', label: 'Cutaneous TB (scrofuloderma) / actinomycosis', clue: 'neck or unusual site, cold abscess, sulphur granules, chronic sinus', test: 'Biopsy with AFB stain, GeneXpert and culture', mustExclude: true },
     { id: 'sti', label: 'Lymphogranuloma venereum / donovanosis', clue: 'genital ulcer, inguinal buboes, sexual history', test: 'Chlamydia NAAT, tissue smear / biopsy' },
-    { id: 'crohns', label: "Cutaneous / perianal Crohn's disease", clue: 'perianal fistulae with diarrhoea, weight loss, abdominal pain', test: 'Faecal calprotectin, colonoscopy (gastroenterology)', mustExclude: true },
+    { referrals: refer(UNIT.gastro), id: 'crohns', label: "Cutaneous / perianal Crohn's disease", clue: 'perianal fistulae with diarrhoea, weight loss, abdominal pain', test: 'Faecal calprotectin, colonoscopy (gastroenterology)', mustExclude: true },
     { id: 'pilonidal', label: 'Pilonidal disease, infected epidermoid cysts, Bartholin abscess', clue: 'natal cleft only, single punctum, labial position', test: 'Examination; single-site history' },
     { id: 'scc', label: 'Squamous cell carcinoma in long-standing HS', clue: 'non-healing ulcer over 3 months, exophytic or bleeding lesion, gluteal disease in men', test: 'Biopsy within 2 weeks', mustExclude: true },
   ],

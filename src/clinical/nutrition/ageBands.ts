@@ -27,7 +27,9 @@ export const AGE_BAND_LABEL: Record<AgeBand, string> = {
   older: 'Older adult (65 years and over)',
 };
 
-export const PAEDIATRIC_SIGNOFF = 'Paediatric targets — needs paediatric dietitian/consultant confirmation before use';
+export const PAEDIATRIC_SIGNOFF = 'Paediatric targets — judgement numbers confirmed by the owner (30 Dec 2026); check against the child\'s own paediatric team';
+/** Diluted F-100 for infants under 6 months with SAM = F-100 + 35% water (WHO 2013 wording; owner\'s choice, 30 Dec 2026). */
+export const DILUTED_F100_EXTRA_WATER = 0.35;
 export const OBSTETRIC_SIGNOFF = 'Pregnancy/breastfeeding targets — needs obstetric/dietitian confirmation before use';
 
 /** Age in months when known, else from years (a whole-year age of 0 is treated as "under 1, months unknown"). */

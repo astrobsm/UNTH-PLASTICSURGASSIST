@@ -23,7 +23,9 @@ export type DrugClass =
   | 'cyp_inducer' | 'cyp_inhibitor' | 'linezolid' | 'valproate' | 'anti_tb_hepatotoxic' | 'paracetamol' | 'amphotericin'
   | 'beta_agonist' | 'ppi' | 'h2' | 'steroid' | 'serotonergic' | 'penicillin' | 'cephalosporin' | 'carbapenem' | 'antimicrobial'
   | 'vasopressor' | 'statin' | 'phenytoin' | 'lithium' | 'theophylline' | 'desmopressin' | 'oxytocin' | 'methotrexate' | 'azole'
-  | 'macrolide' | 'fluoroquinolone' | 'metronidazole' | 'artemisinin';
+  | 'macrolide' | 'fluoroquinolone' | 'metronidazole' | 'artemisinin'
+  // Antimicrobial combination classes (prescribing/antimicrobialCombos.ts)
+  | 'beta_lactam' | 'anaerobe_cover' | 'clindamycin' | 'anti_mrsa' | 'rifampicin' | 'tetracycline' | 'calcium_iv';
 
 const KW: [DrugClass, RegExp][] = [
   ['ace', /pril\b/], ['arb', /sartan\b/], ['k_sparing', /spironolact|eplerenone|amiloride|triamterene/],
@@ -36,7 +38,7 @@ const KW: [DrugClass, RegExp][] = [
   ['opioid', /morphine|fentanyl|pethidine|meperidine|tramadol|codeine|oxycodone|methadone|diamorphine|hydromorphone|pentazocine/],
   ['benzodiazepine', /midazolam|diazepam|lorazepam|alprazolam|clonazepam|chlordiazepoxide/],
   ['ssri_snri', /fluoxetine|sertraline|citalopram|escitalopram|paroxetine|venlafaxine|duloxetine/], ['carbamazepine', /carbamazepine|oxcarbazepine/],
-  ['qt', /amiodarone|haloperidol|ondansetron|azithromycin|clarithromycin|erythromycin|ciprofloxacin|levofloxacin|moxifloxacin|quinine|chloroquine|lumefantrine|methadone|domperidone|fluconazole|citalopram|escitalopram|chlorpromazine/],
+  ['qt', /amiodarone|haloperidol|ondansetron|azithromycin|clarithromycin|erythromycin|ciprofloxacin|levofloxacin|moxifloxacin|ofloxacin|quinine|chloroquine|lumefantrine|halofantrine|mefloquine|methadone|domperidone|fluconazole|ketoconazole|itraconazole|voriconazole|posaconazole|pentamidine|bedaquiline|citalopram|escitalopram|chlorpromazine/],
   ['insulin', /insulin|actrapid|mixtard|glargine|lantus/], ['sulfonylurea', /glibenclamide|gliclazide|glimepiride|glipizide/],
   ['quinine', /quinine/], ['metformin', /metformin/], ['beta_blocker', /olol\b|carvedilol|labetalol/], ['rate_ccb', /verapamil|diltiazem/],
   ['digoxin', /digoxin/], ['amiodarone', /amiodarone/], ['calcineurin', /tacrolimus|ciclosporin|cyclosporin/],
@@ -45,14 +47,24 @@ const KW: [DrugClass, RegExp][] = [
   ['linezolid', /linezolid/], ['valproate', /valpro/], ['anti_tb_hepatotoxic', /isoniazid|rifampicin|pyrazinamide|rhze|rhz/],
   ['paracetamol', /paracetamol|acetaminophen/], ['amphotericin', /amphotericin/], ['beta_agonist', /salbutamol|terbutaline|albuterol/],
   ['ppi', /prazole\b/], ['h2', /ranitidine|famotidine|cimetidine/], ['steroid', /prednisolone|hydrocortisone|dexamethasone|methylprednisolone|prednisone/],
-  ['serotonergic', /fluoxetine|sertraline|citalopram|escitalopram|paroxetine|venlafaxine|duloxetine|tramadol|pethidine|linezolid|methylene blue|amitriptyline|fentanyl/],
+  ['serotonergic', /fluoxetine|fluvoxamine|sertraline|citalopram|escitalopram|paroxetine|venlafaxine|desvenlafaxine|duloxetine|tramadol|pethidine|linezolid|methylene blue|methylthioninium|amitriptyline|clomipramine|imipramine|fentanyl|phenelzine|tranylcypromine|isocarboxazid|moclobemide|selegiline|rasagiline/],
   ['penicillin', /penicillin|amoxicillin|ampicillin|cloxacillin|flucloxacillin|piperacillin|co-?amoxiclav|augmentin|amoxicillin–clavulanate|benzylpenicillin/],
   ['cephalosporin', /cef|ceph/], ['carbapenem', /penem\b/], ['azole', /fluconazole|ketoconazole|itraconazole|voriconazole/],
   ['macrolide', /azithromycin|clarithromycin|erythromycin/], ['fluoroquinolone', /floxacin\b/], ['metronidazole', /metronidazole/],
-  ['antimicrobial', /cillin|cef|ceph|penem|mycin|micin|floxacin|metronidazole|co-?trimoxazole|doxycycline|linezolid|vancomycin|clindamycin|augmentin|amoxiclav|fluconazole|amphotericin|aciclovir|artesunate|artemether|quinine/],
+  ['antimicrobial', /cillin|cef|ceph|penem|mycin|micin|floxacin|metronidazole|tinidazole|co-?trimoxazole|cycline|linezolid|vancomycin|teicoplanin|clindamycin|augmentin|amoxiclav|tazocin|rifamp|isoniazid|ethambutol|pyrazinamide|nitrofurantoin|chloramphenicol|fusidic|colistin|polymyxin|aztreonam|fluconazole|itraconazole|voriconazole|ketoconazole|posaconazole|amphotericin|aciclovir|valaciclovir|artesunate|artemether|quinine/],
   ['vasopressor', /noradrenaline|norepinephrine|adrenaline|epinephrine|dopamine|vasopressin|phenylephrine/],
-  ['statin', /statin\b/], ['phenytoin', /phenytoin/], ['lithium', /lithium/], ['theophylline', /theophylline|aminophylline/],
+  ['statin', /(?<!ny)statin\b/], ['phenytoin', /phenytoin/], ['lithium', /lithium/], ['theophylline', /theophylline|aminophylline/],
   ['desmopressin', /desmopressin/], ['oxytocin', /oxytocin/], ['methotrexate', /methotrexate/], ['artemisinin', /artesunate|artemether|arteether/],
+  // Antimicrobial combination classes, kept last so the displayed class of a drug is unchanged.
+  // Beta-lactams: aztreonam is left out on purpose (aztreonam + ceftazidime-avibactam is a deliberate pairing).
+  ['beta_lactam', /cillin|co-?amoxiclav|augmentin|amoxiclav|ampiclox|tazocin|\bcef|\bceph|rocephin|zinnat|penem\b/],
+  // Agents with reliable anaerobic cover (clindamycin is its own class: often given for toxin suppression).
+  ['anaerobe_cover', /metronidazole|flagyl|tinidazole|co-?amoxiclav|augmentin|amoxiclav|clavulan|sulbactam|piperacillin|tazocin|tazobactam|penem\b|cefoxitin|moxifloxacin|tigecycline/],
+  ['clindamycin', /clindamycin|dalacin/],
+  ['anti_mrsa', /vancomycin|teicoplanin|linezolid|tedizolid|daptomycin|ceftaroline|dalbavancin|oritavancin|telavancin|tigecycline/],
+  ['rifampicin', /rifampicin|rifampin|rifadin/],
+  ['tetracycline', /tetracycline|doxycycline|minocycline|lymecycline|demeclocycline|tigecycline/],
+  ['calcium_iv', /calcium gluconate|calcium chloride|hartmann|ringer|parenteral nutrition|\btpn\b/],
 ];
 
 export function classesOf(m: Pick<CcMedication, 'name' | 'class'> & Partial<Pick<CcMedication, 'dose' | 'unit'>>): Set<DrugClass> {
@@ -130,6 +142,11 @@ const PAIRS: [DrugClass[], DrugClass[], CcInteraction['severity'], string, strin
   [['digoxin'], ['loop', 'thiazide'], 'moderate', 'Diuretic hypokalaemia potentiates digoxin toxicity', 'Keep K ≥ 4.0 mmol/L; check digoxin level'],
   [['lithium'], ['ace', 'arb', 'thiazide', 'nsaid', 'loop'], 'major', 'Raises lithium levels', 'Check lithium level; adjust'],
   [['k_sparing'], ['k_supplement'], 'major', 'Hyperkalaemia', 'Avoid unless K is low and monitored'],
+  // Antimicrobial combinations (IDSA SSTI 2014; WHO AWaRe 2023; BNF). Warnings: the prescriber decides.
+  [['anaerobe_cover'], ['anaerobe_cover'], 'moderate', 'Redundant anaerobic cover — both drugs already cover anaerobes (e.g. co-amoxiclav, piperacillin-tazobactam or a carbapenem with metronidazole)', 'Use one anaerobic agent unless this is a deliberate specialist regimen (e.g. rifampicin + moxifloxacin + metronidazole for hidradenitis)'],
+  [['clindamycin'], ['anaerobe_cover'], 'minor', 'Overlapping anaerobic cover (clindamycin with another anaerobic agent)', 'Acceptable when clindamycin is for toxin suppression (necrotising infection, toxic shock) — stop it at 48–72 h once stable and debrided; otherwise use one anaerobic agent'],
+  [['beta_lactam'], ['beta_lactam'], 'moderate', 'Two beta-lactams — same target, no added cover, more adverse effects and resistance pressure', 'Use one beta-lactam with the spectrum needed (e.g. not ceftriaxone with flucloxacillin, or piperacillin-tazobactam with meropenem)'],
+  [['anti_mrsa'], ['anti_mrsa'], 'moderate', 'Two anti-MRSA agents — no added benefit, added toxicity (nephrotoxicity, marrow suppression)', 'Use one anti-MRSA agent; seek microbiology advice for combination therapy'],
 ];
 
 /**

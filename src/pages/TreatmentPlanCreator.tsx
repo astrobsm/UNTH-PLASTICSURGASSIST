@@ -14,7 +14,7 @@ import { treatmentPlanningService } from '../services/treatmentPlanningService';
 import { medicalTeamService } from '../services/medicalTeamService';
 import { searchMedications, BNFMedication } from '../data/bnfMedications';
 import QuickPackPanel, { type QuickPackMedication } from '../components/prescribing/QuickPackPanel';
-import { mergeScreen, vteBandFromCaprini, infectionFromDiagnosis, type PackKind, type PackState } from '../clinical/prescribing/quickPacks';
+import { isMildPenicillinAllergy, mergeScreen, vteBandFromCaprini, infectionFromDiagnosis, type PackKind, type PackState } from '../clinical/prescribing/quickPacks';
 import { getScreen } from '../services/prescribingScreenService';
 import type { PrescribingScreen } from '../clinical/prescribing/safety';
 import { searchInvestigations } from '../data/investigationDatabase';
@@ -356,6 +356,7 @@ const TreatmentPlanCreator: React.FC = () => {
       vte: vteBandFromCaprini(dvtScore),
       bleedingRisk: dvtFactors.some(f => /bleed/i.test(f)) || (savedScreen?.conditions || []).includes('bleeding'),
       cancerSurgery: /carcinoma|sarcoma|melanoma|malignan|cancer|tumou?r/.test(text) && procedures.length > 0,
+      mildPenicillinAllergy: isMildPenicillinAllergy(allergyText),
     };
   }, [selectedPatient, diagnosis, clinicalSummary, comorbidities, savedScreen, dvtScore, dvtFactors, procedures.length]);
 

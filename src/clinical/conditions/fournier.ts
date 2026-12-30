@@ -20,6 +20,7 @@ import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import { lrinecIn } from './handInfection';
 import type { ConditionHandout, ConditionReviewDef } from './types';
+import { refer, UNIT } from './referralUnits';
 
 export const FOURNIER_ID = 'fournier';
 const RED = 'fg_red', PT = 'fg_pt', EXT = 'fg_ext', P = 'fg_plan';
@@ -201,9 +202,9 @@ const plan = (): PlanRule[] => [
   { domain: 'Surgical / wound management', text: 'Diverting colostomy when the anal sphincter is involved or faecal soiling continues; a faecal management system may do in less extensive disease', when: sphincter },
   { domain: 'Surgical / wound management', text: 'Urinary diversion: urethral catheter, or suprapubic catheter if the urethra is involved or strictured', when: () => true },
   { domain: 'Surgical / wound management', text: 'Once clean and granulating: negative-pressure wound therapy, then cover — secondary healing, split-skin graft, scrotal advancement, testes in thigh pockets, or a flap (gracilis / ALT / pudendal thigh)', when: (a) => debrided(a) },
-  { domain: 'Infection control and antimicrobials', priority: 'urgent', text: 'Broad-spectrum IV antibiotics within 1 hour (necrotising pack: anti-pseudomonal β-lactam or carbapenem + clindamycin for toxin suppression ± MRSA cover), then adjust to tissue culture', why: 'WSES/SIS-E 2018', when: () => true },
+  { domain: 'Infection control and antimicrobials', priority: 'urgent', text: 'Broad-spectrum IV antibiotics within 1 hour (necrotising pack): ceftriaxone + metronidazole + clindamycin for toxin suppression; piperacillin-tazobactam or meropenem + clindamycin instead if hospital-acquired, catheterised, recent antibiotics or immunocompromised; add vancomycin for MRSA risk — then adjust to tissue culture', why: 'WSES/SIS-E 2018; IDSA 2014 (owner-confirmed 30 Dec 2026)', when: () => true },
   { domain: 'Infection control and antimicrobials', text: 'Tetanus toxoid ± immunoglobulin', when: (a) => has(a, PT, 'tetanus', 'Not up to date / unknown') },
-  { domain: 'Comorbidity and metabolic optimisation', priority: 'urgent', text: 'Sepsis resuscitation: balanced crystalloid, target MAP ≥ 65 mmHg and urine ≥ 0.5 mL/kg/h; ICU / HDU', when: sepsis },
+  { referrals: refer(UNIT.icu, 'emergency'), domain: 'Comorbidity and metabolic optimisation', priority: 'urgent', text: 'Sepsis resuscitation: balanced crystalloid, target MAP ≥ 65 mmHg and urine ≥ 0.5 mL/kg/h; ICU / HDU', when: sepsis },
   { domain: 'Comorbidity and metabolic optimisation', text: 'Glycaemic control: variable-rate insulin infusion while unwell; target 6–10 mmol/L', when: (a) => diabetic(a) || (n(a, RED, 'rbs') ?? 0) > 10 },
   { domain: 'Comorbidity and metabolic optimisation', text: 'Transfuse to haemoglobin ≥ 8 g/dL before and after debridement; group and cross-match', when: () => true },
   { domain: 'Investigations', kind: 'investigation', priority: 'urgent', text: 'Blood cultures × 2, lactate and arterial / venous blood gas before antibiotics', when: () => true },
@@ -214,10 +215,10 @@ const plan = (): PlanRule[] => [
   { domain: 'Investigations', kind: 'investigation', text: 'CT abdomen and pelvis if the extent or source is unclear and the patient is stable — never delay theatre for it', when: (a) => !ans(a, EXT, 'imaging') || /^Not done/.test(ans(a, EXT, 'imaging')) },
   { domain: 'Investigations', kind: 'investigation', text: 'Urine dipstick, microscopy and culture', when: () => true },
   { domain: 'Analgesia and comfort', text: 'Analgesia before dressing changes (opioid or ketamine for large wounds)', when: () => true },
-  { domain: 'Rehabilitation and function', text: 'Early mobilisation once haemodynamically stable; physiotherapy', when: (a) => debrided(a) },
+  { referrals: refer(UNIT.physio), domain: 'Rehabilitation and function', text: 'Early mobilisation once haemodynamically stable; physiotherapy', when: (a) => debrided(a) },
   { domain: 'Counselling, education and consent', text: 'Explain to the patient and family: life-threatening infection, several operations, possible stoma and catheter, reconstruction later, effect on sexual and urinary function', when: () => true },
-  { domain: 'Psychological and social care', text: 'Psychological support — genital disfigurement and sexual function', when: (a) => debrided(a) },
-  { domain: 'Follow-up and safety-netting', text: 'After discharge: wound and stoma review, urology follow-up for stricture, plan stoma reversal once healed', when: (a) => debrided(a) },
+  { referrals: refer(UNIT.psychology), domain: 'Psychological and social care', text: 'Psychological support — genital disfigurement and sexual function', when: (a) => debrided(a) },
+  { referrals: refer(UNIT.urology), domain: 'Follow-up and safety-netting', text: 'After discharge: wound and stoma review, urology follow-up for stricture, plan stoma reversal once healed', when: (a) => debrided(a) },
 ];
 
 // ── patient handout (plain words, English) ───────────────────────────────
@@ -332,10 +333,10 @@ export const FOURNIER_DEF: ConditionReviewDef = {
   differentials: () => [
     { id: 'cellulitis', label: 'Scrotal / perineal cellulitis without necrosis', clue: 'well-demarcated erythema, no crepitus, no skin necrosis, improving on antibiotics', test: 'Serial examination every 4–6 h with the margin marked; low threshold for exploration' },
     { id: 'abscess', label: 'Simple perianal, ischiorectal or scrotal abscess', clue: 'localised fluctuant swelling, no spreading necrosis', test: 'Examination under anaesthetic; ultrasound' },
-    { id: 'torsion', label: 'Testicular torsion or epididymo-orchitis', clue: 'tender testis, sudden pain, young man', test: 'Scrotal Doppler ultrasound / urgent urology exploration', mustExclude: false },
+    { referrals: refer(UNIT.urology, 'emergency'), id: 'torsion', label: 'Testicular torsion or epididymo-orchitis', clue: 'tender testis, sudden pain, young man', test: 'Scrotal Doppler ultrasound / urgent urology exploration', mustExclude: false },
     { id: 'hernia', label: 'Strangulated inguinal / scrotal hernia', clue: 'irreducible groin swelling, vomiting, bowel obstruction', test: 'Examination, ultrasound or CT; emergency surgery', mustExclude: true },
-    { id: 'pyoderma', label: 'Pyoderma gangrenosum / vasculitis', clue: 'ulcer with violaceous edge, worse after surgery, no gas, inflammatory disease', test: 'Biopsy; dermatology review' },
-    { id: 'intraabdominal', label: 'Intra-abdominal or retroperitoneal source (perforated colon, appendix)', clue: 'abdominal pain or peritonism, spread from above, faeculent discharge', test: 'CT abdomen and pelvis; general surgery', mustExclude: true },
+    { referrals: refer(UNIT.dermatology), id: 'pyoderma', label: 'Pyoderma gangrenosum / vasculitis', clue: 'ulcer with violaceous edge, worse after surgery, no gas, inflammatory disease', test: 'Biopsy; dermatology review' },
+    { referrals: refer(UNIT.generalSurgery, 'urgent'), id: 'intraabdominal', label: 'Intra-abdominal or retroperitoneal source (perforated colon, appendix)', clue: 'abdominal pain or peritonism, spread from above, faeculent discharge', test: 'CT abdomen and pelvis; general surgery', mustExclude: true },
   ],
   bundle: () => [
     { id: 'theatre', label: 'Radical debridement in theatre (within hours)', urgent: true, why: 'source control' },

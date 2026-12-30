@@ -13,6 +13,7 @@ import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import type { ConditionHandout, ConditionReviewDef } from './types';
+import { refer, UNIT } from './referralUnits';
 
 export const CLEFT_ID = 'cleft';
 const RED = 'cl_red', CLEFT = 'cl_cleft', CHILD = 'cl_child', PLAN = 'cl_plan';
@@ -150,11 +151,11 @@ const plan = (age: AgeProfile): PlanRule[] => [
   { domain: 'Investigations', kind: 'investigation', text: 'Full blood count (Hb) before surgery', when: (a) => n(a, CHILD, 'hb') === null && (lipOpen(a) || palateOpen(a)) },
   { domain: 'Investigations', kind: 'investigation', text: 'Echocardiogram (murmur / syndrome)', when: (a) => assoc(a).some(x => /Heart murmur|22q11|Other syndromic/.test(x)) },
   { domain: 'Investigations', kind: 'investigation', text: 'Overnight pulse oximetry / sleep study', when: (a) => robin(a) || airway(a) },
-  { domain: 'Rehabilitation and function', text: 'Audiology now and yearly; ENT for glue ear (grommets if persistent hearing loss)', when: (a) => !lip(a).startsWith('No cleft') || palate(a) !== 'Intact' },
-  { domain: 'Rehabilitation and function', text: 'Speech and language therapy: assessment at 18 months, 3 and 5 years; therapy for articulation errors; nasendoscopy for VPI', when: (a) => palate(a) !== 'Intact' },
-  { domain: 'Rehabilitation and function', text: 'Dental care from the first tooth (fluoride, cleaning); orthodontic assessment from 6–8 years', when: (a) => (months(a, age) ?? 0) >= 6 },
+  { referrals: refer(UNIT.audiology, UNIT.ent), domain: 'Rehabilitation and function', text: 'Audiology now and yearly; ENT for glue ear (grommets if persistent hearing loss)', when: (a) => !lip(a).startsWith('No cleft') || palate(a) !== 'Intact' },
+  { referrals: refer(UNIT.speech), domain: 'Rehabilitation and function', text: 'Speech and language therapy: assessment at 18 months, 3 and 5 years; therapy for articulation errors; nasendoscopy for VPI', when: (a) => palate(a) !== 'Intact' },
+  { referrals: refer(UNIT.orthodontics), domain: 'Rehabilitation and function', text: 'Dental care from the first tooth (fluoride, cleaning); orthodontic assessment from 6–8 years', when: (a) => (months(a, age) ?? 0) >= 6 },
   { domain: 'Psychological and social care', text: 'Family support: explain the pathway and timing, link with a cleft support group / Smile Train partner; screen the older child for teasing and low mood', when: () => true },
-  { domain: 'Counselling, education and consent', text: 'Genetic counselling: recurrence risk for siblings and the child\'s own children (higher with Van der Woude or other syndromes)', when: (a) => has(a, CHILD, 'family', 'Yes') || assoc(a).length > 0 },
+  { referrals: refer(UNIT.genetics), domain: 'Counselling, education and consent', text: 'Genetic counselling: recurrence risk for siblings and the child\'s own children (higher with Van der Woude or other syndromes)', when: (a) => has(a, CHILD, 'family', 'Yes') || assoc(a).length > 0 },
   { domain: 'Follow-up and safety-netting', text: 'Return early for noisy breathing, pauses in breathing, choking or poor weight gain', when: () => (age.ageYears ?? 0) < 2 },
 ];
 
@@ -287,8 +288,8 @@ export const CLEFT_DEF: ConditionReviewDef = {
     { id: 'submucous', label: 'Submucous cleft palate', clue: 'bifid uvula, notch at the back of the hard palate, blue midline line, nasal regurgitation or hypernasal speech', test: 'Palpate the palate and look at the uvula; nasendoscopy for speech problems', mustExclude: true },
     { id: 'robin', label: 'Pierre Robin sequence (airway risk)', clue: 'small jaw, U-shaped palate cleft, noisy breathing, desaturation when supine', test: 'Overnight oximetry; airway assessment', mustExclude: true },
     { id: '22q11', label: '22q11.2 deletion', clue: 'cardiac anomaly, low calcium, infections, hypernasal speech, learning difficulty', test: 'Calcium, FBC / lymphocytes, echo; FISH / microarray where available' },
-    { id: 'vdw', label: 'Van der Woude syndrome', clue: 'pits in the lower lip, family history', test: 'Lip examination; genetics' },
-    { id: 'stickler', label: 'Stickler syndrome', clue: 'Robin sequence, high myopia, joint laxity, hearing loss', test: 'Ophthalmology review' },
+    { referrals: refer(UNIT.genetics), id: 'vdw', label: 'Van der Woude syndrome', clue: 'pits in the lower lip, family history', test: 'Lip examination; genetics' },
+    { referrals: refer(UNIT.ophthalmology), id: 'stickler', label: 'Stickler syndrome', clue: 'Robin sequence, high myopia, joint laxity, hearing loss', test: 'Ophthalmology review' },
     { id: 'atypical', label: 'Atypical / facial (Tessier) cleft or median cleft (holoprosencephaly)', clue: 'cleft away from the philtral column, eye or brain anomalies', test: 'Craniofacial assessment; imaging' },
   ],
   bundle: (age) => [

@@ -625,7 +625,7 @@ Elderly patients have less cardiac, renal and respiratory reserve, and may decom
     },
     {
       id: 'q5',
-      question: `A 28-year-old woman with 45% total body surface area flame burns, including circumferential full-thickness burns of the trunk, received resuscitation fluid far exceeding the Parkland formula. On day two she is ventilated with rising airway pressures, oliguria and a bladder pressure of 26 mmHg. She has no abdominal injury. Which type of compartment syndrome is this, and what is the first specific intervention?`,
+      question: `A 28-year-old woman with 45% total body surface area flame burns, including circumferential full-thickness burns of the trunk, received resuscitation fluid far exceeding the calculated ATLS volume, and even the historical Parkland volume. On day two she is ventilated with rising airway pressures, oliguria and a bladder pressure of 26 mmHg. She has no abdominal injury. Which type of compartment syndrome is this, and what is the first specific intervention?`,
       options: [
         `Primary ACS; immediate decompressive laparotomy`,
         `Recurrent ACS; removal of the temporary closure`,

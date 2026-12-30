@@ -25,7 +25,9 @@ import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../
 import { areaScore, infectionLevel, infectionScore, pushScore, woundArea, woundSections } from '../templates/woundReview';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import type { AgeProfile } from '../templates/paediatric';
-import type { ConditionHandout, ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef, HandoutLang } from './types';
+import { finishHandout, handoutT, HANDOUT_LANGS } from './handoutLanguages';
+import { refer, UNIT } from './referralUnits';
 
 export const LEG_ULCER_ID = 'leg_ulcer';
 
@@ -271,7 +273,7 @@ export const legUlcerFlags: FlagRule[] = [
 export const legUlcerPlan = (age: AgeProfile): PlanRule[] => [
   // Cause-specific reviews that already exist
   { domain: 'Surgical / wound management', text: 'Diabetic / neuropathic foot ulcer: complete the Diabetic foot ulcer review as well (off-loading, IWGDF infection grade, limb salvage)', when: (a) => isCause(a, 'Diabetic / neuropathic') || (hasDm(a) && has(a, ULC, 'site', 'Toes / heel / sole')) },
-  { domain: 'Surgical / wound management', text: 'Sickle cell disease: complete the Sickle cell ulcer review as well (unit protocol v1.0 — haematology, transfusion targets, hydroxyurea)', when: sickle },
+  { referrals: refer(UNIT.haematology), domain: 'Surgical / wound management', text: 'Sickle cell disease: complete the Sickle cell ulcer review as well (unit protocol v1.0 — haematology, transfusion targets, hydroxyurea)', when: sickle },
 
   // Venous: compression decided by the ABPI
   { domain: 'Surgical / wound management', priority: 'urgent', text: 'No compression until the ABPI is measured: measure the ABPI of the ulcer leg (hand-held Doppler) at this visit', why: `Compression needs arterial disease excluded (${BASIS})`,
@@ -282,7 +284,7 @@ export const legUlcerPlan = (age: AgeProfile): PlanRule[] => [
     when: (a) => venousCause(a) && compressionBand(a) === 'reduced' && !healed(a) },
   { domain: 'Surgical / wound management', priority: 'urgent', text: (a) => compressionBand(a) === 'none_low' ? `No compression: ABPI ${lowAbpi(a)} — critical arterial disease` : `No compression on this reading: ABPI ${highAbpi(a)} — calcified arteries give a falsely high ABPI; toe pressures or arterial duplex first`, why: BASIS,
     when: (a) => ['none_low', 'none_high'].includes(compressionBand(a)) && !healed(a) },
-  { domain: 'Surgical / wound management', priority: 'urgent', text: 'Arterial signs recorded despite this ABPI (absent pulses, rest pain or slow refill): vascular assessment before full compression', why: BASIS,
+  { referrals: refer(UNIT.vascular), domain: 'Surgical / wound management', priority: 'urgent', text: 'Arterial signs recorded despite this ABPI (absent pulses, rest pain or slow refill): vascular assessment before full compression', why: BASIS,
     when: (a) => venousCause(a) && canCompress(a) && arterialSigns(a) },
   { domain: 'Surgical / wound management', priority: 'urgent', text: 'Diabetes or neuropathy under compression: the ABPI may read falsely high and pain may not warn of damage — pad the bony points, check the skin at every change, consider toe pressures', why: BASIS,
     when: (a) => venousCause(a) && canCompress(a) && (hasDm(a) || neuropathy(a)) },
@@ -299,7 +301,7 @@ export const legUlcerPlan = (age: AgeProfile): PlanRule[] => [
     when: (a) => venousCause(a) && !healed(a) && !hasDm(a) && (age.ageYears ?? 0) >= 18 && !emergency(a).includes(LU_EMERGENCY[4]) },
   { domain: 'Rehabilitation and function', text: 'Walk regularly and exercise the ankle (pump the foot up and down 10 times every hour); raise the legs above the hip when resting, 30 minutes 3–4 times a day; avoid standing still for long', why: `Calf muscle pump and elevation (${BASIS})`,
     when: (a) => venousCause(a) || isCause(a, 'Lymphoedema-related') },
-  { domain: 'Rehabilitation and function', text: 'Physiotherapy for the stiff ankle: the calf pump needs ankle movement', when: (a) => has(a, COMP, 'ankle', 'No — stiff or fixed ankle') },
+  { referrals: refer(UNIT.physio), domain: 'Rehabilitation and function', text: 'Physiotherapy for the stiff ankle: the calf pump needs ankle movement', when: (a) => has(a, COMP, 'ankle', 'No — stiff or fixed ankle') },
 
   // Arterial
   { domain: 'Surgical / wound management', priority: 'urgent', text: 'Arterial ulcer: keep dry necrosis dry and do not sharp-debride it until the leg is revascularised; no compression; protect the heel and toes; legs level or slightly down at night', why: ESVS_PAD,
@@ -309,7 +311,7 @@ export const legUlcerPlan = (age: AgeProfile): PlanRule[] => [
     when: (a) => has(a, COMP, 'surgery', 'Revascularisation first') || (arterialProblem(a) && ['Skin graft once the bed is ready', 'Flap cover (exposed tendon or bone)'].includes(ans(a, COMP, 'surgery'))) },
 
   // Other causes
-  { domain: 'Surgical / wound management', text: 'Pyoderma gangrenosum / vasculitis suspected: no aggressive debridement (pathergy); biopsy the edge; dermatology / rheumatology; systemic treatment (e.g. steroids) is their decision', when: pyoderma },
+  { referrals: refer(UNIT.dermatology, UNIT.rheumatology, 'urgent'), domain: 'Surgical / wound management', text: 'Pyoderma gangrenosum / vasculitis suspected: no aggressive debridement (pathergy); biopsy the edge; dermatology / rheumatology; systemic treatment (e.g. steroids) is their decision', when: pyoderma },
   { domain: 'Infection control and antimicrobials', text: 'Buruli ulcer suspected: swab / fine-needle aspirate for IS2404 PCR before treatment; notify the state Buruli / TB-leprosy programme; WHO treatment is rifampicin 10 mg/kg daily + clarithromycin 7.5 mg/kg twice daily for 8 weeks, with surgery for large lesions', why: 'WHO Buruli ulcer treatment guidance (2017)', when: buruli },
   { domain: 'Surgical / wound management', text: 'Lymphoedema: limb hygiene and skin care, elevation, compression once the ABPI allows; treat fungal infection between the toes', when: (a) => isCause(a, 'Lymphoedema-related') || history(a).includes('Lymphoedema / podoconiosis') },
   { domain: 'Surgical / wound management', text: 'Pressure ulcer of the leg or heel: off-load completely (heel-suspension boot or pillow under the calf)', when: (a) => isCause(a, 'Pressure') },
@@ -334,7 +336,7 @@ export const legUlcerPlan = (age: AgeProfile): PlanRule[] => [
   { domain: 'Investigations', kind: 'investigation', text: 'Haemoglobin electrophoresis (genotype)', why: 'Sickle cell ulcers need their own plan', when: (a) => has(a, PT, 'genotype', 'Not known') },
   { domain: 'Investigations', kind: 'investigation', priority: 'urgent', text: 'ABPI of both legs (hand-held Doppler)', why: `Required before compression (${BASIS})`, when: (a) => !abpis(a).length },
   { domain: 'Investigations', kind: 'investigation', priority: 'urgent', text: 'Toe pressures / toe–brachial index or arterial duplex', why: 'ABPI over 1.3 — calcified arteries', when: (a) => compressionBand(a) === 'none_high' && notDone(a, VASC, 'art_imaging') },
-  { domain: 'Investigations', kind: 'investigation', text: 'Arterial duplex (then angiography if reconstructable) — vascular surgery', why: ESVS_PAD, when: (a) => arterialProblem(a) && notDone(a, VASC, 'art_imaging') && compressionBand(a) !== 'none_high' },
+  { referrals: refer(UNIT.vascular), domain: 'Investigations', kind: 'investigation', text: 'Arterial duplex (then angiography if reconstructable) — vascular surgery', why: ESVS_PAD, when: (a) => arterialProblem(a) && notDone(a, VASC, 'art_imaging') && compressionBand(a) !== 'none_high' },
   { domain: 'Investigations', kind: 'investigation', text: 'Venous duplex scan of the leg: superficial reflux can be treated by ablation', why: `${BASIS}; ${EVRA}`, when: (a) => venousCause(a) && notDone(a, VASC, 'duplex') },
   { domain: 'Investigations', kind: 'investigation', priority: 'urgent', text: 'Punch or wedge biopsy from the ulcer edge for histology (and culture)', why: 'Atypical, or open 6 months or more: exclude skin cancer (Marjolin), vasculitis and Buruli', when: biopsyNeeded },
   { domain: 'Investigations', kind: 'investigation', text: 'Vasculitis screen: ANA, ANCA, rheumatoid factor, complement, hepatitis B and C, cryoglobulins, urinalysis', when: pyoderma },
@@ -344,11 +346,11 @@ export const legUlcerPlan = (age: AgeProfile): PlanRule[] => [
   { domain: 'Investigations', kind: 'investigation', text: 'HIV test offered (with consent)', when: (a) => buruli(a) || isCause(a, 'Not clear yet', 'Tropical ulcer') },
 
   // Referrals
-  { domain: 'Follow-up and safety-netting', priority: 'urgent', text: (a) => `${compressionBand(a) === 'none_low' || acuteIschaemia(a) ? 'Urgent vascular surgery referral' : 'Vascular surgery referral'} — ABPI outside 0.8–1.3 or arterial signs`, why: ESVS_PAD,
+  { referrals: refer(UNIT.vascular), domain: 'Follow-up and safety-netting', priority: 'urgent', text: (a) => `${compressionBand(a) === 'none_low' || acuteIschaemia(a) ? 'Urgent vascular surgery referral' : 'Vascular surgery referral'} — ABPI outside 0.8–1.3 or arterial signs`, why: ESVS_PAD,
     when: (a) => arterialProblem(a) || acuteIschaemia(a) },
-  { domain: 'Follow-up and safety-netting', text: 'Vascular surgery for early endovenous ablation of superficial reflux (within 2 weeks of referral, alongside compression)', why: EVRA,
+  { referrals: refer(UNIT.vascular), domain: 'Follow-up and safety-netting', text: 'Vascular surgery for early endovenous ablation of superficial reflux (within 2 weeks of referral, alongside compression)', why: EVRA,
     when: (a) => venousCause(a) && !healed(a) && !['Deep reflux or obstruction', 'No reflux'].includes(ans(a, VASC, 'duplex')) },
-  { domain: 'Follow-up and safety-netting', text: 'Wound care nurse / dressing clinic for compression bandaging', why: `Trained application (${BASIS})`, when: (a) => venousCause(a) && canCompress(a) && !healed(a) },
+  { referrals: refer(UNIT.woundNursing), domain: 'Follow-up and safety-netting', text: 'Wound care nurse / dressing clinic for compression bandaging', why: `Trained application (${BASIS})`, when: (a) => venousCause(a) && canCompress(a) && !healed(a) },
 
   // Comorbidity
   { domain: 'Comorbidity and metabolic optimisation', text: 'Glycaemic control: capillary glucose before meals; target 6–10 mmol/L', when: hasDm },
@@ -366,22 +368,25 @@ export const legUlcerPlan = (age: AgeProfile): PlanRule[] => [
   { domain: 'Follow-up and safety-netting', text: 'Come back the same day if the toes go blue, white, cold or numb under the bandage, if pain gets much worse, or for spreading redness or fever' },
 ];
 
-// ── patient handout (plain words, English) ───────────────────────────────
+// ── patient handout (plain words; English, Igbo, Pidgin) ───────────────────────────────
 
-export function legUlcerHandout(a: Answers): ConditionHandout | null {
+export function legUlcerHandout(a: Answers, lang: HandoutLang = 'en'): ConditionHandout | null {
   if (!cause(a)) return null;
+  const T = handoutT(lang);
   const band = compressionBand(a);
   const venous = venousCause(a);
   const mx = (a.manage || {}) as Record<string, any>;
   const dressing = [...(mx.primary || []), ...(mx.secondary || [])].join(' + ');
   const sections: ConditionHandout['sections'] = [];
-  sections.push({ title: 'Your ulcer', lines: [
-    `What we think caused it: ${venous ? 'weak valves in the leg veins, so blood pools in the lower leg (a venous ulcer)' : isCause(a, 'Arterial') ? 'poor blood flow in the arteries of the leg (an arterial ulcer)' : (CAUSE_WORD[cause(a)] || 'still being worked out') + ' — your doctor will explain'}.`,
-    'Leg ulcers heal slowly — often over 3 to 6 months. Keep every appointment.',
-    ...(dressing ? [`Your dressing: ${dressing}${mx.frequency ? `, changed ${String(mx.frequency).toLowerCase()}` : ''}.`] : []),
+  sections.push({ title: T('Your ulcer'), lines: [
+    venous ? T('What we think caused it: weak valves in the leg veins, so blood pools in the lower leg (a venous ulcer).')
+      : isCause(a, 'Arterial') ? T('What we think caused it: poor blood flow in the arteries of the leg (an arterial ulcer).')
+      : T('What we think caused it: {cause} — your doctor will explain.', { cause: T(CAUSE_WORD[cause(a)] || 'still being worked out') }),
+    T('Leg ulcers heal slowly — often over 3 to 6 months. Keep every appointment.'),
+    ...(dressing ? [T('Your dressing: {dressing}{freq}.', { dressing, freq: mx.frequency ? T(', changed {f}', { f: T(String(mx.frequency).toLowerCase()) }) : '' })] : []),
   ] });
   if (venous) {
-    sections.push({ title: 'The bandage or stocking (compression)', lines: band === 'full' || band === 'reduced' ? [
+    sections.push({ title: T('The bandage or stocking (compression)'), lines: (band === 'full' || band === 'reduced' ? [
       'The bandage squeezes the leg and pushes blood back up to the heart. This is what heals the ulcer.',
       'Keep it on day and night, as the nurse says. Do not cut it or take it off yourself.',
       'Keep it dry: cover it with a plastic bag to bathe.',
@@ -389,43 +394,43 @@ export function legUlcerHandout(a: Answers): ConditionHandout | null {
     ] : [
       'You need a simple blood-flow test of the legs (ABPI) before a compression bandage can be used safely.',
       'Until then, do not wrap the leg tightly yourself.',
-    ] });
-    sections.push({ title: 'Help the blood flow', lines: [
+    ]).map(l => T(l)) });
+    sections.push({ title: T('Help the blood flow'), lines: [
       'Walk every day, a little at a time.',
       'Move your foot up and down 10 times every hour when you sit.',
       'Raise your legs above the level of your hip for 30 minutes, 3 or 4 times a day — and at night, raise the foot of the bed.',
       'Do not stand still for long, and do not sit with your legs crossed.',
-    ] });
+    ].map(l => T(l)) });
   } else if (arterialProblem(a)) {
-    sections.push({ title: 'Blood flow to the leg', lines: [
+    sections.push({ title: T('Blood flow to the leg'), lines: [
       'Do NOT use a tight bandage or stocking on this leg.',
       'Keep the leg level or slightly down when you sleep; do not raise it high.',
       'Stop smoking — it is the most important thing you can do for this leg.',
       'Keep the foot warm, but never use a hot water bottle or fire on it.',
-    ] });
+    ].map(l => T(l)) });
   }
-  sections.push({ title: 'Skin care', lines: [
+  sections.push({ title: T('Skin care'), lines: [
     'Wash the leg gently with water; pat it dry.',
     'Use a simple moisturiser (emollient) on the leg skin every day — not on the ulcer itself.',
     'Do not put herbs, powders, hot water, salt, kerosene or bleach on the ulcer.',
     'Protect the leg from knocks and scratches.',
-  ] });
-  sections.push({ title: 'Eat well and look after your health', lines: [
+  ].map(l => T(l)) });
+  sections.push({ title: T('Eat well and look after your health'), lines: [
     'Eat a protein food at every meal: eggs, fish, beans, chicken, milk, groundnut.',
     ...(hasDm(a) ? ['Keep your sugar under control — take your diabetes medicines every day.'] : []),
     ...(has(a, PT, 'smoking', 'Current smoker') ? ['Stop smoking — ask us for help.'] : []),
-  ] });
-  if (venous) sections.push({ title: 'After it heals', lines: [
+  ].map(l => T(l)) });
+  if (venous) sections.push({ title: T('After it heals'), lines: [
     'Wear your compression stockings every day for life. Most venous ulcers come back if the stockings are stopped.',
     'Get new stockings every 3 to 6 months.',
-  ] });
-  sections.push({ title: 'Come back the same day if', lines: [
+  ].map(l => T(l)) });
+  sections.push({ title: T('Come back the same day if'), lines: [
     'Fever, shivering, or you feel very unwell.',
     'Redness or swelling spreading up the leg, or a bad smell.',
     'Toes cold, pale, blue or numb (take the bandage off first).',
     'Heavy bleeding — lie down, raise the leg and press firmly on it.',
-  ] });
-  return { title: 'Looking after your leg ulcer', sections };
+  ].map(l => T(l)) });
+  return finishHandout({ title: T('Looking after your leg ulcer'), sections }, lang);
 }
 
 // ── the condition ────────────────────────────────────────────────────────
@@ -516,7 +521,8 @@ export const LEG_ULCER_DEF: ConditionReviewDef = {
   }),
   nilByMouth: (a) => has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed'),
   bleedingRisk: (a) => emergency(a).includes(LU_EMERGENCY[4]),
-  handout: (a) => legUlcerHandout(a),
+  handout: (a, _age, lang) => legUlcerHandout(a, lang),
+  handoutLangs: HANDOUT_LANGS,
   healingChart: true,
   confirmed: 'Content confirmed by the owner (30 Dec 2026): venous rules as in CAREBRIDGE; arterial, Buruli and biopsy lines confirmed. Suggestions only: the clinician examines, decides and signs.',
   differentials: () => [

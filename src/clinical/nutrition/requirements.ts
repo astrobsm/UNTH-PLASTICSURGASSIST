@@ -6,7 +6,7 @@
  */
 import type { NutritionConfig } from './config';
 import type { Calc, Goal, NutritionInputs } from './types';
-import { ageBandOf, isChildBand, OBSTETRIC_SIGNOFF, PAEDIATRIC_SIGNOFF, type AgeBand } from './ageBands';
+import { ageBandOf, DILUTED_F100_EXTRA_WATER, isChildBand, OBSTETRIC_SIGNOFF, PAEDIATRIC_SIGNOFF, type AgeBand } from './ageBands';
 
 const r0 = (x: number) => Math.round(x);
 const r1 = (x: number) => Math.round(x * 10) / 10;
@@ -27,7 +27,7 @@ export function scopeOf(i: NutritionInputs): { inScope: boolean; reasons: string
   const signoff: string[] = [];
   const band = ageBandOf(i);
   if (i.ageYears === 0 && i.ageMonths == null) reasons.push('Infant — record the age in months (the plan starts at 6 months)');
-  else if (band === 'infant_under6m') reasons.push('Infant under 6 months — exclusive breastfeeding; specialist plan');
+  else if (band === 'infant_under6m') reasons.push(`Infant under 6 months — exclusive breastfeeding; specialist plan (if severely malnourished: F-75, then diluted F-100 = F-100 + ${Math.round(DILUTED_F100_EXTRA_WATER * 100)}% water)`);
   if (isChildBand(band) && band !== 'infant_under6m') signoff.push(PAEDIATRIC_SIGNOFF);
   if (i.pregnant || i.lactating) signoff.push(OBSTETRIC_SIGNOFF);
   if (i.dialysis) reasons.push('Dialysis-dependent renal failure');

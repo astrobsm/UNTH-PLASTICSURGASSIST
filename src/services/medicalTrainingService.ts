@@ -2538,7 +2538,7 @@ const HO_MODULE_5: CMEModule = {
         overview: 'Burns cause significant fluid shifts requiring calculated resuscitation. Initial management follows ATLS principles with burn-specific considerations. This module covers the first 24-48 hours of burn care.',
         learningObjectives: [
           'Apply ATLS principles to the burned patient',
-          'Calculate fluid resuscitation using the Parkland formula',
+          'Calculate fluid resuscitation with the ATLS 10th edition rates (2 mL/kg/%TBSA adults, 3 mL children, 4 mL high-voltage electrical)',
           'Monitor resuscitation adequacy',
           'Manage pain in burn patients',
           'Understand escharotomy indications'
@@ -2556,15 +2556,15 @@ const HO_MODULE_5: CMEModule = {
           },
           {
             title: 'Fluid Resuscitation',
-            content: 'Burns >15% TBSA adults (>10% children) require IV resuscitation. Parkland Formula: 4mL × weight (kg) × %TBSA. Give half in first 8 hours (from time of burn), remainder over next 16 hours. Use Hartmann\'s/Ringer\'s lactate.',
+            content: 'Burns >15% TBSA adults (>10% children) require IV resuscitation. Unit protocol (ATLS 10th edition): 24-hour crystalloid = rate × weight (kg) × %TBSA, with rate 2 mL for adult thermal burns, 3 mL for children under 14 (or 30 kg or less when the age is unknown) and 4 mL for high-voltage electrical injury. Give half in the first 8 hours (from the time of burn, not arrival) and the rest over the next 16 hours. Use Hartmann\'s/Ringer\'s lactate. The historical Parkland formula used 4 mL for every thermal burn; ATLS has replaced it with 2 mL for adults because 4 mL led to over-resuscitation (fluid creep).',
             subsections: [
               {
-                title: 'Parkland Formula Example',
-                content: '70kg patient with 30% TBSA: 4 × 70 × 30 = 8400mL in 24 hours. First 8 hours = 4200mL (525mL/hr). Next 16 hours = 4200mL (262.5mL/hr). Adjust based on urine output.'
+                title: 'ATLS Fluid Calculation Example',
+                content: '70kg adult with 30% TBSA thermal burn: 2 × 70 × 30 = 4200mL in 24 hours. First 8 hours = 2100mL (about 263mL/hr). Next 16 hours = 2100mL (about 131mL/hr). This is only a starting rate: titrate hourly to urine output. (The old Parkland 4 mL figure of 8400mL is no longer used for adult thermal burns.)'
               },
               {
                 title: 'Monitoring Resuscitation',
-                content: 'Target urine output 0.5-1mL/kg/hr adults, 1mL/kg/hr children. Increase fluids if below target, decrease if above. Avoid over-resuscitation (causes edema, abdominal compartment syndrome).'
+                content: 'Target urine output 0.5-1mL/kg/hr adults, 1-1.5mL/kg/hr children, and 1-1.5mL/kg/hr for high-voltage electrical injury or pigmented (dark) urine until it clears. Increase fluids if below target, decrease if above. Avoid over-resuscitation (causes edema, abdominal compartment syndrome).'
               }
             ]
           },
@@ -2601,19 +2601,19 @@ const HO_MODULE_5: CMEModule = {
         ],
         keyPoints: [
           'Cool burns with running water for 20 minutes; avoid hypothermia in large burns',
-          'Parkland formula: 4mL × kg × %TBSA; half in first 8 hours',
-          'Target urine output 0.5-1mL/kg/hr',
+          'ATLS 10th: 2mL × kg × %TBSA adults (3mL children, 4mL high-voltage electrical); half in first 8 hours from the time of burn',
+          'Target urine output 0.5-1mL/kg/hr adults, 1-1.5mL/kg/hr children',
           'Escharotomy for circumferential full thickness burns with compromised circulation/ventilation',
           'IV opioids for pain; premedicate before dressing changes'
         ],
         examTips: [
-          'Know the Parkland formula',
+          'Know the ATLS 10th fluid rates (2 mL adults, 3 mL children, 4 mL high-voltage electrical) and that Parkland 4 mL is the historical formula they replaced',
           'Understand escharotomy indications',
           'Know target urine outputs for burn resuscitation',
           'Understand the timing of fluid administration'
         ],
         clinicalPearls: [
-          'Time zero for Parkland is time of burn, not hospital arrival',
+          'Time zero for the fluid calculation is the time of burn, not hospital arrival',
           'Lactated Ringer\'s preferred over normal saline (less hyperchloremia)',
           'If urine output inadequate despite adequate fluids, consider other causes (missed injury, myoglobinuria)',
           'Document urine color—dark urine may indicate myoglobinuria needing additional fluid'
@@ -2634,15 +2634,15 @@ const HO_MODULE_5: CMEModule = {
         selfAssessment: [
           {
             id: 'ho-5-2-q1',
-            question: 'Using the Parkland formula, the 24-hour fluid requirement for an 80kg patient with 25% TBSA burns is:',
+            question: 'Using the ATLS 10th edition rate, the 24-hour fluid requirement for an 80kg adult with 25% TBSA thermal burns is:',
             options: [
+              '2000mL',
               '4000mL',
               '6000mL',
-              '8000mL',
-              '10000mL'
+              '8000mL'
             ],
-            correctAnswer: 2,
-            explanation: 'Parkland: 4 × 80 × 25 = 8000mL. Half (4000mL) given in first 8 hours, half (4000mL) over next 16 hours.'
+            correctAnswer: 1,
+            explanation: 'ATLS: 2 × 80 × 25 = 4000mL. Half (2000mL) in the first 8 hours from the time of burn, half (2000mL) over the next 16 hours. 2000mL is only the first-8-hour volume, 6000mL uses the child rate (3 mL) and 8000mL is the historical Parkland 4 mL figure, now replaced for adult thermal burns.'
           },
           {
             id: 'ho-5-2-q2',
@@ -4427,8 +4427,8 @@ const JR_MODULE_3: CMEModule = {
             content: 'Burns cause massive fluid shifts into the interstitium. Resuscitation aims to maintain organ perfusion while avoiding over-resuscitation (edema, compartment syndrome).',
             subsections: [
               {
-                title: 'Parkland Formula',
-                content: '4 mL × kg body weight × %TBSA = 24-hour crystalloid (Hartmann\'s) requirement. Give 50% in first 8 hours (from time of burn, not arrival), remaining 50% over next 16 hours. Titrate to urine output 0.5-1 mL/kg/hr.'
+                title: 'ATLS 10th Edition Rates (Unit Protocol)',
+                content: 'Rate × kg body weight × %TBSA = 24-hour crystalloid (Hartmann\'s) requirement, with rate 2 mL for adult thermal burns, 3 mL for children under 14 (or 30 kg or less when the age is unknown) and 4 mL for high-voltage electrical injury. Give 50% in first 8 hours (from time of burn, not arrival), remaining 50% over next 16 hours. Titrate to urine output 0.5-1 mL/kg/hr adults, 1-1.5 mL/kg/hr children and with pigmenturia or high-voltage injury. The historical Parkland formula (4 mL × kg × %TBSA for all thermal burns) has been replaced by ATLS 2 mL for adult thermal burns because it caused fluid creep.'
               },
               {
                 title: 'Modified Brooke Formula',
@@ -4436,7 +4436,7 @@ const JR_MODULE_3: CMEModule = {
               },
               {
                 title: 'Resuscitation Endpoints',
-                content: 'Urine output: 0.5-1 mL/kg/hr adults, 1 mL/kg/hr children. Avoid >1 mL/kg/hr (over-resuscitation). Heart rate, MAP, lactate clearance. Beware abdominal compartment syndrome with excess fluid.'
+                content: 'Urine output: 0.5-1 mL/kg/hr adults, 1-1.5 mL/kg/hr children (and 1-1.5 mL/kg/hr with pigmenturia or high-voltage injury). In an adult thermal burn, persistent output above 1 mL/kg/hr means over-resuscitation. Heart rate, MAP, lactate clearance. Beware abdominal compartment syndrome with excess fluid.'
               }
             ]
           },
@@ -4468,15 +4468,15 @@ const JR_MODULE_3: CMEModule = {
         keyPoints: [
           'Use Lund and Browder for accurate TBSA—Rule of Nines is quick estimate only',
           'Only count partial and full thickness burns in TBSA',
-          'Parkland: 4mL × kg × %TBSA, half in first 8 hours',
-          'Titrate to urine output 0.5-1 mL/kg/hr',
+          'ATLS 10th: 2mL × kg × %TBSA adults (3mL children, 4mL high-voltage electrical), half in first 8 hours; Parkland 4mL is historical',
+          'Titrate to urine output 0.5-1 mL/kg/hr adults, 1-1.5 mL/kg/hr children',
           'Inhalational injury triples mortality—intubate early if suspected',
           'Know burn center referral criteria',
           'Carbon monoxide: 100% oxygen, consider hyperbaric'
         ],
         examTips: [
           'Lund and Browder is the gold standard for TBSA assessment',
-          'Know Parkland formula and timing (8 hours from burn)',
+          'Know the ATLS 10th fluid rates and timing (half in 8 hours from burn); Parkland 4 mL is the historical formula they replaced',
           'Superficial burns excluded from TBSA calculations',
           'Recognize clinical features of inhalation injury'
         ],
@@ -4501,15 +4501,15 @@ const JR_MODULE_3: CMEModule = {
         selfAssessment: [
           {
             id: 'jr-3-1-q1',
-            question: 'A 70kg adult has 40% TBSA burns. Using Parkland formula, what volume is given in the first 8 hours?',
+            question: 'A 70kg adult has 40% TBSA thermal burns. Using the ATLS 10th edition rate, what volume is given in the first 8 hours?',
             options: [
               '5,600 mL',
               '11,200 mL',
               '2,800 mL',
               '8,400 mL'
             ],
-            correctAnswer: 0,
-            explanation: 'Parkland: 4 × 70 × 40 = 11,200 mL in 24 hours. Half (5,600 mL) is given in the first 8 hours from time of burn.'
+            correctAnswer: 2,
+            explanation: 'ATLS: 2 × 70 × 40 = 5,600 mL in 24 hours. Half (2,800 mL) is given in the first 8 hours from time of burn. 5,600 mL is the 24-hour total (and the first-8-hour volume under the historical Parkland 4 mL formula), 11,200 mL is the Parkland 24-hour total and 8,400 mL uses the child rate of 3 mL.'
           },
           {
             id: 'jr-3-1-q2',

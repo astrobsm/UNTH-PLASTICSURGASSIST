@@ -15,6 +15,7 @@ import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import type { ConditionHandout, ConditionReviewDef } from './types';
+import { refer, UNIT } from './referralUnits';
 
 export const VA_ID = 'vaginal_atresia';
 const RED = 'va_red', HX = 'va_hx', EX = 'va_ex', INV = 'va_inv', PLAN = 'va_plan';
@@ -130,13 +131,13 @@ const plan = (age: AgeProfile): PlanRule[] => [
   { domain: 'Surgical / wound management', text: 'Distal vaginal atresia with a functioning uterus: drainage and pull-through vaginoplasty in a specialist centre (timed with menstruation to identify the upper vagina)', when: (a) => cause(a).includes('distal vaginal atresia') },
   { domain: 'Surgical / wound management', text: 'Acquired stenosis: treat the cause first (lichen sclerosus — potent topical steroid; stop caustic pessaries); release of the scar with local flaps (e.g. pudendal thigh / Singapore, V-Y, Z-plasty) or graft, then dilators or intercourse to keep it open', when: acquired },
   { domain: 'Surgical / wound management', text: 'Female genital cutting type III: anterior deinfibulation (ideally before pregnancy or in the second trimester; or in labour); explain the law and that reinfibulation is not done', why: 'WHO 2016', when: (a) => cause(a).includes('cutting') },
-  { domain: 'Surgical / wound management', text: 'Fistula: refer to a national obstetric fistula centre; catheter drainage for 4–6 weeks for a fresh small vesicovaginal fistula; repair after 3 months when tissues are healthy', why: 'FIGO / WHO fistula guidance', when: fistula },
+  { referrals: refer(UNIT.urogynaecology), domain: 'Surgical / wound management', text: 'Fistula: refer to a national obstetric fistula centre; catheter drainage for 4–6 weeks for a fresh small vesicovaginal fistula; repair after 3 months when tissues are healthy', why: 'FIGO / WHO fistula guidance', when: fistula },
   { domain: 'Investigations', kind: 'investigation', text: 'Pelvic ultrasound (MRI if unclear) for uterus, cervix, ovaries and any collection', when: (a) => has(a, INV, 'uterus', 'Not done') || !ans(a, INV, 'uterus') },
   { domain: 'Investigations', kind: 'investigation', text: 'Renal ultrasound', when: (a) => congenital(a) && !has(a, INV, 'kidneys', 'Normal') },
   { domain: 'Investigations', kind: 'investigation', text: 'Karyotype and hormones (FSH, LH, oestradiol, testosterone)', when: (a) => (mrkh(a) && scantHair(a)) || has(a, EX, 'breasts', 'Absent / delayed') || has(a, EX, 'external', 'Clitoromegaly / ambiguous') },
   { domain: 'Investigations', kind: 'investigation', text: 'Dye test / cystoscopy to map the fistula', when: fistula },
   { domain: 'Investigations', kind: 'investigation', text: 'Biopsy of suspicious scarring (lichen sclerosus, malignancy after radiation)', when: (a) => cause(a).includes('lichen') || cause(a).includes('radiation') },
-  { domain: 'Psychological and social care', text: 'Psychological and psychosexual support for her (and partner); peer support for MRKH; privacy and confidentiality', when: () => !age.under13 },
+  { referrals: refer(UNIT.psychology), domain: 'Psychological and social care', text: 'Psychological and psychosexual support for her (and partner); peer support for MRKH; privacy and confidentiality', when: () => !age.under13 },
   { domain: 'Counselling, education and consent', text: 'MRKH: explain that ovaries work normally (normal puberty and hormones), periods and pregnancy are not possible without a uterus, but genetic children are possible through surrogacy; uterine transplant is experimental', when: mrkh },
   { domain: 'Counselling, education and consent', text: 'Dilator teaching: size, angle, pressure, 15–30 minutes once or twice daily; written instructions; review every 1–3 months', when: (a) => mrkh(a) || has(a, PLAN, 'next', 'Dilator therapy') || has(a, PLAN, 'next', 'Release of stenosis with flaps / graft') },
   { domain: 'Follow-up and safety-netting', text: 'Return early for fever, worsening pain, retention or leaking urine', when: () => true },
@@ -248,7 +249,7 @@ export const VA_DEF: ConditionReviewDef = {
     const f = list(a, EX, 'fistula'); if (f.length) parts.push(`${f.join(', ').toLowerCase()} fistula`);
     return parts.join('; ');
   },
-  infection: (a): InfectionKind | null => (em(a, 'Fever with a pelvic mass') ? 'ssti_iv' : null),
+  infection: (a): InfectionKind | null => (em(a, 'Fever with a pelvic mass') ? 'intra_abdominal' : null),
   pain: (a): PainSeverity | null => (obstructed(a) ? 'moderate' : null),
   allergies: (a) => String(ans(a, HX, 'allergies') || ''),
   comorbidityText: () => '',

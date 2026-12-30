@@ -31,6 +31,8 @@ import { markConsultsSeen } from '../services/newConsultsWatch';
 import { useAuthStore } from '../store/authStore';
 import { CONSULT_CHASE_ROLES, CONSULT_OPEN_STATUSES } from '../services/consultsModuleService';
 import WardSelect from '../components/WardSelect';
+import { Link } from 'react-router-dom';
+import { printLetter, whatsAppLetterLink } from '../components/clinical/conditions/letterPrint';
 
 type Tab = 'received' | 'delivered' | 'links';
 
@@ -601,13 +603,22 @@ function DeliveredTab({ refreshKey, onOpen }: { refreshKey: number; onOpen: (id:
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-mono text-xs text-gray-500">{c.consult_ref}</span>
                 <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-100 text-blue-800">{c.status}</span>
+                {c.source === 'condition_review' && <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-100 text-emerald-800">Condition review</span>}
+                {c.urgency && c.urgency !== 'routine' && <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-red-100 text-red-800">{c.urgency}</span>}
                 <span className="ml-auto text-xs text-gray-400">{new Date(c.delivered_at).toLocaleString()}</span>
               </div>
               <div className="mt-1 flex items-baseline gap-2">
                 <span className="font-semibold text-gray-900">{c.patient_name}</span>
-                <span className="text-xs text-gray-500">→ {c.receiving_unit} · {c.receiver_name}</span>
+                <span className="text-xs text-gray-500">→ {c.receiving_unit}{c.source === 'condition_review' ? '' : ` · ${c.receiver_name}`}</span>
               </div>
               {c.consult_summary && <p className="text-xs text-gray-600 mt-0.5 line-clamp-2">{c.consult_summary}</p>}
+              {c.source === 'condition_review' && (
+                <div className="flex flex-wrap gap-2 mt-1 text-xs" onClick={(e) => e.stopPropagation()}>
+                  {c.patient_id && <Link to={`/patients/${encodeURIComponent(c.patient_id)}${c.encounter_id ? `?review=${c.encounter_id}` : ''}`} className="px-2 py-0.5 rounded border border-gray-300 text-gray-700">Open patient</Link>}
+                  {c.letter_text && <button type="button" onClick={() => printLetter(c.receiving_unit, c.letter_text || '', (c.urgency || 'routine') as any, { patientName: c.patient_name, hospitalNumber: c.hospital_number || undefined }, false)} className="px-2 py-0.5 rounded border border-emerald-300 text-emerald-800">Print letter</button>}
+                  {c.letter_text && <a href={whatsAppLetterLink(c.letter_text)} target="_blank" rel="noopener noreferrer" className="px-2 py-0.5 rounded border border-green-400 text-green-800">Send on WhatsApp</a>}
+                </div>
+              )}
             </li>
           ))}
         </ul>

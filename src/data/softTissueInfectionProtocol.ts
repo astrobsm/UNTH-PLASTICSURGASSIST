@@ -556,9 +556,9 @@ export const TREATMENT_PROTOCOLS: TreatmentProtocol[] = [
         dose: '500mg',
         route: 'Oral',
         frequency: '6 hourly',
-        duration: '7-10 days',
+        duration: '5-7 days (NICE NG141)',
         indication: 'First-line for non-purulent cellulitis (anti-staphylococcal)',
-        alternatives: ['Cephalexin 500mg QDS', 'Clindamycin 300mg TDS (if penicillin allergy)'],
+        alternatives: ['Cephalexin 500mg QDS', 'Clindamycin 300mg QDS (if penicillin allergy)'],
         contraindications: ['Penicillin allergy', 'Hepatic impairment'],
       },
       {
@@ -568,7 +568,7 @@ export const TREATMENT_PROTOCOLS: TreatmentProtocol[] = [
         frequency: '8 hourly',
         duration: '7-10 days',
         indication: 'If mixed infection suspected (bite wounds, diabetic foot)',
-        alternatives: ['Ciprofloxacin 500mg BD + Metronidazole 400mg TDS'],
+        alternatives: ['Bite with penicillin allergy: Doxycycline 100mg BD + Metronidazole 400mg TDS (not in pregnancy or under 12)', 'Diabetic foot with penicillin allergy: Ciprofloxacin 500mg BD + Clindamycin 300mg QDS'],
         contraindications: ['Penicillin allergy', 'Hepatic cholestasis history'],
       },
     ],
@@ -633,27 +633,28 @@ export const TREATMENT_PROTOCOLS: TreatmentProtocol[] = [
     stage: 'Stage II - Complicated Cellulitis',
     severity: 'moderate',
     antibiotics: [
-      {
-        drug: 'Ceftriaxone',
-        dose: '1-2g',
-        route: 'IV',
-        frequency: 'Daily',
-        duration: '5-7 days IV then step-down to oral',
-        indication: 'Broad-spectrum empiric therapy',
-        alternatives: ['Cefuroxime 1.5g IV TDS'],
-        renalAdjustment: 'No adjustment unless severe renal impairment',
-        contraindications: ['Cephalosporin allergy', 'History of severe penicillin allergy'],
-      },
+      // Alternatives, never together (two beta-lactams) — owner decision P10, 30 Dec 2026.
       {
         drug: 'Flucloxacillin',
-        dose: '1-2g',
+        dose: '2g',
         route: 'IV',
         frequency: '6 hourly',
         duration: '5-7 days then oral step-down',
-        indication: 'Anti-staphylococcal coverage',
-        alternatives: ['Vancomycin 15-20mg/kg IV BD (if MRSA suspected)'],
+        indication: 'First choice (anti-staphylococcal and streptococcal) — EITHER this OR ceftriaxone, not both',
+        alternatives: ['Vancomycin 15-20mg/kg IV BD (if MRSA suspected)', 'Clindamycin 600mg IV 8 hourly (severe penicillin allergy)'],
         hepaticAdjustment: 'Use with caution; consider alternatives',
         contraindications: ['Penicillin allergy'],
+      },
+      {
+        drug: 'Ceftriaxone',
+        dose: '2g',
+        route: 'IV',
+        frequency: 'Daily',
+        duration: '5-7 days IV then step-down to oral',
+        indication: 'ALTERNATIVE to flucloxacillin, not with it — mild penicillin allergy (rash only) or once-daily dosing needed',
+        alternatives: ['Cefuroxime 1.5g IV TDS'],
+        renalAdjustment: 'No adjustment unless severe renal impairment',
+        contraindications: ['Cephalosporin allergy', 'History of severe penicillin allergy'],
       },
     ],
     surgicalInterventions: [
@@ -725,7 +726,7 @@ export const TREATMENT_PROTOCOLS: TreatmentProtocol[] = [
         dose: '1g',
         route: 'IV',
         frequency: '8 hourly',
-        duration: 'Until culture-guided therapy possible (minimum 7-14 days)',
+        duration: 'Until no further debridement is needed, clinically better and afebrile for 48-72 h; narrow by culture',
         indication: 'Broad-spectrum coverage of Gram-positives, Gram-negatives, and anaerobes',
         alternatives: ['Piperacillin-Tazobactam 4.5g IV Q6H'],
         renalAdjustment: 'CrCl 25-50: 1g Q12H; CrCl 10-25: 500mg Q12H',
@@ -736,20 +737,20 @@ export const TREATMENT_PROTOCOLS: TreatmentProtocol[] = [
         dose: '600-900mg',
         route: 'IV',
         frequency: '8 hourly',
-        duration: '7-14 days',
+        duration: 'With the beta-lactam; stop once stable and debrided (often 48-72 h)',
         indication: 'Protein synthesis inhibitor - reduces toxin production (critical for GAS & Clostridial infections)',
         alternatives: ['Linezolid 600mg IV/PO BD'],
         contraindications: ['History of C. difficile colitis'],
       },
       {
         drug: 'Vancomycin',
-        dose: '15-20mg/kg',
+        dose: '15-20mg/kg (loading 25-30mg/kg in severe sepsis)',
         route: 'IV',
         frequency: '12 hourly',
         duration: 'Until MRSA ruled out',
         indication: 'MRSA coverage (empiric in high-prevalence settings)',
         alternatives: ['Linezolid 600mg IV/PO BD', 'Daptomycin 6mg/kg IV daily'],
-        renalAdjustment: 'Dose per trough levels (target 15-20 μg/mL)',
+        renalAdjustment: 'Dose to AUC 400-600 mg·h/L (ASHP/IDSA 2020), or trough levels where AUC dosing is not available; adjust to kidney function',
         contraindications: [],
       },
     ],
@@ -890,16 +891,6 @@ export const TREATMENT_PROTOCOLS: TreatmentProtocol[] = [
         indication: 'Essential adjunct - inhibits toxin production (alpha-toxin)',
         alternatives: ['Chloramphenicol (if clindamycin unavailable)'],
         contraindications: [],
-      },
-      {
-        drug: 'Metronidazole',
-        dose: '500mg',
-        route: 'IV',
-        frequency: '8 hourly',
-        duration: '10-14 days',
-        indication: 'Additional anaerobic coverage',
-        alternatives: [],
-        contraindications: ['Disulfiram-like reaction with alcohol'],
       },
     ],
     surgicalInterventions: [
@@ -1364,12 +1355,12 @@ Triple therapy recommended:
 2. **Clindamycin** 600-900mg IV Q8H
    - ESSENTIAL: Protein synthesis inhibitor reduces toxin production
    - Particularly important for GAS (Type II) and Clostridial infections
-3. **Vancomycin** 15-20mg/kg IV Q12H (target trough 15-20 μg/mL)
+3. **Vancomycin** 15-20mg/kg IV Q12H (loading 25-30mg/kg in severe sepsis; dose to AUC 400-600, or trough levels if AUC dosing is unavailable)
    - MRSA coverage (empiric in high-prevalence settings)
 
 **Culture-Guided Therapy:** De-escalate based on wound and blood culture results.
 
-**Duration:** Minimum 2-4 weeks (tailored to clinical response, CRP trend, wound status)
+**Duration:** Until no further debridement is needed, the patient is clinically better and afebrile for 48-72 hours (IDSA 2014) — not a fixed 2-4 weeks
 
 **Adjunctive Therapies:**
 - IVIG (1-2g/kg) for streptococcal toxic shock syndrome

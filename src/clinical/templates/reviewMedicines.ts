@@ -15,7 +15,7 @@
 import { CONDITION_BY_ID } from '../conditions';
 import { DFU_ID } from '../conditions/dfu';
 import { packStateFor } from '../conditions/carePlan';
-import { mergeScreen, vteBandFromCaprini, type PackState } from '../prescribing/quickPacks';
+import { isMildPenicillinAllergy, mergeScreen, vteBandFromCaprini, type PackState } from '../prescribing/quickPacks';
 import { SCD_ULCER_ID } from './scdUlcerReview';
 import { ans, capriniOf } from './common';
 import { healingFactors } from './holistic';
@@ -71,6 +71,7 @@ export function packStateForReview(t: Tpl, a: Answers, ageYears: number | null):
     vte: vteBandFromCaprini(capriniOf(a) ?? 0),
     bleedingRisk: f.bleeding,
     cancerSurgery: false,
+    mildPenicillinAllergy: isMildPenicillinAllergy(f.allergies),
   };
 }
 

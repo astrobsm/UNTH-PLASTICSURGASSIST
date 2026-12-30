@@ -29,6 +29,7 @@ import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import type { AgeProfile } from '../templates/paediatric';
 import type { CompressionBand } from './legUlcer';
 import type { ConditionHandout, ConditionReviewDef } from './types';
+import { refer, UNIT } from './referralUnits';
 
 export const LYMPHOEDEMA_ID = 'lymphoedema';
 
@@ -357,7 +358,7 @@ export const lymphoedemaPlan = (age: AgeProfile): PlanRule[] => {
       when: (a) => ['full', 'not_leg', 'child_pulses'].includes(band(a)) && stageIdx(a) >= 0 && stageIdx(a) <= 1 },
     { domain: SW, priority: 'urgent', text: (a) => `Reduced compression only (about 20–25 mmHg: reduced bandaging or a class 1 garment) and only with vascular advice — ABPI ${lowAbpi(a)}; check the foot colour and pain at each change`, why: ABPI_BASIS,
       when: (a) => band(a) === 'reduced' },
-    { domain: SW, priority: 'urgent', text: (a) => band(a) === 'none_low' ? `No leg compression: ABPI ${lowAbpi(a)} — critical arterial disease; vascular referral` : `No leg compression on this reading: ABPI ${highAbpi(a)} — calcified arteries give a falsely high ABPI; toe pressures or arterial duplex first`, why: ABPI_BASIS,
+    { referrals: refer(UNIT.vascular), domain: SW, priority: 'urgent', text: (a) => band(a) === 'none_low' ? `No leg compression: ABPI ${lowAbpi(a)} — critical arterial disease; vascular referral` : `No leg compression on this reading: ABPI ${highAbpi(a)} — calcified arteries give a falsely high ABPI; toe pressures or arterial duplex first`, why: ABPI_BASIS,
       when: (a) => ['none_low', 'none_high'].includes(band(a)) },
     { domain: SW, text: 'Child: compression at lower pressures, fitted by a lymphoedema therapist; bandage gently; check the toes and skin at every change; garments resized as the child grows', why: BLS,
       when: (a) => age.minor && canCompress(a, age) },
@@ -372,7 +373,7 @@ export const lymphoedemaPlan = (age: AgeProfile): PlanRule[] => {
     { domain: SW, text: 'Podoconiosis: socks and closed shoes every day (wide enough for the foot); daily foot washing and emollient; bandaging for the swelling; family members on the same soil should wear shoes too', why: WHO_PODO, when: podo },
 
     // Acute attacks and prophylaxis
-    { domain: INFX, priority: 'urgent', text: 'Acute attack (cellulitis / ADLA): antibiotics from the medicines list for at least 14 days and until the signs settle; rest and raise the limb; paracetamol; cool the limb; stop compression until the pain eases, then restart', why: BLS,
+    { domain: INFX, priority: 'urgent', text: 'Acute attack (cellulitis / ADLA): amoxicillin 500 mg three times daily (flucloxacillin if Staph. aureus is evident — pus, crusting, folliculitis; clindamycin 300 mg four times daily if penicillin allergic) for at least 14 days and until the signs settle; rest and raise the limb; paracetamol; cool the limb; stop compression until the pain eases, then restart', why: BLS,
       when: (a) => attackNow(a) },
     { domain: INFX, text: (a) => {
       if (age.minor) return 'Antibiotic prophylaxis for 2 or more attacks a year: phenoxymethylpenicillin by weight (paediatric formulary / paediatrician); review after 1 year';
@@ -392,16 +393,16 @@ export const lymphoedemaPlan = (age: AgeProfile): PlanRule[] => {
       if ((age.ageYears ?? 0) < 1) return `${base}. Under 1 year: no antifilarial drugs — paediatrician`;
       return `${base}. Child: albendazole 400 mg from 2 years (200 mg at 1–2 years); ivermectin 200 µg/kg only from 15 kg or 90 cm height`;
     }, why: WHO_LF, when: filariaPositive },
-    { domain: SW, text: 'Hydrocele: refer for hydrocelectomy (part of the WHO MMDP minimum package)', why: WHO_LF, when: (a) => has(a, CAUSE, 'hydrocele', 'Yes') },
+    { referrals: refer(UNIT.urology), domain: SW, text: 'Hydrocele: refer for hydrocelectomy (part of the WHO MMDP minimum package)', why: WHO_LF, when: (a) => has(a, CAUSE, 'hydrocele', 'Yes') },
     { domain: FU, text: 'Link the patient to the state NTD / LF programme and a community self-care group (MMDP)', why: WHO_LF, when: (a) => filarial(a) || podo(a) },
 
     // Cancer-related and primary
-    { domain: FU, text: 'After cancer treatment: tell the oncology team; check the scar, armpit / groin and nodes at every visit; new swelling means re-staging', why: ISL, when: cancerTreated },
-    { domain: FU, text: 'Primary lymphoedema in a child: paediatric review for an associated syndrome (Milroy, Turner, Noonan, overgrowth) and genetic advice; lymphoscintigraphy at a specialist centre', why: ISL, when: (a) => primary(a) && age.minor },
+    { referrals: refer(UNIT.oncology), domain: FU, text: 'After cancer treatment: tell the oncology team; check the scar, armpit / groin and nodes at every visit; new swelling means re-staging', why: ISL, when: cancerTreated },
+    { referrals: refer(UNIT.paediatrics, UNIT.genetics), domain: FU, text: 'Primary lymphoedema in a child: paediatric review for an associated syndrome (Milroy, Turner, Noonan, overgrowth) and genetic advice; lymphoscintigraphy at a specialist centre', why: ISL, when: (a) => primary(a) && age.minor },
 
     // Elevation, exercise, weight
     { domain: REHAB, text: age.under13 ? 'Keep the child active (walking, swimming, play); raise the limb when resting; no prolonged sitting with the leg down' : 'Exercise every day (walking, swimming, limb exercises in the compression); raise the limb when resting; avoid long standing or sitting with the leg down', why: `${ISL}; ${WHO_LF}` },
-    { domain: MET, text: (a) => `Weight management: BMI ${bmiOf(a)} — weight loss reduces limb volume and attacks; dietitian and a realistic activity plan${(bmiOf(a) ?? 0) >= 40 ? '; BMI 40 or more can itself cause lymphoedema — bariatric assessment' : ''}`, why: ISL,
+    { referrals: refer(UNIT.dietetics), domain: MET, text: (a) => `Weight management: BMI ${bmiOf(a)} — weight loss reduces limb volume and attacks; dietitian and a realistic activity plan${(bmiOf(a) ?? 0) >= 40 ? '; BMI 40 or more can itself cause lymphoedema — bariatric assessment' : ''}`, why: ISL,
       when: (a) => !age.minor && (bmiOf(a) ?? 0) >= 30 },
     { domain: MET, text: 'Glycaemic control: capillary glucose before meals; target 6–10 mmol/L', when: hasDm },
     { domain: MET, text: 'Review medicines that cause swelling (amlodipine, nifedipine, steroids, pioglitazone) with the prescriber', when: (a) => /amlodipine|nifedipine|pioglitazone|prednisol|dexamethasone/i.test(String(ans(a, PT, 'meds') || '')) },
@@ -427,7 +428,7 @@ export const lymphoedemaPlan = (age: AgeProfile): PlanRule[] => {
     { domain: INV, kind: 'investigation', priority: 'urgent', text: 'Venous duplex of the leg to exclude DVT', why: 'Sudden or one-sided new swelling', when: (a) => notDone(a, EXAM, 'dvt_scan') && legInvolved(a) && (suddenSwelling(a) || history(a).includes('Deep vein thrombosis') || (n(a, CAUSE, 'duration_yr') ?? 99) < 0.5) },
     { domain: INV, kind: 'investigation', text: 'Filarial antigen test (FTS / ICT card, any time of day); or a night blood film taken between 10 pm and 2 am', why: WHO_LF, when: (a) => filariaPossible(a) && notDone(a, EXAM, 'filaria_test') },
     { domain: INV, kind: 'investigation', priority: 'urgent', text: 'Punch / incisional biopsy of the nodule or lump for histology', why: 'Lymphangiosarcoma (Stewart–Treves)', when: sarcoma },
-    { domain: INV, kind: 'investigation', priority: 'urgent', text: 'Imaging of the draining node basin (ultrasound, then CT / MRI) and oncology review', why: 'Exclude cancer recurrence', when: recurrence },
+    { referrals: refer(UNIT.oncology, 'urgent'), domain: INV, kind: 'investigation', priority: 'urgent', text: 'Imaging of the draining node basin (ultrasound, then CT / MRI) and oncology review', why: 'Exclude cancer recurrence', when: recurrence },
     { domain: INV, kind: 'investigation', text: 'Echocardiogram', why: 'Both legs swollen with heart failure', when: (a) => bothLegs(a) && heartFailure(a) },
     { domain: INV, kind: 'investigation', text: 'Thyroid function', why: 'Myxoedema can mimic lymphoedema', when: (a) => history(a).includes('Thyroid disease') || isCause(a, 'Not clear yet') },
     { domain: INV, kind: 'investigation', text: 'Lymphoscintigraphy or ICG lymphography (specialist centre)', why: 'Diagnosis unclear, primary lymphoedema, or before lymphatic surgery', when: (a) => notDone(a, EXAM, 'lymph_imaging') && (isCause(a, 'Not clear yet') || primary(a) || ['Lymphovenous bypass (where available)', 'Vascularised lymph node transfer (where available)'].includes(ans(a, CARE, 'surgery'))) },
@@ -435,8 +436,8 @@ export const lymphoedemaPlan = (age: AgeProfile): PlanRule[] => {
     { domain: INV, kind: 'investigation', text: 'HIV test offered (with consent)', when: (a) => isCause(a, 'Not clear yet') || attacks(a) >= 3 },
 
     // Referrals and VTE
-    { domain: FU, priority: 'urgent', text: 'Vascular surgery referral — ABPI under 0.8 or over 1.3', why: ABPI_BASIS, when: (a) => ['reduced', 'none_low', 'none_high'].includes(band(a)) },
-    { domain: FU, text: 'Physiotherapy / lymphoedema therapist for decongestive therapy, exercise and garment fitting', when: (a) => stageIdx(a) >= 1 && canCompress(a, age) },
+    { referrals: refer(UNIT.vascular), domain: FU, priority: 'urgent', text: 'Vascular surgery referral — ABPI under 0.8 or over 1.3', why: ABPI_BASIS, when: (a) => ['reduced', 'none_low', 'none_high'].includes(band(a)) },
+    { referrals: refer(UNIT.physio), domain: FU, text: 'Physiotherapy / lymphoedema therapist for decongestive therapy, exercise and garment fitting', when: (a) => stageIdx(a) >= 1 && canCompress(a, age) },
     { domain: 'VTE prophylaxis', text: 'Anti-embolism stockings do not fit a lymphoedematous leg — use pharmacological prophylaxis as the VTE section advises, or mechanical on the other leg only', why: 'NICE NG89', when: (a) => legInvolved(a) && !age.under16 },
 
     // Pain, mind, education, follow-up
@@ -594,7 +595,7 @@ export const LYMPHOEDEMA_DEF: ConditionReviewDef = {
   infection: (a): InfectionKind | null => {
     if (necrotising(a)) return 'necrotising';
     if (sepsis(a)) return 'ssti_iv';
-    if (attackNow(a)) return 'ssti_oral';
+    if (attackNow(a)) return 'lymphoedema_attack';
     return null;
   },
   pain: (a): PainSeverity | null => {
@@ -627,7 +628,7 @@ export const LYMPHOEDEMA_DEF: ConditionReviewDef = {
     ...(age.under13 ? [] : [{ id: 'lipoedema', label: 'Lipoedema', clue: 'woman, both legs symmetrical, feet spared (cuff at the ankle), easy bruising and tenderness; Stemmer negative', test: 'Clinical; lymphoscintigraphy normal early' }]),
     { id: 'malignancy', label: 'Cancer blocking the lymphatics (recurrence or new tumour)', clue: 'new or quickly worsening swelling, pain, a mass in the armpit, groin or pelvis, weight loss', test: 'Node examination; ultrasound / CT of the basin; biopsy' },
     { id: 'drug', label: 'Medicine-induced oedema', clue: 'amlodipine, nifedipine, steroids, pioglitazone', test: 'Review medicines; trial off the drug' },
-    ...(age.minor ? [{ id: 'malformation', label: 'Vascular or lymphatic malformation / overgrowth syndrome', clue: 'present from birth, limb longer or larger, port-wine stain, soft compressible mass', test: 'Ultrasound / MRI; vascular anomalies team' }] : []),
+    ...(age.minor ? [{ referrals: refer(UNIT.interventionalRadiology), id: 'malformation', label: 'Vascular or lymphatic malformation / overgrowth syndrome', clue: 'present from birth, limb longer or larger, port-wine stain, soft compressible mass', test: 'Ultrasound / MRI; vascular anomalies team' }] : []),
   ],
   bundle: (age) => [
     { id: 'hygiene', label: 'Limb washing, drying and emollient routine taught and demonstrated', why: 'the cornerstone of WHO limb care; prevents attacks' },

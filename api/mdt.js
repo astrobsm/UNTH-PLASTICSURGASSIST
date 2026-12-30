@@ -1,6 +1,7 @@
 // MDT (Multidisciplinary Team) API endpoint
 import { query } from './_lib/db.js';
 import { cors, authenticateRequest } from './_lib/auth.js';
+import { mergeSpecialties, listUnitReviews, markUnitReviewWeek, closeUnitReview } from './_lib/reviewReferrals.js';
 
 export default async function handler(req, res) {
   if (cors(req, res)) return;
@@ -32,6 +33,9 @@ export default async function handler(req, res) {
     }
     if (resource === 'patient-info') {
       return await handleGetPatientMDTInfo(method, id, res);
+    }
+    if (resource === 'unit-reviews') {
+      return await handleUnitReviews(method, pathParts, req.body, auth.user, res);
     }
 
     res.status(404).json({ error: 'Resource not found' });
@@ -70,6 +74,11 @@ async function handlePatientTeams(method, id, body, res) {
 
     case 'PUT':
       if (!id) return res.status(400).json({ error: 'ID required' });
+      if (body?.specialties) {
+        // Keep units added on signing a condition review that this client has not seen yet.
+        const cur = await query('SELECT specialties FROM mdt_patient_teams WHERE id = $1', [id]);
+        if (cur.rows[0]) body = { ...body, specialties: mergeSpecialties(cur.rows[0].specialties, body.specialties) };
+      }
       const updateResult = await query(
         `UPDATE mdt_patient_teams SET
          patient_name = COALESCE($1, patient_name),
@@ -268,11 +277,12 @@ async function handleSetPatientType(method, body, res) {
 
   // If consult, auto-register/update MDT team
   if (patient_type === 'consult') {
-    const existing = await query('SELECT id FROM mdt_patient_teams WHERE patient_id = $1', [parseInt(patient_id, 10)]);
+    const existing = await query('SELECT id, specialties FROM mdt_patient_teams WHERE patient_id = $1', [parseInt(patient_id, 10)]);
     if (existing.rows.length > 0) {
       await query(
         `UPDATE mdt_patient_teams SET specialties = $1, is_active = true, updated_at = CURRENT_TIMESTAMP WHERE patient_id = $2`,
-        [JSON.stringify(specialties || [consulting_unit].filter(Boolean)), parseInt(patient_id, 10)]
+        // Units added on signing a condition review stay.
+        [JSON.stringify(mergeSpecialties(existing.rows[0].specialties, specialties || [consulting_unit].filter(Boolean))), parseInt(patient_id, 10)]
       );
     } else {
       await query(
@@ -296,6 +306,30 @@ async function handleSetPatientType(method, body, res) {
   }
 
   return res.status(200).json({ success: true, patient_type });
+}
+
+// Weekly reviews of the units invited from a signed condition review (api/_lib/reviewReferrals.js):
+//   GET  /api/mdt/unit-reviews/:patientId          -> { reviews: [...with derived weekly slots] }
+//   POST /api/mdt/unit-reviews/:id/week            { due_date, status: done|missed, note }
+//   POST /api/mdt/unit-reviews/:id/close           { reason }  (the unit signed off)
+async function handleUnitReviews(method, parts, body, user, res) {
+  const id = parts[1];
+  if (!id) return res.status(400).json({ error: 'id required' });
+  let b = body;
+  if (typeof b === 'string') { try { b = JSON.parse(b); } catch { b = {}; } }
+  b = b || {};
+  if (method === 'GET' && parts.length === 2) {
+    return res.status(200).json({ reviews: await listUnitReviews(id) });
+  }
+  if (method === 'POST' && parts[2] === 'week') {
+    const r = await markUnitReviewWeek(id, b, user);
+    return r.error ? res.status(r.status).json({ error: r.error }) : res.status(200).json({ review: r.review });
+  }
+  if (method === 'POST' && parts[2] === 'close') {
+    const r = await closeUnitReview(id, b.reason, user);
+    return r.error ? res.status(r.status).json({ error: r.error }) : res.status(200).json({ review: r.review });
+  }
+  return res.status(405).json({ error: 'Method not allowed' });
 }
 
 // Get patient MDT info (type, team, specialties)

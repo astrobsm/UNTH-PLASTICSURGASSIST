@@ -110,7 +110,7 @@ The zone of stasis is the target of early management. Under-resuscitation, hypot
           title: `The Systemic Response and Burn Shock`,
           content: `When the burn exceeds about 20–30% TBSA in an adult, or a smaller area in a child, the local inflammatory mediators spill into the circulation and the response becomes systemic.
 
-- **Cardiovascular:** histamine, prostaglandins, bradykinin, cytokines and oxygen free radicals increase capillary permeability throughout the body. Plasma, protein and electrolytes leak into the interstitium, causing hypovolaemia and generalised oedema, including in unburned tissue. Myocardial contractility is depressed in the early phase and systemic vascular resistance rises. The leak is greatest in the first 8–12 hours and gradually settles over 24–48 hours, which is why the Parkland formula gives half of the first day's fluid in the first 8 hours.
+- **Cardiovascular:** histamine, prostaglandins, bradykinin, cytokines and oxygen free radicals increase capillary permeability throughout the body. Plasma, protein and electrolytes leak into the interstitium, causing hypovolaemia and generalised oedema, including in unburned tissue. Myocardial contractility is depressed in the early phase and systemic vascular resistance rises. The leak is greatest in the first 8–12 hours and gradually settles over 24–48 hours, which is why burn resuscitation formulas give half of the first day's fluid in the first 8 hours.
 - **Respiratory:** bronchoconstriction from mediators, and, even without inhalation injury, acute respiratory distress syndrome may develop in very large burns.
 - **Metabolic:** after resuscitation the patient enters a hypermetabolic, catabolic state that can last many months, with raised resting energy expenditure, muscle wasting, insulin resistance and hyperglycaemia.
 - **Immunological:** both innate and adaptive immunity are suppressed, increasing the risk of infection.
@@ -382,21 +382,21 @@ A small burn in one of these sites can still cause lifelong disability, so the d
           content: `Formal intravenous resuscitation is generally indicated in adults with burns above about 15–20% TBSA and in children above about 10% TBSA. The exact threshold differs between guidelines: ATLS uses 20% for adults, while many burn services use 15% for adults and 10% for children. Smaller burns can usually be managed with oral fluids and maintenance fluids where needed. Electrical burns and patients with inhalation injury often need more fluid than the formula predicts.`
         },
         {
-          title: `The Parkland Formula and Its Modern Use`,
-          content: `The Parkland (Baxter) formula is the most widely used:
+          title: `The ATLS Formula (Unit Protocol) and the Historical Parkland Formula`,
+          content: `Our unit uses the ATLS 10th edition starting rate:
 
-- **Total crystalloid in the first 24 hours:** 4 mL multiplied by body weight in kg multiplied by %TBSA, of Ringer's lactate (Hartmann's solution).
+- **Total crystalloid in the first 24 hours:** rate × body weight in kg × %TBSA, of Ringer's lactate (Hartmann's solution), with a rate of **2 mL** in adults with thermal burns, **3 mL** in children under 14 (or 30 kg or less when the age is unknown) and **4 mL** in high-voltage electrical injury.
 - **Timing:** half in the first 8 hours from the time of the burn, and the other half over the next 16 hours.
-- **Example:** a 70 kg man with a 30% partial and full thickness burn needs 4 × 70 × 30 = 8,400 mL in the first day: 4,200 mL in the first 8 hours (525 mL/hour) and 4,200 mL over the next 16 hours (about 263 mL/hour).
-- **Late presentation:** if he arrives 3 hours after injury having received nothing, the 4,200 mL must be given in the remaining 5 hours, about 840 mL/hour.
+- **Example:** a 70 kg man with a 30% partial and full thickness burn needs 2 × 70 × 30 = 4,200 mL in the first day: 2,100 mL in the first 8 hours (about 263 mL/hour) and 2,100 mL over the next 16 hours (about 131 mL/hour).
+- **Late presentation:** if he arrives 3 hours after injury having received nothing, the 2,100 mL must be given in the remaining 5 hours, 420 mL/hour.
 
-The current ABA and ATLS guidance recommends starting at 2 mL/kg/%TBSA in adults with thermal burns (3 mL/kg/%TBSA in children and 4 mL/kg/%TBSA in high-voltage electrical injury), recognising that the traditional 4 mL figure frequently led to over-resuscitation, a problem called fluid creep. Guidelines therefore differ, and local unit protocols should be followed; many units in Nigeria still teach the classic Parkland figure. Whatever formula is used, the result is only a starting estimate. The rate is adjusted hourly according to the response, mainly the urine output.
+The historical Parkland (Baxter) formula used 4 mL/kg/%TBSA for every thermal burn (8,400 mL for the same man). ATLS has replaced it with 2 mL for adult thermal burns, recognising that the traditional 4 mL figure frequently led to over-resuscitation, a problem called fluid creep. Some Nigerian units still teach the classic Parkland figure, but it is no longer the unit protocol. Whatever formula is used, the result is only a starting estimate. The rate is adjusted hourly according to the response, mainly the urine output.
 
 Children also need maintenance fluid containing glucose in addition to the resuscitation volume, because they have small glycogen stores and become hypoglycaemic, and blood glucose should be monitored.`
         },
         {
           title: `Monitoring the Response`,
-          content: `The target urine output is about 0.5 mL/kg/hour in adults and about 1 mL/kg/hour in children weighing under 30 kg. In electrical injury or rhabdomyolysis with pigmented urine, ATLS recommends a higher target of about 1–1.5 mL/kg/hour (around 75–100 mL/hour in an average adult) until the urine clears; some units aim higher. If the urine output is below target for two consecutive hours, the infusion rate is increased, typically by about a quarter to a third; if it is well above target, the rate is reduced. Do not give fluid boluses for low urine output in an otherwise stable patient unless shock is present, and do not use diuretics to "make urine" during burn resuscitation except in specific situations such as myoglobinuria under senior direction. Other markers include mental state, heart rate, blood pressure, capillary refill in unburned skin, lactate and base deficit, and haematocrit. A falling urine output with rising haematocrit means under-resuscitation; increasing oedema, rising airway pressures and a tense abdomen in a patient receiving large volumes suggest over-resuscitation.`
+          content: `The target urine output is 0.5–1 mL/kg/hour in adults and 1–1.5 mL/kg/hour in children (under 14, or 30 kg or less when the age is unknown). In electrical injury or rhabdomyolysis with pigmented urine, ATLS recommends a higher target of about 1–1.5 mL/kg/hour (around 75–100 mL/hour in an average adult) until the urine clears; some units aim higher. If the urine output is below target for two consecutive hours, the infusion rate is increased, typically by about a quarter to a third; if it is well above target, the rate is reduced. Do not give fluid boluses for low urine output in an otherwise stable patient unless shock is present, and do not use diuretics to "make urine" during burn resuscitation except in specific situations such as myoglobinuria under senior direction. Other markers include mental state, heart rate, blood pressure, capillary refill in unburned skin, lactate and base deficit, and haematocrit. A falling urine output with rising haematocrit means under-resuscitation; increasing oedema, rising airway pressures and a tense abdomen in a patient receiving large volumes suggest over-resuscitation.`
         },
         {
           title: `Circumferential Burns and Escharotomy`,
@@ -594,7 +594,7 @@ Cost is a real barrier. Families may delay because of the expense of admission, 
     `Burns predicted to take longer than about three weeks to heal have a high risk of hypertrophic scarring and should be considered for excision and grafting`,
     `Suspect inhalation injury after an enclosed-space fire, facial burns, soot in the mouth or nose, hoarse voice or stridor, and call an experienced airway doctor early`,
     `Pulse oximetry is falsely normal in carbon monoxide poisoning; give high-flow oxygen and measure carboxyhaemoglobin by co-oximetry`,
-    `Fluid formulas are calculated from the time of injury, not the time of arrival, and are only a starting point; titrate to urine output of 0.5 mL/kg/hour in adults and 1 mL/kg/hour in children`,
+    `Fluid formulas are calculated from the time of injury, not the time of arrival, and are only a starting point; start at the ATLS rate (2 mL/kg/%TBSA adults, 3 mL children, 4 mL high-voltage electrical) and titrate to urine output of 0.5–1 mL/kg/hour in adults and 1–1.5 mL/kg/hour in children`,
     `Electrical burns hide deep muscle damage beneath small skin wounds; check the ECG, CK and urine for myoglobin, and watch for compartment syndrome`,
     `Chemical burns continue to damage tissue until the agent is removed; irrigate with copious water for a prolonged period, especially alkalis and eye injuries`,
     `Circumferential full thickness burns need hourly perfusion checks and early senior review for escharotomy`,
@@ -605,7 +605,7 @@ Cost is a real barrier. Families may delay because of the expense of admission, 
   examTips: [
     `Be able to draw and fill in a Lund and Browder chart and state the age-dependent head and leg values; examiners often ask how a child's proportions differ from an adult's`,
     `Know the clinical features that distinguish superficial partial thickness from deep partial thickness and full thickness burns, especially capillary refill and sensation`,
-    `Practise Parkland calculations including late presentation: the first half is given in the first 8 hours from the burn, so a delayed patient needs a faster rate`,
+    `Practise ATLS burn fluid calculations including late presentation: the first half is given in the first 8 hours from the burn, so a delayed patient needs a faster rate`,
     `State the indications for burn unit referral as a list; include special areas, circumferential, electrical, chemical, inhalation, associated trauma, comorbidity and suspected abuse`,
     `When asked about inhalation injury, cover the three components (upper airway thermal, lower airway chemical and systemic CO or cyanide poisoning) and explain why pulse oximetry misleads`,
     `Explain Jackson's zones and link the zone of stasis to the importance of adequate resuscitation and prevention of burn wound conversion`,
@@ -679,16 +679,16 @@ Cost is a real barrier. Families may delay because of the expense of admission, 
     },
     {
       id: 'q3',
-      question: `A 70 kg man has a 30% TBSA partial and full thickness flame burn sustained at 08:00. He arrives at your emergency department at 11:00, having received no fluids. Your unit uses the classic Parkland formula of 4 mL/kg/%TBSA. What rate of Ringer's lactate should be given until 16:00?`,
+      question: `A 70 kg man has a 30% TBSA partial and full thickness flame burn sustained at 08:00. He arrives at your emergency department at 11:00, having received no fluids. Your unit uses the ATLS 10th edition rate of 2 mL/kg/%TBSA for adult thermal burns. What rate of Ringer's lactate should be given until 16:00?`,
       options: [
-        `350 mL/hour`,
-        `525 mL/hour`,
         `263 mL/hour`,
-        `840 mL/hour`,
-        `1,050 mL/hour`
+        `175 mL/hour`,
+        `131 mL/hour`,
+        `420 mL/hour`,
+        `840 mL/hour`
       ],
       correctAnswer: 3,
-      explanation: `The 24-hour total is 4 × 70 × 30 = 8,400 mL, of which half (4,200 mL) is due in the first 8 hours from the burn, that is by 16:00. He arrived 3 hours late with nothing given, so 4,200 mL must be given in 5 hours, about 840 mL/hour. The figure of 525 mL/hour assumes the clock starts on arrival, the commonest error. 263 mL/hour is the second-period rate, and 350 mL/hour simply divides the total by 24 hours.`
+      explanation: `The 24-hour total is 2 × 70 × 30 = 4,200 mL, of which half (2,100 mL) is due in the first 8 hours from the burn, that is by 16:00. He arrived 3 hours late with nothing given, so 2,100 mL must be given in 5 hours, 420 mL/hour. The figure of 263 mL/hour assumes the clock starts on arrival, the commonest error. 131 mL/hour is the second-period rate, 175 mL/hour simply divides the total by 24 hours, and 840 mL/hour is the historical Parkland 4 mL figure, now replaced for adult thermal burns.`
     },
     {
       id: 'q4',
@@ -734,7 +734,7 @@ Cost is a real barrier. Families may delay because of the expense of admission, 
       question: `A 28-year-old electrician touched an 11,000-volt line. He has a small charred wound on the right palm and another on the left foot. His TBSA is less than 2%. His urine is dark brown and positive for blood on dipstick. Which statement best describes his assessment?`,
       options: [
         `His small TBSA means he can be discharged after dressing the wounds`,
-        `Fluid should be calculated strictly by the Parkland formula using 2% TBSA`,
+        `Fluid should be calculated strictly by the adult thermal rate of 2 mL/kg using 2% TBSA`,
         `He probably has deep muscle injury with rhabdomyolysis, needs ECG monitoring, CK, a higher urine output target and compartment checks`,
         `The dark urine is due to dehydration and will clear with oral fluids`,
         `Low-voltage protocols apply because the skin wounds are small`
@@ -809,7 +809,7 @@ Cost is a real barrier. Families may delay because of the expense of admission, 
     },
     {
       id: 'q13',
-      question: `A 65-year-old man with a 30% TBSA burn is receiving Parkland resuscitation. Over the past two hours his urine output has been 15 mL/hour (weight 75 kg). He is alert, with a pulse of 110/min and blood pressure 118/72 mmHg. What is the most appropriate action?`,
+      question: `A 65-year-old man with a 30% TBSA burn is receiving ATLS-formula resuscitation. Over the past two hours his urine output has been 15 mL/hour (weight 75 kg). He is alert, with a pulse of 110/min and blood pressure 118/72 mmHg. What is the most appropriate action?`,
       options: [
         `Increase the crystalloid infusion rate by about a third and reassess urine output hourly`,
         `Give intravenous furosemide to increase the urine output`,

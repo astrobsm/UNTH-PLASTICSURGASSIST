@@ -621,15 +621,14 @@ const BurnAdmissionForm: React.FC<BurnAdmissionFormProps> = ({ onComplete, onCan
               </div>
             </div>
 
-            {/* AI Burn Expert */}
+            {/* Burn Expert: recommendations from the clinician's chart only.
+                (Its old photo "AI" step put random regions on this map; removed.) */}
             <AIBurnExpert
               patientAge={age}
               patientWeight={weight}
               mechanism={mechanism}
               hasInhalationInjury={inhalationAssessment.suspected || inhalationAssessment.confirmed}
               currentRegions={tbsaRegions}
-              onApplyAIResults={(newRegions) => setTbsaRegions(newRegions)}
-              patientId={selectedPatient?.id}
             />
 
             {/* Depth Selection */}

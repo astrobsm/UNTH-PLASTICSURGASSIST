@@ -119,6 +119,7 @@ export function completePlan(def: ConditionReviewDef, age: AgeProfile): PlanRule
     ...dds.map((d): PlanRule => ({
       domain: 'Investigations', kind: 'investigation', priority: d.mustExclude ? 'urgent' : 'routine',
       text: `${d.test} — to exclude ${d.label.toLowerCase()}`, why: 'Differential still open',
+      ...(d.referrals ? { referrals: d.referrals } : {}),
       when: (a) => ans(a, COMPLETE, `dd_${d.id}`) === 'Still possible — work up',
     })),
     { domain: 'Comorbidity and metabolic optimisation', text: (a) => `Abnormal systems (${abnormal(list(a, COMPLETE, 'systems')).join(', ').toLowerCase()}): examine, investigate and refer as needed`,

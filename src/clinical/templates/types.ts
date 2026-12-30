@@ -70,6 +70,20 @@ export const PLAN_DOMAINS = [
 ] as const;
 export type PlanDomain = typeof PLAN_DOMAINS[number];
 
+/** How soon another unit should see the patient. */
+export type ReferralUrgency = 'emergency' | 'urgent' | 'routine';
+
+/**
+ * A plan line that asks another unit to see the patient. `unit` is the
+ * canonical name from src/config/specialties.ts (a test checks every one).
+ * Condition reviews turn these into consult letters when the review is signed.
+ */
+export interface PlanReferral {
+  unit: string;
+  /** Absent: urgent when the line is urgent, otherwise routine. */
+  urgency?: ReferralUrgency;
+}
+
 /** A rule that proposes a plan line when its condition holds. */
 export interface PlanRule {
   domain: PlanDomain;
@@ -79,6 +93,8 @@ export interface PlanRule {
   /** Why — shown beside the line and printed in the note. */
   why?: string;
   when?: (a: Answers) => boolean;
+  /** The units this line refers the patient to (consult letters on signing). */
+  referrals?: PlanReferral[];
 }
 
 /** A plan line in the saved encounter: proposed by a rule or added by hand, editable, and kept only when included. */
@@ -160,7 +176,44 @@ export interface TemplateData {
    * edited it. Exported only once approved (approvedAt); any edit clears the approval.
    */
   dressing?: DressingPlan;
+  /**
+   * Condition reviews: the consult letters (one per unit, the dietitian
+   * always), and the 7-day meal plan, as drafted in the care plan. Nothing is
+   * sent while writing: when the review is SIGNED the server turns the ticked
+   * consults into delivered consults, adds those units to the patient's MDT,
+   * and saves the meal plan for dietitian approval (owner, 30 Dec 2026).
+   */
+  referrals?: ReviewConsult[];
+  /** Condition reviews: the 7-day meal plan shown in the care plan, saved for approval on signing. */
+  mealPlanDraft?: ReviewMealPlanDraft | null;
 }
+
+export interface ReviewConsult {
+  /** Canonical unit name (src/config/specialties.ts). */
+  unit: string;
+  urgency: ReferralUrgency;
+  /** Why: the plan line(s) that asked for it, editable. */
+  reason: string;
+  /** Ticked to send on signing; absent means ticked. */
+  include?: boolean;
+  /** The letter as it will be sent (rebuilt from the review until edited). */
+  letter: string;
+  /** The reviewer changed the letter or the reason: automatic rebuilding leaves it alone. */
+  edited?: boolean;
+  /** The dietitian letter (always proposed). */
+  dietitian?: boolean;
+}
+
+export interface ReviewMealPlanDraft {
+  /** The planner's seed, so a later rebuild gives the same plan. */
+  seed: string;
+  config_version: string;
+  food_data_version?: string | null;
+  targets: any;
+  plan: any;
+  solver: any;
+}
+
 
 export interface ReviewMedication {
   /** Where the line came from: a quick pack, the diabetic pack, or typed in by the reviewer. */

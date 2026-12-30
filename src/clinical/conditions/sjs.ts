@@ -14,6 +14,7 @@ import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import { burnCareService } from '../../services/burnCareService';
 import type { ConditionHandout, ConditionReviewDef } from './types';
+import { refer, UNIT } from './referralUnits';
 
 export const SJS_ID = 'sjs_ten';
 const RED = 'sjs_red', DRUG = 'sjs_drug', SKIN = 'sjs_skin', CARE = 'sjs_care';
@@ -38,6 +39,7 @@ const notStopped = (a: Answers) => has(a, DRUG, 'stopped', 'Not yet');
 const eyes = (a: Answers) => mucosa(a).includes('Eyes') || emergency(a).some(e => /Eye pain/.test(e));
 const airway = (a: Answers) => mucosa(a).includes('Airway / bronchial') || emergency(a).some(e => /Breathing/.test(e));
 const sepsis = (a: Answers) => emergency(a).some(e => /Sepsis|Shock/.test(e));
+const betaLactamCulprit = (a: Answers) => list(a, DRUG, 'culprit').some(c => /Penicillin|Cephalosporin/.test(c));
 const sulfa = (a: Answers) => list(a, DRUG, 'culprit').some(c => /sulfa|Sulfa|Co-trimoxazole|Fansidar|Dapsone/.test(c));
 
 /** SJS < 10%, overlap 10–30%, TEN > 30% of body surface detached. */
@@ -153,23 +155,23 @@ const plan = (): PlanRule[] => [
   { domain: 'Surgical / wound management', priority: 'urgent', text: 'Stop all suspect and non-essential drugs; record the culprit as an allergy (drug + class) in the notes and on the allergy card', why: 'BAD 2016', when: () => true },
   { domain: 'Surgical / wound management', text: 'Skin: warmed side room (25–28 °C), pressure-relieving mattress; cleanse gently with warmed water or antimicrobial; leave detached epidermis in place as a biological dressing; de-roof only tense blisters; non-adherent dressings (silicone / paraffin gauze) with a secondary absorbent layer; emollient (50/50 white soft paraffin and liquid paraffin) to the whole skin', why: 'BAD 2016', when: () => true },
   { domain: 'Surgical / wound management', text: 'No silver sulfadiazine (sulfonamide)', when: sulfa },
-  { domain: 'Surgical / wound management', text: 'Eyes: preservative-free lubricant every 2 hours, daily ophthalmology review, removal of pseudomembranes / glass-rod sweep; amniotic membrane if the cornea is involved', when: eyes },
+  { referrals: refer(UNIT.ophthalmology, 'urgent'), domain: 'Surgical / wound management', text: 'Eyes: preservative-free lubricant every 2 hours, daily ophthalmology review, removal of pseudomembranes / glass-rod sweep; amniotic membrane if the cornea is involved', when: eyes },
   { domain: 'Surgical / wound management', text: 'Mouth: white soft paraffin to the lips 2-hourly, antiseptic mouthwash twice daily, benzydamine before meals; soft diet', when: (a) => mucosa(a).includes('Mouth / lips') },
   { domain: 'Surgical / wound management', text: 'Genitals: white soft paraffin, silicone dressings between surfaces; urinary catheter; vaginal dilator / mould as advised', when: (a) => mucosa(a).includes('Genital / urethral') },
   { domain: 'Comorbidity and metabolic optimisation', text: 'Fluids guided by urine output (0.5–1 mL/kg/h) and fluid balance; needs are lower than an equivalent burn (about 2 mL/kg/% BSA detached in 24 h to start)', when: (a) => (bsa(a) ?? 0) >= 10 },
   { domain: 'Comorbidity and metabolic optimisation', text: 'Stress-ulcer prophylaxis (PPI) while nil by mouth or in ICU', when: (a) => ['Nil by mouth', 'Nasogastric tube'].includes(ans(a, CARE, 'feeding')) || has(a, CARE, 'setting', 'ICU / HDU') },
-  { domain: 'Comorbidity and metabolic optimisation', text: 'Immunomodulation is a dermatology decision (ciclosporin 3–5 mg/kg/day for 7–10 days has the best evidence; IVIG or etanercept as alternatives) — start early, within the first days, if chosen', why: 'BAD 2016; meta-analyses 2017–2021', when: (a) => (bsa(a) ?? 0) >= 10 || !has(a, CARE, 'immuno', 'None — supportive care') },
+  { referrals: refer(UNIT.dermatology, 'urgent'), domain: 'Comorbidity and metabolic optimisation', text: 'Immunomodulation is a dermatology decision (ciclosporin 3–5 mg/kg/day for 7–10 days has the best evidence; IVIG or etanercept as alternatives) — start early, within the first days, if chosen', why: 'BAD 2016; meta-analyses 2017–2021', when: (a) => (bsa(a) ?? 0) >= 10 || !has(a, CARE, 'immuno', 'None — supportive care') },
   { domain: 'Infection control and antimicrobials', text: 'No prophylactic antibiotics; skin swabs from 3 lesional sites every 48 h; treat only clinical infection guided by culture', why: 'BAD 2016', when: (a) => !sepsis(a) },
-  { domain: 'Infection control and antimicrobials', priority: 'urgent', text: 'Spreading infection / sepsis: blood and skin cultures, then IV antibiotics covering Staph. aureus and Gram-negatives (Pseudomonas common after day 7)', when: (a) => sepsis(a) || has(a, SKIN, 'infection', 'Spreading infection / sepsis') },
+  { domain: 'Infection control and antimicrobials', priority: 'urgent', text: (a) => `Spreading infection / sepsis: blood and skin cultures, then IV antibiotics chosen by culture, covering Staph. aureus and Gram-negatives; after day 7 (Pseudomonas common) piperacillin-tazobactam 4.5 g 6-hourly ± vancomycin for MRSA${betaLactamCulprit(a) ? ' — but the culprit was a beta-lactam: no penicillin, cephalosporin or carbapenem; choose with microbiology' : ''}`, why: 'BAD 2016 (owner-confirmed 30 Dec 2026)', when: (a) => sepsis(a) || has(a, SKIN, 'infection', 'Spreading infection / sepsis') },
   { domain: 'Investigations', kind: 'investigation', text: 'Full blood count, urea, electrolytes, creatinine, bicarbonate, glucose, LFT, albumin, CRP (SCORTEN items on day 1 and day 3)', when: (a) => n(a, RED, 'urea') === null || n(a, RED, 'hco3') === null },
   { domain: 'Investigations', kind: 'investigation', text: 'Skin biopsy from the edge of a fresh blister (histology) and perilesional skin (direct immunofluorescence) to confirm and exclude other blistering diseases', when: (a) => has(a, SKIN, 'biopsy', 'Not done') || !ans(a, SKIN, 'biopsy') },
   { domain: 'Investigations', kind: 'investigation', text: 'Mycoplasma serology / PCR and chest X-ray (mycoplasma is a non-drug cause, especially in children)', when: () => true },
   { domain: 'Investigations', kind: 'investigation', text: 'HIV test with consent', when: (a) => !conds(a).includes('HIV') },
   { domain: 'Investigations', kind: 'investigation', text: 'Arterial blood gas and chest X-ray; bronchoscopy if airway involvement is suspected', when: airway },
   { domain: 'Analgesia and comfort', text: 'Analgesia to keep pain below 4/10 at rest — paracetamol and opioids; extra analgesia before dressing changes; avoid NSAIDs', when: () => true },
-  { domain: 'Psychological and social care', text: 'Psychological support for the patient and family (frightening illness, appearance; screen for PTSD later)', when: () => true },
+  { referrals: refer(UNIT.psychology), domain: 'Psychological and social care', text: 'Psychological support for the patient and family (frightening illness, appearance; screen for PTSD later)', when: () => true },
   { domain: 'Counselling, education and consent', text: 'Before discharge: written allergy card naming the culprit and its class, report to the national pharmacovigilance centre (NAFDAC ADR form), and first-degree relatives told (shared genetic risk for some drugs)', when: () => true },
-  { domain: 'Follow-up and safety-netting', text: 'Follow-up: dermatology at 2–6 weeks; ophthalmology if the eyes were involved; gynaecology / urology for genital involvement; watch for nail, dental, dry-eye and scarring problems', when: () => true },
+  { referrals: refer(UNIT.dermatology), domain: 'Follow-up and safety-netting', text: 'Follow-up: dermatology at 2–6 weeks; ophthalmology if the eyes were involved; gynaecology / urology for genital involvement; watch for nail, dental, dry-eye and scarring problems', when: () => true },
 ];
 
 // ── patient handout (plain words, English) ───────────────────────────────
@@ -273,9 +275,10 @@ export const SJS_DEF: ConditionReviewDef = {
     const d = n(a, SKIN, 'day'); if (d !== null) parts.push(`day ${d}`);
     return parts.join('; ');
   },
-  infection: (a): InfectionKind | null => (sepsis(a) || has(a, SKIN, 'infection', 'Spreading infection / sepsis') ? 'ssti_iv' : null),
+  infection: (a): InfectionKind | null => (sepsis(a) || has(a, SKIN, 'infection', 'Spreading infection / sepsis') ? 'sjs_sepsis' : null),
   pain: (a): PainSeverity | null => { const p = n(a, CARE, 'pain'); return p === null ? null : p >= 7 ? 'severe' : p >= 4 ? 'moderate' : 'mild'; },
-  allergies: (a) => [String(ans(a, DRUG, 'allergies') || ''), ...list(a, DRUG, 'culprit').filter(x => x !== 'Not identified yet')].filter(Boolean).join('; '),
+  // A beta-lactam culprit rules out every beta-lactam (piperacillin-tazobactam in the sepsis pack included).
+  allergies: (a) => [String(ans(a, DRUG, 'allergies') || ''), ...list(a, DRUG, 'culprit').filter(x => x !== 'Not identified yet'), betaLactamCulprit(a) ? 'beta-lactam (SJS/TEN culprit)' : ''].filter(Boolean).join('; '),
   comorbidityText: (a) => [conds(a).includes('Kidney disease') ? 'CKD' : '', conds(a).includes('Liver disease') ? 'liver disease' : '', conds(a).includes('Pregnancy') ? 'pregnancy' : ''].filter(Boolean).join(' '),
   nutrition: (a) => ({
     sepsis: sepsis(a),

@@ -13,6 +13,7 @@ import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import type { ConditionHandout, ConditionReviewDef } from './types';
+import { refer, UNIT } from './referralUnits';
 
 export const SB_ID = 'spina_bifida';
 const RED = 'sb_red', LES = 'sb_lesion', NEURO = 'sb_neuro', CARE = 'sb_care';
@@ -128,18 +129,18 @@ const flags = (): FlagRule[] => [
 
 const plan = (): PlanRule[] => [
   { domain: 'Surgical / wound management', priority: 'urgent', text: 'Before closure: nurse prone, sac covered with warm saline-moistened non-adherent dressing and cling film (no pressure), keep warm, no rectal temperatures, IV fluids if not feeding', when: open },
-  { domain: 'Surgical / wound management', text: 'Closure within 48–72 h of birth: neurosurgical repair of the placode and dura; plastic surgery for skin cover of large defects (bilateral rotation / bipedicled / V-Y or perforator flaps; avoid tension over the repair)', why: 'SBA 2018', when: open },
+  { referrals: refer(UNIT.neurosurgery, 'urgent'), domain: 'Surgical / wound management', text: 'Closure within 48–72 h of birth: neurosurgical repair of the placode and dura; plastic surgery for skin cover of large defects (bilateral rotation / bipedicled / V-Y or perforator flaps; avoid tension over the repair)', why: 'SBA 2018', when: open },
   { domain: 'Surgical / wound management', text: 'After closure: prone or side lying, keep the wound clean and free of urine and faeces (barrier dressing), check daily for CSF leak and wound tension', when: (a) => open(a) || has(a, LES, 'type', 'Repaired') },
   { domain: 'Infection control and antimicrobials', text: 'IV antibiotics per the neonatal guideline (open / leaking defect until closure; culture-guided for meningitis)', when: (a) => open(a) || meningitis(a) },
   { domain: 'Investigations', kind: 'investigation', text: 'Cranial ultrasound (or CT / MRI) and daily head circumference for at least 2 weeks after closure', when: (a) => !has(a, NEURO, 'us_head', 'Ventriculomegaly') || hydro(a) },
   { domain: 'Investigations', kind: 'investigation', text: 'Renal and bladder ultrasound; urine culture if febrile; urodynamics when available', when: () => true },
   { domain: 'Investigations', kind: 'investigation', text: 'Hip and spine X-rays / hip ultrasound', when: (a) => list(a, NEURO, 'ortho').length > 0 || has(a, LES, 'kyphosis', 'Yes') },
   { domain: 'Rehabilitation and function', text: 'Bladder: clean intermittent catheterisation from the newborn period if retention or high-pressure bladder; teach the parents. Bowel: regular toileting programme later', when: (a) => !has(a, NEURO, 'bladder', 'Voiding normally') },
-  { domain: 'Rehabilitation and function', text: 'Physiotherapy from birth (stretches, positioning); orthopaedics for club foot (Ponseti) and hips; orthoses as the child grows', when: () => true },
+  { referrals: refer(UNIT.physio, UNIT.orthopaedics, UNIT.orthotics), domain: 'Rehabilitation and function', text: 'Physiotherapy from birth (stretches, positioning); orthopaedics for club foot (Ponseti) and hips; orthoses as the child grows', when: () => true },
   { domain: 'Rehabilitation and function', text: 'Skin: check insensate skin daily for pressure sores and burns (no hot water bottles); pressure-relieving seating later', when: () => true },
   { domain: 'Counselling, education and consent', text: (a) => `Explain the condition, the operation and the expected function (${ambulationOutlook(String(ans(a, LES, 'level') || '')) ?? 'depends on the level'}); hydrocephalus and shunt warning signs; latex allergy`, when: () => true },
   { domain: 'Counselling, education and consent', text: 'Next pregnancy: folic acid 5 mg daily from at least 1 month (ideally 3 months) before conception to 12 weeks — recurrence risk is higher; early anomaly scan', why: 'WHO; NICE', when: () => true },
-  { domain: 'Psychological and social care', text: 'Family support: lifelong multidisciplinary follow-up (neurosurgery, urology, orthopaedics, physiotherapy, plastics); link with a spina bifida support group', when: () => true },
+  { referrals: refer(UNIT.neurosurgery, UNIT.urology, UNIT.orthopaedics, UNIT.physio), domain: 'Psychological and social care', text: 'Family support: lifelong multidisciplinary follow-up (neurosurgery, urology, orthopaedics, physiotherapy, plastics); link with a spina bifida support group', when: () => true },
   { domain: 'Follow-up and safety-netting', text: 'Return at once for fever, vomiting, drowsiness, a bulging fontanelle, a fast-growing head, breathing or swallowing problems, or leaking from the back', when: () => true },
 ];
 
@@ -269,7 +270,7 @@ export const SB_DEF: ConditionReviewDef = {
     { id: 'closed', label: 'Closed (skin-covered) dysraphism rather than an open defect', clue: 'skin-covered lump, hairy patch, dimple, lipoma', test: 'Examination; spinal ultrasound / MRI' },
     { id: 'sct', label: 'Sacrococcygeal teratoma', clue: 'mass below the sacrum, displaced anus, normal legs', test: 'Ultrasound / MRI; AFP', mustExclude: true },
     { id: 'hydro', label: 'Hidden hydrocephalus', clue: 'often develops after closure; head growth, tense fontanelle', test: 'Serial head circumference and cranial ultrasound', mustExclude: true },
-    { id: 'syndrome', label: 'Other anomalies / chromosomal syndrome', clue: 'dysmorphism, cardiac murmur, other anomalies', test: 'Full examination; echo; genetics where available' },
+    { referrals: refer(UNIT.genetics), id: 'syndrome', label: 'Other anomalies / chromosomal syndrome', clue: 'dysmorphism, cardiac murmur, other anomalies', test: 'Full examination; echo; genetics where available' },
   ],
   bundle: () => [
     { id: 'prone', label: 'Nursed prone with a moist sterile cover on the sac', when: open, urgent: true },

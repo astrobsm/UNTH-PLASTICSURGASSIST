@@ -119,9 +119,12 @@ describe('the lymphoedema review', () => {
 
   it('an acute attack opens the oral pack; sepsis the IV pack; crepitus the necrotising pack', () => {
     const attack = set(base(), 'ly_red', { attack_now: 'Yes', temp: 38.4 });
-    expect(LYMPHOEDEMA_DEF.infection(attack)).toBe('ssti_oral');
-    expect(packStateFor(LYMPHOEDEMA_DEF, attack, 40).infection).toBe('ssti_oral');
+    // Owner decision P6 (30 Dec 2026): BLS 2016 — amoxicillin for at least 14 days.
+    expect(LYMPHOEDEMA_DEF.infection(attack)).toBe('lymphoedema_attack');
+    expect(packStateFor(LYMPHOEDEMA_DEF, attack, 40).infection).toBe('lymphoedema_attack');
     expect(planText(attack)).toMatch(/at least 14 days/);
+    expect(planText(attack)).toMatch(/Amoxicillin 500 mg oral TDS \(8-hourly\), At least 14 days/);
+    expect(planText(attack)).toMatch(/amoxicillin 500 mg three times daily \(flucloxacillin if Staph\. aureus/);
     expect(planText(attack)).not.toMatch(/Decongestive therapy, intensive phase/);
     const sick = set(attack, 'ly_red', { emergency: ['Sepsis signs (confused, low blood pressure, rigors)'] });
     expect(LYMPHOEDEMA_DEF.infection(sick)).toBe('ssti_iv');

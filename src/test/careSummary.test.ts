@@ -48,7 +48,7 @@ describe('wound phase', () => {
     expect(rep.steps.join('\n')).not.toContain(HERA_GEL);
     const ind = buildDressingPlan(bed(50, 0, 0, { edge: 'Callused' }))!;
     expect(ind.steps.join('\n')).toMatch(/biopsy the edge/);
-    expect(dressingPlanText(ind)[0]).toMatch(/draft, awaiting consultant sign-off/);
+    expect(dressingPlanText(ind)[0]).not.toMatch(/draft/);
   });
   it('no sharp debridement on an ischaemic diabetic foot', () => {
     const a: Answers = { ...bed(0, 30, 70), dfu_perf: { dp: 'Absent', pt: 'Absent' } };

@@ -8,24 +8,25 @@
  * on it: ticks the medicines, prescribes them, and prints the meal plan.
  * Nothing is prescribed until the clinician saves it in the builder.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Loader2 } from 'lucide-react';
 import type { ConditionReviewDef } from '../../../clinical/conditions';
 import { SIGNOFF } from '../../../clinical/conditions';
+import type { HandoutLang } from '../../../clinical/conditions/types';
+import { HANDOUT_LANG_LABEL } from '../../../clinical/conditions/handoutLanguages';
 import { careNutrition, hydrationPlan, medLine, packStateFor, suggestedItems, vteFloorOf } from '../../../clinical/conditions/carePlan';
-import { generateMealPlan, type MealPlan } from '../../../clinical/nutrition/planner';
-import { plannerOptionsFrom } from '../../../clinical/nutrition/record';
 import { capriniOf } from '../../../clinical/templates/common';
 import type { TemplateData } from '../../../clinical/templates/types';
 import { buildPatientPlanPdf, savePdf } from '../../../clinical/nutrition/pdf';
 import { loadPdfLibrary } from '../../../utils/pdfUtils';
 import { ageProfile } from '../../../clinical/templates/paediatric';
 import { ReviewMedicines } from '../templates/ReviewMedicines';
-import { loadCatalog } from '../../nutrition/QuickMealPlan';
 import { DayCard } from '../../nutrition/MealPlanPanel';
 import { conditionDiagnosis } from '../../../clinical/templates/engine';
 import { HealingChart } from './HealingChart';
+import { useReviewMealPlan } from './useReviewMealPlan';
+import { ReviewReferralsCard } from './ReviewReferralsCard';
 
 interface Props {
   def: ConditionReviewDef;
@@ -36,6 +37,8 @@ interface Props {
   userName: string;
   readOnly: boolean;
   onChange: (patch: Partial<TemplateData>) => void;
+  /** The saved review (id, status): after signing the referrals card shows the letters created. */
+  encounter?: { id: number; status: string } | null;
 }
 
 const TONE = { ok: 'text-emerald-700', warn: 'text-amber-700', danger: 'text-red-700' } as const;
@@ -50,7 +53,7 @@ const Card: React.FC<{ title: string; children: React.ReactNode; testId?: string
 
 export { toPrescriptionItem } from '../templates/ReviewMedicines';
 
-export function ConditionCarePlan({ def, data, patientId, patientMeta, ctx, userName, readOnly, onChange }: Props) {
+export function ConditionCarePlan({ def, data, patientId, patientMeta, ctx, userName, readOnly, onChange, encounter = null }: Props) {
   const a = data.answers;
   const age = data.ageYears ?? null;
   const child = age !== null && age < 16;
@@ -64,22 +67,12 @@ export function ConditionCarePlan({ def, data, patientId, patientMeta, ctx, user
   const decision = useMemo(() => def.decision?.(a, ageProfile(age)) ?? null, [key, age]); // eslint-disable-line react-hooks/exhaustive-deps
   const [showWhy, setShowWhy] = useState(false);
 
-  // ── 7-day meal plan from the same targets ──
-  const [showMeals, setShowMeals] = useState(false);
-  const [plan, setPlan] = useState<MealPlan | null>(null);
-  const [planError, setPlanError] = useState<string | null>(null);
-  const opts = useMemo(() => plannerOptionsFrom(nut, `${patientId}:${def.id}`), [nut, patientId, def.id]);
-  useEffect(() => {
-    if (!showMeals || !opts) { setPlan(null); return; }
-    let live = true;
-    setPlan(null); setPlanError(null);
-    loadCatalog().then(cat => {
-      if (!live) return;
-      if (!cat.recipes.length) { setPlanError('The food database has no recipes yet (Clinical Nutrition → foods).'); return; }
-      setPlan(generateMealPlan(cat as any, opts));
-    }).catch(e => live && setPlanError(String(e?.message || e)));
-    return () => { live = false; };
-  }, [showMeals, JSON.stringify(opts)]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ── 7-day meal plan from the same targets: built automatically and kept in the
+  // review (data.mealPlanDraft), so the print, the dietitian letter and the plan
+  // saved on signing are this plan (owner, 30 Dec 2026). ──
+  const [showMeals, setShowMeals] = useState(true);
+  const { plan, error: planError, hasTargets } = useReviewMealPlan(`condition_review:${def.id}`, data, nut, readOnly, onChange);
+  const opts = hasTargets;
 
   const printMeals = async () => {
     if (!plan) return;
@@ -88,14 +81,19 @@ export function ConditionCarePlan({ def, data, patientId, patientMeta, ctx, user
     savePdf(buildPatientPlanPdf(plan, meta, { fluidMl: hydration?.ml ?? null, restrictions: nut.targets.restrictions }), meta, 'meal_plan');
   };
 
-  const handout = useMemo(() => def.handout?.(a, ageProfile(age)) ?? null, [key, age]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Handout language (English / Igbo / Pidgin) — only for defs that list handoutLangs.
+  const [handoutLang, setHandoutLang] = useState<HandoutLang>('en');
+  const handout = useMemo(() => def.handout?.(a, ageProfile(age), handoutLang) ?? null, [key, age, handoutLang]); // eslint-disable-line react-hooks/exhaustive-deps
   const printHandout = () => {
     if (!handout) return;
     const esc = (s: string) => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
     const w = window.open('', '_blank');
     if (!w) { toast.error('Allow pop-ups to print the handout'); return; }
-    w.document.write(`<!DOCTYPE html><html><head><title>${esc(handout.title)} — ${esc(patientMeta.patientName)}</title><style>body{font-family:Arial,sans-serif;font-size:14px;margin:24px;max-width:720px}h1{font-size:20px}h2{font-size:15px;margin:14px 0 4px}li{margin:3px 0}</style></head><body>
-      <h1>${esc(handout.title)}</h1><p>${esc(patientMeta.patientName)}${patientMeta.hospitalNumber ? ` · ${esc(patientMeta.hospitalNumber)}` : ''}</p>
+    // UTF-8 + fonts that carry the Igbo dotted vowels (ị ọ ụ) and ṅ.
+    const font = handout.lang ? '"Noto Sans","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif' : 'Arial,sans-serif';
+    const notice = handout.draftNotice?.length ? `<p style="border:1px solid #b45309;background:#fffbeb;color:#92400e;padding:6px 8px;font-size:12px">${handout.draftNotice.map(esc).join('<br>')}</p>` : '';
+    w.document.write(`<!DOCTYPE html><html lang="${handout.lang || 'en'}"><head><meta charset="utf-8"><title>${esc(handout.title)} — ${esc(patientMeta.patientName)}</title><style>body{font-family:${font};font-size:14px;margin:24px;max-width:720px}h1{font-size:20px}h2{font-size:15px;margin:14px 0 4px}li{margin:3px 0}</style></head><body>
+      ${notice}<h1>${esc(handout.title)}</h1><p>${esc(patientMeta.patientName)}${patientMeta.hospitalNumber ? ` · ${esc(patientMeta.hospitalNumber)}` : ''}</p>
       ${handout.sections.map(s => `<h2>${esc(s.title)}</h2><ul>${s.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>`).join('')}
       <script>window.onload=()=>window.print()</script></body></html>`);
     w.document.close();
@@ -167,6 +165,11 @@ export function ConditionCarePlan({ def, data, patientId, patientMeta, ctx, user
         )}
       </Card>
 
+      <Card title="Referrals and MDT — consult letters (sent on signing)" testId="care-referrals-card">
+        <ReviewReferralsCard def={def} data={data} nut={nut} mealPlan={plan} fluidMl={hydration?.ml ?? null} patientMeta={patientMeta}
+          userName={userName} readOnly={readOnly} onChange={onChange} encounter={encounter} />
+      </Card>
+
       <Card title="Hydration plan" testId="care-hydration">
         {hydration ? (
           <>
@@ -186,7 +189,14 @@ export function ConditionCarePlan({ def, data, patientId, patientMeta, ctx, user
       {handout && (
         <Card title="Patient handout" testId="care-handout">
           <p className="text-xs text-gray-600">{handout.sections.map(s => s.title).join(' · ')}</p>
-          <button type="button" onClick={printHandout} className="text-xs px-2 py-1 rounded border border-emerald-300 text-emerald-800">Print the handout</button>
+          <div className="flex flex-wrap items-center gap-2">
+            {(def.handoutLangs?.length ?? 0) > 1 && (
+              <select aria-label="Handout language" data-testid="handout-lang" value={handoutLang} onChange={e => setHandoutLang(e.target.value as HandoutLang)} className="text-xs border rounded px-1 py-1">
+                {def.handoutLangs!.map(l => <option key={l} value={l}>{HANDOUT_LANG_LABEL[l]}{l === 'en' ? '' : ' (draft translation)'}</option>)}
+              </select>
+            )}
+            <button type="button" onClick={printHandout} className="text-xs px-2 py-1 rounded border border-emerald-300 text-emerald-800">Print the handout</button>
+          </div>
         </Card>
       )}
 

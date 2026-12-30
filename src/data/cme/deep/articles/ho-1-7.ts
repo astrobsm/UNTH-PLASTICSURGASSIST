@@ -167,7 +167,7 @@ A patient who looks unwell to an experienced nurse is unwell until you have prov
 | Element | Content | Example |
 | --- | --- | --- |
 | Situation | Who you are, where you are, the patient and the immediate problem | House officer on the burns ward; Mr A, 45, day two after 30% burns, is hypotensive and confused |
-| Background | Relevant history and treatment so far | Flame burns, fluids by Parkland formula, catheterised, urine output falling for four hours |
+| Background | Relevant history and treatment so far | Flame burns, fluids by the ATLS formula (2 mL/kg/%TBSA), catheterised, urine output falling for four hours |
 | Assessment | Your ABCDE findings and what you think is happening | RR 28, SpO2 93% on air, pulse 132, BP 84/50, new confusion, NEWS2 at least 14; I think he is septic or under-resuscitated |
 | Recommendation | What you need and by when | Please come and see him now; I have started oxygen, a fluid bolus and taken cultures and a gas |
 

@@ -2220,7 +2220,7 @@ DECLARE
   fresh BOOLEAN;
   cleared INTEGER;
 BEGIN
-  IF EXISTS (SELECT 1 FROM cme_articles WHERE id = 'a1100003-0000-0000-0000-000000000003' AND keywords @> ARRAY['deep:82dbbfa9ad9b']::text[]) THEN
+  IF EXISTS (SELECT 1 FROM cme_articles WHERE id = 'a1100003-0000-0000-0000-000000000003' AND keywords @> ARRAY['deep:4bf4fef5e2b5']::text[]) THEN
     RAISE NOTICE 'Unchanged (already current): %', 'Recognition and Management of Shock States in Surgical Practice';
     RETURN;
   END IF;
@@ -2260,7 +2260,7 @@ This lecture builds the subject from first principles. It begins with the physio
 The medical student should finish able to define and classify shock, recognise it early, and explain the logic of each step of resuscitation. The house officer should finish able to lead the first hour of care for a shocked surgical patient safely: calling for help early, securing access, giving the right fluid in the right amount, starting antibiotics or activating the blood bank without delay, and knowing when the answer is not more fluid but an operation.',
     estimated_reading_minutes = 78,
     version = CASE WHEN fresh THEN 1 ELSE COALESCE(version, 1) + 1 END,
-    keywords = ARRAY(SELECT k FROM unnest(COALESCE(keywords, '{}'::text[])) k WHERE k NOT LIKE 'deep:%') || ARRAY['deep:82dbbfa9ad9b']::text[],
+    keywords = ARRAY(SELECT k FROM unnest(COALESCE(keywords, '{}'::text[])) k WHERE k NOT LIKE 'deep:%') || ARRAY['deep:4bf4fef5e2b5']::text[],
     updated_at = CURRENT_TIMESTAMP
   WHERE id = 'a1100003-0000-0000-0000-000000000003';
     INSERT INTO article_sections (article_id, section_type, section_order, title, content) VALUES
@@ -2559,7 +2559,7 @@ Major burns cause a distinctive non-haemorrhagic hypovolaemic shock. Heat injury
 
 - **Estimate the burn size** with the rule of nines in adults (or a Lund and Browder chart, which is essential in children because the head is proportionally larger). The patient''s palm with fingers is roughly 1% of body surface area. Count only partial-thickness and full-thickness burns; simple erythema is not included.
 - **Who needs formal resuscitation**: adults with burns of about 15% or more and children with burns of about 10% or more are commonly given formal IV resuscitation (ATLS uses 20% in adults; thresholds differ between guidelines).
-- **Starting volume**: the Parkland formula gives 4 mL × body weight (kg) × %TBSA of Hartmann''s solution over 24 hours. The ATLS tenth edition starts lower, at 2 mL/kg/%TBSA in adults and 3 mL/kg/%TBSA in children, and 4 mL/kg/%TBSA for high-voltage electrical injury. In every formula, half is given in the first 8 hours **from the time of the burn** and the remainder over the next 16 hours.
+- **Starting volume (unit protocol, ATLS tenth edition)**: rate × body weight (kg) × %TBSA of Hartmann''s solution over 24 hours, with a rate of 2 mL/kg/%TBSA in adults with thermal burns, 3 mL/kg/%TBSA in children under 14 (or 30 kg or less when the age is unknown) and 4 mL/kg/%TBSA for high-voltage electrical injury. The historical Parkland formula (4 mL/kg/%TBSA for every thermal burn) is now replaced by ATLS 2 mL for adult thermal burns, because it led to over-resuscitation (fluid creep). In every formula, half is given in the first 8 hours **from the time of the burn** and the remainder over the next 16 hours.
 - **Titrate, do not follow blindly**: the formula is only a starting rate. Adjust hourly to a urine output of about 0.5 mL/kg/h in adults and 1 mL/kg/h in children under 30 kg (higher, about 1–1.5 mL/kg/h, when there is myoglobinuria after electrical injury). Over-resuscitation ("fluid creep") causes oedema, conversion of burn depth, compartment syndromes of the limbs and abdomen, and pulmonary oedema.
 - **Children** also need maintenance fluid containing glucose in addition to the resuscitation fluid, with regular glucose checks.
 - **Look for other causes** if a burned patient is shocked within the first hour: early shock is unusual from the burn alone and suggests associated trauma, carbon monoxide or cyanide poisoning, or a delay in presentation.

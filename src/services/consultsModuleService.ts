@@ -172,6 +172,13 @@ export interface DeliveredConsult {
   response_text?: string | null;
   created_at: string;
   updated_at?: string | null;
+  /** Letters written from a signed condition review (source 'condition_review'). */
+  patient_id?: string | null;
+  encounter_id?: number | null;
+  specialty?: string | null;
+  urgency?: 'emergency' | 'urgent' | 'routine' | null;
+  source?: string | null;
+  letter_text?: string | null;
 }
 
 export interface ConsultAttachment {
@@ -408,8 +415,11 @@ export function updateReceivedStatus(id: number, payload: {
 }
 
 // ── Delivered ───────────────────────────────────────────────────────────
-export async function listDelivered(opts: { status?: DeliveredConsultStatus | ''; search?: string; page?: number; per_page?: number } = {}) {
+export async function listDelivered(opts: { status?: DeliveredConsultStatus | ''; search?: string; page?: number; per_page?: number; encounter_id?: number; patient_id?: string; source?: string } = {}) {
   const p = new URLSearchParams();
+  if (opts.encounter_id) p.set('encounter_id', String(opts.encounter_id));
+  if (opts.patient_id) p.set('patient_id', opts.patient_id);
+  if (opts.source) p.set('source', opts.source);
   if (opts.status) p.set('status', opts.status);
   if (opts.search) p.set('search', opts.search);
   if (opts.page) p.set('page', String(opts.page));

@@ -70,7 +70,10 @@ export async function downloadSummaryPdf(t: ReturnType<typeof templateForData>, 
   try { await loadPdfLibrary(); } catch { toast.error('Could not download the PDF tool. Check the connection and try again.'); return; }
   let mealPlan = null;
   const opts = careSummary(t, data).mealOptions;
-  if (opts) {
+  // A condition review keeps the plan shown in its care plan: print that one (same seed, same plan).
+  const kept = data.mealPlanDraft;
+  if (opts && kept?.plan && JSON.stringify(kept.solver?.options ?? null) === JSON.stringify(opts)) mealPlan = kept.plan;
+  else if (opts) {
     try {
       const [{ loadCatalog }, { generateMealPlan }] = await Promise.all([import('../../nutrition/QuickMealPlan'), import('../../../clinical/nutrition/planner')]);
       const cat = await loadCatalog();
@@ -637,6 +640,7 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
               {conditionDef && (
                 <Section title="Care plan" subtitle="Builds as you go: diagnosis, medicines to prescribe, 7-day meal plan, hydration and DVT prophylaxis. Every item is also a line of the treatment plan below.">
                   <ConditionCarePlan def={conditionDef} data={data} patientId={patientId} patientMeta={meta} ctx={ctx} userName={userName} readOnly={readOnly}
+                    encounter={encounter ? { id: encounter.id, status: encounter.status } : null}
                     onChange={patch => setData(d => (d ? { ...d, ...patch } : d))} />
                 </Section>
               )}

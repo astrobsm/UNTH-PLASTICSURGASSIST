@@ -3,6 +3,8 @@ import { query } from './_lib/db.js';
 import { cors, authenticateRequest } from './_lib/auth.js';
 import { idempotent, rememberResponse } from './_lib/idempotency.js';
 import { buildSummaryUpdate } from './_lib/dischargeSummaryUpdate.js';
+import { notifyUsers } from './_lib/notify.js';
+import { notifyDischargeDecision } from './_lib/approvalQueue.js';
 
 async function ensureTable() {
   await query(`
@@ -70,7 +72,7 @@ export default async function handler(req, res) {
         if (await idempotent(req, res, authResult.user)) return;
         return await handlePost(req, res, userId, userRole, authResult.user);
       case 'PUT':
-        return await handlePut(req, res, userId, userRole);
+        return await handlePut(req, res, userId, userRole, authResult.user);
       case 'DELETE':
         return await handleDelete(req, res, userId, userRole);
       default:
@@ -356,7 +358,22 @@ async function handlePost(req, res, userId, userRole, authUser) {
   }
 }
 
-async function handlePut(req, res, userId, userRole) {
+/** The summary as the preparer's notification needs it (never throws). */
+async function summaryForNotice(summaryId) {
+  try {
+    const r = await query(
+      `SELECT ds.id, ds.patient_id, ds.prepared_by, ds.patient_name, ds.hospital_number, ds.primary_diagnosis, ds.created_at,
+              COALESCE(u.full_name, u.username) AS prepared_by_name
+         FROM discharge_summaries ds
+         LEFT JOIN users u ON u.id::text = ds.prepared_by::text
+        WHERE ds.id = $1`, [summaryId]);
+    return r.rows[0] || null;
+  } catch {
+    return null;
+  }
+}
+
+async function handlePut(req, res, userId, userRole, authUser) {
   // A PUT with no action is an edit (the device sync sends it that way).
   const action = req.query.action || 'update';
   const body = req.body;
@@ -438,6 +455,11 @@ async function handlePut(req, res, userId, userRole) {
          WHERE id = (SELECT admission_id FROM discharge_summaries WHERE id = $1)`,
         [approvalSummaryId]
       );
+
+      // Tell the doctor who prepared it (app push; never fails the approval).
+      await notifyDischargeDecision(query, notifyUsers, {
+        summary: await summaryForNotice(approvalSummaryId), user: authUser || { id: userId, role: userRole }, outcome: 'approved',
+      });
       
       return res.status(200).json({ success: true, message: 'Discharge summary approved' });
 
@@ -467,8 +489,15 @@ async function handlePut(req, res, userId, userRole) {
          WHERE id = $3`,
         [reason, JSON.stringify(requiredChanges || []), rejectSummaryId]
       );
+
+      // The reason goes to the preparer's "For your action" inbox, with an app push (never fails the request).
+      const notice = String(reason || '').trim()
+        ? await notifyDischargeDecision(query, notifyUsers, {
+          summary: await summaryForNotice(rejectSummaryId), user: authUser || { id: userId, role: userRole }, outcome: 'returned', reason,
+        })
+        : { comment_id: null };
       
-      return res.status(200).json({ success: true, message: 'Changes requested' });
+      return res.status(200).json({ success: true, message: 'Changes requested', comment_id: notice.comment_id });
 
     case 'finalize':
       // Mark as final and print-ready

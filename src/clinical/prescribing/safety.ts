@@ -99,7 +99,7 @@ const RULES: Rule[] = [
   { condition: 'sulfa_allergy', level: 'caution', drugs: W(NON_ANTIBIOTIC_SULFONAMIDES), reason: 'Non-antibiotic sulfonamide — cross-reactivity is uncommon but reported', advice: 'Give if needed with observation for rash; avoid if the previous reaction was severe (SJS/TEN, anaphylaxis).' },
   // Penicillin allergy
   { condition: 'penicillin_allergy', level: 'avoid', drugs: W(PENICILLINS), reason: 'Penicillin in a patient with penicillin allergy', advice: 'Use a non-beta-lactam (e.g. clindamycin, a macrolide) according to the indication.' },
-  { condition: 'penicillin_allergy', level: 'caution', drugs: W(CEPHALOSPORINS_CARBAPENEMS), reason: 'Beta-lactam with low cross-reactivity to penicillin', advice: 'Avoid if the penicillin reaction was immediate/anaphylactic; otherwise give with observation.' },
+  { condition: 'penicillin_allergy', level: 'caution', drugs: W(CEPHALOSPORINS_CARBAPENEMS), reason: 'Beta-lactam with low cross-reactivity to penicillin', advice: 'Avoid if the penicillin reaction was immediate/anaphylactic or a severe skin reaction (SJS/TEN, DRESS); otherwise give with observation.' },
   // NSAID allergy
   { condition: 'nsaid_allergy', level: 'avoid', drugs: W(NSAIDS_NONSELECTIVE), reason: 'NSAID/aspirin in a patient with NSAID or aspirin sensitivity' },
   { condition: 'nsaid_allergy', level: 'caution', drugs: W(COXIBS), reason: 'COX-2 inhibitor — usually tolerated in NSAID sensitivity, but not always', advice: 'First dose under observation.' },
@@ -121,7 +121,7 @@ const RULES: Rule[] = [
   { condition: 'asthma', level: 'avoid', drugs: W(NONSELECTIVE_BB), reason: 'Non-selective beta-blocker can provoke severe bronchospasm' },
   { condition: 'asthma', level: 'caution', drugs: W(`${SELECTIVE_BB}|${NSAIDS_NONSELECTIVE}`), reason: 'Bronchospasm risk (beta-blockade; aspirin-exacerbated asthma)', advice: 'Ask about previous NSAID-triggered wheeze; give the first dose with observation.' },
   // Pregnancy and breastfeeding
-  { condition: 'pregnancy', level: 'avoid', drugs: W(`warfarin|${ACE_ARB}|statin|atorvastatin|simvastatin|isotretinoin|methotrexate|misoprostol|cytotec|tetracycline|doxycycline|valproate|finasteride|thalidomide|${NSAIDS_NONSELECTIVE}`), reason: 'Teratogenic or harmful to the fetus (NSAIDs: avoid, especially from 20 weeks)', advice: 'Use a pregnancy-safe alternative; seek obstetric advice.' },
+  { condition: 'pregnancy', level: 'avoid', drugs: W(`warfarin|${ACE_ARB}|statin|atorvastatin|simvastatin|isotretinoin|methotrexate|misoprostol|cytotec|tetracycline|oxytetracycline|doxycycline|minocycline|lymecycline|tigecycline|valproate|finasteride|thalidomide|${NSAIDS_NONSELECTIVE}`), reason: 'Teratogenic or harmful to the fetus (NSAIDs: avoid, especially from 20 weeks)', advice: 'Use a pregnancy-safe alternative; seek obstetric advice.' },
   { condition: 'pregnancy', level: 'caution', drugs: W(`${QUINOLONES}|${AMINOGLYCOSIDES}|co-?trimoxazole|septrin|phenytoin|carbamazepine|codeine|tramadol|metronidazole|flagyl|fluconazole`), reason: 'Use in pregnancy only if the benefit outweighs the risk', advice: 'Check the trimester-specific advice; consider an alternative.' },
   { condition: 'breastfeeding', level: 'avoid', drugs: W('codeine|amiodarone|lithium|methotrexate|aspirin|acetylsalicylic|isotretinoin'), reason: 'Passes into breast milk with risk to the infant (codeine: opioid toxicity; aspirin: Reye’s syndrome)' },
   { condition: 'breastfeeding', level: 'caution', drugs: W(`tramadol|${QUINOLONES}|tetracycline|doxycycline|metronidazole|flagyl|carbamazepine|fluconazole`), reason: 'Present in breast milk — usually short courses are acceptable', advice: 'Watch the infant for drowsiness, poor feeding or diarrhoea.' },
@@ -137,6 +137,23 @@ const RULES: Rule[] = [
   { condition: 'myasthenia', level: 'caution', drugs: W(`${MACROLIDES}|${NONSELECTIVE_BB}|${SELECTIVE_BB}|${OPIOIDS}`), reason: 'May worsen weakness', advice: 'Monitor respiratory function and bulbar weakness.' },
   // QT
   { condition: 'long_qt', level: 'caution', drugs: W(`${MACROLIDES}|${QUINOLONES}|ondansetron|haloperidol|chlorpromazine|amiodarone|methadone|quinine|chloroquine|domperidone|artemether|lumefantrine|coartem`), reason: 'Prolongs the QT interval', advice: 'ECG before and during; correct potassium and magnesium.' },
+];
+
+/**
+ * Drug-class words in the free-text allergy list, and the drugs each covers
+ * (e.g. a cephalosporin culprit recorded by the drug-reaction / SJS review).
+ */
+const ALLERGY_CLASSES: [RegExp, RegExp][] = [
+  [/beta-?lactam|β-?lactam/, W(`${PENICILLINS}|${CEPHALOSPORINS_CARBAPENEMS}`)],
+  [/cephalosporin/, W('cef\\w*|ceph\\w*|rocephin|zinnat')],
+  [/carbapenem/, W('meropenem|imipenem|ertapenem')],
+  [/quinolone/, W(QUINOLONES)],
+  [/macrolide/, W(MACROLIDES)],
+  [/aminoglycoside/, W(AMINOGLYCOSIDES)],
+  [/tetracycline/, W('tetracycline|oxytetracycline|doxycycline|minocycline|lymecycline|tigecycline')],
+  [/glycopeptide/, W('vancomycin|teicoplanin')],
+  [/lincosamide/, W('clindamycin|lincomycin|dalacin')],
+  [/anti-?tb|anti-?tuberc/, W('rifampicin|rifampin|isoniazid|pyrazinamide|ethambutol|rhze|rifinah')],
 ];
 
 export interface SafetyFinding {
@@ -166,7 +183,9 @@ export function checkMedications(medications: string[], screen: PrescribingScree
     const lower = med.toLowerCase();
     for (const a of others) {
       const head = lower.split(/[\s(]/)[0];
-      if (lower.includes(a) || (head.length >= 4 && a.includes(head))) {
+      // An allergy recorded by class ("cephalosporin", "quinolone"…) matches every drug in the class.
+      const byClass = ALLERGY_CLASSES.some(([cls, drugs]) => cls.test(a) && drugs.test(med));
+      if (byClass || lower.includes(a) || (head.length >= 4 && a.includes(head))) {
         out.push({ medication: med, condition: 'other_allergy', conditionLabel: `Allergy: ${a}`, level: 'avoid', reason: `Recorded allergy to ${a}` });
         break;
       }

@@ -440,15 +440,15 @@ If the mean arterial pressure remains below 65 mmHg despite adequate fluid, a va
           title: `Burns Resuscitation`,
           content: `Burns of more than about 15% of total body surface area (TBSA) in adults, or about 10% in children, cause a capillary leak large enough to need formal intravenous resuscitation. Superficial (erythema only) burns are not counted.
 
-The **Parkland formula** is the most widely used starting point:
+Our unit protocol is the **ATLS 10th edition** starting rate:
 
-**Fluid in the first 24 hours = 4 mL × weight (kg) × %TBSA**, of Ringer's lactate or Hartmann's solution, with half given in the first 8 hours from the time of burn (not from arrival) and half in the next 16 hours.
+**Fluid in the first 24 hours = rate × weight (kg) × %TBSA**, of Ringer's lactate or Hartmann's solution, where the rate is **2 mL** for adult thermal burns, **3 mL** for children under 14 (or 30 kg or less when the age is unknown) and **4 mL** for high-voltage electrical injury. Half is given in the first 8 hours from the time of burn (not from arrival) and half in the next 16 hours.
 
-The 10th edition of ATLS recommends starting at **2 mL/kg/%TBSA** for adult thermal burns, 3 mL/kg/%TBSA for children, and 4 mL/kg/%TBSA for high-voltage electrical injury, because "fluid creep" (giving much more than the formula) is associated with compartment syndromes, pulmonary oedema and death. Units differ, and you should follow your burns unit protocol.
+The historical **Parkland formula** used 4 mL × weight × %TBSA for every thermal burn. It has been replaced by ATLS 2 mL for adult thermal burns because "fluid creep" (giving much more than needed) is associated with compartment syndromes, pulmonary oedema and death.
 
-Formulas give a starting rate only. Titrate hourly to urine output: **0.5 mL/kg/h in adults** and **1 mL/kg/h in children under about 30 kg**, aiming higher (about 1 mL/kg/h) when there is myoglobinuria from electrical or crush injury. Children also need maintenance fluid containing glucose in addition to the resuscitation formula, because their glycogen stores are small.
+Formulas give a starting rate only. Titrate hourly to urine output: **0.5–1 mL/kg/h in adults** and **1–1.5 mL/kg/h in children**, and 1–1.5 mL/kg/h when there is pigmenturia (myoglobin or haemoglobin) or high-voltage electrical injury, until the urine clears. Children also need maintenance fluid containing glucose in addition to the resuscitation formula, because their glycogen stores are small.
 
-**Worked example.** A 70 kg man sustains 30% TBSA flame burns at 08:00 and arrives at 10:00. Parkland gives 4 × 70 × 30 = 8,400 mL in 24 hours. Half (4,200 mL) is due by 16:00, eight hours after the burn. Two hours have already passed, so 4,200 mL must be given over the next 6 hours, at 700 mL/h, then 4,200 mL over the following 16 hours, at about 260 mL/h, all adjusted to urine output.`,
+**Worked example.** A 70 kg man sustains 30% TBSA flame burns at 08:00 and arrives at 10:00. ATLS gives 2 × 70 × 30 = 4,200 mL in 24 hours. Half (2,100 mL) is due by 16:00, eight hours after the burn. Two hours have already passed, so 2,100 mL must be given over the next 6 hours, at 350 mL/h, then 2,100 mL over the following 16 hours, at about 130 mL/h, all adjusted to urine output. (The old Parkland 4 mL figure would have been double this, 8,400 mL.)`,
         },
       ],
     },
@@ -797,13 +797,13 @@ Interpret results with their limitations. Samples that wait hours before analysi
     `In hyperkalaemia with ECG changes give 30 mL of 10% calcium gluconate first, then insulin with glucose, then remove potassium and monitor glucose`,
     `Never give potassium chloride as a bolus; peripheral infusion is usually limited to 10 mmol/h and 40 mmol/L, and always check magnesium in refractory hypokalaemia`,
     `Bleeding patients need haemorrhage control and blood, not litres of crystalloid; give tranexamic acid within 3 hours`,
-    `Burns over about 15% TBSA in adults (10% in children) need formal resuscitation titrated to urine output of 0.5 mL/kg/h in adults and 1 mL/kg/h in small children`,
+    `Burns over about 15% TBSA in adults (10% in children) need formal resuscitation titrated to urine output of 0.5–1 mL/kg/h in adults and 1–1.5 mL/kg/h in children; the unit starts at ATLS 2 mL/kg/%TBSA (3 mL children, 4 mL high-voltage electrical)`,
     `Children need weighed, isotonic maintenance fluid by the Holliday–Segar method and 10 mL/kg resuscitation boluses; FEAST showed boluses can harm febrile African children without shock`,
   ],
 
   examTips: [
     `Learn the composition of 0.9% saline, Hartmann's, 5% dextrose and dextrose saline in mmol/L; a table question is almost certain`,
-    `Practise calculations: adult maintenance, Holliday–Segar hourly rates, Parkland volumes with time from injury, free water deficit and corrected calcium`,
+    `Practise calculations: adult maintenance, Holliday–Segar hourly rates, ATLS burn fluid volumes with time from injury, free water deficit and corrected calcium`,
     `For hyponatraemia, always state volume status, acuity and symptoms before treatment, and quote the safe correction limits`,
     `Know the sequence of hyperkalaemia ECG changes and the three-part emergency treatment: stabilise, shift, remove`,
     `Explain the biochemistry of pyloric stenosis, including paradoxical aciduria, and why surgery waits for correction`,
@@ -829,7 +829,7 @@ Interpret results with their limitations. Samples that wait hours before analysi
     `Adding potassium to a running bag, giving it too fast through a peripheral line, or giving it to an anuric patient`,
     `Renewing the same fluid prescription for days without examining the patient or checking the electrolytes`,
     `Giving several litres of crystalloid to a bleeding patient instead of blood and haemorrhage control`,
-    `Calculating Parkland timing from hospital arrival rather than from the time of burn`,
+    `Calculating burn fluid timing from hospital arrival rather than from the time of burn, or using the historical Parkland 4 mL rate for an adult thermal burn`,
   ],
 
   references: [
@@ -971,16 +971,16 @@ Interpret results with their limitations. Samples that wait hours before analysi
     },
     {
       id: `q10`,
-      question: `A 70 kg man sustains 30% TBSA deep partial-thickness flame burns at 08:00 and reaches your emergency unit at 10:00. Your unit uses the Parkland formula. At what rate should Ringer's lactate run until 16:00?`,
+      question: `A 70 kg man sustains 30% TBSA deep partial-thickness flame burns at 08:00 and reaches your emergency unit at 10:00. Your unit uses the ATLS 10th edition rate. At what rate should Ringer's lactate run until 16:00?`,
       options: [
-        `350 mL/h`,
+        `175 mL/h`,
+        `263 mL/h`,
         `525 mL/h`,
-        `1,050 mL/h`,
+        `350 mL/h`,
         `700 mL/h`,
-        `1,400 mL/h`,
       ],
       correctAnswer: 3,
-      explanation: `Parkland gives 4 × 70 × 30 = 8,400 mL in 24 hours, half (4,200 mL) in the first 8 hours from the time of burn, not arrival. Two hours have elapsed, so 4,200 mL must be given over the remaining 6 hours: 700 mL/h. 525 mL/h wrongly spreads half the volume over 8 hours from arrival; 350 mL/h is the full 24-hour volume averaged; 1,050 and 1,400 mL/h are overestimates. The rate is then titrated to urine output of about 0.5 mL/kg/h.`,
+      explanation: `ATLS gives 2 × 70 × 30 = 4,200 mL in 24 hours, half (2,100 mL) in the first 8 hours from the time of burn, not arrival. Two hours have elapsed, so 2,100 mL must be given over the remaining 6 hours: 350 mL/h. 263 mL/h wrongly spreads half the volume over 8 hours from arrival; 175 mL/h is the full 24-hour volume averaged; 525 mL/h uses the child rate of 3 mL; 700 mL/h is the historical Parkland 4 mL figure, now replaced for adult thermal burns. The rate is then titrated to urine output of 0.5–1 mL/kg/h.`,
     },
     {
       id: `q11`,

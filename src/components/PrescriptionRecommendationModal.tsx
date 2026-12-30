@@ -155,7 +155,8 @@ export const PrescriptionRecommendationModal: React.FC<Props> = ({ open, onClose
     const input = buildPatientInput();
     const result = generateRecommendations(input);
     setDrafts(result);
-    setAccepted(new Set(result.map((d) => d.drug.id))); // pre-select all
+    // Pre-select everything except antibiotic alternatives (two regimens at once would be a duplicate).
+    setAccepted(new Set(result.filter((d) => !d.alternative).map((d) => d.drug.id)));
     setEdits({});
     setStep('review');
   };
@@ -431,6 +432,7 @@ export const PrescriptionRecommendationModal: React.FC<Props> = ({ open, onClose
                               <span className="text-[10px] px-1.5 py-0.5 bg-purple-100 text-purple-700 rounded">{d.indication.replace(/_/g, ' ')}</span>
                             </div>
                             <p className="text-xs text-gray-600 mt-0.5">{d.rationale}</p>
+                            {d.alternative && <p className="text-xs text-amber-800 mt-0.5">{d.alternative}</p>}
                           </div>
                         </label>
                       </div>

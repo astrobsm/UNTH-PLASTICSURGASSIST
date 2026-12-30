@@ -212,9 +212,10 @@ const TOPIC_TEMPLATES: Record<string, ConferenceTopicContent> = {
     ],
     treatmentPrinciples: [
       'Primary survey — ABCDE; secure airway early if inhalation injury suspected',
-      'Fluid resuscitation — Parkland formula: 4 mL × %TBSA × body weight (kg)',
-      '  Give 50% in first 8 hours, 50% in next 16 hours',
-      '  Titrate to urine output: 0.5-1 mL/kg/hr (adults), 1-2 mL/kg/hr (children)',
+      'Fluid resuscitation — ATLS 10th edition: 2 mL × %TBSA × body weight (kg) adults, 3 mL children under 14 (or ≤30 kg if age unknown), 4 mL high-voltage electrical',
+      '  Give 50% in first 8 hours from the time of burn, 50% in next 16 hours',
+      '  Titrate to urine output: 0.5-1 mL/kg/hr (adults), 1-1.5 mL/kg/hr (children, pigmenturia, high-voltage electrical)',
+      '  The historical Parkland formula (4 mL for all thermal burns) is replaced by ATLS 2 mL for adult thermal burns (fluid creep)',
       'Wound care: cooling (15-20°C water, 20 min), Cling film/biosynthetic dressings',
       'Escharotomy for circumferential full-thickness burns',
       'Early excision and grafting — within 72 hours for deep burns',
@@ -224,7 +225,7 @@ const TOPIC_TEMPLATES: Record<string, ConferenceTopicContent> = {
     ],
     takeHomePoints: [
       'Zone of stasis is the therapeutic target — can be saved or lost',
-      'Parkland formula is a STARTING point — titrate to clinical response',
+      'The ATLS fluid rate is a STARTING point — titrate to urine output and clinical response',
       'Early intubation if airway compromise suspected — do not delay',
       'Early excision and grafting improves survival in major burns',
       'Multidisciplinary approach: surgery, physiotherapy, psychology, nutrition',

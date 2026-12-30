@@ -15,6 +15,7 @@ import {
 } from '../utils/patientGroups';
 import { patientActions } from '../components/Layout';
 import { HubShortcuts } from '../components/MenuHub';
+import { UnitWeeklyReviews } from '../components/mdt/UnitWeeklyReviews';
 import {
   ChevronDown,
   Clock,
@@ -977,6 +978,8 @@ export const Patients: React.FC = () => {
                           <X className="h-4 w-4" />
                         </button>
                       </div>
+                      {/* Weekly reviews of the MDT units invited from signed condition reviews */}
+                      <UnitWeeklyReviews patientId={patient.id} compact />
                       {loadingTimeline ? (
                         <div className="flex items-center justify-center py-8">
                           <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-purple-600"></div>

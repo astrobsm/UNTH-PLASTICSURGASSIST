@@ -419,7 +419,7 @@ export const SCD_REFS = [
 export const SCD_COUNSELLING = ['Hydration plan', 'Meal plan', 'Compression and when to remove it', 'Protecting the legs; no scarification', 'Sickle cell warning signs'];
 
 /** The written evidence-label legend, shown under the plan. */
-export const BASIS_LEGEND = '[SCD] evidence from sickle cell patients · [General] borrowed from other wounds or general guidelines · [Judgement] expert or clinical judgement';
+export const BASIS_LEGEND = '[SCD] evidence from sickle cell patients · [General] borrowed from other wounds or general guidelines · [Judgement] expert or clinical judgement (the review\'s judgement thresholds were confirmed by the owner, 30 Dec 2026)';
 
 /**
  * The app's own numbers for one review, sent with a "Draft with Claude"

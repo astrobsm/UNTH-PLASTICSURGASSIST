@@ -40,6 +40,7 @@ import type { AgeProfile } from '../templates/paediatric';
 import type { ConditionHandout, ConditionReviewDef } from './types';
 // The Scar Monitor's own instruments (plain ES module, shared with the server).
 import { POSAS_PATIENT_ITEMS, VSS_ITEMS, scoreScale } from '../../../api/_lib/scarScales.js';
+import { refer, UNIT } from './referralUnits';
 
 export const KELOID_ID = 'keloid_scar';
 
@@ -341,10 +342,10 @@ export const keloidPlan = (age: AgeProfile): PlanRule[] => {
     { domain: 'Investigations', kind: 'investigation', priority: 'urgent', text: 'Record the sex: a pregnancy test is needed for women aged 15–49 before triamcinolone', why: 'Tests before triamcinolone (Keloid Care pathway)',
       when: (a) => steroidInPlay(a) && !ans(a, PT, 'sex') && childBearing },
     { domain: 'Surgical / wound management', text: 'Option: 5-fluorouracil 50 mg/mL mixed with triamcinolone (e.g. 9:1) into the keloid for a resistant keloid; not in pregnancy; check the full blood count', why: `Resistant keloid (${SCAR_BASIS})`, when: keloidLike },
-    { domain: 'Follow-up and safety-netting', text: `Refer for radiotherapy (within 24–72 hours of excision) when: ${KELOID_RT_INDICATIONS.join('; ').toLowerCase()}${age.minor ? ' — in a child or adolescent only after careful MDT discussion, shielding thyroid and breast' : ''}`, why: 'Radiotherapy referral criteria (Keloid Care pathway; JSW 2018)', when: keloidLike },
+    { referrals: refer(UNIT.radiotherapy), domain: 'Follow-up and safety-netting', text: `Refer for radiotherapy (within 24–72 hours of excision) when: ${KELOID_RT_INDICATIONS.join('; ').toLowerCase()}${age.minor ? ' — in a child or adolescent only after careful MDT discussion, shielding thyroid and breast' : ''}`, why: 'Radiotherapy referral criteria (Keloid Care pathway; JSW 2018)', when: keloidLike },
     { domain: 'Surgical / wound management', text: 'Inject triamcinolone into the wound edges at closure, then continue the series after healing', why: 'Excision with steroid adjuvant (Monstrey 2014; series length is a local-protocol choice)', when: (a) => plan(a) === P_EXC_STEROID },
     { domain: 'Surgical / wound management', priority: 'urgent', text: (a) => `Post-operative radiotherapy starting within 24–72 hours of excision; published site-based dose ${radiotherapyDose(a)} (final dose by clinical oncology)`, why: (`Site and dose: ${JSW}`), when: (a) => plan(a) === P_EXC_RT && !pregnant(a) },
-    { domain: 'Follow-up and safety-netting', priority: 'urgent', text: 'Clinical oncology / radiotherapy booking before the excision date', why: 'Radiotherapy must start within 72 hours of excision', when: (a) => plan(a) === P_EXC_RT && !pregnant(a) },
+    { referrals: refer(UNIT.radiotherapy), domain: 'Follow-up and safety-netting', priority: 'urgent', text: 'Clinical oncology / radiotherapy booking before the excision date', why: 'Radiotherapy must start within 72 hours of excision', when: (a) => plan(a) === P_EXC_RT && !pregnant(a) },
     { domain: 'Surgical / wound management', text: 'Chest, shoulder and suprapubic keloids recur most: excise only if symptoms justify it, with radiotherapy where available, deep tension-reducing sutures and Z-plasty to break up the line', why: `High-tension site (${JSW})`,
       when: (a) => excising(a) && highTension(a) && plan(a) !== P_EXC_RT },
     { domain: 'Surgical / wound management', text: 'Earlobe: excise (core / intramarginal excision preserves the lobe shape), then a pressure earring or clip worn at least 12 hours a day for 6–12 months once healed', why: 'Earlobe keloid — pressure is effective at this site (duration is a local-protocol choice)',
@@ -363,7 +364,7 @@ export const keloidPlan = (age: AgeProfile): PlanRule[] => {
 
     // Contracture (owner-confirmed 30 Dec 2026)
     { domain: 'Surgical / wound management', text: 'Scar contracture: release the band — Z-plasty or multiple Z-plasties for a linear band, a local flap, or a full- or split-thickness skin graft for a wide defect; splint in the stretched position after release', why: 'DRAFT — standard plastic surgery practice', when: contracture },
-    { domain: 'Rehabilitation and function', text: 'Physiotherapy / occupational therapy: stretching, range-of-movement exercises and a night splint before and after release', why: 'DRAFT — standard practice', when: contracture },
+    { referrals: refer(UNIT.physio, UNIT.occupational), domain: 'Rehabilitation and function', text: 'Physiotherapy / occupational therapy: stretching, range-of-movement exercises and a night splint before and after release', why: 'DRAFT — standard practice', when: contracture },
     { domain: 'Rehabilitation and function', text: 'Child: a contracture across a joint can distort growth — do not wait for scar maturation; plan release early and splint', why: 'DRAFT — standard practice', when: (a) => contracture(a) && !!age.minor },
 
     // Follow-up responses

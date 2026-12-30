@@ -441,7 +441,7 @@ Enterocutaneous fistulae are classified by output: low (under 200 mL/day), moder
           title: 'Burns',
           content: `Major burns cause massive capillary leak in the burned tissue and, above about 20–25% total body surface area (TBSA) in adults, throughout the body. Without resuscitation, hypovolaemic burn shock develops over hours. Formal resuscitation is generally required for burns of more than 15% TBSA in adults and 10% in children.
 
-The Parkland formula estimates crystalloid (Hartmann's or Ringer's lactate) for the first 24 hours as 4 mL × weight in kg × % TBSA, with half given in the first 8 hours from the time of the burn (not from the time of arrival) and half over the next 16 hours. ATLS (10th edition) recommends a lower starting volume of 2 mL × kg × % TBSA in adults with thermal burns, 3 mL in children and 4 mL in electrical injury; guidelines differ, and every formula is only a starting point. Children also need maintenance fluid with glucose in addition. The rate is titrated hourly to urine output: about 0.5 mL/kg/h in adults and 1 mL/kg/h in children under 30 kg, with 1–1.5 mL/kg/h in electrical injury or myoglobinuria. Overresuscitation, so-called fluid creep, causes abdominal and limb compartment syndromes, pulmonary oedema and deepening of burns. The detailed management of burns is covered in the burns lectures.`
+The unit protocol, ATLS (10th edition), estimates crystalloid (Hartmann's or Ringer's lactate) for the first 24 hours as 2 mL × weight in kg × % TBSA in adults with thermal burns, 3 mL in children under 14 (or 30 kg or less when the age is unknown) and 4 mL in high-voltage electrical injury, with half given in the first 8 hours from the time of the burn (not from the time of arrival) and half over the next 16 hours. The historical Parkland formula used 4 mL for every thermal burn and has been replaced by ATLS 2 mL for adult thermal burns; every formula is only a starting point. Children also need maintenance fluid with glucose in addition. The rate is titrated hourly to urine output: 0.5–1 mL/kg/h in adults and 1–1.5 mL/kg/h in children, and 1–1.5 mL/kg/h in high-voltage electrical injury or pigmenturia. Overresuscitation, so-called fluid creep, causes abdominal and limb compartment syndromes, pulmonary oedema and deepening of burns. The detailed management of burns is covered in the burns lectures.`
         },
         {
           title: 'TURP Syndrome and Irrigation Fluids',
@@ -564,7 +564,7 @@ For example, 1 L over 8 hours with a 20 drops/mL set is 1,000 × 20 ÷ 480, abou
     'Children should usually receive isotonic maintenance fluid with glucose, volume restricted when ADH is likely, and the FEAST trial warns against liberal boluses in febrile children without hypotension'
   ],
   examTips: [
-    'Be ready to calculate: Holliday–Segar maintenance, Parkland burns volume and hourly rate, free water deficit, anion gap, corrected calcium, Winter\'s formula and drip rates in drops per minute',
+    'Be ready to calculate: Holliday–Segar maintenance, ATLS burns fluid volume and hourly rate, free water deficit, anion gap, corrected calcium, Winter\'s formula and drip rates in drops per minute',
     'When asked about gastric outlet obstruction or pyloric stenosis, explain the mechanism of paradoxical aciduria step by step: hydrogen and chloride loss, volume depletion, aldosterone, then distal hydrogen and potassium exchange',
     'For hyponatraemia, structure the answer as confirm hypotonicity, assess symptoms, assess volume, then urine osmolality and sodium, and always state the correction limits and the risk of osmotic demyelination',
     'For hyperkalaemia, list treatment in the order protect, shift, remove, and give doses with units and routes',
@@ -741,16 +741,16 @@ For example, 1 L over 8 hours with a 20 drops/mL set is 1,000 × 20 ÷ 480, abou
     },
     {
       id: 'q11',
-      question: 'A 60 kg man arrives 2 hours after sustaining 40% total body surface area flame burns. No fluid has been given. Using the Parkland formula, at what rate should Hartmann\'s solution run until 8 hours after the burn?',
+      question: 'A 60 kg man arrives 2 hours after sustaining 40% total body surface area flame burns. No fluid has been given. Using the ATLS 10th edition rate, at what rate should Hartmann\'s solution run until 8 hours after the burn?',
       options: [
-        '400 mL/h',
+        '300 mL/h',
+        '200 mL/h',
         '600 mL/h',
-        '700 mL/h',
-        '800 mL/h',
-        '1,200 mL/h'
+        '400 mL/h',
+        '800 mL/h'
       ],
       correctAnswer: 3,
-      explanation: 'Parkland gives 4 × 60 × 40 = 9,600 mL in 24 hours, half (4,800 mL) in the first 8 hours from the time of burn. Two hours have passed without fluid, so 4,800 mL must be given over the remaining 6 hours: 800 mL/h. 600 mL/h wrongly spreads it over 8 hours from arrival. 400 mL/h is the full 24-hour volume averaged. The rate must then be titrated to urine output, and ATLS starts at a lower 2 mL/kg/% TBSA.'
+      explanation: 'ATLS gives 2 × 60 × 40 = 4,800 mL in 24 hours for an adult thermal burn, half (2,400 mL) in the first 8 hours from the time of burn. Two hours have passed without fluid, so 2,400 mL must be given over the remaining 6 hours: 400 mL/h. 300 mL/h wrongly spreads it over 8 hours from arrival. 200 mL/h is the full 24-hour volume averaged. 600 mL/h uses the child rate of 3 mL, and 800 mL/h is the historical Parkland 4 mL figure, now replaced for adult thermal burns. The rate must then be titrated to urine output.'
     },
     {
       id: 'q12',

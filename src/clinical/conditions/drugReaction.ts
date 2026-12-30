@@ -17,6 +17,7 @@ import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import { CULPRITS } from './sjs';
 import type { ConditionHandout, ConditionReviewDef } from './types';
+import { refer, UNIT } from './referralUnits';
 
 export const DRUG_REACTION_ID = 'drug_reaction';
 const RED = 'dr_red', DRUG = 'dr_drug', RX = 'dr_rx', DRESS = 'dr_dress', WOUND = 'dr_wound';
@@ -152,7 +153,7 @@ const plan = (): PlanRule[] => [
   { domain: 'Surgical / wound management', text: 'Full-thickness necrosis: allow demarcation, then debride; graft or flap once clean (plastic surgery)', when: (a) => has(a, WOUND, 'loss', 'Full-thickness necrosis / ulcer') },
   { domain: 'Surgical / wound management', text: 'Extravasation: mark the area, elevate, photograph; warm compress for vinca alkaloids, cold for most others; antidote if one exists; review at 24 h and 48 h for blistering or necrosis', when: (a) => has(a, WOUND, 'loss', 'Extravasation injury') },
   { domain: 'Surgical / wound management', text: 'Chemical / herbal burn: irrigate copiously with water (at least 20 minutes), remove the remaining substance, then dress as a burn', when: (a) => type(a) === 'Chemical or herbal burn (topical application)' },
-  { domain: 'Comorbidity and metabolic optimisation', text: 'DRESS with organ involvement: systemic corticosteroid (e.g. prednisolone 0.5–1 mg/kg/day) tapered slowly over 6–8 weeks or more, under dermatology; monitor LFT, renal function, eosinophils weekly; later thyroid function (autoimmune thyroiditis)', when: (a) => dressSuspect(a) || (regiscar(a) ?? 0) >= 4 },
+  { referrals: refer(UNIT.dermatology, 'urgent'), domain: 'Comorbidity and metabolic optimisation', text: 'DRESS with organ involvement: systemic corticosteroid (e.g. prednisolone 0.5–1 mg/kg/day) tapered slowly over 6–8 weeks or more, under dermatology; monitor LFT, renal function, eosinophils weekly; later thyroid function (autoimmune thyroiditis)', when: (a) => dressSuspect(a) || (regiscar(a) ?? 0) >= 4 },
   { domain: 'Infection control and antimicrobials', text: 'Antibiotics only for clinical infection of eroded skin, guided by a swab', when: (a) => has(a, WOUND, 'infected', 'Local signs') || has(a, WOUND, 'infected', 'Spreading / systemic') },
   { domain: 'Investigations', kind: 'investigation', text: 'Full blood count with eosinophils, LFT, urea and creatinine, CRP', when: (a) => n(a, RX, 'eos') === null || n(a, RX, 'alt') === null },
   { domain: 'Investigations', kind: 'investigation', text: 'Mast-cell tryptase at 1–2 h and 24 h after anaphylaxis', when: anaphylaxis },
@@ -160,7 +161,7 @@ const plan = (): PlanRule[] => [
   { domain: 'Investigations', kind: 'investigation', text: 'Urine dipstick (blood, protein) and renal function for vasculitis', when: (a) => type(a) === 'Drug-induced vasculitis' || emergency(a).includes('Purpura or skin necrosis') },
   { domain: 'Investigations', kind: 'investigation', text: 'DRESS work-up: troponin and ECG, chest X-ray, TSH, HHV-6 / EBV / CMV, hepatitis serology, ANA', when: dressSuspect },
   { domain: 'Analgesia and comfort', text: 'Itch: sedating antihistamine at night; avoid hot baths; menthol in aqueous cream', when: (a) => list(a, RX, 'features').includes('Itch') },
-  { domain: 'Counselling, education and consent', text: 'Explain the reaction, the drug and its class to avoid; give a written allergy card; report to the national pharmacovigilance centre (NAFDAC ADR form); allergy clinic referral for severe or uncertain reactions (patch / skin testing later, never re-challenge after SJS / TEN or DRESS)', why: 'NICE CG183', when: () => true },
+  { referrals: refer(UNIT.immunology), domain: 'Counselling, education and consent', text: 'Explain the reaction, the drug and its class to avoid; give a written allergy card; report to the national pharmacovigilance centre (NAFDAC ADR form); allergy clinic referral for severe or uncertain reactions (patch / skin testing later, never re-challenge after SJS / TEN or DRESS)', why: 'NICE CG183', when: () => true },
   { domain: 'Follow-up and safety-netting', text: 'Return the same day for blistering, sore eyes or mouth, fever, swelling of the face or tongue, or breathing difficulty', when: () => true },
 ];
 

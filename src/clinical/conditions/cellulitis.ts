@@ -26,7 +26,9 @@ import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import { lrinecIn } from './handInfection';
-import type { ConditionHandout, ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef, HandoutLang } from './types';
+import { finishHandout, handoutT, HANDOUT_LANGS } from './handoutLanguages';
+import { refer, UNIT } from './referralUnits';
 
 export const CELLULITIS_ID = 'cellulitis';
 
@@ -235,7 +237,7 @@ const plan = (age: AgeProfile): PlanRule[] => [
   // Urgent
   { domain: 'Surgical / wound management', priority: 'urgent', text: (a) => `Possible necrotising soft-tissue infection${nstiFlags(a).length ? ` (${nstiFlags(a).join(', ').toLowerCase()})` : ''}: surgical review now and emergency exploration / debridement to bleeding healthy tissue; send tissue for culture and histology; planned re-look in 24–48 h; ICU / HDU review`, why: NSTI_REF, when: necrotising },
   { domain: 'Surgical / wound management', priority: 'urgent', text: 'Perineum or genitals with necrotising features: complete the Fournier’s gangrene review as well (FGSI, diversion, catheter)', when: (a) => necrotising(a) && perineal(a) },
-  { domain: 'Follow-up and safety-netting', priority: 'urgent', text: 'Orbital signs: ophthalmology and ENT today; CT of the orbits and sinuses if available; IV antibiotics as agreed with them', why: BASIS, when: orbital },
+  { referrals: refer(UNIT.ophthalmology, UNIT.ent, 'emergency'), domain: 'Follow-up and safety-netting', priority: 'urgent', text: 'Orbital signs: ophthalmology and ENT today; CT of the orbits and sinuses if available; IV antibiotics as agreed with them', why: BASIS, when: orbital },
   { domain: 'Infection control and antimicrobials', priority: 'urgent', text: 'Admit for IV antibiotics; sepsis screen (lactate, blood cultures before the first dose) and the sepsis bundle if criteria are met', why: ERON_REF, when: (a) => (sepsis(a) || (eronIdx(a) ?? 0) >= 3) && !necrotising(a) },
   { domain: 'Follow-up and safety-netting', priority: 'urgent', text: 'Surgeon today: spreading beyond the marked edge despite treatment', when: (a) => worse(a) && !necrotising(a) },
 
@@ -286,7 +288,7 @@ const plan = (age: AgeProfile): PlanRule[] => [
     when: (a) => !!type(a) && eronIdx(a) === null && !needsIv(a) && !necrotising(a) && !drainedOnly(a) && !undrainedSimple(a) },
   { domain: 'Infection control and antimicrobials', priority: 'urgent', text: 'Ask about antibiotic allergy (and what happened) before an antibiotic is chosen', when: (a) => !ans(a, PT, 'abx_allergy') && (!!type(a) || necrotising(a)) },
   { domain: 'Infection control and antimicrobials', text: 'Another antibiotic allergy is recorded: check each antibiotic against the allergy list', when: (a) => has(a, PT, 'abx_allergy', ALLERGY[3]) },
-  { domain: 'Infection control and antimicrobials', priority: 'urgent', text: (age.ageYears === null ? 'Age not recorded' : 'Child') + ': antibiotic and dose by weight from the BNF for Children, with the paediatric team — no adult regimen',
+  { referrals: refer(UNIT.paediatrics), domain: 'Infection control and antimicrobials', priority: 'urgent', text: (age.ageYears === null ? 'Age not recorded' : 'Child') + ': antibiotic and dose by weight from the BNF for Children, with the paediatric team — no adult regimen',
     when: (a) => !adult(age) && (necrotising(a) || (!!type(a) && !drainedOnly(a) && !undrainedSimple(a))) },
   { domain: 'Infection control and antimicrobials', text: 'Switch IV to tablets when the redness stops spreading and the fever settles (usually 48–72 hours); narrow to the culture; total course usually 5–7 days', why: BASIS,
     when: (a) => (needsIv(a) || has(a, P, 'route', 'IV')) && !necrotising(a) },
@@ -312,7 +314,7 @@ const plan = (age: AgeProfile): PlanRule[] => [
   { domain: 'Investigations', kind: 'investigation', text: 'Offer an HIV test (severe, recurrent or unusual infection)', when: (a) => !conds(a).includes('HIV') && (necrotising(a) || pyomyositis(a) || recurrence(a).includes('Cellulitis before in the same place')) },
 
   // Referrals and recurrence
-  { domain: 'Follow-up and safety-netting', text: 'Lymphoedema service once the infection has settled (compression, skin care)', why: BASIS, when: (a) => recurrence(a).includes('Lymphoedema or chronic leg swelling') },
+  { referrals: refer(UNIT.physio), domain: 'Follow-up and safety-netting', text: 'Lymphoedema service once the infection has settled (compression, skin care)', why: BASIS, when: (a) => recurrence(a).includes('Lymphoedema or chronic leg swelling') },
 
   // Comorbidity and comfort
   { domain: 'Comorbidity and metabolic optimisation', text: 'Glycaemic control: capillary glucose before meals and at bedtime; target 6–10 mmol/L; insulin while infected if needed', when: (a) => diabetic(a) || (n(a, RED, 'rbs') ?? 0) > 11 },
@@ -327,11 +329,12 @@ const plan = (age: AgeProfile): PlanRule[] => [
   { domain: 'Follow-up and safety-netting', text: 'Come the same day for fever or shivering, redness spreading past the line, blisters, grey or black skin, very bad pain, or confusion' },
 ];
 
-// ── patient handout (plain words, English) ───────────────────────────────
+// ── patient handout (plain words; English, Igbo, Pidgin) ───────────────────────────────
 
-export function cellulitisHandout(a: Answers, age: AgeProfile): ConditionHandout | null {
+export function cellulitisHandout(a: Answers, age: AgeProfile, lang: HandoutLang = 'en'): ConditionHandout | null {
   const t = type(a);
   if (!t) return null;
+  const T = handoutT(lang);
   const kid = age.under16;
   const your = kid ? 'your child\'s' : 'your';
   const sections: ConditionHandout['sections'] = [];
@@ -342,20 +345,20 @@ export function cellulitisHandout(a: Answers, age: AgeProfile): ConditionHandout
     what.push(drained(a) ? 'The pus has been let out (drained). This is the main treatment.' : 'The pus must be let out (drained) — this is the main treatment.');
     if (has(a, INF, 'packing', 'Loosely packed — remove in 24–48 h') || has(a, INF, 'packing', 'Wick / drain left in')) what.push('The packing in the wound will be removed or changed in 1 to 2 days. Keep that appointment.');
   }
-  sections.push({ title: kid ? 'Your child\'s infection' : 'Your infection', lines: what });
-  sections.push({ title: 'The pen line', lines: [
+  sections.push({ title: T(kid ? 'Your child\'s infection' : 'Your infection'), lines: what.map(l => T(l)) });
+  sections.push({ title: T('The pen line'), lines: [
     'We drew a line around the edge of the redness, with the date and time.',
     'In the first day of antibiotics the redness can look a little worse. Judge it by the line, not the colour.',
     'If the redness spreads past the line, come back the same day.',
-  ] });
-  if (drainedOnly(a)) sections.push({ title: 'Antibiotics', lines: ['No antibiotic is needed after the pus has been drained. Come back in 2 days so we can check the wound.'] });
-  else if (!undrainedSimple(a)) sections.push({ title: 'Antibiotics', lines: [
+  ].map(l => T(l)) });
+  if (drainedOnly(a)) sections.push({ title: T('Antibiotics'), lines: [T('No antibiotic is needed after the pus has been drained. Come back in 2 days so we can check the wound.')] });
+  else if (!undrainedSimple(a)) sections.push({ title: T('Antibiotics'), lines: [
     ...(needsIv(a) ? ['Antibiotics are given through a drip at first. You change to tablets when the redness stops spreading and the fever settles.'] : []),
     'Take every dose until the course is finished, even when the skin looks better.',
     'Tell us if you are allergic to any medicine.',
-  ] });
-  sections.push({ title: 'Raise it', lines: [
-    onLeg(a) ? `Raise ${your} leg above the hip when sitting or lying down. This brings down the swelling.` : 'Keep the infected part raised when you can. This brings down the swelling.',
+  ].map(l => T(l)) });
+  sections.push({ title: T('Raise it'), lines: [
+    T(onLeg(a) ? `Raise ${your} leg above the hip when sitting or lying down. This brings down the swelling.` : 'Keep the infected part raised when you can. This brings down the swelling.'),
   ] });
   const prevent = [
     'Keep the skin clean, and use a moisturiser on dry skin.',
@@ -365,14 +368,14 @@ export function cellulitisHandout(a: Answers, age: AgeProfile): ConditionHandout
   if (recurrence(a).includes('Lymphoedema or chronic leg swelling')) prevent.push('Once the infection has settled, we will send you to the lymphoedema clinic for the leg swelling.');
   if (recurrence(a).includes('Cellulitis before in the same place')) prevent.push('If this keeps coming back, the consultant may talk with you about antibiotics to prevent it.');
   if (diabetic(a)) prevent.push('Keep your sugar under control — high sugar makes infection worse.');
-  sections.push({ title: 'Stop it coming back', lines: prevent });
+  sections.push({ title: T('Stop it coming back'), lines: prevent.map(l => T(l)) });
   if (bite(a)) {
     const b: string[] = [];
     if (['Dog bite', 'Cat bite', 'Other animal bite'].includes(cause(a))) b.push('Rabies injections may be needed. Come for every injection on the days given — do not miss one.', 'Report the animal.');
     if (cause(a) === 'Human bite') b.push('A human bite can pass on HIV and hepatitis. We will talk with you about blood tests and protective medicine.');
-    sections.push({ title: 'After a bite', lines: b });
+    sections.push({ title: T('After a bite'), lines: b.map(l => T(l)) });
   }
-  sections.push({ title: 'Your next visit', lines: [needsIv(a) ? 'The team will check the infection every day while you are in hospital.' : 'Come back in 2 days (48 hours) so we can check the redness against the line.'] });
+  sections.push({ title: T('Your next visit'), lines: [T(needsIv(a) ? 'The team will check the infection every day while you are in hospital.' : 'Come back in 2 days (48 hours) so we can check the redness against the line.')] });
   const back = [
     'Fever or shivering.',
     'Redness spreading past the pen line.',
@@ -381,8 +384,8 @@ export function cellulitisHandout(a: Answers, age: AgeProfile): ConditionHandout
     kid ? 'Your child is confused or very sleepy.' : 'Confusion.',
   ];
   if (facial(a)) back.push('The eye is pushed forward, it hurts to move the eye, or vision is blurred or double.');
-  sections.push({ title: 'Come back the same day if', lines: back });
-  return { title: kid ? 'Your child\'s skin infection' : 'Looking after a skin infection', sections };
+  sections.push({ title: T('Come back the same day if'), lines: back.map(l => T(l)) });
+  return finishHandout({ title: T(kid ? 'Your child\'s skin infection' : 'Looking after a skin infection'), sections }, lang);
 }
 
 // ── the condition ────────────────────────────────────────────────────────
@@ -442,7 +445,7 @@ export const CELLULITIS_DEF: ConditionReviewDef = {
   pain: (a): PainSeverity | null => { const p = n(a, P, 'pain'); return p === null ? null : p >= 7 ? 'severe' : p >= 4 ? 'moderate' : 'mild'; },
   allergies: (a) => {
     const typed = String(ans(a, PT, 'allergies') || '');
-    const cls = mildAllergy(a) || severeAllergy(a) ? 'penicillin allergy' : '';
+    const cls = severeAllergy(a) ? 'penicillin allergy — severe' : mildAllergy(a) ? 'penicillin allergy — mild (rash only)' : '';
     return [typed, cls].filter(Boolean).join('; ');
   },
   comorbidityText: (a) => [diabetic(a) ? 'diabetes' : '', ckd(a) ? 'CKD' : '', conds(a).includes('Sickle cell disease') ? 'sickle cell' : '', conds(a).includes('Liver disease') ? 'liver disease' : '', pregnant(a) ? 'pregnant' : ''].filter(Boolean).join(' '),
@@ -461,7 +464,8 @@ export const CELLULITIS_DEF: ConditionReviewDef = {
   }),
   nilByMouth: (a) => has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed') || has(a, P, 'management', 'Theatre now — emergency exploration and debridement') || has(a, P, 'management', 'Theatre today — drainage'),
   bleedingRisk: () => false,
-  handout: (a, age) => cellulitisHandout(a, age),
+  handout: (a, age, lang) => cellulitisHandout(a, age, lang),
+  handoutLangs: HANDOUT_LANGS,
   differentials: () => [
     { id: 'nsti', label: 'Necrotising soft-tissue infection', clue: 'pain out of proportion, rapid spread, bullae, grey skin, crepitus, numb skin, very unwell', test: 'Surgical exploration (finger test) — do not wait for imaging; LRINEC is an aid only', mustExclude: true },
     { id: 'dvt', label: 'Deep vein thrombosis', clue: 'swollen calf, little fever, recent immobility, surgery, pregnancy or cancer', test: 'Doppler ultrasound of the leg veins' },

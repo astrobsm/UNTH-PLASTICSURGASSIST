@@ -253,11 +253,17 @@ function otherPlan(data: TemplateData, used: Set<string>): { title: string; line
   return out;
 }
 
+/**
+ * The 7-day meal plan's seed: the same on screen (condition care plan), in
+ * the printed summary and in the plan saved on signing, so all three match.
+ */
+export const mealPlanSeed = (templateId: string, a: Answers) => `${templateId}:${JSON.stringify(a.nutrition || {})}`;
+
 export function careSummary(t: ClinicalTemplate, data: TemplateData): CareSummary {
   const a = data.answers;
   const scores = computeScores(t, a);
   const nut = reviewNutrition(t, a, data.ageYears ?? null);
-  const mealOptions = nut ? plannerOptionsFrom(nut, `${t.id}:${JSON.stringify(a.nutrition || {})}`) : null;
+  const mealOptions = nut ? plannerOptionsFrom(nut, mealPlanSeed(t.id, a)) : null;
   const wound = isWoundReview(t.sections.map(s => s.id));
   const dressing = wound ? (data.dressing ?? buildDressingPlan(a)) : null;
   const dressingApproved = !!(data.dressing?.approvedAt);

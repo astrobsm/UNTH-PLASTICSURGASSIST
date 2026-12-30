@@ -601,7 +601,7 @@ Venous ulcers lie in the gaiter area, classically above the medial malleolus, wi
 
 The **total body surface area (TBSA)** is estimated in adults by the **rule of nines**: head and neck 9%, each upper limb 9%, anterior trunk 18%, posterior trunk 18%, each lower limb 18% and perineum 1%. In children the head is relatively larger and the legs smaller, so the **Lund and Browder chart** is used. The patient's palm with fingers is roughly 1% TBSA and is useful for scattered burns.
 
-Formal fluid resuscitation is indicated for burns above about 15% TBSA in adults and 10% in children. The **Parkland formula** gives 4 mL x weight (kg) x %TBSA of Hartmann's solution in the first 24 hours from the **time of injury**, half in the first 8 hours and the rest over the next 16 hours; children receive maintenance fluid with glucose in addition. The formula is only a starting estimate: titrate to a urine output of about 0.5 mL/kg/hour in adults and about 1 mL/kg/hour in children, and avoid excessive fluid ("fluid creep"), which causes compartment syndromes and pulmonary oedema. Guidelines differ on the starting figure: Parkland (4 mL/kg/%TBSA) is still the formula examiners expect, but ATLS (10th edition) now recommends starting adults at 2 mL/kg/%TBSA of lactated Ringer's (3 mL/kg/%TBSA in children, 4 mL/kg/%TBSA for high-voltage electrical injury), with the same urine output targets. Whichever is used, it is a starting point that the urine output then corrects.
+Formal fluid resuscitation is indicated for burns above about 15% TBSA in adults and 10% in children. The unit protocol is **ATLS (10th edition)**: 2 mL x weight (kg) x %TBSA of Hartmann's solution (lactated Ringer's) in adults with thermal burns, 3 mL/kg/%TBSA in children under 14 (or 30 kg or less when the age is unknown) and 4 mL/kg/%TBSA for high-voltage electrical injury, in the first 24 hours from the **time of injury**, half in the first 8 hours and the rest over the next 16 hours; children receive maintenance fluid with glucose in addition. The rate is only a starting estimate: titrate to a urine output of 0.5–1 mL/kg/hour in adults and 1–1.5 mL/kg/hour in children and in pigmenturia or high-voltage injury, and avoid excessive fluid ("fluid creep"), which causes compartment syndromes and pulmonary oedema. The historical **Parkland formula** (4 mL/kg/%TBSA for every thermal burn) is now replaced by ATLS 2 mL for adult thermal burns because it led to fluid creep; it is a starting point that the urine output then corrects, whichever is used.
 
 Other priorities: assess the airway early for inhalation injury (facial burns, singed nasal hair, carbonaceous sputum, hoarseness, stridor, enclosed space) and intubate before oedema makes it impossible; perform escharotomy for circumferential full-thickness burns of the chest or limbs; give tetanus prophylaxis; start early enteral nutrition; and plan early excision and grafting of deep burns.`,
         },
@@ -754,7 +754,7 @@ Questions set by West African examiners frequently test these conditions, and a 
     'Testicular torsion is a clinical diagnosis: explore within about 6 hours without waiting for imaging, and fix both testes.',
     'Bilious vomiting in a neonate is malrotation with volvulus until proven otherwise.',
     'Pyloric stenosis causes hypochloraemic hypokalaemic metabolic alkalosis; correct it before pyloromyotomy, which is never an emergency.',
-    'Parkland gives 4 mL/kg/%TBSA of Hartmann\'s in 24 hours from the time of burn, half in 8 hours, titrated to urine output.',
+    'ATLS 10th edition (unit protocol) gives 2 mL/kg/%TBSA of Hartmann\'s in 24 hours from the time of burn for adult thermal burns (3 mL children, 4 mL high-voltage electrical), half in 8 hours, titrated to urine output; Parkland 4 mL is the historical formula it replaced.',
     'Compartment syndrome is diagnosed by pain out of proportion and pain on passive stretch; absent pulses are a late sign and fasciotomy must not wait for them.',
   ],
 
@@ -980,16 +980,16 @@ Questions set by West African examiners frequently test these conditions, and a 
     },
     {
       id: 'q14',
-      question: `A 30-year-old 60 kg woman sustains flame burns at 08:00 and arrives at hospital at 12:00. She has partial- and full-thickness burns of the whole anterior trunk and the entire right upper limb, plus erythema of the face. No fluid was given before arrival. Using the Parkland formula, how much Hartmann's solution should she receive between 12:00 and 16:00?`,
+      question: `A 30-year-old 60 kg woman sustains flame burns at 08:00 and arrives at hospital at 12:00. She has partial- and full-thickness burns of the whole anterior trunk and the entire right upper limb, plus erythema of the face. No fluid was given before arrival. Using the ATLS 10th edition rate, how much Hartmann's solution should she receive between 12:00 and 16:00?`,
       options: [
+        `810 mL`,
         `1,620 mL`,
-        `3,240 mL`,
-        `4,320 mL`,
+        `2,160 mL`,
         `2,430 mL`,
-        `6,480 mL`,
+        `3,240 mL`,
       ],
       correctAnswer: 1,
-      explanation: `The burn is anterior trunk 18% plus right upper limb 9%, totalling 27%; facial erythema is excluded. Parkland gives 4 x 60 x 27, or 6,480 mL in 24 hours, with half (3,240 mL) due in the first 8 hours from injury, ending at 16:00. Nothing was given before arrival, so all 3,240 mL must run over the remaining 4 hours. The figure of 6,480 mL is the whole day, 1,620 mL spreads the first half over 8 hours from arrival, 4,320 mL counts the head as burned, and 2,430 mL uses 3 mL instead of 4 mL.`,
+      explanation: `The burn is anterior trunk 18% plus right upper limb 9%, totalling 27%; facial erythema is excluded. ATLS gives 2 x 60 x 27, or 3,240 mL in 24 hours for an adult thermal burn, with half (1,620 mL) due in the first 8 hours from injury, ending at 16:00. Nothing was given before arrival, so all 1,620 mL must run over the remaining 4 hours. 810 mL spreads the first half over 8 hours from arrival, 2,160 mL counts the facial erythema as a 9% burn, 2,430 mL uses the child rate of 3 mL, and 3,240 mL is the whole day (it is also the first-8-hour figure of the historical Parkland 4 mL formula, now replaced by ATLS 2 mL for adult thermal burns).`,
     },
     {
       id: 'q15',

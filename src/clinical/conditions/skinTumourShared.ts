@@ -7,6 +7,7 @@
 import { ans, has, n, num, sel } from '../templates/common';
 import type { Answers, PlanRule, TemplateQuestion } from '../templates/types';
 import { computeStage, type StageResult, type TumorFamily } from '../../services/oncology/stagingEngine';
+import { refer, UNIT } from './referralUnits';
 
 export const HISTOLOGY = [
   'Not yet biopsied', 'Squamous cell carcinoma', 'Basal cell carcinoma', 'Melanoma', 'Dermatofibrosarcoma protuberans', 'Other sarcoma',
@@ -104,7 +105,7 @@ export const tumourPlan = (sec: string, risky: (a: Answers) => boolean): PlanRul
   { domain: 'Surgical / wound management', text: 'Delay flap reconstruction until margins are confirmed clear (graft or dressing meanwhile) for high-risk tumours', when: (a) => risky(a) && has(a, sec, 'margins', 'Not excised yet') },
   { domain: 'Investigations', kind: 'investigation', text: 'Ultrasound of the regional nodes ± FNA; CT neck / chest when nodes are palpable or the tumour is high risk', when: (a) => !has(a, sec, 'nodes', 'None palpable') || risky(a) },
   { domain: 'Investigations', kind: 'investigation', text: 'CT chest / abdomen (or PET-CT where available) for distant spread', when: (a) => !has(a, sec, 'distant', 'None known') || (tumourStage(a, sec)?.stageGroup ?? '').startsWith('III') || (tumourStage(a, sec)?.stageGroup ?? '').startsWith('IV') },
-  { domain: 'Surgical / wound management', text: 'Neck / regional node dissection for confirmed nodal disease; adjuvant radiotherapy for extranodal extension, several nodes or close / involved margins (MDT)', when: (a) => !has(a, sec, 'nodes', 'None palpable') && !!ans(a, sec, 'nodes') },
+  { referrals: refer(UNIT.radiotherapy), domain: 'Surgical / wound management', text: 'Neck / regional node dissection for confirmed nodal disease; adjuvant radiotherapy for extranodal extension, several nodes or close / involved margins (MDT)', when: (a) => !has(a, sec, 'nodes', 'None palpable') && !!ans(a, sec, 'nodes') },
   { domain: 'Counselling, education and consent', text: 'Skin cancer MDT discussion before definitive treatment of high-risk, recurrent or advanced tumours', when: (a) => risky(a) || has(a, sec, 'histology', 'Melanoma') || !has(a, sec, 'nodes', 'None palpable') },
 ];
 

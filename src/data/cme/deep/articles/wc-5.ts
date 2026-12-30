@@ -389,7 +389,7 @@ The time consequences are:
 Compared with delayed excision, early excision and grafting reduces infection and sepsis, length of stay and, in many studies, mortality in large burns in adults, and it reduces hypertrophic scarring and contracture. Blood loss per percentage excised is lower when excision is done in the first days than after about the first week, when the wound becomes hyperaemic and colonised.
 
 Other time points in burns:
-- **Fluid resuscitation is timed from the moment of burning, not from arrival.** The Parkland formula gives 4 mL of crystalloid (Hartmann's or Ringer's lactate) per kg per % total body surface area in adults over 24 hours, with half in the first 8 hours from the time of injury and half over the next 16 hours. A patient who arrives 4 hours after injury therefore has only 4 hours left in which to receive the first half. Some guidelines (for example the American Burn Association) now start lower, at 2–4 mL/kg/%, to limit fluid creep; all titrate to urine output (about 0.5 mL/kg/hour in adults and 1 mL/kg/hour in children).
+- **Fluid resuscitation is timed from the moment of burning, not from arrival.** The unit protocol (ATLS 10th edition) gives 2 mL of crystalloid (Hartmann's or Ringer's lactate) per kg per % total body surface area over 24 hours in adults with thermal burns, 3 mL in children under 14 (or 30 kg or less when the age is unknown) and 4 mL in high-voltage electrical injury, with half in the first 8 hours from the time of injury and half over the next 16 hours. A patient who arrives 4 hours after injury therefore has only 4 hours left in which to receive the first half. The historical Parkland formula (4 mL for every thermal burn) has been replaced by ATLS 2 mL for adult thermal burns to limit fluid creep; titrate to urine output (0.5–1 mL/kg/hour in adults, 1–1.5 mL/kg/hour in children and with pigmenturia or high-voltage injury).
 - **Escharotomy** of circumferential full-thickness burns of the limbs or chest is needed early, usually within the first hours, as oedema develops.
 - **Spontaneous eschar separation** in an unexcised full-thickness burn takes about 2–3 weeks, accompanied by colonisation and infection; this is the "conservative" timeline that early excision avoids.
 - **Pressure garments and splints** begin once the grafts or healed areas are stable (usually 2–3 weeks), and continue until the scar matures.`,
@@ -881,16 +881,16 @@ The common thread is that time lost early cannot be recovered later. A day of de
     },
     {
       id: 'q17',
-      question: 'A 70 kg man with a 40% total body surface area flame burn arrives 4 hours after injury, having received no fluid. Using the Parkland formula at 4 mL/kg/% TBSA, how should the first half of the 24-hour volume be given?',
+      question: 'A 70 kg man with a 40% total body surface area flame burn arrives 4 hours after injury, having received no fluid. Using the ATLS 10th edition rate of 2 mL/kg/% TBSA for an adult thermal burn, how should the first half of the 24-hour volume be given?',
       options: [
-        '5,600 mL over the next 8 hours',
-        '5,600 mL over the next 4 hours',
-        '11,200 mL over the next 24 hours at a constant rate',
         '2,800 mL over the next 8 hours',
-        '5,600 mL over the next 16 hours',
+        '2,800 mL over the next 4 hours',
+        '5,600 mL over the next 24 hours at a constant rate',
+        '5,600 mL over the next 4 hours',
+        '2,800 mL over the next 16 hours',
       ],
       correctAnswer: 1,
-      explanation: 'The 24-hour volume is 4 x 70 x 40, which is 11,200 mL; half (5,600 mL) is due in the first 8 hours timed from the burn, not from arrival. Four hours have already passed, so the 5,600 mL must be given over the remaining 4 hours, then titrated to urine output. Giving it over 8 or 16 hours ignores the time already lost. A constant 24-hour rate under-resuscitates early. The 2,800 mL figure halves the volume again in error.',
+      explanation: 'The 24-hour volume is 2 x 70 x 40, which is 5,600 mL; half (2,800 mL) is due in the first 8 hours timed from the burn, not from arrival. Four hours have already passed, so the 2,800 mL must be given over the remaining 4 hours, then titrated to urine output. Giving it over 8 or 16 hours ignores the time already lost. A constant 24-hour rate under-resuscitates early. 5,600 mL over 4 hours is the historical Parkland 4 mL figure, now replaced for adult thermal burns.',
     },
     {
       id: 'q18',

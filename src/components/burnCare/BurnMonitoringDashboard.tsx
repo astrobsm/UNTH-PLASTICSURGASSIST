@@ -36,6 +36,7 @@ import {
 } from '../../services/burnCareService';
 import BurnFollowUpAssessment from './BurnFollowUpAssessment';
 import { FollowUpAssessment } from '../../services/burnExpertAIService';
+import { hasLegacyRandomBurnAnalysis, OLD_BURN_AI_PLACEHOLDER_LABEL } from '../../utils/burnAIPlaceholder';
 import { db } from '../../db/database';
 import { getCurrentUserName } from '../../utils/getCurrentUser';
 
@@ -53,7 +54,10 @@ const BurnMonitoringDashboard: React.FC<BurnMonitoringDashboardProps> = ({ patie
   const [showUrineModal, setShowUrineModal] = useState(false);
   const [showFluidModal, setShowFluidModal] = useState(false);
   const [showFollowUpModal, setShowFollowUpModal] = useState(false);
-  const [followUpAssessments, setFollowUpAssessments] = useState<FollowUpAssessment[]>([]);
+  // Saved follow-ups live on the patient record (burn_patients.followUpAssessments).
+  const [followUpAssessments, setFollowUpAssessments] = useState<FollowUpAssessment[]>(
+    () => ((patient as unknown as { followUpAssessments?: FollowUpAssessment[] }).followUpAssessments) ?? []
+  );
 
   // SCORTEN state (for SJS/TEN patients)
   const isSJSTEN = patient.mechanism === 'sjs_ten';
@@ -305,7 +309,7 @@ const BurnMonitoringDashboard: React.FC<BurnMonitoringDashboardProps> = ({ patie
               { id: 'fluids', label: 'Fluids & UO', icon: Droplets },
               { id: 'alerts', label: 'Alerts', icon: Bell },
               { id: 'wounds', label: 'Wounds', icon: FileText },
-              { id: 'followup', label: 'AI Follow-Up', icon: Brain },
+              { id: 'followup', label: 'Follow-Up', icon: Brain },
             ] as const).map((tab) => {
               const Icon = tab.icon;
               return (
@@ -1016,7 +1020,7 @@ const BurnMonitoringDashboard: React.FC<BurnMonitoringDashboardProps> = ({ patie
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
                 <Brain className="h-5 w-5 text-purple-600" />
-                AI-Powered Follow-Up Assessments
+                Follow-Up Assessments
               </h2>
               <button
                 onClick={() => setShowFollowUpModal(true)}
@@ -1116,6 +1120,21 @@ const BurnMonitoringDashboard: React.FC<BurnMonitoringDashboardProps> = ({ patie
                         </div>
                       </div>
                       
+                      {/* The clinician's assessment */}
+                      {assessment.clinicianSummary && (
+                        <p className="mt-2 text-xs text-gray-600">
+                          Your assessment: trajectory {assessment.clinicianSummary.input.healingTrajectory?.replace(/_/g, ' ') ?? 'not recorded'}
+                          {' • '}infection {assessment.clinicianSummary.input.infectionGrade ?? 'not recorded'}
+                          {' • '}graft needed {assessment.clinicianSummary.input.graftNeeded ?? 'not recorded'}
+                        </p>
+                      )}
+                      {/* Old records: the random "AI analysis" is never shown as a result */}
+                      {hasLegacyRandomBurnAnalysis(assessment) && (
+                        <p className="mt-2 text-xs px-2 py-1 rounded bg-amber-50 text-amber-800 border border-amber-200" data-testid="legacy-burn-ai-label">
+                          This assessment holds an old "AI analysis" (healing trajectory, infection risk, progress): {OLD_BURN_AI_PLACEHOLDER_LABEL}. Its values are not shown.
+                        </p>
+                      )}
+
                       {/* Recommendations preview */}
                       {assessment.recommendations.filter(r => r.priority === 'urgent' || r.priority === 'high').length > 0 && (
                         <div className="mt-3 pt-3 border-t">
@@ -1177,6 +1196,10 @@ const BurnMonitoringDashboard: React.FC<BurnMonitoringDashboardProps> = ({ patie
             patientName={patient.patientId}
             injuryDate={patient.timeOfBurn}
             initialTBSA={patient.tbsaAssessment.totalTBSA}
+            fullThicknessTBSA={burnCareService.calculateTBSALundBrowder(
+              (patient.tbsaAssessment.regions ?? []).filter(r => r.depth === 'full_thickness'),
+              patient.age
+            )}
             initialRegions={patient.tbsaAssessment.regions}
             previousAssessments={followUpAssessments}
             currentUser={getCurrentUserName()}

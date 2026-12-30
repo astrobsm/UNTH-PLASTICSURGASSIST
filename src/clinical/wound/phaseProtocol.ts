@@ -29,8 +29,8 @@ export const PHASES: Record<WoundPhase, { name: string; description: string; fre
   indolent: { name: 'Indolent phase', description: 'Static for weeks; pale flat floor; callused or rolled edge', frequency: 'Alternate days', changesPerWeek: 4 },
 };
 
-/** The indolent protocol is drafted from the unit CME and awaits consultant sign-off. */
-export const INDOLENT_DRAFT = true;
+/** The indolent protocol was drafted from the unit CME; confirmed by the owner 30 Dec 2026. */
+export const INDOLENT_DRAFT = false;
 
 /** True when the review has a wound bed to dress (wound care, SCD ulcer, DFU, pressure injury). */
 export function isWoundReview(sectionIds: string[]): boolean {

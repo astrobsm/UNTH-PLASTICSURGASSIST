@@ -1,15 +1,18 @@
 /**
  * Burn Expert AI Service
  * 
- * AI-powered burn assessment with image analysis capabilities
- * Based on clinical guidelines and evidence-based burn care protocols
- * 
- * Features:
- * - Image-based burn detection using color analysis
- * - AI-powered TBSA estimation with confidence scoring
- * - Burn depth classification from visual patterns
- * - Clinical recommendations generation
- * - Integration with Lund-Browder and Rule of Nines
+ * Burn assessment helpers built on guidelines and evidence-based burn care
+ * protocols.
+ *
+ * TBSA comes ONLY from the clinician's Lund-Browder chart. Follow-up healing
+ * and infection come ONLY from what the clinician records.
+ *
+ * History (30 Dec 2026): this file used to fabricate clinical results with
+ * random numbers behind fake "processing" delays: burned body regions, % per
+ * region, depth and "confidence" from a single photo; and at follow-up a
+ * healing trajectory, infection risk, TBSA reduction, overall progress and
+ * "AI confidence" that were dice rolls. All of that is gone. Records saved
+ * before the fix may still hold those values; see src/utils/burnAIPlaceholder.ts.
  */
 
 import { aiService } from './aiService';
@@ -32,7 +35,7 @@ export interface BodyRegionAssessment {
   regionName: string;
   percentBurned: number;
   depth: BurnDepth;
-  confidence: number;
+  /** Always false: every region comes from the clinician's chart. */
   aiSuggested: boolean;
   maxPercent: number;
   isCircumferential: boolean;
@@ -45,7 +48,6 @@ export interface BurnExpertAnalysis {
   fullThicknessTBSA: number;
   dominantDepth: BurnDepth;
   severityLevel: SeverityLevel;
-  confidence: number;
   recommendations: string[];
   warnings: string[];
   calculationMethod: 'rule_of_9s' | 'lund_browder';
@@ -53,17 +55,18 @@ export interface BurnExpertAnalysis {
   processingTimeMs: number;
 }
 
+/** What the app says about a burn photo: nothing clinical. */
+export const PHOTO_CANNOT_MAP_TBSA =
+  'A photo cannot map burned body regions or TBSA. Chart the burn on the Lund–Browder chart.';
+
 export interface AIImageAnalysisResult {
-  regionEstimates: {
-    regionId: AnatomicalRegion;
-    percentBurned: number;
-    estimatedDepth: BurnDepth;
-    confidence: number;
-  }[];
-  affectedRegions: number;
-  estimatedTBSA: number;
-  dominantDepth: BurnDepth;
-  processingTimeMs: number;
+  /** Always empty: a photo cannot say which body regions are burned. */
+  regionEstimates: never[];
+  /** Always 0. */
+  affectedRegions: 0;
+  /** Always null: TBSA comes only from the Lund-Browder chart. */
+  estimatedTBSA: null;
+  notice: string;
 }
 
 export interface BurnWoundAnalysis {
@@ -160,7 +163,12 @@ export interface FollowUpAssessment {
   // Images
   images: FollowUpImage[];
   
-  // AI Analysis
+  /** The clinician's healing/infection assessment and what was derived from it. */
+  clinicianSummary?: FollowUpClinicalSummary;
+  /**
+   * LEGACY: the old random "AI analysis". Never written now; old records may
+   * hold it. Read through src/utils/burnAIPlaceholder.ts only.
+   */
   aiAnalysis?: FollowUpAIAnalysis;
   
   // Recommendations
@@ -204,6 +212,11 @@ export interface VancouverScarScale {
   interpretation: string;
 }
 
+/**
+ * LEGACY ONLY. The shape of the old random "AI analysis" saved on follow-up
+ * assessments before 30 Dec 2026. Nothing writes it any more; every value in
+ * it was random. Show it only through src/utils/burnAIPlaceholder.ts.
+ */
 export interface FollowUpAIAnalysis {
   healingTrajectory: 'ahead_of_schedule' | 'on_track' | 'delayed' | 'stalled';
   estimatedHealingDate?: Date;
@@ -220,6 +233,50 @@ export interface FollowUpAIAnalysis {
   warnings: string[];
   analysisTimestamp: Date;
 }
+
+export type HealingTrajectory = 'ahead_of_schedule' | 'on_track' | 'delayed' | 'stalled';
+export type ClinicianInfectionGrade = 'none' | 'local' | 'spreading' | 'systemic';
+export type GraftNeeded = 'yes' | 'no' | 'maybe';
+
+/** What the clinician recorded at this follow-up. Every field may be left blank. */
+export interface FollowUpClinicianInput {
+  healingTrajectory: HealingTrajectory | null;
+  infectionGrade: ClinicianInfectionGrade | null;
+  /** The signs the clinician saw (free text). */
+  infectionSignsNoted?: string;
+  /** % of the burn healed, if measured. */
+  percentHealed?: number | null;
+  /** Remaining open area (% TBSA), if measured. */
+  remainingOpenAreaPercent?: number | null;
+  graftNeeded: GraftNeeded | null;
+  note?: string;
+}
+
+/**
+ * The follow-up result. Everything in it is the clinician's entry or is
+ * derived, with no randomness, from the clinician's entries and the recorded
+ * TBSA; each derived part says what it came from.
+ */
+export interface FollowUpClinicalSummary {
+  source: 'clinician';
+  input: FollowUpClinicianInput;
+  /** From the recorded TBSA / full-thickness TBSA; null when none is recorded. */
+  complicationRisk: 'low' | 'moderate' | 'high' | null;
+  complicationRiskBasis: string;
+  /** From the clinician's trajectory and infection entries; null when neither is entered. */
+  nextReviewInDays: number | null;
+  nextReviewDate: Date | null;
+  nextReviewBasis: string;
+  /** From the clinician's trajectory, infection and graft entries. */
+  recommendations: string[];
+  /** From the clinician's entries and the recorded TBSA. */
+  warnings: string[];
+  photosStored: number;
+  recordedAt: Date;
+}
+
+export const FOLLOW_UP_PHOTO_NOTICE =
+  'Photos are stored for comparison; the app does not read healing or infection from photos — record your assessment.';
 
 export interface FollowUpRecommendation {
   category: 'wound_care' | 'surgery' | 'rehabilitation' | 'infection' | 'nutrition' | 'psychology' | 'follow_up';
@@ -299,66 +356,19 @@ class BurnExpertAIService {
   private isProcessing: boolean = false;
 
   /**
-   * Analyze burn image using color-based detection
-   * Returns region estimates with confidence scores
+   * A photo cannot tell which body regions are burned, how much of each, or
+   * TBSA, so this returns no estimate at all, only the notice to chart the burn
+   * on the Lund-Browder chart. (It used to roll dice for every one of those.)
    */
-  async analyzeImageForBurns(
-    imageData: ImageData,
-    ageGroup: AgeGroup = '15+'
-  ): Promise<AIImageAnalysisResult> {
-    const startTime = Date.now();
-    
-    // Simulate processing delay for realistic UX
-    await new Promise(resolve => setTimeout(resolve, 1500));
-    
-    const { data, height } = imageData;
-    const totalPixels = (data.length / 4);
-    
-    // Color analysis for burn detection
-    let redPixels = 0;      // Superficial partial
-    let pinkPixels = 0;     // Superficial
-    let yellowPixels = 0;   // Deep partial
-    let darkPixels = 0;     // Full thickness
-    let normalPixels = 0;   // Unburned skin
-    
-    for (let i = 0; i < data.length; i += 4) {
-      const r = data[i];
-      const g = data[i + 1];
-      const b = data[i + 2];
-      
-      // Detect different burn severities by color
-      if (this.isRedBurnColor(r, g, b)) {
-        redPixels++;
-      } else if (this.isPinkBurnColor(r, g, b)) {
-        pinkPixels++;
-      } else if (this.isYellowWaxyColor(r, g, b)) {
-        yellowPixels++;
-      } else if (this.isCharredColor(r, g, b)) {
-        darkPixels++;
-      } else {
-        normalPixels++;
-      }
-    }
-    
-    const burnPixels = redPixels + pinkPixels + yellowPixels + darkPixels;
-    const burnRatio = burnPixels / totalPixels;
-    
-    // Determine dominant depth
-    const depthCounts = { redPixels, pinkPixels, yellowPixels, darkPixels };
-    const dominantDepth = this.determineDominantDepth(depthCounts);
-    
-    // Generate region estimates based on analysis
-    const regionEstimates = this.generateRegionEstimates(burnRatio, dominantDepth, ageGroup);
-    
-    const estimatedTBSA = regionEstimates.reduce((sum, r) => sum + r.percentBurned, 0);
-    const affectedRegions = regionEstimates.filter(r => r.percentBurned > 0).length;
-    
+  analyzeImageForBurns(
+    _imageData?: unknown,
+    _ageGroup: AgeGroup = '15+'
+  ): AIImageAnalysisResult {
     return {
-      regionEstimates,
-      affectedRegions,
-      estimatedTBSA: Math.round(estimatedTBSA * 10) / 10,
-      dominantDepth,
-      processingTimeMs: Date.now() - startTime
+      regionEstimates: [],
+      affectedRegions: 0,
+      estimatedTBSA: null,
+      notice: PHOTO_CANNOT_MAP_TBSA,
     };
   }
 
@@ -420,22 +430,17 @@ class BurnExpertAIService {
       patientAge
     );
     
-    // Convert TBSARegion to BodyRegionAssessment
+    // Convert TBSARegion to BodyRegionAssessment. These are the clinician's
+    // charted regions, so there is no "confidence" to report.
     const bodyRegions: BodyRegionAssessment[] = regions.map(r => ({
       regionId: r.region,
       regionName: REGION_NAMES[r.region] || r.region,
       percentBurned: r.percentBurned,
       depth: r.depth,
-      confidence: 85 + Math.random() * 10, // Base confidence with variance
       aiSuggested: false,
       maxPercent: LUND_BROWDER_CHART[r.region]?.[ageGroup] || 0,
       isCircumferential: r.isCircumferential
     }));
-    
-    // Calculate overall confidence
-    const avgConfidence = bodyRegions.length > 0
-      ? bodyRegions.reduce((sum, r) => sum + r.confidence, 0) / bodyRegions.length
-      : 0;
     
     return {
       regions: bodyRegions,
@@ -444,7 +449,6 @@ class BurnExpertAIService {
       fullThicknessTBSA,
       dominantDepth,
       severityLevel,
-      confidence: Math.round(avgConfidence * 10) / 10,
       recommendations,
       warnings,
       calculationMethod: 'lund_browder',
@@ -624,80 +628,6 @@ Format as a JSON array of recommendation strings.
 
   // ================== PRIVATE HELPER METHODS ==================
 
-  private isRedBurnColor(r: number, g: number, b: number): boolean {
-    return r > 180 && g < 120 && b < 120;
-  }
-
-  private isPinkBurnColor(r: number, g: number, b: number): boolean {
-    return r > 200 && g > 150 && g < 200 && b > 150 && b < 200;
-  }
-
-  private isYellowWaxyColor(r: number, g: number, b: number): boolean {
-    return r > 200 && g > 180 && b < 150;
-  }
-
-  private isCharredColor(r: number, g: number, b: number): boolean {
-    return r < 80 && g < 80 && b < 80;
-  }
-
-  private determineDominantDepth(counts: {
-    redPixels: number;
-    pinkPixels: number;
-    yellowPixels: number;
-    darkPixels: number;
-  }): BurnDepth {
-    const { redPixels, pinkPixels, yellowPixels, darkPixels } = counts;
-    const max = Math.max(redPixels, pinkPixels, yellowPixels, darkPixels);
-    
-    if (max === darkPixels) return 'full_thickness';
-    if (max === yellowPixels) return 'deep_partial';
-    if (max === redPixels) return 'superficial_partial';
-    return 'superficial';
-  }
-
-  private generateRegionEstimates(
-    burnRatio: number,
-    dominantDepth: BurnDepth,
-    ageGroup: AgeGroup
-  ): AIImageAnalysisResult['regionEstimates'] {
-    const regions = Object.keys(REGION_NAMES) as AnatomicalRegion[];
-    
-    return regions.map(regionId => {
-      // Simulate probability-based region detection
-      const hasBurn = Math.random() < burnRatio * 2.5;
-      
-      if (!hasBurn) {
-        return {
-          regionId,
-          percentBurned: 0,
-          estimatedDepth: 'superficial' as BurnDepth,
-          confidence: 0
-        };
-      }
-      
-      const maxPercent = LUND_BROWDER_CHART[regionId]?.[ageGroup] || 5;
-      const percentBurned = Math.round((Math.random() * 0.5 + 0.2) * maxPercent * 10) / 10;
-      
-      // Vary depth based on dominant but with some randomness
-      let estimatedDepth: BurnDepth;
-      const depthRoll = Math.random();
-      if (depthRoll > 0.7) {
-        estimatedDepth = dominantDepth;
-      } else if (depthRoll > 0.4) {
-        estimatedDepth = dominantDepth === 'full_thickness' ? 'deep_partial' : 'superficial_partial';
-      } else {
-        estimatedDepth = 'superficial_partial';
-      }
-      
-      return {
-        regionId,
-        percentBurned: Math.min(percentBurned, maxPercent),
-        estimatedDepth,
-        confidence: 65 + Math.random() * 30
-      };
-    }).filter(r => r.percentBurned > 0 || Math.random() > 0.7);
-  }
-
   private calculateDepthSpecificTBSA(regions: TBSARegion[], age: number): number {
     const ageGroup = burnCareService.getAgeGroup(age);
     let total = 0;
@@ -788,7 +718,7 @@ Format as a JSON array of recommendation strings.
     if (hasDeepBurns) {
       recommendations.push('Consider early surgical consultation for debridement and grafting assessment');
     }
-    recommendations.push('Apply silver sulfadiazine or antimicrobial dressing to burn wounds');
+    recommendations.push('Apply a topical antimicrobial dressing to burn wounds (silver sulfadiazine 1% only for deep areas, not the face; not with a sulfonamide allergy, not under 2 months of age, not near term in pregnancy — otherwise a silver dressing or medical honey)');
     
     // Inhalation injury
     if (hasInhalation) {
@@ -992,7 +922,7 @@ Format as a JSON array of recommendation strings.
     );
 
     const assessment: FollowUpAssessment = {
-      id: `followup_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      id: `followup_${newId()}`,
       burnPatientId,
       assessmentNumber,
       assessmentDate: now,
@@ -1032,41 +962,81 @@ Format as a JSON array of recommendation strings.
   }
 
   /**
-   * Analyze follow-up wound images with AI
+   * The follow-up result, built ONLY from what the clinician recorded (and the
+   * recorded TBSA). Photos are not read: they are only counted as stored.
+   * Same inputs give the same output; pass `now` to fix the dates.
+   *
+   * This replaces analyzeFollowUpImages(), which waited 2 s and then returned a
+   * random healing trajectory, infection risk, progress % and "AI confidence".
    */
-  async analyzeFollowUpImages(
-    images: FollowUpImage[],
-    previousAnalysis?: BurnExpertAnalysis,
-    ageGroup: AgeGroup = '15+'
-  ): Promise<FollowUpAIAnalysis> {
-    const startTime = Date.now();
-
-    // Simulate AI processing
-    await new Promise(resolve => setTimeout(resolve, 2000));
-
-    // Generate analysis based on image processing (simulated for now)
-    const healingTrajectory = this.determineHealingTrajectory(previousAnalysis);
-    const infectionRisk = this.assessInfectionRiskFromImages();
-    const complicationRisk = this.assessComplicationRisk(previousAnalysis);
-
-    const analysis: FollowUpAIAnalysis = {
-      healingTrajectory,
-      estimatedHealingDate: this.estimateHealingDate(healingTrajectory, previousAnalysis?.totalTBSA || 0),
-      graftRecommendation: this.generateGraftRecommendation(previousAnalysis),
-      infectionRisk,
-      complicationRisk,
-      comparisonToBaseline: {
-        tbsaReduction: previousAnalysis ? Math.random() * 30 + 10 : 0,
-        depthImprovement: Math.random() > 0.3,
-        overallProgress: Math.random() * 40 + 20
-      },
-      aiConfidence: 0.75 + Math.random() * 0.2,
-      recommendations: this.generateAIFollowUpRecommendations(healingTrajectory, infectionRisk),
-      warnings: this.generateFollowUpWarnings(healingTrajectory, infectionRisk, complicationRisk),
-      analysisTimestamp: new Date()
+  summariseFollowUp(
+    input: FollowUpClinicianInput,
+    recorded: { totalTBSA?: number | null; fullThicknessTBSA?: number | null },
+    photosStored: number,
+    now: Date = new Date()
+  ): FollowUpClinicalSummary {
+    const finite = (n: unknown): number | null =>
+      typeof n === 'number' && Number.isFinite(n) ? n : null;
+    const clean: FollowUpClinicianInput = {
+      healingTrajectory: input.healingTrajectory ?? null,
+      infectionGrade: input.infectionGrade ?? null,
+      infectionSignsNoted: input.infectionSignsNoted?.trim() || undefined,
+      percentHealed: finite(input.percentHealed),
+      remainingOpenAreaPercent: finite(input.remainingOpenAreaPercent),
+      graftNeeded: input.graftNeeded ?? null,
+      note: input.note?.trim() || undefined,
     };
 
-    return analysis;
+    const totalTBSA = finite(recorded.totalTBSA);
+    const ftTBSA = finite(recorded.fullThicknessTBSA);
+    const complicationRisk = this.complicationRiskFromRecordedTBSA(totalTBSA, ftTBSA);
+    const complicationRiskBasis = complicationRisk === null
+      ? 'No TBSA recorded, so no complication risk is given.'
+      : `From the recorded TBSA ${totalTBSA}%${ftTBSA !== null ? `, full thickness ${ftTBSA}%` : ''}.`;
+
+    const nextReviewInDays = this.nextReviewDaysFromClinician(clean.healingTrajectory, clean.infectionGrade);
+    const nextReviewDate = nextReviewInDays === null
+      ? null
+      : new Date(now.getTime() + nextReviewInDays * 24 * 60 * 60 * 1000);
+    const nextReviewBasis = nextReviewInDays === null
+      ? 'Enter a healing trajectory or infection grade to suggest the next review.'
+      : 'Suggested from your healing trajectory and infection entries.';
+
+    // The clinician's infection grade, on the scale the old wording used.
+    const infectionLevel: 'low' | 'moderate' | 'high' | null =
+      clean.infectionGrade === null ? null
+        : clean.infectionGrade === 'none' ? 'low'
+        : clean.infectionGrade === 'local' ? 'moderate'
+        : 'high';
+
+    const recommendations: string[] = clean.healingTrajectory
+      ? this.generateAIFollowUpRecommendations(clean.healingTrajectory, infectionLevel ?? 'low')
+      : infectionLevel === 'high'
+        ? this.infectionRecommendations()
+        : [];
+    if (clean.graftNeeded === 'yes') recommendations.push('Grafting needed (your entry): plan excision and grafting.');
+    if (clean.graftNeeded === 'maybe') recommendations.push('Grafting possibly needed (your entry): reassess the wound bed at the next review.');
+
+    const warnings = this.generateFollowUpWarnings(
+      clean.healingTrajectory, infectionLevel, complicationRisk
+    );
+    if (clean.infectionGrade === 'systemic') {
+      warnings.unshift('⚠️ Systemic signs of infection recorded: assess now for burn sepsis (cultures, senior review).');
+    }
+
+    return {
+      source: 'clinician',
+      input: clean,
+      complicationRisk,
+      complicationRiskBasis,
+      nextReviewInDays,
+      nextReviewDate,
+      nextReviewBasis,
+      recommendations,
+      warnings,
+      photosStored: Math.max(0, Math.floor(photosStored) || 0),
+      recordedAt: now,
+    };
   }
 
   /**
@@ -1389,64 +1359,48 @@ Format as a JSON array of recommendation strings.
     return new Date(Date.now() + daysUntilNext * 24 * 60 * 60 * 1000);
   }
 
-  private determineHealingTrajectory(
-    _previousAnalysis?: BurnExpertAnalysis
-  ): 'ahead_of_schedule' | 'on_track' | 'delayed' | 'stalled' {
-    // Simulated logic - in production this would use ML models
-    const random = Math.random();
-    if (random > 0.7) return 'ahead_of_schedule';
-    if (random > 0.4) return 'on_track';
-    if (random > 0.1) return 'delayed';
-    return 'stalled';
-  }
-
-  private assessInfectionRiskFromImages(): 'low' | 'moderate' | 'high' {
-    // Simulated - would analyze color changes, texture in real implementation
-    const random = Math.random();
-    if (random > 0.7) return 'low';
-    if (random > 0.3) return 'moderate';
-    return 'high';
-  }
-
-  private assessComplicationRisk(previousAnalysis?: BurnExpertAnalysis): 'low' | 'moderate' | 'high' {
-    if (!previousAnalysis) return 'moderate';
-    
-    if (previousAnalysis.totalTBSA > 30) return 'high';
-    if (previousAnalysis.fullThicknessTBSA > 10) return 'high';
-    if (previousAnalysis.totalTBSA > 15) return 'moderate';
+  /** Thresholds unchanged from the old code; now fed only by the recorded TBSA. */
+  private complicationRiskFromRecordedTBSA(
+    totalTBSA: number | null,
+    fullThicknessTBSA: number | null
+  ): 'low' | 'moderate' | 'high' | null {
+    if (totalTBSA === null) return null;
+    if (totalTBSA > 30) return 'high';
+    if (fullThicknessTBSA !== null && fullThicknessTBSA > 10) return 'high';
+    if (totalTBSA > 15) return 'moderate';
     return 'low';
   }
 
-  private estimateHealingDate(
-    trajectory: 'ahead_of_schedule' | 'on_track' | 'delayed' | 'stalled',
-    currentTBSA: number
-  ): Date {
-    // Rough estimate: ~1% healing per day for small burns, slower for larger
-    let daysPerPercentHealed = 1;
-    if (currentTBSA > 20) daysPerPercentHealed = 1.5;
-    if (currentTBSA > 40) daysPerPercentHealed = 2;
-
-    const trajectoryMultiplier = {
-      'ahead_of_schedule': 0.7,
-      'on_track': 1,
-      'delayed': 1.5,
-      'stalled': 3
+  /** Days to the next review from the clinician's trajectory and infection grade. */
+  private nextReviewDaysFromClinician(
+    trajectory: HealingTrajectory | null,
+    infection: ClinicianInfectionGrade | null
+  ): number | null {
+    const byTrajectory: Record<HealingTrajectory, number> = {
+      ahead_of_schedule: 7,
+      on_track: 7,
+      delayed: 3,
+      stalled: 2,
     };
-
-    const estimatedDays = currentTBSA * daysPerPercentHealed * trajectoryMultiplier[trajectory];
-    return new Date(Date.now() + estimatedDays * 24 * 60 * 60 * 1000);
+    const byInfection: Record<ClinicianInfectionGrade, number | null> = {
+      none: null,
+      local: 2,
+      spreading: 1,
+      systemic: 0,
+    };
+    const days = [
+      trajectory ? byTrajectory[trajectory] : null,
+      infection ? byInfection[infection] : null,
+    ].filter((d): d is number => d !== null);
+    if (days.length > 0) return Math.min(...days);
+    return trajectory || infection ? 7 : null;
   }
 
-  private generateGraftRecommendation(previousAnalysis?: BurnExpertAnalysis): string | undefined {
-    if (!previousAnalysis) return undefined;
-    
-    if (previousAnalysis.fullThicknessTBSA > 0) {
-      return 'Early excision and grafting recommended for full thickness areas';
-    }
-    if (previousAnalysis.totalTBSA > 20 && previousAnalysis.severityLevel === 'major') {
-      return 'Consider staged grafting approach for large burns';
-    }
-    return undefined;
+  private infectionRecommendations(): string[] {
+    return [
+      'Increase dressing change frequency',
+      'Consider topical antimicrobial therapy (silver sulfadiazine 1% only for deep areas, not the face; not with a sulfonamide allergy, not under 2 months of age, not near term in pregnancy — otherwise a silver dressing or medical honey)',
+    ];
   }
 
   private generateAIFollowUpRecommendations(
@@ -1472,35 +1426,41 @@ Format as a JSON array of recommendation strings.
     }
 
     if (infectionRisk === 'high') {
-      recommendations.push('Increase dressing change frequency');
-      recommendations.push('Consider topical antimicrobial therapy (silver sulfadiazine)');
+      recommendations.push(...this.infectionRecommendations());
     }
 
     return recommendations;
   }
 
   private generateFollowUpWarnings(
-    trajectory: 'ahead_of_schedule' | 'on_track' | 'delayed' | 'stalled',
-    infectionRisk: 'low' | 'moderate' | 'high',
-    complicationRisk: 'low' | 'moderate' | 'high'
+    trajectory: HealingTrajectory | null,
+    infectionRisk: 'low' | 'moderate' | 'high' | null,
+    complicationRisk: 'low' | 'moderate' | 'high' | null
   ): string[] {
     const warnings: string[] = [];
 
     if (trajectory === 'stalled') {
-      warnings.push('⚠️ CRITICAL: Wound healing appears stalled - immediate intervention required');
+      warnings.push('⚠️ CRITICAL: Wound healing recorded as stalled - immediate intervention required');
     }
     if (infectionRisk === 'high') {
-      warnings.push('⚠️ HIGH INFECTION RISK: Monitor closely for systemic signs');
+      warnings.push('⚠️ Spreading or systemic infection recorded: monitor closely for systemic signs');
     }
     if (complicationRisk === 'high') {
-      warnings.push('⚠️ High risk for complications - ensure adequate monitoring');
+      warnings.push('⚠️ High risk for complications (recorded TBSA) - ensure adequate monitoring');
     }
-    if (trajectory === 'delayed' && complicationRisk !== 'low') {
+    if (trajectory === 'delayed' && (complicationRisk === 'moderate' || complicationRisk === 'high')) {
       warnings.push('⚠️ Delayed healing combined with complication risk - consider escalation');
     }
 
     return warnings;
   }
+}
+
+/** A record id; crypto.randomUUID where available. Not a clinical value. */
+function newId(): string {
+  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  if (c?.randomUUID) return c.randomUUID();
+  return `${Date.now().toString(36)}_${Math.floor(performance.now() * 1000).toString(36)}`;
 }
 
 // Export singleton instance

@@ -34,7 +34,9 @@ import type { InfectionKind, PainSeverity, VteBand } from '../prescribing/quickP
 import type { AgeProfile } from '../templates/paediatric';
 import { LUND_BROWDER_CHART, burnCareService, type BurnMechanism } from '../../services/burnCareService';
 import { hollidaySegar } from '../critical/calculations';
-import type { BundleItem, ConditionHandout, ConditionReviewDef, Differential } from './types';
+import type { BundleItem, ConditionHandout, ConditionReviewDef, Differential, HandoutLang } from './types';
+import { finishHandout, handoutT, HANDOUT_LANGS } from './handoutLanguages';
+import { refer, UNIT } from './referralUnits';
 
 export const BURNS_ID = 'burns';
 
@@ -418,7 +420,7 @@ export const burnsPlan = (age: AgeProfile): PlanRule[] => {
   const child = (a: Answers) => isFluidChild(yrs, weightOf(a));
   return [
     // Airway, breathing, circulation
-    { domain: 'Surgical / wound management', priority: 'urgent', text: '100% oxygen by non-rebreather until carboxyhaemoglobin is normal; early intubation by a senior anaesthetist if hoarse, stridor, deep facial burns or a large burn needing transfer (uncut tube); sit up 30 degrees', why: 'Inhalation injury — airway oedema progresses over 24–48 hours (ISBI 2016)',
+    { referrals: refer(UNIT.anaesthesia, 'emergency'), domain: 'Surgical / wound management', priority: 'urgent', text: '100% oxygen by non-rebreather until carboxyhaemoglobin is normal; early intubation by a senior anaesthetist if hoarse, stridor, deep facial burns or a large burn needing transfer (uncut tube); sit up 30 degrees', why: 'Inhalation injury — airway oedema progresses over 24–48 hours (ISBI 2016)',
       when: (a) => inhalation(a) || airwayRisk(a) },
     { domain: 'Surgical / wound management', priority: 'urgent', text: 'Carbon monoxide: 100% oxygen (or via the tube) until COHb is normal; senior / critical-care review; consider cyanide poisoning (lactate, enclosed-space fire) and hydroxocobalamin', why: 'COHb above 10% or symptoms (ISBI 2016)', when: coPoisoning },
     { domain: 'Surgical / wound management', priority: 'urgent', text: 'Escharotomy now: mid-axial incisions through the eschar to bleeding tissue (fingers mid-lateral; chest along the anterior axillary lines and across the costal margin); fasciotomy if compartments remain tight', why: 'Circulation beyond the burn or breathing compromised (ISBI 2016)', when: escharotomyNeeded },
@@ -471,7 +473,7 @@ export const burnsPlan = (age: AgeProfile): PlanRule[] => {
     { domain: 'Infection control and antimicrobials', text: 'No prophylactic systemic antibiotics for burns; topical antimicrobial dressings; systemic antibiotics only for documented infection', why: 'Prophylactic systemic antibiotics do not prevent burn wound infection (ISBI 2016)',
       when: (a) => has(a, CARE, 'wound_infection', INFECTION[0]) },
     { domain: 'Infection control and antimicrobials', text: 'Systemic antibiotics for burn wound cellulitis by the local antibiogram, narrowed by culture; mark the edge of the redness; dressing changes daily', why: 'Burn wound infection: treat it; antibiotics do not prevent it (ISBI 2018)', when: cellulitis },
-    { domain: 'Infection control and antimicrobials', priority: 'urgent', text: 'IV antibiotics now by the burns unit antibiogram (cover Staphylococcus and Pseudomonas), narrowed by culture; surgical review today for excision of infected tissue; sepsis bundle if criteria are met', why: 'Invasive burn wound infection (ISBI 2018; ABA 2007)', when: invasive },
+    { domain: 'Infection control and antimicrobials', priority: 'urgent', text: 'IV antibiotics now by the burns-unit antibiogram (cover Staphylococcus and Pseudomonas — e.g. piperacillin-tazobactam 4.5 g 6-hourly ± vancomycin for MRSA), narrowed by culture; surgical review today for excision of infected tissue; sepsis bundle if criteria are met', why: 'Invasive burn wound infection (ISBI 2018; ABA 2007)', when: invasive },
     { domain: 'Investigations', kind: 'investigation', text: 'Wound swab and tissue culture; FBC and CRP', why: 'Burn wound cellulitis', when: cellulitis },
     { domain: 'Investigations', kind: 'investigation', priority: 'urgent', text: 'Blood cultures, wound swab and tissue biopsy for culture, FBC, CRP, lactate', why: 'Invasive burn wound infection', when: invasive },
     { domain: 'Infection control and antimicrobials', text: (a) => has(a, PT, 'tetanus', 'Never immunised')
@@ -496,16 +498,16 @@ export const burnsPlan = (age: AgeProfile): PlanRule[] => {
     { domain: 'Follow-up and safety-netting', text: (a) => `Manage in the burns unit under a burns consultant (or refer to the nearest burns centre): ${burnsUnitReasons(a, yrs).join('; ')}`, why: 'ABA burn-centre referral criteria (burnCareService.determineDisposition)',
       when: (a) => burnsUnitReasons(a, yrs).length > 0 },
     { domain: 'Follow-up and safety-netting', priority: 'urgent', text: 'Record the age: a child or older adult meets the burns-unit criteria at a smaller burn', why: 'Age not recorded', when: (a) => yrs == null && (tbsaOf(a) ?? 0) >= 5 },
-    { domain: 'Psychological and social care', priority: 'urgent', text: (a) => `Document the history verbatim, a body map and photographs; hospital safeguarding / child-protection lead and social work today; do not discharge until a safe plan is agreed (alerting features: ${naiFeatures(a).join('; ').toLowerCase()})`, why: 'NICE CG89 — suspect maltreatment',
+    { referrals: refer(UNIT.socialWork, 'urgent'), domain: 'Psychological and social care', priority: 'urgent', text: (a) => `Document the history verbatim, a body map and photographs; hospital safeguarding / child-protection lead and social work today; do not discharge until a safe plan is agreed (alerting features: ${naiFeatures(a).join('; ').toLowerCase()})`, why: 'NICE CG89 — suspect maltreatment',
       when: (a) => naiFeatures(a).length > 0 },
     { domain: 'Investigations', kind: 'investigation', priority: 'urgent', text: 'Skeletal survey (and neuroimaging per the local child-protection protocol)', why: 'Suspected maltreatment in a child under 2 (NICE CG89)', when: (a) => yrs != null && yrs < 2 && naiFeatures(a).length > 0 },
-    { domain: 'Psychological and social care', priority: 'urgent', text: 'Psychiatry today: suicide-risk assessment, observation level and a safety plan', why: 'Self-inflicted burn', when: (a) => has(a, BURN, 'intent', 'Self-inflicted') },
-    { domain: 'Psychological and social care', text: 'Document the injury (body map, photographs), inform the police per hospital policy, social work and gender-based-violence support where relevant', why: 'Assault burn', when: (a) => has(a, BURN, 'intent', 'Assault (including acid attack)') },
+    { referrals: refer(UNIT.psychiatry, 'emergency'), domain: 'Psychological and social care', priority: 'urgent', text: 'Psychiatry today: suicide-risk assessment, observation level and a safety plan', why: 'Self-inflicted burn', when: (a) => has(a, BURN, 'intent', 'Self-inflicted') },
+    { referrals: refer(UNIT.socialWork, 'urgent'), domain: 'Psychological and social care', text: 'Document the injury (body map, photographs), inform the police per hospital policy, social work and gender-based-violence support where relevant', why: 'Assault burn', when: (a) => has(a, BURN, 'intent', 'Assault (including acid attack)') },
 
     // Nutrition and metabolic
     { domain: 'Nutrition', priority: 'urgent', text: 'While the major burn is being resuscitated (first 48 hours) fluids follow the IV resuscitation plan; the daily drinking target below starts once resuscitation ends and drinking is established', why: `Major burn in the resuscitation phase (${ATLS})`,
       when: (a) => resuscitating(a, yrs) },
-    { domain: 'Nutrition', text: 'Enteral feeding within 24 hours of a major burn (nasogastric if eating is not enough); the dietitian plans the feed and recalculates as the burn heals', why: 'Burn hypermetabolism (ISBI 2016; ESPEN 2013 burns)', when: (a) => majorBurn(a, yrs) },
+    { referrals: refer(UNIT.dietetics, 'urgent'), domain: 'Nutrition', text: 'Enteral feeding within 24 hours of a major burn (nasogastric if eating is not enough); the dietitian plans the feed and recalculates as the burn heals', why: 'Burn hypermetabolism (ISBI 2016; ESPEN 2013 burns)', when: (a) => majorBurn(a, yrs) },
     { domain: 'Nutrition', text: 'Major burn: protein 1.5–2 g/kg/day in adults (higher in children); trace elements (copper, selenium, zinc) for burns over 20% TBSA', why: 'ESPEN 2013 endorsed burns recommendations', when: (a) => majorBurn(a, yrs) },
     { domain: 'Comorbidity and metabolic optimisation', text: 'Stress-ulcer prophylaxis while feeding is not established', why: 'Major burn (ISBI 2016)', when: (a) => majorBurn(a, yrs) && !healed(a) },
     { domain: 'Comorbidity and metabolic optimisation', text: 'Consider anabolic / anti-catabolic therapy with the consultant: oxandrolone, and propranolol in children, for very large burns', why: 'Burns of about 40% TBSA or more (ISBI 2016; Herndon 2001)', when: (a) => (tbsaOf(a) ?? 0) >= 40 },
@@ -518,7 +520,7 @@ export const burnsPlan = (age: AgeProfile): PlanRule[] => {
     { domain: 'Analgesia and comfort', text: 'Strong pain relief before each dressing change (an opioid for large burns, as prescribed); atraumatic dressings', why: `Dressing-change pain (${BASIS})`, when: (a) => !healed(a) },
 
     // Rehabilitation and scars
-    { domain: 'Rehabilitation and function', text: 'Anti-contracture positioning (neck extended, shoulders abducted, elbows and knees extended, ankles at 90 degrees, hands in the safe position) and splints from day 1; daily physiotherapy', why: 'Contracture prevention (ISBI 2016)',
+    { referrals: refer(UNIT.physio, 'urgent'), domain: 'Rehabilitation and function', text: 'Anti-contracture positioning (neck extended, shoulders abducted, elbows and knees extended, ankles at 90 degrees, hands in the safe position) and splints from day 1; daily physiotherapy', why: 'Contracture prevention (ISBI 2016)',
       when: (a) => deep(a) || special(a).some(s => /^(Hands|Over a major joint|Face)/.test(s)) },
     { domain: 'Rehabilitation and function', text: 'Pressure garment about 23 hours a day until the scar matures (often 12–18 months), silicone gel or sheet, massage with moisturiser; intralesional steroid or laser for resistant areas', why: 'Hypertrophic burn scar (ISBI 2018)',
       when: (a) => has(a, CARE, 'scar', 'Raised, red, firm or itchy (hypertrophic)') },
@@ -536,10 +538,11 @@ export const burnsPlan = (age: AgeProfile): PlanRule[] => {
   ];
 };
 
-// ── patient handout (plain words, English) ───────────────────────────────
+// ── patient handout (plain words; English, Igbo, Pidgin) ───────────────────────────────
 
-export function burnsHandout(a: Answers, age: AgeProfile): ConditionHandout | null {
+export function burnsHandout(a: Answers, age: AgeProfile, lang: HandoutLang = 'en'): ConditionHandout | null {
   if (!mech(a) || tbsaOf(a) == null) return null;
+  const T = handoutT(lang);
   const kid = age.under16;
   const you = kid ? 'your child' : 'you';
   const your = kid ? 'your child\'s' : 'your';
@@ -556,7 +559,7 @@ export function burnsHandout(a: Answers, age: AgeProfile): ConditionHandout | nu
   ];
   if (/graft/i.test(surgery)) burn.push(`A skin graft operation is planned for ${your} burn.`);
   if (/^Flap/.test(surgery)) burn.push('An operation to cover the deep part with a flap of healthy tissue is planned.');
-  sections.push({ title: kid ? 'Your child\'s burn' : 'Your burn', lines: burn });
+  sections.push({ title: T(kid ? 'Your child\'s burn' : 'Your burn'), lines: burn.map(l => T(l)) });
   if (!healed(a)) {
     const dress: string[] = [
       'Keep the dressing clean and dry.',
@@ -565,16 +568,16 @@ export function burnsHandout(a: Answers, age: AgeProfile): ConditionHandout | nu
       'Do not put toothpaste, palm oil, raw egg, home honey, herbs, kerosene, petrol or dung on the burn.',
     ];
     if (special(a).some(s => /^(Face|Eyes|Ears)/.test(s))) dress.push('The face has no dressing: clean it twice a day and keep it moist with the ointment we give you.');
-    sections.push({ title: 'Dressings', lines: dress });
+    sections.push({ title: T('Dressings'), lines: dress.map(l => T(l)) });
   }
   const move: string[] = [`Move every burned joint all the way, several times a day, even when it is sore. This stops the skin getting tight.`];
   if (deep(a) || special(a).some(s => /^(Hands|Over a major joint|Face)/.test(s))) move.push(`Wear the splints as the therapist shows you, and keep ${your} body in the positions they teach.`);
-  sections.push({ title: 'Keep moving', lines: move });
-  sections.push({ title: 'Healed skin, itching and the sun', lines: [
+  sections.push({ title: T('Keep moving'), lines: move.map(l => T(l)) });
+  sections.push({ title: T('Healed skin, itching and the sun'), lines: [
     'Rub moisturiser into the healed skin twice a day.',
     'The healed skin may itch for months. This is normal; the moisturiser helps.',
     `Keep the healed skin out of the sun for at least a year: cover it with clothes and a hat, and use sun cream (SPF 50 or more).`,
-  ] });
+  ].map(l => T(l)) });
   const scar = String(ans(a, CARE, 'scar') || '');
   if (scar === 'Raised, red, firm or itchy (hypertrophic)') {
     const s = [
@@ -583,19 +586,19 @@ export function burnsHandout(a: Answers, age: AgeProfile): ConditionHandout | nu
       'Use the silicone gel or sheet as shown, and massage the scar with moisturiser every day.',
     ];
     if (has(a, CARE, 'garment', 'Needed but not available or affordable')) s.push('If a ready-made garment costs too much, ask us about a garment sewn locally from elastic fabric, or an elastic bandage.');
-    sections.push({ title: 'The scar', lines: s });
+    sections.push({ title: T('The scar'), lines: s.map(l => T(l)) });
   } else if (scar === 'Tight across a joint (contracture)') {
-    sections.push({ title: 'The scar', lines: [
+    sections.push({ title: T('The scar'), lines: [
       'The scar is pulling a joint tight. Stretching, splints and therapy are needed now.',
       'If it stays tight or stops the joint working, an operation can release it.',
-    ] });
+    ].map(l => T(l)) });
   } else if (scar === 'Breaks down or ulcerates (unstable scar)') {
-    sections.push({ title: 'The scar', lines: ['A scar that keeps breaking open needs a small sample (biopsy) to check it. Please keep this appointment.'] });
+    sections.push({ title: T('The scar'), lines: [T('A scar that keeps breaking open needs a small sample (biopsy) to check it. Please keep this appointment.')] });
   }
   const food: string[] = ['Eat a protein food at every meal: eggs, fish, beans, chicken, milk, groundnut. A burn uses up a lot of energy.'];
   if (majorBurn(a, age.ageYears)) food.push(`A large burn needs extra food. If ${you} cannot eat enough, a feeding tube through the nose may be used.`);
   if (hasDm(a)) food.push('Take your diabetes medicines and keep your sugar under control.');
-  sections.push({ title: 'Eat well', lines: food });
+  sections.push({ title: T('Eat well'), lines: food.map(l => T(l)) });
   const safe = [
     'Cook on a raised stove, not on the floor. Turn pot handles inwards.',
     'Keep children out of the kitchen while cooking.',
@@ -603,7 +606,7 @@ export function burnsHandout(a: Answers, age: AgeProfile): ConditionHandout | nu
     'Use safe electrical wiring — no naked wires.',
   ];
   if (history(a).includes('Epilepsy (burned during a fit)')) safe.unshift('Take the epilepsy medicine every day, without missing doses, and take extra care near fire and when cooking.');
-  sections.push({ title: 'Prevent another burn at home', lines: safe });
+  sections.push({ title: T('Prevent another burn at home'), lines: safe.map(l => T(l)) });
   const back = [
     'Fever or shivering.',
     'Redness spreading around the burn.',
@@ -611,8 +614,8 @@ export function burnsHandout(a: Answers, age: AgeProfile): ConditionHandout | nu
     'The dressing soaked through.',
   ];
   if (kid) back.push('Your child is drowsy, vomiting or not drinking.');
-  sections.push({ title: 'Come back the same day if', lines: back });
-  return { title: kid ? 'Looking after your child\'s burn' : 'Looking after your burn', sections };
+  sections.push({ title: T('Come back the same day if'), lines: back.map(l => T(l)) });
+  return finishHandout({ title: T(kid ? 'Looking after your child\'s burn' : 'Looking after your burn'), sections }, lang);
 }
 
 // ── the condition ────────────────────────────────────────────────────────
@@ -667,7 +670,7 @@ export const BURNS_DEF: ConditionReviewDef = {
     parts.push(`ICD-10 ${extentCode(t, ft, chemical(a))}`);
     return parts.join('; ');
   },
-  infection: (a): InfectionKind | null => (cellulitis(a) || invasive(a) ? 'burn' : null),
+  infection: (a): InfectionKind | null => (invasive(a) ? 'burn_invasive' : cellulitis(a) ? 'burn' : null),
   pain: (a): PainSeverity | null => {
     const p = Math.max(n(a, CARE, 'pain') ?? -1, n(a, CARE, 'pain_dressing') ?? -1);
     return p < 0 ? null : p >= 7 ? 'severe' : p >= 4 ? 'moderate' : 'mild';
@@ -698,7 +701,8 @@ export const BURNS_DEF: ConditionReviewDef = {
   nilByMouth: (a) => has(a, AIR, 'airway', 'Intubated') || has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed'),
   bleedingRisk: () => false,
   vteFloor: (a): { band: VteBand; why: string } | null => (majorBurn(a, null) && !healed(a) ? { band: 'high', why: 'a major burn (ISBI 2016)' } : null),
-  handout: (a, age) => burnsHandout(a, age),
+  handout: (a, age, lang) => burnsHandout(a, age, lang),
+  handoutLangs: HANDOUT_LANGS,
   differentials: (age): Differential[] => [
     { id: 'nai', label: 'Non-accidental burn (maltreatment or neglect)', clue: 'story that does not fit, delay, immersion or patterned burns, other injuries', test: 'History from each carer separately, full examination, safeguarding lead (NICE CG89)', mustExclude: age.minor },
     { id: 'hidden_injury', label: 'Hidden injuries (blast, fall, road crash)', clue: 'explosion, jump from a burning building, shock out of proportion to the burn', test: 'ATLS primary and secondary survey; imaging as indicated', mustExclude: true },

@@ -5,6 +5,7 @@ import { ensureDetoxColumns, DETOX_TABLES } from '../_lib/detoxSchema.js';
 import { ensureLymphedemaColumns, LYMPHEDEMA_TABLES } from '../_lib/lymphedemaSchema.js';
 import { ensureModuleColumns, MODULE_COLUMNS } from '../_lib/moduleColumns.js';
 import { normalizeHospitalNumber, KEY_SQL, hospitalNumberKey } from '../_lib/hospitalNumber.js';
+import { mergeSpecialties } from '../_lib/reviewReferrals.js';
 
 // Cache table columns to avoid repeated information_schema queries
 const tableColumnsCache = {};
@@ -324,15 +325,18 @@ async function handlePush(data, user, res) {
           }
           
           // Check if MDT team exists for this patient
-          const existing = await query('SELECT id FROM mdt_patient_teams WHERE patient_id = $1', [patientIdInt]);
+          const existing = await query('SELECT id, specialties FROM mdt_patient_teams WHERE patient_id = $1', [patientIdInt]);
           if (existing.rows.length > 0) {
+            // The device pushes its whole list: keep units the server added from a
+            // signed condition review that this device has not pulled yet.
+            const mergedSpecialties = mergeSpecialties(existing.rows[0].specialties, specialties || []);
             await query(
               `UPDATE mdt_patient_teams SET patient_name = $1, hospital_number = $2,
                primary_specialty = $3, specialties = $4, team_reviews = $5,
                weekly_harmonizations = $6, referral = $7, updated_at = CURRENT_TIMESTAMP
                WHERE patient_id = $8`,
               [patient_name, hospital_number, primary_specialty || 'Plastic Surgery',
-               JSON.stringify(specialties || []), JSON.stringify(team_reviews || []),
+               JSON.stringify(mergedSpecialties), JSON.stringify(team_reviews || []),
                JSON.stringify(weekly_harmonizations || []), JSON.stringify(referral || {}), patientIdInt]
             );
             console.log(`✅ Updated MDT team for patient ${patientIdInt}`);

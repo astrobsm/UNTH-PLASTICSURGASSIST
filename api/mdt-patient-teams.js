@@ -1,6 +1,7 @@
 // MDT Patient Teams sync endpoint
 import { query } from './_lib/db.js';
 import { cors, authenticateRequest } from './_lib/auth.js';
+import { mergeSpecialties } from './_lib/reviewReferrals.js';
 
 export default async function handler(req, res) {
   if (cors(req, res)) return;
@@ -31,7 +32,7 @@ export default async function handler(req, res) {
       
       // Check if team already exists for this patient
       const existing = await query(
-        'SELECT id FROM mdt_patient_teams WHERE patient_id = $1',
+        'SELECT id, specialties FROM mdt_patient_teams WHERE patient_id = $1',
         [patient_id]
       );
       
@@ -46,7 +47,8 @@ export default async function handler(req, res) {
            updated_at = CURRENT_TIMESTAMP
            WHERE patient_id = $5
            RETURNING *`,
-          [patient_name, hospital_number, primary_specialty || 'Plastic Surgery', JSON.stringify(specialties || []), patient_id]
+          // Keep units added on signing a condition review that this client has not seen yet.
+          [patient_name, hospital_number, primary_specialty || 'Plastic Surgery', JSON.stringify(mergeSpecialties(existing.rows[0].specialties, specialties || [])), patient_id]
         );
         return res.status(200).json(result.rows[0]);
       } else {

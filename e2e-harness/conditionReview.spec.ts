@@ -59,8 +59,8 @@ test('the DFU review builds its care plan and hands the ticked medicines to the 
   await meds.getByLabel('Omeprazole duration').fill('2 weeks');
   if (process.env.SHOTS) await meds.screenshot({ path: `${process.env.SHOTS}/dfu-medicines.png` });
 
-  // The integrated plan carries the same suggestions.
-  await expect(page.getByText(/Suggested antibiotics \(diabetic foot infection\)/).first()).toBeAttached();
+  // The integrated plan carries the same suggestions (grade 4 = the severe diabetic foot pack, owner 30 Dec 2026).
+  await expect(page.getByText(/Suggested antibiotics \(diabetic foot infection — severe/).first()).toBeAttached();
 
   // Prescribe: the builder opens with the three medicines on the sheet.
   await care.getByTestId('prescribe-medicines').click();
@@ -70,8 +70,7 @@ test('the DFU review builds its care plan and hands the ticked medicines to the 
   if (process.env.SHOTS) await dialog.screenshot({ path: `${process.env.SHOTS}/dfu-prescribe.png` });
   await dialog.getByRole('button', { name: 'Close' }).first().click();
 
-  // 7-day meal plan built to the same targets.
-  await care.getByRole('button', { name: /Show the 7-day meal plan/ }).click();
+  // 7-day meal plan built to the same targets — shown without a click (owner, 30 Dec 2026).
   const meals = care.getByTestId('care-meal-plan');
   await expect(meals).toContainText(/days within targets/, { timeout: 30_000 });
   await expect(meals.getByText(/^Day 1/).first()).toBeVisible();
@@ -218,9 +217,9 @@ test('wound reviews: the dressing protocol follows the phase, is approved before
   await expect(panel).toContainText('Dressing materials to be provided for');
   const export1 = panel.getByTestId('dressing-export');
   await expect(export1).toBeDisabled();
-  // Choose the indolent phase: draft notice, edge biopsy step.
+  // Choose the indolent phase: confirmed (no draft notice), edge biopsy step.
   await panel.getByTestId('dressing-phase-indolent').click();
-  await expect(panel).toContainText('awaiting consultant sign-off');
+  await expect(panel).not.toContainText('awaiting consultant sign-off');
   const steps = await panel.locator('textarea').evaluateAll(els => els.map(e => (e as HTMLTextAreaElement).value).join('\n'));
   expect(steps).toMatch(/biopsy the edge/);
   // Edit a material, add one, approve, export.

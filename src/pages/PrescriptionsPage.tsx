@@ -30,7 +30,7 @@ import { useOnSelectedPatient } from '../hooks/useSelectedPatient';
 import type jsPDF from 'jspdf';
 
 import { sanitizePdfDocument } from '../utils/pdfSafeText';
-import { cockcroftGault } from '../services/clinicianAssistant/engine/modules/renal';
+import { cockcroftGault } from '../services/clinicianAssistant/engine/modules/renal';
 import { PrescribingSafetyPanel, withOverride, type SafetyGateState } from '../components/prescribing/PrescribingSafetyPanel';
 import { newJsPDF } from '../utils/pdfUtils';
 // ─── TYPES ──────────────────────────────────────────────────────────────────
@@ -1341,6 +1341,8 @@ export default function PrescriptionsPage() {
               patientId={patientContext.patient_id || null}
               allergyText={patientContext.allergies.join(', ')}
               medications={prescriptions.map((p) => p.drug.genericName)}
+              ageYears={patientContext.age ?? null}
+              otherMedications={patientContext.currentMedications}
               onChange={setSafetyGate}
             />
           )}

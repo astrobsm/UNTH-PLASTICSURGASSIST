@@ -681,7 +681,7 @@ DECLARE
   fresh BOOLEAN;
   cleared INTEGER;
 BEGIN
-  IF EXISTS (SELECT 1 FROM cme_articles WHERE id = 'd0000338-0000-0000-0000-000000000038' AND keywords @> ARRAY['deep:104124572d37']::text[]) THEN
+  IF EXISTS (SELECT 1 FROM cme_articles WHERE id = 'd0000338-0000-0000-0000-000000000038' AND keywords @> ARRAY['deep:66c1e4a19417']::text[]) THEN
     RAISE NOTICE 'Unchanged (already current): %', 'Surgical Critical Care: ICU Essentials';
     RETURN;
   END IF;
@@ -721,7 +721,7 @@ Throughout, the emphasis is on principles that hold whether you work in a fully 
 For the final MBBS examination you should be able to recognise the deteriorating surgical patient, define shock, sepsis, ARDS and acute kidney injury, and describe initial resuscitation. For the WACS and NPMCN Part I and Part II examinations you will be expected to explain the physiology (oxygen delivery, the Frank–Starling relationship, ventilator mechanics), justify management from the landmark trials, and adapt it to resource-limited practice.',
     estimated_reading_minutes = 75,
     version = CASE WHEN fresh THEN 1 ELSE COALESCE(version, 1) + 1 END,
-    keywords = ARRAY(SELECT k FROM unnest(COALESCE(keywords, '{}'::text[])) k WHERE k NOT LIKE 'deep:%') || ARRAY['deep:104124572d37']::text[],
+    keywords = ARRAY(SELECT k FROM unnest(COALESCE(keywords, '{}'::text[])) k WHERE k NOT LIKE 'deep:%') || ARRAY['deep:66c1e4a19417']::text[],
     updated_at = CURRENT_TIMESTAMP
   WHERE id = 'd0000338-0000-0000-0000-000000000038';
     INSERT INTO article_sections (article_id, section_type, section_order, title, content) VALUES
@@ -920,7 +920,7 @@ Where viscoelastic testing is unavailable, as in most Nigerian hospitals, guide 
 
 ### Fluid plans in burns and pancreatitis
 
-**Major burns**: burns of more than about 15% of total body surface area (TBSA) in adults, or 10% in children, need formal resuscitation. The Parkland formula gives 4 mL/kg/%TBSA of Ringer''s lactate over 24 hours, half in the first 8 hours from the time of the burn and half over the next 16 hours; ATLS (10th edition) starts lower, at 2 mL/kg/%TBSA in adults and 3 mL/kg/%TBSA in children, with 4 mL/kg/%TBSA for electrical injury. Children also need maintenance fluid containing glucose. Every formula is only a starting rate: titrate hourly to a urine output of about 0.5 mL/kg/h in adults and 1 mL/kg/h in children under 30 kg. Over-resuscitation ("fluid creep") causes oedema, compartment syndromes of the limbs and abdomen, and ARDS. Suspected inhalation injury (facial burns, singed nasal hair, carbonaceous sputum, hoarseness, stridor) calls for early senior assessment of the airway and early intubation before oedema makes it impossible.
+**Major burns**: burns of more than about 15% of total body surface area (TBSA) in adults, or 10% in children, need formal resuscitation. The unit protocol is ATLS (10th edition): Ringer''s lactate at 2 mL/kg/%TBSA in adults with thermal burns, 3 mL/kg/%TBSA in children under 14 (or 30 kg or less when the age is unknown) and 4 mL/kg/%TBSA for high-voltage electrical injury, over 24 hours, half in the first 8 hours from the time of the burn and half over the next 16 hours. The historical Parkland formula (4 mL/kg/%TBSA for every thermal burn) is now replaced by ATLS 2 mL for adult thermal burns, because it led to over-resuscitation (fluid creep). Children also need maintenance fluid containing glucose. Every formula is only a starting rate: titrate hourly to a urine output of 0.5–1 mL/kg/h in adults and 1–1.5 mL/kg/h in children and in pigmenturia or high-voltage injury. Over-resuscitation ("fluid creep") causes oedema, compartment syndromes of the limbs and abdomen, and ARDS. Suspected inhalation injury (facial burns, singed nasal hair, carbonaceous sputum, hoarseness, stridor) calls for early senior assessment of the airway and early intubation before oedema makes it impossible.
 
 **Severe acute pancreatitis**: the revised Atlanta classification (2012) grades severity as mild (no organ failure or local complication), moderately severe (organ failure resolving within 48 hours, or local or systemic complications) and severe (organ failure persisting beyond 48 hours), with organ failure scored by the modified Marshall system. Persistent organ failure carries the highest mortality.
 
@@ -1449,7 +1449,7 @@ DECLARE
   fresh BOOLEAN;
   cleared INTEGER;
 BEGIN
-  IF EXISTS (SELECT 1 FROM cme_articles WHERE id = 'd0000380-0000-0000-0000-000000000080' AND keywords @> ARRAY['deep:104124572d37']::text[]) THEN
+  IF EXISTS (SELECT 1 FROM cme_articles WHERE id = 'd0000380-0000-0000-0000-000000000080' AND keywords @> ARRAY['deep:66c1e4a19417']::text[]) THEN
     RAISE NOTICE 'Unchanged (already current): %', 'Surgical Critical Care: ICU Essentials';
     RETURN;
   END IF;
@@ -1489,7 +1489,7 @@ Throughout, the emphasis is on principles that hold whether you work in a fully 
 For the final MBBS examination you should be able to recognise the deteriorating surgical patient, define shock, sepsis, ARDS and acute kidney injury, and describe initial resuscitation. For the WACS and NPMCN Part I and Part II examinations you will be expected to explain the physiology (oxygen delivery, the Frank–Starling relationship, ventilator mechanics), justify management from the landmark trials, and adapt it to resource-limited practice.',
     estimated_reading_minutes = 75,
     version = CASE WHEN fresh THEN 1 ELSE COALESCE(version, 1) + 1 END,
-    keywords = ARRAY(SELECT k FROM unnest(COALESCE(keywords, '{}'::text[])) k WHERE k NOT LIKE 'deep:%') || ARRAY['deep:104124572d37']::text[],
+    keywords = ARRAY(SELECT k FROM unnest(COALESCE(keywords, '{}'::text[])) k WHERE k NOT LIKE 'deep:%') || ARRAY['deep:66c1e4a19417']::text[],
     updated_at = CURRENT_TIMESTAMP
   WHERE id = 'd0000380-0000-0000-0000-000000000080';
     INSERT INTO article_sections (article_id, section_type, section_order, title, content) VALUES
@@ -1688,7 +1688,7 @@ Where viscoelastic testing is unavailable, as in most Nigerian hospitals, guide 
 
 ### Fluid plans in burns and pancreatitis
 
-**Major burns**: burns of more than about 15% of total body surface area (TBSA) in adults, or 10% in children, need formal resuscitation. The Parkland formula gives 4 mL/kg/%TBSA of Ringer''s lactate over 24 hours, half in the first 8 hours from the time of the burn and half over the next 16 hours; ATLS (10th edition) starts lower, at 2 mL/kg/%TBSA in adults and 3 mL/kg/%TBSA in children, with 4 mL/kg/%TBSA for electrical injury. Children also need maintenance fluid containing glucose. Every formula is only a starting rate: titrate hourly to a urine output of about 0.5 mL/kg/h in adults and 1 mL/kg/h in children under 30 kg. Over-resuscitation ("fluid creep") causes oedema, compartment syndromes of the limbs and abdomen, and ARDS. Suspected inhalation injury (facial burns, singed nasal hair, carbonaceous sputum, hoarseness, stridor) calls for early senior assessment of the airway and early intubation before oedema makes it impossible.
+**Major burns**: burns of more than about 15% of total body surface area (TBSA) in adults, or 10% in children, need formal resuscitation. The unit protocol is ATLS (10th edition): Ringer''s lactate at 2 mL/kg/%TBSA in adults with thermal burns, 3 mL/kg/%TBSA in children under 14 (or 30 kg or less when the age is unknown) and 4 mL/kg/%TBSA for high-voltage electrical injury, over 24 hours, half in the first 8 hours from the time of the burn and half over the next 16 hours. The historical Parkland formula (4 mL/kg/%TBSA for every thermal burn) is now replaced by ATLS 2 mL for adult thermal burns, because it led to over-resuscitation (fluid creep). Children also need maintenance fluid containing glucose. Every formula is only a starting rate: titrate hourly to a urine output of 0.5–1 mL/kg/h in adults and 1–1.5 mL/kg/h in children and in pigmenturia or high-voltage injury. Over-resuscitation ("fluid creep") causes oedema, compartment syndromes of the limbs and abdomen, and ARDS. Suspected inhalation injury (facial burns, singed nasal hair, carbonaceous sputum, hoarseness, stridor) calls for early senior assessment of the airway and early intubation before oedema makes it impossible.
 
 **Severe acute pancreatitis**: the revised Atlanta classification (2012) grades severity as mild (no organ failure or local complication), moderately severe (organ failure resolving within 48 hours, or local or systemic complications) and severe (organ failure persisting beyond 48 hours), with organ failure scored by the modified Marshall system. Persistent organ failure carries the highest mortality.
 

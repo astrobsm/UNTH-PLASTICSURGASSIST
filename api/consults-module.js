@@ -42,6 +42,7 @@ import { externalAiAllowed } from './_lib/governance.js';
 import { auditClinical } from './_lib/clinicalRecords.js';
 import { CONSULT_SCAN_SYSTEM_PROMPT, CONSULT_SCAN_PROMPT_VERSION, normaliseConsultScan, checkScanPages } from './_lib/consultScan.js';
 import { CHASE_CHANNEL, CHASE_ROLES, OPEN_STATUSES, chaseRecipients, composeConsultChase, buildChaseDigest, composeChaseDigest } from './_lib/consultChase.js';
+import { ensureReviewReferralTables, closeUnitReviewForConsult } from './_lib/reviewReferrals.js';
 
 // Status workflow definitions
 const RECEIVED_STATUSES   = ['received', 'acknowledged', 'reviewed', 'plan_approved', 'plan_implemented', 'closed', 'cancelled'];
@@ -182,6 +183,8 @@ async function ensureTables() {
     ...REMINDER_ALTERS,
   ];
   for (const s of alters) { try { await query(s); } catch (e) { console.warn('consults ensureTables alter skipped:', e.message); } }
+  // Consult letters from signed condition reviews: patient / encounter / specialty / letter columns (additive).
+  await ensureReviewReferralTables();
 
   tablesEnsured = true;
 }
@@ -1154,9 +1157,13 @@ async function sendFeedback(kind, consultId, body, user, res) {
 
 // ── Delivered: list/create/detail/status ─────────────────────────────────
 async function listDelivered(req, res) {
-  const { status, search, page = '1', per_page = '20' } = req.query;
+  const { status, search, page = '1', per_page = '20', encounter_id, patient_id, source } = req.query;
   const where = []; const args = [];
   if (status) { args.push(status); where.push(`status=$${args.length}`); }
+  // Consult letters written from a signed condition review (the care plan and the patient's record).
+  if (encounter_id) { args.push(parseInt(encounter_id, 10) || 0); where.push(`encounter_id=$${args.length}`); }
+  if (patient_id) { args.push(String(patient_id)); where.push(`patient_id=$${args.length}`); }
+  if (source) { args.push(String(source)); where.push(`source=$${args.length}`); }
   if (search) {
     args.push(`%${search.toLowerCase()}%`);
     where.push(`(LOWER(patient_name) LIKE $${args.length} OR LOWER(hospital_number) LIKE $${args.length} OR LOWER(receiving_unit) LIKE $${args.length} OR LOWER(consult_ref) LIKE $${args.length})`);
@@ -1168,7 +1175,8 @@ async function listDelivered(req, res) {
   args.push(limit); args.push(offset);
   const rows = (await query(
     `SELECT id, consult_ref, patient_name, hospital_number, receiving_unit, receiving_consultant, receiver_name, receiver_phone,
-            written_by_name, status, delivered_at, response_received_at, created_at
+            written_by_name, status, delivered_at, response_received_at, created_at, consult_summary,
+            patient_id, encounter_id, specialty, urgency, source, letter_text
        FROM delivered_consults ${whereSql} ORDER BY created_at DESC
        LIMIT $${args.length - 1} OFFSET $${args.length}`,
     args
@@ -1228,5 +1236,7 @@ async function updateDeliveredStatus(id, body, user, res) {
   args.push(id);
   const r = await query(`UPDATE delivered_consults SET ${sets.join(', ')} WHERE id=$${args.length} RETURNING *`, args);
   await recordHistory('delivered', id, c.status, to, body.notes, user);
+  // A consult from a condition review closed (the unit signed off): its weekly review on the timeline stops.
+  if (to === 'closed' && c.source === 'condition_review') await closeUnitReviewForConsult(id, user);
   return res.status(200).json(r.rows[0]);
 }

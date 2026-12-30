@@ -13,7 +13,7 @@
 import { assessNutrition, type NutritionAssessment } from '../nutrition/assess';
 import type { NutritionInputs } from '../nutrition/types';
 import {
-  INFECTION_LABEL, buildPack, mergeScreen, vteBandFromCaprini, type PackItem, type PackKind, type PackState, type VteBand,
+  INFECTION_LABEL, buildPack, isMildPenicillinAllergy, mergeScreen, vteBandFromCaprini, type PackItem, type PackKind, type PackState, type VteBand,
 } from '../prescribing/quickPacks';
 import { ans, capriniOf, n } from '../templates/common';
 import type { AgeProfile } from '../templates/paediatric';
@@ -102,6 +102,7 @@ export function packStateFor(def: ConditionReviewDef, a: Answers, ageYears: numb
     vte: vteBandFor(def, a),
     bleedingRisk: def.bleedingRisk(a) || ans(a, 'vte', 'bleeding_risk') === 'Yes — mechanical only',
     cancerSurgery: false,
+    mildPenicillinAllergy: isMildPenicillinAllergy(def.allergies(a)),
   };
 }
 

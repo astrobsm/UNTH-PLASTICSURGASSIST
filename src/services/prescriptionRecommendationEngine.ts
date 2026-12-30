@@ -79,6 +79,8 @@ export interface RecommendedDraft {
   warnings: { level: 'danger' | 'warning' | 'info'; message: string }[];
   /** Order in which this should appear; lower = higher priority */
   priority: number;
+  /** Set on an antibiotic that is an alternative to the regimen chosen: shown, not pre-selected. */
+  alternative?: string;
 }
 
 // Every drug id named below must exist in BNF_DRUG_DATABASE: a missing id is
@@ -94,11 +96,21 @@ const has = (list: string[], needle: string) =>
 const hasAny = (list: string[], needles: string[]) =>
   needles.some((n) => has(list, n));
 
+/**
+ * Antibiotic rules list REGIMENS, in order of preference: each inner list is
+ * given together (a combination); the lists are alternatives to each other.
+ * The first regimen whose every drug passes the screen is pre-selected; the
+ * rest are shown as alternatives, never pre-selected (two regimens at once
+ * would mean two beta-lactams, or double anaerobic cover).
+ */
+const regimens = (...r: string[][]) => ({ regimens: r, drugIds: [...new Set(r.flat())] });
+
 /** Diagnosis → candidate drug IDs (broad coverage of the spec) */
 const DIAGNOSIS_RULES: Array<{
   match: string[];
   indication: Indication;
   drugIds: string[];
+  regimens?: string[][];
   priority: number;
   rationale: string;
 }> = [
@@ -111,23 +123,24 @@ const DIAGNOSIS_RULES: Array<{
     priority: 5, rationale: 'Multimodal analgesia for moderate-to-severe pain' },
   // Infection
   { match: ['cellulitis', 'soft tissue infection', 'wound infection', 'abscess'],
-    indication: 'infection', drugIds: ['amoxicillin_clavulanate', 'cloxacillin', 'clindamycin'],
+    // Owner decision 30 Dec 2026 (quick packs): cloxacillin first; co-amoxiclav for the face, bites or a high-risk patient.
+    indication: 'infection', ...regimens(['cloxacillin'], ['amoxicillin_clavulanate'], ['clindamycin']),
     priority: 5, rationale: 'Empirical Gram-positive cover for skin/soft tissue infection' },
   { match: ['necrotising fasciitis', 'necrotizing fasciitis', 'sepsis', 'severe infection'],
-    indication: 'infection', drugIds: ['piperacillin_tazobactam', 'meropenem', 'clindamycin', 'vancomycin'],
+    indication: 'infection', ...regimens(['piperacillin_tazobactam', 'clindamycin', 'vancomycin'], ['meropenem', 'clindamycin', 'vancomycin']),
     priority: 1, rationale: 'Broad-spectrum cover for severe / necrotising infection' },
   { match: ['osteomyelitis'],
-    indication: 'infection', drugIds: ['cloxacillin', 'clindamycin', 'ceftriaxone'],
+    indication: 'infection', ...regimens(['cloxacillin'], ['ceftriaxone'], ['clindamycin']),
     priority: 3, rationale: 'Bone infection cover (escalate per culture/MRI)' },
   { match: ['diabetic foot', 'diabetic foot ulcer'],
-    indication: 'infection', drugIds: ['amoxicillin_clavulanate', 'metronidazole', 'ciprofloxacin'],
-    priority: 3, rationale: 'Mixed aerobic + anaerobic cover for diabetic foot infection' },
+    indication: 'infection', ...regimens(['amoxicillin_clavulanate'], ['ciprofloxacin', 'clindamycin']),
+    priority: 3, rationale: 'Mixed aerobic + anaerobic cover for diabetic foot infection (penicillin allergy: ciprofloxacin + clindamycin — IWGDF/IDSA 2023)' },
   { match: ['uti', 'urinary tract infection'],
-    indication: 'infection', drugIds: ['ciprofloxacin', 'cefuroxime'],
-    priority: 6, rationale: 'Empirical UTI cover' },
+    indication: 'infection', ...regimens(['nitrofurantoin'], ['cefuroxime'], ['ciprofloxacin']),
+    priority: 6, rationale: 'Empirical lower UTI cover — Access first: nitrofurantoin (not if eGFR < 45); ciprofloxacin only by culture (WHO AWaRe 2023)' },
   { match: ['pneumonia', 'chest infection', 'lrti'],
-    indication: 'infection', drugIds: ['amoxicillin_clavulanate', 'ceftriaxone', 'levofloxacin'],
-    priority: 5, rationale: 'Community-acquired pneumonia cover' },
+    indication: 'infection', ...regimens(['amoxicillin', 'clarithromycin'], ['clarithromycin'], ['ceftriaxone'], ['levofloxacin']),
+    priority: 5, rationale: 'Community-acquired pneumonia: amoxicillin ± clarithromycin (untick clarithromycin for mild pneumonia without atypical features); clarithromycin alone for penicillin allergy (NICE NG138; WHO AWaRe 2023)' },
   // Wound healing
   { match: ['chronic wound', 'pressure ulcer', 'pressure sore', 'venous ulcer', 'diabetic foot', 'burn'],
     indication: 'wound_healing', drugIds: ['ascorbic_acid', 'zinc_sulfate', 'multivitamin'],
@@ -247,15 +260,15 @@ function defaultDuration(drug: BNFDrug, indication: Indication): string {
 export function generateRecommendations(patient: PatientInput): RecommendedDraft[] {
   const drafts = new Map<string, RecommendedDraft>(); // dedup by drug id
 
-  const addCandidate = (
+  /** The drug's draft for this patient, or null when it is screened out. */
+  const screenDrug = (
     drugId: string,
     indication: Indication,
     rationale: string,
     priority: number
-  ) => {
-    if (drafts.has(drugId)) return; // first rule wins (highest-priority match seen first)
+  ): RecommendedDraft | null => {
     const drug = getDrugById(drugId);
-    if (!drug) return;
+    if (!drug) return null;
 
     const warnings = generatePatientWarnings(drug, {
       sex: patient.sex,
@@ -272,7 +285,7 @@ export function generateRecommendations(patient: PatientInput): RecommendedDraft
     });
 
     // HARD EXCLUSION: any danger-level warning kills the candidate.
-    if (warnings.some((w) => w.level === 'danger')) return;
+    if (warnings.some((w) => w.level === 'danger')) return null;
 
     // Allergy class screen (the existing engine matches by interaction name;
     // we additionally screen by drug name / brand against the allergy list).
@@ -287,9 +300,9 @@ export function generateRecommendations(patient: PatientInput): RecommendedDraft
       const drugTokens = [drug.genericName, ...drug.brandNames].map(norm);
       return drugTokens.some((t) => t && n.includes(t));
     });
-    if (allergyHit) return;
+    if (allergyHit) return null;
 
-    drafts.set(drugId, {
+    return {
       drug,
       dose: pickDose(drug, patient),
       route: pickRoute(drug),
@@ -300,14 +313,44 @@ export function generateRecommendations(patient: PatientInput): RecommendedDraft
       rationale,
       warnings,
       priority,
-    });
+    };
+  };
+
+  const addCandidate = (
+    drugId: string,
+    indication: Indication,
+    rationale: string,
+    priority: number,
+    alternative?: string
+  ) => {
+    const existing = drafts.get(drugId);
+    if (existing) {
+      // First rule wins, except that a drug chosen by a later regimen stops being "only an alternative".
+      if (existing.alternative && !alternative) delete existing.alternative;
+      return;
+    }
+    const d = screenDrug(drugId, indication, rationale, priority);
+    if (d) drafts.set(drugId, alternative ? { ...d, alternative } : d);
+  };
+
+  /** Antibiotic regimens: the first that passes the screen is chosen; the others are alternatives. */
+  const addRegimens = (rule: { regimens: string[][]; indication: Indication; rationale: string; priority: number }) => {
+    const passes = (id: string) => drafts.has(id) || !!screenDrug(id, rule.indication, rule.rationale, rule.priority);
+    const chosen = rule.regimens.find((r) => r.every(passes));
+    const name = (id: string) => getDrugById(id)?.genericName || id;
+    const note = chosen
+      ? `Alternative to ${chosen.map(name).join(' + ')} — not pre-selected; use one regimen`
+      : 'The preferred regimen is not suitable for this patient — choose one regimen, with microbiology advice';
+    if (chosen) for (const id of chosen) addCandidate(id, rule.indication, rule.rationale, rule.priority);
+    for (const id of rule.regimens.flat()) if (!chosen?.includes(id)) addCandidate(id, rule.indication, rule.rationale, rule.priority, note);
   };
 
   // 1. Diagnoses
   for (const dx of patient.diagnoses) {
     for (const rule of DIAGNOSIS_RULES) {
       if (rule.match.some((m) => norm(dx).includes(m))) {
-        for (const id of rule.drugIds) addCandidate(id, rule.indication, rule.rationale, rule.priority);
+        if (rule.regimens) addRegimens({ ...rule, regimens: rule.regimens });
+        else for (const id of rule.drugIds) addCandidate(id, rule.indication, rule.rationale, rule.priority);
       }
     }
   }

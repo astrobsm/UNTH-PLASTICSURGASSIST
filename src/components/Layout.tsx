@@ -35,11 +35,13 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { canAccess } from '../config/routeAccess';
-import { MENU_FOOTER, visibleHubs, hubForPath, type HubId, type MenuItem, type VisibleHub } from '../config/menu';
+import { MENU_FOOTER, visibleHubs, hubForPath, type HubId } from '../config/menu';
 import SyncStatusIndicator from './SyncStatusIndicator';
 import ScansTray from './scans/ScansTray';
 import { HeaderCheckForUpdates } from './SWUpdateBanner';
 import { OfflineSearchModal } from './OfflineSearchModal';
+import { useApprovalCount } from '../services/approvalCount';
+import { MenuTree } from './MenuTree';
 
 interface LayoutProps {
   children: ReactNode;
@@ -88,6 +90,9 @@ export default function Layout({ children }: LayoutProps) {
   // filters every screen inside each group (visibleSections).
   const visibleNavigation = useMemo(() => visibleHubs(user?.role), [user?.role]);
   const visibleFooter = useMemo(() => MENU_FOOTER.filter((item) => canAccess(item.href, user?.role)), [user?.role]);
+  // Count badge on "Approvals": what waits for this user (polled lightly; none for those who cannot approve).
+  const approvalCount = useApprovalCount(canAccess('/approvals', user?.role));
+  const badges = useMemo<Record<string, number>>(() => ({ '/approvals': approvalCount }), [approvalCount]);
   // The group the user is working in: the one they last opened that holds
   // this page, so a screen listed in two groups keeps its group.
   const [lastHub, setLastHub] = useState<HubId | null>(() => (sessionStorage.getItem('menu.lastHub') as HubId) || null);
@@ -277,7 +282,7 @@ export default function Layout({ children }: LayoutProps) {
           {/* Mobile navigation links */}
           <div className="overflow-y-auto h-[calc(100vh-140px)] py-2 overscroll-contain">
             <MenuTree hubs={visibleNavigation} footer={visibleFooter} activeHub={activeHub} openHubs={openHubs}
-              onToggle={toggleHub} onPickHub={setLastHub} pathname={location.pathname} variant="mobile" />
+              onToggle={toggleHub} onPickHub={setLastHub} pathname={location.pathname} variant="mobile" badges={badges} />
           </div>
         </nav>
 
@@ -298,7 +303,7 @@ export default function Layout({ children }: LayoutProps) {
 
           <div className={`${isCollapsed ? 'px-2' : 'px-3'} py-6 space-y-1 overflow-y-auto max-h-[calc(100vh-100px)]`}>
             <MenuTree hubs={visibleNavigation} footer={visibleFooter} activeHub={activeHub} openHubs={openHubs}
-              onToggle={toggleHub} onPickHub={setLastHub} pathname={location.pathname} variant={isCollapsed ? 'collapsed' : 'desktop'} />
+              onToggle={toggleHub} onPickHub={setLastHub} pathname={location.pathname} variant={isCollapsed ? 'collapsed' : 'desktop'} badges={badges} />
           </div>
         </nav>
 
@@ -328,87 +333,6 @@ export default function Layout({ children }: LayoutProps) {
 
       {/* Global Offline Search Modal */}
       <OfflineSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
-    </div>
-  );
-}
-
-const isAt = (href: string, pathname: string) => pathname === href || (href !== '/' && pathname.startsWith(`${href}/`));
-
-/** The grouped menu: each group a link to its page; its screens listed beneath when open. */
-function MenuTree({ hubs, footer, activeHub, openHubs, onToggle, onPickHub, pathname, variant }: {
-  hubs: VisibleHub[]; footer: MenuItem[]; activeHub: HubId | null; openHubs: Set<HubId>;
-  onToggle: (id: HubId) => void; onPickHub: (id: HubId) => void; pathname: string;
-  variant: 'mobile' | 'desktop' | 'collapsed';
-}) {
-  const collapsed = variant === 'collapsed';
-  const mobile = variant === 'mobile';
-  return (
-    <div className={mobile ? '' : 'space-y-1'}>
-      {hubs.map(({ hub, sections }) => {
-        const Icon = hub.icon;
-        const active = activeHub === hub.id;
-        const open = !collapsed && (active || openHubs.has(hub.id));
-        const onHubPage = pathname === hub.href;
-        return (
-          <div key={hub.id} data-testid={`menu-hub-${hub.id}`}>
-            <div className="flex items-stretch">
-              <Link
-                to={hub.href}
-                onClick={() => onPickHub(hub.id)}
-                title={collapsed ? hub.name : undefined}
-                aria-current={onHubPage ? 'page' : undefined}
-                className={`flex-1 flex items-center ${collapsed ? 'justify-center px-2' : mobile ? 'px-4' : 'px-3'} ${mobile ? 'py-3' : 'py-2.5'} ${mobile ? '' : 'rounded-lg'} text-sm font-semibold transition-colors
-                  ${active ? 'bg-sky-600/20 text-sky-200' : 'text-gray-300 hover:bg-navy-700 hover:text-white'}
-                  ${mobile ? `border-l-4 ${active ? 'border-sky-400' : 'border-transparent'}` : ''}`}
-              >
-                <Icon className={`${collapsed ? '' : 'mr-3'} h-5 w-5 flex-shrink-0`} />
-                {!collapsed && <span className="truncate">{hub.name}</span>}
-              </Link>
-              {!collapsed && sections.length > 0 && (
-                <button type="button" onClick={() => onToggle(hub.id)} aria-expanded={open}
-                  aria-label={`${open ? 'Hide' : 'Show'} ${hub.name} screens`} disabled={active}
-                  className="px-2 text-gray-400 hover:text-white disabled:opacity-40">
-                  <ChevronRight className={`h-4 w-4 transition-transform ${open ? 'rotate-90' : ''}`} />
-                </button>
-              )}
-            </div>
-            {open && (
-              <div className={`${mobile ? 'pl-9 pr-3 pb-2' : 'pl-8 pr-1 pb-1'} space-y-0.5`}>
-                {sections.map((section) => (
-                  <div key={section.title}>
-                    <p className="pt-1.5 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-sky-500/80 truncate">{section.title}</p>
-                    {section.items.map((item) => {
-                      const here = isAt(item.href, pathname) && active;
-                      return (
-                        <Link key={`${section.title}-${item.href}`} to={item.href} onClick={() => onPickHub(hub.id)}
-                          aria-current={here ? 'page' : undefined}
-                          className={`block truncate rounded px-2 ${mobile ? 'py-2' : 'py-1'} text-[13px] ${here ? 'bg-sky-600/25 text-white' : 'text-gray-400 hover:bg-navy-700 hover:text-white'}`}>
-                          {item.name}
-                        </Link>
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        );
-      })}
-      {footer.length > 0 && (
-        <div className={`${mobile ? 'mt-2 pt-2' : 'mt-4 pt-3'} border-t border-navy-700`}>
-          {footer.map((item) => {
-            const Icon = item.icon;
-            const here = isAt(item.href, pathname);
-            return (
-              <Link key={item.href} to={item.href} title={collapsed ? item.name : undefined}
-                className={`flex items-center ${collapsed ? 'justify-center px-2' : mobile ? 'px-4' : 'px-3'} py-2 ${mobile ? '' : 'rounded-lg'} text-xs font-medium ${here ? 'text-sky-200' : 'text-gray-400 hover:bg-navy-700 hover:text-white'}`}>
-                <Icon className={`${collapsed ? '' : 'mr-3'} h-4 w-4 flex-shrink-0`} />
-                {!collapsed && item.name}
-              </Link>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }

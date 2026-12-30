@@ -31,6 +31,7 @@ import {
 } from './types';
 import { collectRequests, documented, statusSummary } from './fieldRequests';
 import { includedMeds, medText } from './reviewMedicines';
+import { refer, UNIT } from '../conditions/referralUnits';
 
 // ── sections that depend on the kind ──────────────────────────────────────
 
@@ -108,44 +109,44 @@ const f = (a: Answers, x: string) => healingFactors(a).includes(x);
 
 const HOLISTIC_PLAN: PlanRule[] = [
   // Nutrition
-  { domain: 'Nutrition', text: 'Dietitian referral; high-protein, high-energy diet with oral nutritional supplements twice daily; weekly weights', why: 'MUST ≥ 2', when: (a) => (mustOf(a) ?? 0) >= 2 },
+  { referrals: refer(UNIT.dietetics), domain: 'Nutrition', text: 'Dietitian referral; high-protein, high-energy diet with oral nutritional supplements twice daily; weekly weights', why: 'MUST ≥ 2', when: (a) => (mustOf(a) ?? 0) >= 2 },
   { domain: 'Nutrition', text: 'Document food and fluid intake for 3 days and repeat MUST weekly', why: 'MUST 1', when: (a) => mustOf(a) === 1 },
   { domain: 'Nutrition', text: 'Protein 1.25–1.5 g/kg/day and energy 30–35 kcal/kg/day for wound healing', why: 'NPIAP 2019 nutrition recommendations', when: (a) => (mustOf(a) ?? 0) >= 1 || f(a, 'Malnutrition / hypoalbuminaemia') || (n(a, 'nutrition', 'albumin') ?? 99) < 30 },
   { domain: 'Nutrition', text: (a) => `Correct micronutrient deficits: ${(ans(a, 'nutrition', 'micro') || []).filter((x: string) => x !== 'None').join(', ')}`, when: (a) => (ans(a, 'nutrition', 'micro') || []).some((x: string) => x !== 'None') },
   { domain: 'Nutrition', text: 'Supervised weight-management advice (obesity increases wound and VTE complications)', when: (a) => (bmiOf(a) ?? 0) >= 30 || f(a, 'Obesity (BMI ≥ 30)') },
   { domain: 'Investigations', kind: 'investigation', text: 'Serum albumin, FBC, zinc and ferritin', why: 'Nutritional work-up', when: (a) => ((mustOf(a) ?? 0) >= 1 || f(a, 'Malnutrition / hypoalbuminaemia')) && n(a, 'nutrition', 'albumin') === null },
   // Factors that impair healing
-  { domain: 'Comorbidity and metabolic optimisation', text: 'Glycaemic control: capillary glucose monitoring, target 6–10 mmol/L; diabetes team review', why: 'Hyperglycaemia impairs neutrophil function and collagen synthesis', when: (a) => f(a, 'Diabetes mellitus') || f(a, 'Poor glycaemic control') },
+  { referrals: refer(UNIT.endocrinology), domain: 'Comorbidity and metabolic optimisation', text: 'Glycaemic control: capillary glucose monitoring, target 6–10 mmol/L; diabetes team review', why: 'Hyperglycaemia impairs neutrophil function and collagen synthesis', when: (a) => f(a, 'Diabetes mellitus') || f(a, 'Poor glycaemic control') },
   { domain: 'Investigations', kind: 'investigation', text: 'HbA1c', when: (a) => (f(a, 'Diabetes mellitus') || f(a, 'Poor glycaemic control')) && n(a, 'healing', 'hba1c') === null },
   { domain: 'Comorbidity and metabolic optimisation', text: 'Smoking cessation — stop all nicotine ≥ 4 weeks before and after surgery; refer to cessation support / NRT', why: 'Nicotine vasoconstriction triples flap and wound complications', when: (a) => f(a, 'Smoking / nicotine') },
   { domain: 'Comorbidity and metabolic optimisation', text: 'Investigate and correct anaemia (iron studies; oral / IV iron; transfuse only if indicated)', when: (a) => f(a, 'Anaemia') || ((n(a, 'fitness', 'hb') ?? 99) < 10) },
-  { domain: 'Comorbidity and metabolic optimisation', text: 'Vascular surgery assessment for revascularisation before reconstruction', priority: 'urgent', when: (a) => f(a, 'Peripheral arterial disease') || ((n(a, 'healing', 'abpi') ?? 1) < 0.8) },
+  { referrals: refer(UNIT.vascular), domain: 'Comorbidity and metabolic optimisation', text: 'Vascular surgery assessment for revascularisation before reconstruction', priority: 'urgent', when: (a) => f(a, 'Peripheral arterial disease') || ((n(a, 'healing', 'abpi') ?? 1) < 0.8) },
   { domain: 'Comorbidity and metabolic optimisation', text: 'Compression therapy and leg elevation for venous disease (once arterial supply confirmed)', when: (a) => f(a, 'Venous insufficiency') },
   { domain: 'Comorbidity and metabolic optimisation', text: 'Oedema control: elevation, compression / manual lymphatic drainage', when: (a) => f(a, 'Lymphoedema / chronic oedema') },
   { domain: 'Comorbidity and metabolic optimisation', text: 'Irradiated bed: favour vascularised (flap) cover; delay surgery until > 6 weeks after radiotherapy where possible; consider hyperbaric oxygen', when: (a) => f(a, 'Previous radiotherapy to the site') },
-  { domain: 'Comorbidity and metabolic optimisation', text: 'Chemotherapy: time surgery with oncology (neutrophils and platelets recovered)', when: (a) => f(a, 'Chemotherapy (current / recent)') },
+  { referrals: refer(UNIT.oncology), domain: 'Comorbidity and metabolic optimisation', text: 'Chemotherapy: time surgery with oncology (neutrophils and platelets recovered)', when: (a) => f(a, 'Chemotherapy (current / recent)') },
   { domain: 'Comorbidity and metabolic optimisation', text: 'Systemic steroids: lowest effective dose, peri-operative steroid cover; consider vitamin A to counter steroid-impaired healing', when: (a) => f(a, 'Systemic steroids') },
   { domain: 'Comorbidity and metabolic optimisation', text: 'Immunosuppressants / biologics: agree peri-operative holding with the prescribing team', when: (a) => f(a, 'Immunosuppressants / biologics') },
   { domain: 'Comorbidity and metabolic optimisation', text: 'HIV: confirm ART adherence, CD4 and viral load; co-trimoxazole prophylaxis if CD4 < 200', when: (a) => f(a, 'HIV') },
-  { domain: 'Comorbidity and metabolic optimisation', text: 'Sickle cell disease: haematology review, keep warm, well hydrated and oxygenated; avoid tourniquet unless agreed', when: (a) => f(a, 'Sickle cell disease') },
+  { referrals: refer(UNIT.haematology), domain: 'Comorbidity and metabolic optimisation', text: 'Sickle cell disease: haematology review, keep warm, well hydrated and oxygenated; avoid tourniquet unless agreed', when: (a) => f(a, 'Sickle cell disease') },
   { domain: 'Comorbidity and metabolic optimisation', text: 'CKD: renally adjusted drug doses, avoid nephrotoxins (NSAIDs, aminoglycosides), monitor U&E', when: (a) => f(a, 'Chronic kidney disease') },
   { domain: 'Comorbidity and metabolic optimisation', text: 'Liver disease: check coagulation and albumin; adjust drug doses', when: (a) => f(a, 'Liver disease') },
   { domain: 'Infection control and antimicrobials', text: 'Treat local infection / biofilm: cleanse, debride and topical antimicrobial before closure', when: (a) => f(a, 'Local infection / biofilm') },
-  { domain: 'Surgical / wound management', text: 'Remove the foreign body / cover or remove exposed hardware (with orthopaedics)', when: (a) => f(a, 'Foreign body / exposed hardware') },
+  { referrals: refer(UNIT.orthopaedics), domain: 'Surgical / wound management', text: 'Remove the foreign body / cover or remove exposed hardware (with orthopaedics)', when: (a) => f(a, 'Foreign body / exposed hardware') },
   { domain: 'Rehabilitation and function', text: 'Pressure relief: 2-hourly repositioning, pressure-redistributing mattress / cushion, heel offloading', when: (a) => f(a, 'Repetitive pressure / shear') || f(a, 'Immobility') },
   { domain: 'Surgical / wound management', text: 'Moisture / incontinence management: barrier products, continence assessment, catheter or faecal management system if needed', when: (a) => f(a, 'Moisture / incontinence') },
   { domain: 'Counselling, education and consent', text: 'Protective-sensation education: inspect skin daily, protective footwear, test bath water', when: (a) => f(a, 'Neuropathy (loss of protective sensation)') },
   { domain: 'Psychological and social care', text: 'Alcohol: brief intervention; thiamine and withdrawal monitoring if dependent', when: (a) => f(a, 'Alcohol excess') || has(a, 'psych', 'substance', 'Harmful — offer support') },
   { domain: 'Surgical / wound management', text: 'Keloid tendency: plan tension-free closure, early silicone / pressure and low threshold for intralesional steroid', when: (a) => f(a, 'Keloid tendency') },
   // Psychological and social
-  { domain: 'Psychological and social care', text: 'Urgent psychiatric liaison and risk assessment; safe environment', priority: 'urgent', when: (a) => has(a, 'psych', 'self_harm', 'Yes — assess risk now') },
-  { domain: 'Psychological and social care', text: 'Complete PHQ-9; refer to clinical psychology / liaison psychiatry if ≥ 10', why: 'PHQ-2 ≥ 3', when: (a) => (phq2Of(a) ?? 0) >= 3 },
+  { referrals: refer(UNIT.psychiatry, 'emergency'), domain: 'Psychological and social care', text: 'Urgent psychiatric liaison and risk assessment; safe environment', priority: 'urgent', when: (a) => has(a, 'psych', 'self_harm', 'Yes — assess risk now') },
+  { referrals: refer(UNIT.psychology), domain: 'Psychological and social care', text: 'Complete PHQ-9; refer to clinical psychology / liaison psychiatry if ≥ 10', why: 'PHQ-2 ≥ 3', when: (a) => (phq2Of(a) ?? 0) >= 3 },
   { domain: 'Psychological and social care', text: 'Complete GAD-7; anxiety support and clear information about the procedure', why: 'GAD-2 ≥ 3', when: (a) => (gad2Of(a) ?? 0) >= 3 },
-  { domain: 'Psychological and social care', text: 'Psychological support for appearance concerns; offer peer support and camouflage advice', when: (a) => ['Moderate', 'Severe — affecting function'].includes(ans(a, 'psych', 'body_image')) },
+  { referrals: refer(UNIT.psychology), domain: 'Psychological and social care', text: 'Psychological support for appearance concerns; offer peer support and camouflage advice', when: (a) => ['Moderate', 'Severe — affecting function'].includes(ans(a, 'psych', 'body_image')) },
   { domain: 'Psychological and social care', text: 'Further consultation to align expectations before any elective procedure (consider psychology)', when: (a) => has(a, 'psych', 'expectations', 'Unrealistic') },
   { domain: 'Psychological and social care', text: 'Pain psychology / coping support', when: (a) => ['Struggling', 'Not coping'].includes(ans(a, 'psych', 'coping')) },
   { domain: 'Psychological and social care', text: 'Involve the carer / next of kin in all explanations and decisions', when: (a) => has(a, 'psych', 'cognition', 'Impaired — involve carer') },
-  { domain: 'Psychological and social care', text: 'Medical social worker referral: home support, carers, and discharge planning', when: (a) => ['Limited', 'None — lives alone without help'].includes(ans(a, 'psych', 'support')) },
+  { referrals: refer(UNIT.socialWork), domain: 'Psychological and social care', text: 'Medical social worker referral: home support, carers, and discharge planning', when: (a) => ['Limited', 'None — lives alone without help'].includes(ans(a, 'psych', 'support')) },
   { domain: 'Psychological and social care', text: (a) => `Address practical barriers: ${(ans(a, 'psych', 'barriers') || []).filter((x: string) => x !== 'None').join(', ')} — social welfare, cost-effective dressings, nearest dressing centre, sick note`, when: (a) => (ans(a, 'psych', 'barriers') || []).some((x: string) => x !== 'None') },
   { domain: 'Counselling, education and consent', text: 'Explain the risks of traditional / herbal applications to the wound and agree to stop them', when: (a) => has(a, 'psych', 'barriers', 'Traditional / herbal treatment use') || (ans(a, 'wound_hx', 'prev_tx') || []).includes('Traditional / herbal applications') },
   // Counselling
@@ -377,7 +378,8 @@ export function completeness(t: ClinicalTemplate, a: Answers, status?: TemplateD
   return { done: total - missing.length, total, missing };
 }
 
-const ruleId = (r: PlanRule, i: number) => `t${i}:${r.domain.slice(0, 12)}`;
+/** A template line's id in the saved plan (its position and domain). */
+export const ruleId = (r: PlanRule, i: number) => `t${i}:${r.domain.slice(0, 12)}`;
 
 /**
  * The integrated plan: every rule whose condition holds proposes a line.
