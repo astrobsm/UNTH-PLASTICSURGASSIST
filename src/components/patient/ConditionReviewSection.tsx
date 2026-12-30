@@ -61,6 +61,15 @@ export function ConditionReviewSection({ conditionId, patientId, patientLabel, c
     setOpen({ existing: draft ?? null });
   }, [autoStart, all, conditionId, user?.id]);
 
+  // Dashboard "Reviews awaiting approval": /patients/:id?section=condition:<id>&review=<encounter id> opens it.
+  const linked = useRef<string | null>(null);
+  useEffect(() => {
+    const want = new URLSearchParams(window.location.search).get('review');
+    if (!want || all === null || linked.current === want) return;
+    const e = all.find(x => String(x.id) === want && x.encounter_type === 'condition_review' && x.data?.procedureId === conditionId);
+    if (e) { linked.current = want; setOpen({ existing: e }); }
+  }, [all, conditionId]);
+
   if (!def) return null;
   const reviews = (all || []).filter(e => e.encounter_type === 'condition_review' && e.data?.procedureId === conditionId && e.status !== 'entered_in_error');
   const myDraft = reviews.find(e => e.status === 'draft' && String(e.created_by) === String(user?.id));

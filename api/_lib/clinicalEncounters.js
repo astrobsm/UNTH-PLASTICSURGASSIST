@@ -123,6 +123,26 @@ export async function listForPatient(patientId) {
   return { encounters: enc.rows, problems: problems.rows, plan_items: plan.rows };
 }
 
+/**
+ * Reviews submitted by staff and waiting for a consultant / admin to approve
+ * (status pending_review), across every patient, oldest first — the
+ * "Reviews awaiting approval" card on signers' dashboards (owner, 30 Dec 2026).
+ */
+export async function listPendingReviews(limit = 100) {
+  await ensureEncounterTables();
+  const r = await query(
+    `SELECT e.id, e.patient_id, e.encounter_type, e.data->>'procedureId' AS procedure_id,
+            COALESCE(e.summary->>'title', e.data->>'procedureLabel') AS title,
+            e.created_by_name, e.created_by_role, e.submitted_at, e.updated_at,
+            p.first_name, p.last_name, p.hospital_number
+       FROM clinical_encounters e
+       LEFT JOIN patients p ON p.id::text = e.patient_id
+      WHERE e.status = 'pending_review'
+      ORDER BY COALESCE(e.submitted_at, e.updated_at) ASC
+      LIMIT $1`, [Math.max(1, Math.min(200, Number(limit) || 100))]);
+  return r.rows;
+}
+
 export async function getEncounter(id) {
   await ensureEncounterTables();
   const r = await query(`SELECT * FROM clinical_encounters WHERE id = $1`, [Number(id)]);

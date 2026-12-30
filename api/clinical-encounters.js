@@ -3,6 +3,7 @@
 //
 //   GET  ?patient_id=                 -> encounters, problems, plan items, can_sign
 //   GET  ?id=                         -> one encounter
+//   GET  ?pending=1                   -> reviews awaiting approval, all patients (signers only)
 //   POST ?action=save                 {id?, version?, patient_id, encounter_type, data, suggestions, summary, narrative}
 //   POST ?action=submit&id=           {version}  -> signed (signer) or pending_review (house officer)
 //   POST ?action=sign&id=             {version}  -> sign a pending encounter (D6 sign roles)
@@ -20,7 +21,7 @@ import { query } from './_lib/db.js';
 import { WOUND_AI_PROMPT_VERSION, WOUND_AI_SYSTEM_PROMPT, ageFrom, checkImages, contextText, normaliseWoundReview } from './_lib/woundAiReview.js';
 import {
   ensureEncounterTables, listForPatient, getEncounter, saveEncounter, submitEncounter, markEncounterInError,
-  updateTracked, canSign, AI_SYSTEM_PROMPT, normaliseAiSuggestions,
+  updateTracked, canSign, AI_SYSTEM_PROMPT, normaliseAiSuggestions, listPendingReviews,
 } from './_lib/clinicalEncounters.js';
 
 export default async function handler(req, res) {
@@ -39,6 +40,11 @@ export default async function handler(req, res) {
     await ensureEncounterTables();
 
     if (req.method === 'GET') {
+      if (url.searchParams.get('pending')) {
+        // Only those who can approve see the queue; everyone else gets an empty list.
+        if (!(await canSign(user))) return res.status(200).json({ reviews: [], can_sign: false });
+        return res.status(200).json({ reviews: await listPendingReviews(), can_sign: true });
+      }
       if (id) {
         const enc = await getEncounter(id);
         return enc ? res.status(200).json({ encounter: enc }) : res.status(404).json({ error: 'Encounter not found' });

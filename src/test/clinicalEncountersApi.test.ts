@@ -40,6 +40,12 @@ describe('clinical-encounters endpoint wiring', () => {
     expect(src).toMatch(/externalAiAllowed\(\)/);
     expect(src).toMatch(/deidentifyText\(/);
   });
+  it('the approval queue is for signers only (dashboard "Reviews awaiting approval")', () => {
+    expect(src).toMatch(/searchParams\.get\('pending'\)/);
+    expect(src).toMatch(/if \(!\(await canSign\(user\)\)\) return res\.status\(200\)\.json\(\{ reviews: \[\], can_sign: false \}\)/);
+    const lib = fs.readFileSync(path.resolve(__dirname, '../../api/_lib/clinicalEncounters.js'), 'utf8');
+    expect(lib).toMatch(/WHERE e\.status = 'pending_review'/);
+  });
   it('is never queued for offline replay', () => {
     const client = fs.readFileSync(path.resolve(__dirname, '../services/apiClient.ts'), 'utf8');
     const sw = fs.readFileSync(path.resolve(__dirname, '../sw.ts'), 'utf8');

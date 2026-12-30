@@ -38,6 +38,7 @@ import UnitRosterWidget from '../components/UnitRosterWidget';
 import OnCallTeamCard from '../components/OnCallTeamCard';
 import MyOnCallConsultsCard from '../components/MyOnCallConsultsCard';
 import ConsultantCommentsCard from '../components/ConsultantCommentsCard';
+import PendingReviewsCard from '../components/PendingReviewsCard';
 import { HubShortcuts } from '../components/MenuHub';
 import ConsultsButton from '../components/ConsultsButton';
 import { callDutyService, unitsForUser, currentUnits, admittingUnitIndex, admittingUnitOptions, type UnitCallConfig } from '../services/callDutyService';
@@ -1353,6 +1354,9 @@ export default function Dashboard() {
 
       {/* Consultant comments for my action, replies to mine — first, so none goes unnoticed. */}
       <ConsultantCommentsCard />
+
+      {/* Reviews submitted by the team and waiting for approval (signers only; nothing otherwise). */}
+      <PendingReviewsCard />
 
       {/* Today's group: on-call work, the team, and the department (config/menu.ts). */}
       <HubShortcuts hubId="today" title="Today — quick links" />

@@ -11,6 +11,21 @@ import type { Suggestion } from '../clinical/clerking/types';
 export type EncounterStatus = 'draft' | 'pending_review' | 'signed' | 'entered_in_error';
 export type EncounterType = 'initial' | 'follow_up' | 'wound_review' | 'preop_review' | 'postop_review' | 'procedure_follow_up' | 'condition_review' | 'critical_care_review' | 'wound_ai_review';
 
+export interface PendingReview {
+  id: number;
+  patient_id: string;
+  encounter_type: EncounterType;
+  procedure_id?: string | null;
+  title?: string | null;
+  created_by_name?: string | null;
+  created_by_role?: string | null;
+  submitted_at?: string | null;
+  updated_at?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+  hospital_number?: string | null;
+}
+
 export interface ClinicalEncounter {
   id: number;
   patient_id: string;
@@ -58,6 +73,11 @@ export interface PatientEncounters {
 const BASE = '/clinical-encounters';
 
 export const clinicalEncounterService = {
+  /** Reviews awaiting approval across all patients (empty unless the user can sign). */
+  async pending(): Promise<{ reviews: PendingReview[]; can_sign: boolean }> {
+    return apiClient.request(`${BASE}?pending=1`, { freshRead: true } as any);
+  },
+
   async list(patientId: string): Promise<PatientEncounters> {
     const r = await apiClient.get<PatientEncounters>(`${BASE}?patient_id=${encodeURIComponent(patientId)}`, { freshRead: true });
     return {

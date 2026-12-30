@@ -67,6 +67,16 @@ export const StructuredEncountersPanel: React.FC<{ patientId: string; patientLab
 
   const openExisting = (e: ClinicalEncounter) => setForm({ type: isTemplateKind(e.encounter_type) ? 'template' : e.encounter_type, existing: e });
 
+  // Dashboard "Reviews awaiting approval": /patients/:id?review=<encounter id> opens it here (condition reviews open in their own section).
+  const linked = useRef<string | null>(null);
+  useEffect(() => {
+    const want = new URLSearchParams(window.location.search).get('review');
+    if (!want || !state || linked.current === want) return;
+    const e = state.encounters.find(x => String(x.id) === want && x.encounter_type !== 'condition_review');
+    if (e) { linked.current = want; openExisting(e); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
+
   const changeStatus = async (kind: 'problem' | 'plan', id: number, status: string) => {
     try {
       if (kind === 'problem') await clinicalEncounterService.updateProblem(id, status);
