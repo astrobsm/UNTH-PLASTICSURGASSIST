@@ -36,7 +36,9 @@ export default async function handler(req, res) {
   const { method } = req;
   const url = new URL(req.url, `http://${req.headers.host}`);
   const pathParts = url.pathname.replace('/api/prescriptions', '').split('/').filter(Boolean);
-  const prescriptionId = pathParts[0];
+  // /api/prescriptions/<id> has no rewrite on Vercel (it 404s there), so the
+  // id may also come as ?id= (the antibiotic review date is saved that way).
+  const prescriptionId = pathParts[0] || url.searchParams.get('id') || undefined;
 
   try {
     await ensureTable();

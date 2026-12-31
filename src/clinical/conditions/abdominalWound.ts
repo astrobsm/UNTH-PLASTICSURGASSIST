@@ -13,7 +13,8 @@
 import { ans, has, multi, n, note, num, sel, text } from '../templates/common';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
-import type { ConditionHandout, ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef, HandoutLang } from './types';
+import { finishHandout, handoutT, HANDOUT_LANGS } from './handoutLanguages';
 import { refer, UNIT } from './referralUnits';
 
 export const ABDO_ID = 'abdominal_wound';
@@ -170,10 +171,11 @@ const plan = (): PlanRule[] => [
   { domain: 'Follow-up and safety-netting', text: 'Daily wound review while in hospital; return urgently for fever, pink or bowel-coloured fluid, a bulge, or vomiting', when: () => true },
 ];
 
-// ── patient handout (plain words, English) ───────────────────────────────
+// ── patient handout (plain words; English, Igbo, Pidgin) ───────────────────────────────
 
-export function abdominalWoundHandout(a: Answers): ConditionHandout | null {
+export function abdominalWoundHandout(a: Answers, lang: HandoutLang = 'en'): ConditionHandout | null {
   if (!depth(a) && !fistula(a)) return null;
+  const T = handoutT(lang);
   const cp = String(ans(a, PLAN, 'closure_plan') || '');
   const sections: ConditionHandout['sections'] = [];
   const about: string[] = [];
@@ -210,7 +212,9 @@ export function abdominalWoundHandout(a: Answers): ConditionHandout | null {
     'A new bulge in or near the wound.',
     'Vomiting.',
   ] });
-  return { title: 'Looking after your abdominal wound', sections };
+  // Every title and line goes through T (keyed by its exact English); lines built
+  // from lists were translated above.
+  return finishHandout({ title: T('Looking after your abdominal wound'), sections: sections.map(s => ({ title: T(s.title), lines: s.lines.map(l => T(l)) })) }, lang);
 }
 
 const REFS = [
@@ -268,7 +272,8 @@ export const ABDO_DEF: ConditionReviewDef = {
   }),
   nilByMouth: (a) => burst(a) || peritonitis(a) || has(a, PLAN, 'feeding', 'Nil by mouth') || has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed'),
   bleedingRisk: (a) => emergency(a).includes('Active bleeding from the wound'),
-  handout: (a) => abdominalWoundHandout(a),
+  handout: (a, _age, lang) => abdominalWoundHandout(a, lang),
+  handoutLangs: HANDOUT_LANGS,
   differentials: () => [
     { id: 'fascial', label: 'Fascial dehiscence under an apparently superficial wound', clue: 'pink serous discharge, day 5–10, coughing, vomiting', test: 'Probe the wound to the fascia', mustExclude: true },
     { id: 'leak', label: 'Anastomotic leak / intra-abdominal collection', clue: 'ileus, fever, tachycardia, rising CRP after day 3, enteric content', test: 'CT with contrast', mustExclude: true },

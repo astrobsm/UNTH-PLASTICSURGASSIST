@@ -34,7 +34,7 @@ describe('stature from medial tibial length', () => {
     expect((inputs as any).tibiaCm).toBe(36);
   });
   it('is a new configuration version; version 1 is left as it was', () => {
-    expect(NUTRITION_CONFIG.version).toBe('2.0.0');
+    expect(NUTRITION_CONFIG.version).toBe('2.1.0'); // 2.1: knee-height estimate age limits (adults only)
     expect(NUTRITION_CONFIG_V1.version).toBe('1.0.0');
     expect((NUTRITION_CONFIG_V1 as any).tibia).toBeUndefined();
     expect(NUTRITION_CONFIG.kneeHeight).toBe(NUTRITION_CONFIG_V1.kneeHeight);

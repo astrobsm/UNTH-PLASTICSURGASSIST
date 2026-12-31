@@ -63,7 +63,7 @@ function Lines({ k, items, excluded, toggle, editable }: {
   );
 }
 
-function PlanView({ plan, excluded, toggle, editable }: { plan: ScribePlan; excluded: Excluded; toggle: (k: string) => void; editable: boolean }) {
+export function PlanView({ plan, excluded, toggle, editable }: { plan: ScribePlan; excluded: Excluded; toggle: (k: string) => void; editable: boolean }) {
   return (
     <div className="space-y-4">
       {plan.problems.map((p, pi) => (

@@ -28,7 +28,8 @@ import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import type { AgeProfile } from '../templates/paediatric';
 import type { CompressionBand } from './legUlcer';
-import type { ConditionHandout, ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef, HandoutLang } from './types';
+import { finishHandout, handoutT, HANDOUT_LANGS } from './handoutLanguages';
 import { refer, UNIT } from './referralUnits';
 
 export const LYMPHOEDEMA_ID = 'lymphoedema';
@@ -450,15 +451,16 @@ export const lymphoedemaPlan = (age: AgeProfile): PlanRule[] => {
   ];
 };
 
-// ── patient handout (plain words, English) ───────────────────────────────
+// ── patient handout (plain words; English, Igbo, Pidgin) ───────────────────────────────
 
-export function lymphoedemaHandout(a: Answers, age: AgeProfile): ConditionHandout | null {
+export function lymphoedemaHandout(a: Answers, age: AgeProfile, lang: HandoutLang = 'en'): ConditionHandout | null {
   if (!cause(a) || !limbs(a).length) return null;
   const kid = age.under16;
-  const your = kid ? 'your child\'s' : 'your';
   const band = lymphCompressionBand(a, age);
   const i = stageIdx(a);
   const sections: ConditionHandout['sections'] = [];
+  const T = handoutT(lang);
+  const push = (s: { title: string; lines: string[] }) => sections.push({ title: T(s.title), lines: s.lines.map(l => T(l)) });
   const about = [
     'Lymphoedema is swelling that happens when the body\'s drainage channels (the lymph vessels) do not work well.',
     'It lasts a long time, but it can be controlled. What you do every day matters most.',
@@ -466,7 +468,7 @@ export function lymphoedemaHandout(a: Answers, age: AgeProfile): ConditionHandou
   if (filarial(a)) about.push('Here it was caused by tiny worms spread by mosquitoes. Medicine for the worms does not shrink the swelling — the daily skin care does the work.');
   if (podo(a)) about.push('Here it was caused by red-clay soil getting into the skin of bare feet.');
   if (cancerTreated(a)) about.push('It followed cancer treatment. Tell your cancer team about it, and come to us quickly about any new swelling.');
-  sections.push({ title: kid ? 'Your child\'s swelling' : 'Your swelling', lines: about });
+  push({ title: kid ? 'Your child\'s swelling' : 'Your swelling', lines: about });
   const skinLines = [
     'Wash the whole limb every day with soap and clean water — also between the toes and in the skin folds.',
     'Dry gently and fully, then put on a plain moisturiser (petroleum jelly or emulsifying ointment) on unbroken skin.',
@@ -476,7 +478,7 @@ export function lymphoedemaHandout(a: Answers, age: AgeProfile): ConditionHandou
   if (skin(a).includes('Thickened, hard skin (hyperkeratosis)')) skinLines.push(age.minor ? 'For the thick skin, use plenty of plain moisturiser twice a day.' : 'For the thick skin, use the urea or salicylic acid ointment on unbroken skin, then moisturiser.');
   if (skin(a).includes('Lymph leaking from the skin (lymphorrhoea)')) skinLines.push('Where fluid leaks from the skin, cover it with an absorbent dressing and change it when wet. Raise the limb.');
   skinLines.push('Do not put herbs, powders, hot water, kerosene or bleach on the skin.');
-  sections.push({ title: 'Skin care every day', lines: skinLines });
+  push({ title: 'Skin care every day', lines: skinLines });
   const comp: string[] = [];
   if (band === 'unknown') comp.push('Before any bandage or stocking on the leg, we need a simple blood-flow test of the legs (ABPI).', 'Until then, do not wrap the leg tightly yourself.');
   else if (band === 'none_low' || band === 'none_high') comp.push('Do NOT use a tight bandage or stocking on this leg. The blood-flow test showed a problem, and a vascular surgeon will advise.');
@@ -488,7 +490,7 @@ export function lymphoedemaHandout(a: Answers, age: AgeProfile): ConditionHandou
   }
   if (['Crepe bandage only', 'Home-made wrapping (cloth)'].includes(ans(a, CARE, 'compression_now'))) comp.push('A crepe bandage or cloth wrapping does not work as compression. We will replace it once it is safe.');
   if (legInvolved(a) && band !== 'none_low' && band !== 'none_high') comp.push('Take the bandage off and come the same day if the toes go blue, white, cold or numb.');
-  if (comp.length) sections.push({ title: 'Compression (bandages and stockings)', lines: comp });
+  if (comp.length) push({ title: 'Compression (bandages and stockings)', lines: comp });
   const move = [
     kid ? 'Keep your child active: walking, swimming and play.' : 'Exercise every day: walking, swimming, and the limb exercises (with the compression on).',
     'Raise the limb when resting.',
@@ -497,33 +499,33 @@ export function lymphoedemaHandout(a: Answers, age: AgeProfile): ConditionHandou
   if (podo(a)) move.push('Wear socks and closed shoes every day, wide enough for the foot. Family members who live on the same soil should wear shoes too.');
   if (!age.minor && (bmiOf(a) ?? 0) >= 30) move.push('Losing weight makes the limb smaller and attacks fewer. We can help with a food and activity plan.');
   if (hasDm(a)) move.push('Keep your sugar under control.');
-  sections.push({ title: 'Move, raise and look after your health', lines: move });
+  push({ title: 'Move, raise and look after your health', lines: move });
   const attack = [
     'An attack is when the limb suddenly becomes hot, red, painful and more swollen, often with fever or shivering.',
     attacks(a) >= 1 ? 'Start the stand-by antibiotics at the first sign of an attack. Come to the clinic if you are not better in 48 hours.' : 'At the first sign of an attack, come to the clinic the same day for antibiotics.',
     'During an attack: rest and raise the limb, and take the compression off until the pain eases. Then put it back on.',
     'Attack antibiotics are taken for at least 14 days, and until the attack has settled.',
   ];
-  if (attacks(a) >= 2 && !has(a, CAUSE, 'on_proph', 'Yes')) attack.push(`Because of the attacks this year, ${kid ? 'your child' : 'you'} will take a daily antibiotic for 1 year to prevent more.`);
-  sections.push({ title: 'Attacks and what to do', lines: attack });
+  if (attacks(a) >= 2 && !has(a, CAUSE, 'on_proph', 'Yes')) attack.push(kid ? 'Because of the attacks this year, your child will take a daily antibiotic for 1 year to prevent more.' : 'Because of the attacks this year, you will take a daily antibiotic for 1 year to prevent more.');
+  push({ title: 'Attacks and what to do', lines: attack });
   if (filarial(a) || podo(a) || has(a, CAUSE, 'hydrocele', 'Yes')) {
     const more: string[] = [];
     if (filarial(a) || podo(a)) more.push('Join the community self-care group and the state programme for this condition. We will link you.');
     if (has(a, CAUSE, 'hydrocele', 'Yes')) more.push('The swelling of the scrotum (hydrocele) can be treated with an operation. We will refer you.');
-    sections.push({ title: 'Extra help', lines: more });
+    push({ title: 'Extra help', lines: more });
   }
-  if (!['Not yet decided', 'Conservative care only', 'Not a surgical candidate'].includes(ans(a, CARE, 'surgery') ?? 'Not yet decided')) sections.push({ title: 'If an operation is planned', lines: [
+  if (!['Not yet decided', 'Conservative care only', 'Not a surgical candidate'].includes(ans(a, CARE, 'surgery') ?? 'Not yet decided')) push({ title: 'If an operation is planned', lines: [
     'An operation is only done after at least 6 months of bandages and garments, when attacks are controlled and the skin is healthy.',
     'After the operation the compression garment must be worn for life, or the swelling comes back.',
   ] });
-  sections.push({ title: 'Your visits', lines: [`We measure and photograph ${your} limb every 4 to 6 weeks during the bandaging, then every 3 to 6 months.`] });
-  sections.push({ title: 'Come back the same day if', lines: [
+  push({ title: 'Your visits', lines: [kid ? 'We measure and photograph your child\'s limb every 4 to 6 weeks during the bandaging, then every 3 to 6 months.' : 'We measure and photograph your limb every 4 to 6 weeks during the bandaging, then every 3 to 6 months.'] });
+  push({ title: 'Come back the same day if', lines: [
     'The limb is hot, red and painful, with fever.',
     'The toes go blue, white, cold or numb under the bandage.',
     'Sudden new swelling, or pain in the calf.',
     'Any new lump or purple patch on the limb.',
   ] });
-  return { title: kid ? 'Looking after your child\'s lymphoedema' : 'Living with lymphoedema', sections };
+  return finishHandout({ title: T(kid ? 'Looking after your child\'s lymphoedema' : 'Living with lymphoedema'), sections }, lang);
 }
 
 // ── the condition ────────────────────────────────────────────────────────
@@ -620,7 +622,8 @@ export const LYMPHOEDEMA_DEF: ConditionReviewDef = {
   }),
   nilByMouth: (a) => has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed'),
   bleedingRisk: () => false,
-  handout: (a, age) => lymphoedemaHandout(a, age),
+  handout: (a, age, lang) => lymphoedemaHandout(a, age, lang),
+  handoutLangs: HANDOUT_LANGS,
   differentials: (age) => [
     { id: 'dvt', label: 'Deep vein thrombosis', clue: 'sudden one-sided swelling, calf pain, recent surgery, cancer or immobility', test: 'Venous duplex scan', mustExclude: true },
     { id: 'systemic', label: 'Heart, kidney, liver or low-albumin oedema', clue: 'both legs, pits easily, goes down overnight, breathlessness, protein in the urine, jaundice', test: 'Albumin, LFTs, creatinine, urine protein; echocardiogram' },

@@ -89,17 +89,24 @@ interface User {
   updatedAt: Date;
 }
 
+/**
+ * Only what the app can actually count. Uptime, database size, "last backup",
+ * error count and a "performance score" used to be invented numbers here
+ * ('15 days, 3 hours', '45.2 MB', yesterday, 3, 92%) — removed 31 Dec 2026.
+ */
 interface SystemMetrics {
   totalUsers: number;
   activeUsers: number;
-  totalPatients: number;
-  totalProcedures: number;
-  totalLabResults: number;
-  systemUptime: string;
-  databaseSize: string;
-  lastBackup: Date | null;
-  errorCount: number;
-  performanceScore: number;
+  /** Server totals from /api/diagnostics?action=counts; null when it could not be reached. */
+  server: { patients: number; admissions: number; surgeries: number; lab_orders: number; discharge_summaries: number } | null;
+  /** Server database reachable (from /api/health); null = not checked / unreachable. */
+  serverDb: { connected: boolean; checkedAt: Date } | null;
+  /** This device (IndexedDB). */
+  localPatients: number;
+  localProcedures: number;
+  localLabResults: number;
+  /** Changes on this device still waiting to reach the server. */
+  pendingSync: number;
 }
 
 interface AuditLog {
@@ -142,7 +149,6 @@ export default function Admin() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [showUserModal, setShowUserModal] = useState(false);
-  const [showBackupModal, setShowBackupModal] = useState(false);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   // Deactivation modal state. `mode` distinguishes the plain activate/deactivate
   // toggle from an official sign-out (ends sessions everywhere + deactivates).
@@ -229,25 +235,32 @@ export default function Admin() {
 
   const loadSystemMetrics = async (currentUsers: User[]) => {
     try {
-      const [patients, procedures, labResults] = await Promise.all([
+      const [patients, procedures, labResults, pendingSync] = await Promise.all([
         db.patients.count(),
         db.surgery_bookings.count(),
-        db.lab_results.count()
+        db.lab_results.count(),
+        db.sync_queue.count().catch(() => 0),
       ]);
+      const num = (v: unknown) => Number(v) || 0;
+      const [counts, health] = await Promise.all([
+        apiClient.get<any>('/diagnostics?action=counts', { freshRead: true }).catch(() => null),
+        apiClient.get<any>('/health', { freshRead: true }).catch(() => null),
+      ]);
+      const c = counts?.success ? counts.counts : null;
 
-      const mockMetrics: SystemMetrics = {
+      setMetrics({
         totalUsers: currentUsers.length,
         activeUsers: currentUsers.filter(u => u.status === 'active').length,
-        totalPatients: patients,
-        totalProcedures: procedures,
-        totalLabResults: labResults,
-        systemUptime: '15 days, 3 hours',
-        databaseSize: '45.2 MB',
-        lastBackup: new Date(Date.now() - 24 * 60 * 60 * 1000), // Yesterday
-        errorCount: 3,
-        performanceScore: 92
-      };
-      setMetrics(mockMetrics);
+        server: c ? {
+          patients: num(c.patients), admissions: num(c.admissions), surgeries: num(c.surgeries),
+          lab_orders: num(c.lab_orders), discharge_summaries: num(c.discharge_summaries),
+        } : null,
+        serverDb: health ? { connected: !!health?.database?.connected, checkedAt: new Date() } : null,
+        localPatients: patients,
+        localProcedures: procedures,
+        localLabResults: labResults,
+        pendingSync,
+      });
     } catch (error) {
       console.error('Error loading system metrics:', error);
     }
@@ -420,34 +433,9 @@ export default function Admin() {
     }
   };
 
-  const handleDatabaseBackup = async () => {
-    setLoading(true);
-    try {
-      // Simulate backup process
-      await new Promise(resolve => setTimeout(resolve, 2000));
-      alert('Database backup completed successfully!');
-      setShowBackupModal(false);
-    } catch (error) {
-      alert('Backup failed: ' + error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDatabaseRestore = async () => {
-    if (confirm('Are you sure you want to restore the database? This will overwrite all current data.')) {
-      setLoading(true);
-      try {
-        // Simulate restore process
-        await new Promise(resolve => setTimeout(resolve, 3000));
-        alert('Database restored successfully!');
-      } catch (error) {
-        alert('Restore failed: ' + error);
-      } finally {
-        setLoading(false);
-      }
-    }
-  };
+  // Backup / restore: the buttons here only waited 2-3 s and announced success —
+  // nothing was ever backed up or restored. Removed 31 Dec 2026; see the
+  // honest note on the Database tab (BACKUP_NOTE).
 
   const handleClearDatabase = async () => {
     if (confirm('Are you sure you want to clear the entire database? This action cannot be undone.')) {
@@ -598,8 +586,8 @@ export default function Admin() {
                 <div className="flex items-center">
                   <Users className="h-6 w-6 sm:h-8 sm:w-8 text-purple-600 flex-shrink-0" />
                   <div className="ml-3 sm:ml-4 min-w-0">
-                    <p className="text-xs sm:text-sm font-medium text-gray-500 truncate">Total Patients</p>
-                    <p className="text-xl sm:text-2xl font-bold text-gray-900">{metrics.totalPatients}</p>
+                    <p className="text-xs sm:text-sm font-medium text-gray-500 truncate">Total Patients{metrics.server ? '' : ' (this device)'}</p>
+                    <p className="text-xl sm:text-2xl font-bold text-gray-900">{metrics.server ? metrics.server.patients : metrics.localPatients}</p>
                   </div>
                 </div>
               </div>
@@ -608,8 +596,8 @@ export default function Admin() {
                 <div className="flex items-center">
                   <Activity className="h-6 w-6 sm:h-8 sm:w-8 text-orange-600 flex-shrink-0" />
                   <div className="ml-3 sm:ml-4 min-w-0">
-                    <p className="text-xs sm:text-sm font-medium text-gray-500 truncate">System Health</p>
-                    <p className="text-xl sm:text-2xl font-bold text-gray-900">{metrics.performanceScore}%</p>
+                    <p className="text-xs sm:text-sm font-medium text-gray-500 truncate">Waiting to sync (this device)</p>
+                    <p className="text-xl sm:text-2xl font-bold text-gray-900">{metrics.pendingSync}</p>
                   </div>
                 </div>
               </div>
@@ -1085,21 +1073,23 @@ export default function Admin() {
                 <h3 className="text-lg font-medium text-gray-900 mb-4">System Status</h3>
                 <div className="space-y-4">
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-600">System Uptime</span>
-                    <span className="font-medium">{metrics.systemUptime}</span>
+                    <span className="text-gray-600">Server database</span>
+                    <span className={`font-medium ${metrics.serverDb?.connected ? 'text-green-600' : 'text-red-600'}`}>
+                      {metrics.serverDb ? (metrics.serverDb.connected ? 'Connected' : 'Not connected') : 'Could not be checked (offline?)'}
+                    </span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-600">Performance Score</span>
-                    <span className="font-medium text-green-600">{metrics.performanceScore}%</span>
+                    <span className="text-gray-600">This device</span>
+                    <span className="font-medium">{isOnline ? 'Online' : 'Offline'}</span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-600">Error Count (24h)</span>
-                    <span className="font-medium text-red-600">{metrics.errorCount}</span>
+                    <span className="text-gray-600">Changes waiting to sync (this device)</span>
+                    <span className="font-medium">{metrics.pendingSync}</span>
                   </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-600">Database Size</span>
-                    <span className="font-medium">{metrics.databaseSize}</span>
-                  </div>
+                  <p className="text-xs text-gray-500">
+                    Uptime, error rates and database size are not measured by the app. See the Vercel dashboard
+                    (Logs, Observability) and the Supabase dashboard (Database, Reports).
+                  </p>
                 </div>
               </div>
 
@@ -1120,13 +1110,6 @@ export default function Admin() {
                   >
                     <Wifi className="h-4 w-4" />
                     <span>Sync Local Data</span>
-                  </button>
-                  <button
-                    onClick={() => setShowBackupModal(true)}
-                    className="w-full flex items-center justify-center space-x-2 py-2 px-4 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-                  >
-                    <Download className="h-4 w-4" />
-                    <span>Create Backup</span>
                   </button>
                   <button
                     onClick={handleClearDatabase}
@@ -1173,28 +1156,23 @@ export default function Admin() {
               <h3 className="text-lg font-medium text-gray-900 mb-4">Database Information</h3>
               {metrics && (
                 <div className="space-y-3">
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Database Size</span>
-                    <span className="font-medium">{metrics.databaseSize}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Total Patients</span>
-                    <span className="font-medium">{metrics.totalPatients}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Total Procedures</span>
-                    <span className="font-medium">{metrics.totalProcedures}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Lab Results</span>
-                    <span className="font-medium">{metrics.totalLabResults}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Last Backup</span>
-                    <span className="font-medium">
-                      {metrics.lastBackup ? format(new Date(metrics.lastBackup), 'MMM d, yyyy HH:mm') : 'Never'}
-                    </span>
-                  </div>
+                  <p className="text-xs font-medium text-gray-500 uppercase">Server</p>
+                  {metrics.server ? (
+                    <>
+                      <div className="flex justify-between"><span className="text-gray-600">Patients</span><span className="font-medium">{metrics.server.patients}</span></div>
+                      <div className="flex justify-between"><span className="text-gray-600">Admissions</span><span className="font-medium">{metrics.server.admissions}</span></div>
+                      <div className="flex justify-between"><span className="text-gray-600">Surgeries</span><span className="font-medium">{metrics.server.surgeries}</span></div>
+                      <div className="flex justify-between"><span className="text-gray-600">Lab orders</span><span className="font-medium">{metrics.server.lab_orders}</span></div>
+                      <div className="flex justify-between"><span className="text-gray-600">Discharge summaries</span><span className="font-medium">{metrics.server.discharge_summaries}</span></div>
+                    </>
+                  ) : (
+                    <p className="text-sm text-gray-500">Server counts could not be loaded (offline?).</p>
+                  )}
+                  <p className="text-xs font-medium text-gray-500 uppercase pt-2">This device</p>
+                  <div className="flex justify-between"><span className="text-gray-600">Patients</span><span className="font-medium">{metrics.localPatients}</span></div>
+                  <div className="flex justify-between"><span className="text-gray-600">Surgery bookings</span><span className="font-medium">{metrics.localProcedures}</span></div>
+                  <div className="flex justify-between"><span className="text-gray-600">Lab results</span><span className="font-medium">{metrics.localLabResults}</span></div>
+                  <div className="flex justify-between"><span className="text-gray-600">Waiting to sync</span><span className="font-medium">{metrics.pendingSync}</span></div>
                 </div>
               )}
             </div>
@@ -1210,20 +1188,10 @@ export default function Admin() {
                   <Users className="h-4 w-4" />
                   <span>Assign Medical Teams</span>
                 </button>
-                <button
-                  onClick={() => setShowBackupModal(true)}
-                  className="w-full flex items-center justify-center space-x-2 py-3 px-4 bg-green-600 text-white rounded-lg hover:bg-green-700"
-                >
-                  <Download className="h-4 w-4" />
-                  <span>Create Backup</span>
-                </button>
-                <button
-                  onClick={handleDatabaseRestore}
-                  className="w-full flex items-center justify-center space-x-2 py-3 px-4 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-                >
-                  <Upload className="h-4 w-4" />
-                  <span>Restore Backup</span>
-                </button>
+                <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+                  <p className="font-medium">Backups and restore</p>
+                  <p className="mt-1">{BACKUP_NOTE}</p>
+                </div>
                 <button
                   onClick={handleClearDatabase}
                   className="w-full flex items-center justify-center space-x-2 py-3 px-4 bg-red-600 text-white rounded-lg hover:bg-red-700"
@@ -1290,48 +1258,28 @@ export default function Admin() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Usage Statistics */}
             <div className="bg-white rounded-lg border border-gray-200 p-6">
-              <h3 className="text-lg font-medium text-gray-900 mb-4">Usage Statistics (Last 30 Days)</h3>
-              <div className="space-y-4">
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Total Logins</span>
-                  <span className="font-medium">1,247</span>
+              <h3 className="text-lg font-medium text-gray-900 mb-4">Records (all time, server)</h3>
+              {metrics?.server ? (
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center"><span className="text-gray-600">Patients</span><span className="font-medium">{metrics.server.patients}</span></div>
+                  <div className="flex justify-between items-center"><span className="text-gray-600">Admissions</span><span className="font-medium">{metrics.server.admissions}</span></div>
+                  <div className="flex justify-between items-center"><span className="text-gray-600">Surgeries</span><span className="font-medium">{metrics.server.surgeries}</span></div>
+                  <div className="flex justify-between items-center"><span className="text-gray-600">Lab orders</span><span className="font-medium">{metrics.server.lab_orders}</span></div>
+                  <div className="flex justify-between items-center"><span className="text-gray-600">Users (active / all)</span><span className="font-medium">{metrics.activeUsers} / {metrics.totalUsers}</span></div>
                 </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">New Patients</span>
-                  <span className="font-medium">89</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Procedures Completed</span>
-                  <span className="font-medium">156</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Lab Results Processed</span>
-                  <span className="font-medium">432</span>
-                </div>
-              </div>
+              ) : (
+                <p className="text-sm text-gray-500">Server counts could not be loaded (offline?).</p>
+              )}
             </div>
 
             {/* Performance Metrics */}
             <div className="bg-white rounded-lg border border-gray-200 p-6">
-              <h3 className="text-lg font-medium text-gray-900 mb-4">Performance Metrics</h3>
-              <div className="space-y-4">
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Average Response Time</span>
-                  <span className="font-medium">245ms</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Error Rate</span>
-                  <span className="font-medium text-green-600">0.12%</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Uptime</span>
-                  <span className="font-medium text-green-600">99.8%</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Active Sessions</span>
-                  <span className="font-medium">23</span>
-                </div>
-              </div>
+              <h3 className="text-lg font-medium text-gray-900 mb-4">Performance</h3>
+              <p className="text-sm text-gray-600">
+                The app does not measure response times, error rates, uptime or sessions, so none are shown here.
+                Use the Vercel dashboard (Observability, Logs) for the API and the Supabase dashboard (Reports) for the database.
+                Who has been active recently is on the Users tab (last seen).
+              </p>
             </div>
           </div>
         </div>
@@ -1481,14 +1429,6 @@ export default function Admin() {
         </div>
       )}
 
-      {/* Backup Modal */}
-      {showBackupModal && (
-        <BackupModal
-          onClose={() => setShowBackupModal(false)}
-          onBackup={handleDatabaseBackup}
-          loading={loading}
-        />
-      )}
       {absenceTarget && (
         <StaffAbsenceDialog
           userId={absenceTarget.id}
@@ -1884,74 +1824,9 @@ const UserModal = ({
   );
 };
 
-// Backup Modal Component
-const BackupModal = ({ 
-  onClose, 
-  onBackup, 
-  loading 
-}: { 
-  onClose: () => void; 
-  onBackup: () => void; 
-  loading: boolean; 
-}) => {
-  return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-[200] p-4">
-      <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-auto max-h-[90vh] overflow-y-auto">
-        <div className="p-6">
-          <div className="flex justify-between items-center mb-4">
-            <h3 className="text-lg font-medium text-gray-900">Create Database Backup</h3>
-            <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
-              <X className="h-6 w-6" />
-            </button>
-          </div>
-
-          <div className="mb-6">
-            <p className="text-gray-600 mb-4">
-              This will create a complete backup of the current database including all patient data, 
-              procedures, lab results, and system settings.
-            </p>
-            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-              <div className="flex">
-                <AlertTriangle className="h-5 w-5 text-yellow-400" />
-                <div className="ml-3">
-                  <p className="text-sm text-yellow-800">
-                    <strong>Important:</strong> This process may take several minutes depending on 
-                    the amount of data in your system.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex space-x-3">
-            <button
-              onClick={onBackup}
-              disabled={loading}
-              className="flex-1 bg-green-600 text-white py-2 px-4 rounded-lg hover:bg-green-700 transition-colors flex items-center justify-center space-x-2"
-            >
-              {loading ? (
-                <>
-                  <RefreshCw className="h-4 w-4 animate-spin" />
-                  <span>Creating Backup...</span>
-                </>
-              ) : (
-                <>
-                  <Download className="h-4 w-4" />
-                  <span>Create Backup</span>
-                </>
-              )}
-            </button>
-            <button
-              onClick={onClose}
-              disabled={loading}
-              className="flex-1 bg-gray-500 text-white py-2 px-4 rounded-lg hover:bg-gray-600 transition-colors"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
+/** What the Database tab says about backups instead of offering fake buttons. */
+const BACKUP_NOTE =
+  'Backups are handled by Supabase — see the Supabase dashboard → Database → Backups. '
+  + 'This app cannot create or restore a server backup. Restoring overwrites live clinical data '
+  + 'and must be done by the database owner from the Supabase dashboard.';
 

@@ -45,12 +45,12 @@ function fakeDb(seed: { mdt?: any[]; dietitians?: string[] } = {}) {
       }
       return { rows: [] };
     }
-    if (s.startsWith('SELECT id, status FROM nutrition_meal_plans')) return { rows: t.plans.filter(x => x.patient_id === p[0] && x.solver.encounter_id === p[1]) };
+    if (/^SELECT id, status(, solver)? FROM nutrition_meal_plans/.test(s)) return { rows: t.plans.filter(x => x.patient_id === p[0] && x.solver.encounter_id === p[1]) };
     if (s.startsWith('INSERT INTO nutrition_meal_plans')) {
       const row = { id: ++id, patient_id: p[0], status: 'pending_review', plan: JSON.parse(p[2]), solver: JSON.parse(p[3]) };
       t.plans.push(row); return { rows: [{ id: row.id }] };
     }
-    if (s.startsWith('UPDATE nutrition_meal_plans')) return { rows: [] };
+    if (s.startsWith('UPDATE nutrition_meal_plans')) { const x = t.plans.find(y => y.id === p[3]); if (x) Object.assign(x, { plan: JSON.parse(p[1]), solver: JSON.parse(p[2]) }); return { rows: [] }; }
     if (s.startsWith('SELECT * FROM mdt_unit_reviews WHERE id')) return { rows: t.unitReviews.filter(r => r.id === p[0]) };
     if (s.startsWith('UPDATE mdt_unit_reviews SET weeks')) { const r = t.unitReviews.find(x => x.id === p[1]); r.weeks = JSON.parse(p[0]); return { rows: [r] }; }
     throw new Error(`unexpected SQL: ${s.slice(0, 80)}`);
@@ -122,6 +122,19 @@ describe('onReviewSigned', () => {
     expect(r.meal_plan).toMatchObject({ created: true });
     expect(t.plans[0]).toMatchObject({ patient_id: '42', status: 'pending_review' });
     expect(t.plans[0].solver).toMatchObject({ encounter_id: '77', source: 'condition_review' });
+  });
+
+  it('a re-run never resets a plan the dietitian amended or sent back', async () => {
+    const { t, query } = fakeDb();
+    await onReviewSigned(encounter(), user, { query });
+    t.plans[0].solver = { ...t.plans[0].solver, amended_by_name: 'Test Dietitian' };
+    t.plans[0].plan = { days: [{ day: 1, amended: true }] };
+    await onReviewSigned(encounter(), user, { query });
+    expect(t.plans).toHaveLength(1);
+    expect(t.plans[0].plan).toEqual({ days: [{ day: 1, amended: true }] });
+    t.plans[0].solver = { encounter_id: '77', source: 'condition_review' };
+    await onReviewSigned(encounter(), user, { query });
+    expect(t.plans[0].plan.days[0].amended).toBeUndefined(); // untouched plans still follow the review
   });
 
   it('does nothing for an unsigned or non-condition review', async () => {

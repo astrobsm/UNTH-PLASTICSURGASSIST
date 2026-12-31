@@ -16,7 +16,8 @@ import { ans, bradenQuestions, bradenScore, has, multi, n, note, num, sel, text 
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import { areaScore, infectionLevel, infectionScore, pushScore, woundArea, woundSections } from '../templates/woundReview';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
-import type { ConditionHandout, ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef, HandoutLang } from './types';
+import { finishHandout, handoutT, HANDOUT_LANGS } from './handoutLanguages';
 import { refer, UNIT } from './referralUnits';
 
 export const PRESSURE_ID = 'pressure_injury';
@@ -263,26 +264,28 @@ export const pressurePlan: PlanRule[] = [
   { domain: 'Follow-up and safety-netting', text: 'Come back the same day for fever, spreading redness, a new smell or discharge, or a new red / dark area that does not fade', when: (a) => !!stageOf(a) },
 ];
 
-// ── patient handout (plain words, English) ───────────────────────────────
+// ── patient handout (plain words; English, Igbo, Pidgin) ───────────────────────────────
 
-export function pressureHandout(a: Answers): ConditionHandout | null {
+export function pressureHandout(a: Answers, lang: HandoutLang = 'en'): ConditionHandout | null {
   const s = stageOf(a);
   if (s === null) return null;
   const mx = (a.manage || {}) as Record<string, any>;
   const dressing = [...(mx.primary || []), ...(mx.secondary || [])].join(' + ');
   const sections: ConditionHandout['sections'] = [];
-  sections.push({ title: 'Your pressure sore', lines: [
+  const T = handoutT(lang);
+  const push = (s: { title: string; lines: string[] }) => sections.push({ title: T(s.title), lines: s.lines.map(l => T(l)) });
+  push({ title: 'Your pressure sore', lines: [
     'A pressure sore comes from lying or sitting in one position for too long. The weight squeezes the blood out of the skin.',
     s === 1 ? 'The skin is damaged but not yet broken. Keep all pressure off it and it can recover.'
       : s === 'DTI' ? 'The damage is deep under the skin. It may open into a deep wound in the next few days — keep all pressure off it.'
       : s === 2 ? 'The top layer of skin has broken. It is a shallow wound.'
       : 'It is a deep wound. Deep sores take weeks or months to heal, and some need an operation.',
     ...(s === 1 || s === 'DTI' ? ['Do not rub or massage the red or dark area.'] : []),
-    ...(dressing ? [`The dressing: ${dressing}${mx.frequency ? `, changed ${String(mx.frequency).toLowerCase()}` : ''}.`] : []),
+    ...(dressing ? [T('The dressing: {dressing}{freq}.', { dressing, freq: mx.frequency ? T(', changed {f}', { f: T(String(mx.frequency).toLowerCase()) }) : '' })] : []),
     'Do not put herbs, powders, hot water, salt, kerosene or bleach on the sore.',
   ] });
   const turn: string[] = [
-    `Change position every 2 hours, day and night${activeSurface(a) ? ' (on an air mattress, up to every 4 hours if the skin stays healthy)' : ''}.`,
+    activeSurface(a) ? 'Change position every 2 hours, day and night (on an air mattress, up to every 4 hours if the skin stays healthy).' : 'Change position every 2 hours, day and night.',
     'Lie tilted on one side, with a pillow behind the back. Never lie on the sore or on a red area.',
     'Keep the head of the bed low unless you are eating.',
   ];
@@ -290,8 +293,8 @@ export function pressureHandout(a: Answers): ConditionHandout | null {
   else if (['Ordinary hospital / home mattress', 'Hard bed / mat on the floor'].includes(ans(a, RISK, 'surface')) && !fullThickness(a)) turn.push('Do not lie on a hard bed or a mat on the floor. You need a thick pressure-relieving foam mattress.');
   if (heel(a) || has(a, RISK, 'heels', 'Resting on the mattress')) turn.push('Keep your heels off the bed: put a pillow under the calves, with the knees slightly bent.');
   if (site(a) === 'Under a medical device') turn.push('Pad or move the device as the nurse shows you, and look under it twice a day.');
-  sections.push({ title: 'Keep the pressure off', lines: turn });
-  if (sitting(a) && !has(a, RISK, 'cushion', 'Not sitting yet')) sections.push({ title: 'Sitting', lines: [
+  push({ title: 'Keep the pressure off', lines: turn });
+  if (sitting(a) && !has(a, RISK, 'cushion', 'Not sitting yet')) push({ title: 'Sitting', lines: [
     'Always sit on your pressure cushion.',
     'While the sore is open, sit for no more than 1 hour at a time, up to 3 times a day.',
     'Every 15 minutes, lift yourself up or lean to one side to take the weight off.',
@@ -303,17 +306,17 @@ export function pressureHandout(a: Answers): ConditionHandout | null {
   if (!!ans(a, RISK, 'masd') && ans(a, RISK, 'masd') !== 'None') skin.push('After each wet or soiled episode, wash gently and put on the barrier cream.');
   if (has(a, PT, 'urine', 'Incontinent')) skin.push('Change wet pads straight away.');
   if (faecalSoiling(a)) skin.push('Stool on the sore stops it healing. Follow the bowel plan the nurses give you.');
-  sections.push({ title: 'Skin care', lines: skin });
+  push({ title: 'Skin care', lines: skin });
   const health: string[] = ['Eat a protein food at every meal: eggs, fish, beans, chicken, milk, groundnut.'];
   if (hasDm(a)) health.push('Take your diabetes medicines every day and keep your sugar under control.');
   if (has(a, PT, 'smoking', 'Current smoker')) health.push('Stop smoking — it slows healing, and you must stop before any operation. Ask us for help.');
-  sections.push({ title: 'Eat well and look after your health', lines: health });
-  if (has(a, CARE, 'surgery', 'Candidate for debridement and flap closure')) sections.push({ title: 'If you have an operation (flap)', lines: [
+  push({ title: 'Eat well and look after your health', lines: health });
+  if (has(a, CARE, 'surgery', 'Candidate for debridement and flap closure')) push({ title: 'If you have an operation (flap)', lines: [
     'After the operation you must keep all pressure off the area for some weeks.',
     'You will then start sitting again a little at a time, as the team tells you.',
     'If pressure is not kept off, the sore often comes back.',
   ] });
-  if (has(a, CARE, 'surgery', 'Not fit for surgery / palliative goal')) sections.push({ title: 'Our aim', lines: [
+  if (has(a, CARE, 'surgery', 'Not fit for surgery / palliative goal')) push({ title: 'Our aim', lines: [
     'Our aim is to keep you comfortable: control the smell and leakage, and stop new sores.',
     'Dressings can be done at your pace.',
   ] });
@@ -325,8 +328,8 @@ export function pressureHandout(a: Answers): ConditionHandout | null {
     'Bleeding from the sore.',
   ];
   if (sci(a)) back.push('With a spinal injury: a pounding headache with flushing or sweating — sit up, loosen clothes, check the catheter or bowel, and come at once.');
-  sections.push({ title: 'Come back the same day if', lines: back });
-  return { title: 'Looking after a pressure sore', sections };
+  push({ title: 'Come back the same day if', lines: back });
+  return finishHandout({ title: T('Looking after a pressure sore'), sections }, lang);
 }
 
 // ── the condition ────────────────────────────────────────────────────────
@@ -412,5 +415,6 @@ export const PRESSURE_DEF: ConditionReviewDef = {
   },
   nilByMouth: (a) => has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed'),
   bleedingRisk: (a) => emergency(a).includes('Bleeding from the wound'),
-  handout: (a) => pressureHandout(a),
+  handout: (a, _age, lang) => pressureHandout(a, lang),
+  handoutLangs: HANDOUT_LANGS,
 };

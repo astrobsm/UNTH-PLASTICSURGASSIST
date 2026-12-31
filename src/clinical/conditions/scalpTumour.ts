@@ -14,7 +14,8 @@ import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import { highRisk, histology, stagingQuestions, tumourPlan, tumourResultSection, tumourStage } from './skinTumourShared';
-import type { ConditionHandout, ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef, HandoutLang } from './types';
+import { finishHandout, handoutT, HANDOUT_LANGS } from './handoutLanguages';
 
 export const SCALP_ID = 'scalp_tumour';
 const RED = 'st_red', HX = 'st_hx', TUM = 'st_tumour', REC = 'st_recon';
@@ -132,53 +133,53 @@ const plan = (): PlanRule[] => [
   { domain: 'Follow-up and safety-netting', text: (a) => `Follow-up ${/III|IV/.test(tumourStage(a, TUM)?.stageGroup ?? '') || risky(a) ? 'every 3 months for 2 years, then 6-monthly to 5 years' : 'at 3 months, then 6–12-monthly'}: scar, scalp, nodes`, why: 'BAD 2020', when: () => true },
 ];
 
-// ── patient handout (plain words, English) ───────────────────────────────
+// ── patient handout (plain words; English, Igbo, Pidgin) ───────────────────────────────
 
-export function scalpTumourHandout(a: Answers, age: AgeProfile): ConditionHandout | null {
+export function scalpTumourHandout(a: Answers, age: AgeProfile, lang: HandoutLang = 'en'): ConditionHandout | null {
   const h = histology(a, TUM);
   if (!h) return null;
+  const T = handoutT(lang);
   const kid = age.under16;
-  const your = kid ? 'your child\'s' : 'your';
   const cancer = !['Benign (cyst, lipoma, pilomatrixoma)'].includes(h);
   const recon = String(ans(a, REC, 'recon') || '');
   const sections: ConditionHandout['sections'] = [];
 
-  sections.push(tumourResultSection(a, TUM, risky(a), kid));
+  sections.push(tumourResultSection(a, TUM, risky(a), kid, lang));
 
-  sections.push({ title: 'After the operation', lines: [
+  sections.push({ title: T('After the operation'), lines: [
     ...(recon === 'Skin graft on pericranium' || recon === 'Burr outer table and graft' ? ['The wound is covered with a thin layer of skin (a skin graft) taken from another part of the body.'] : []),
     ...(/flap/i.test(recon) ? ['The wound is closed by moving nearby scalp over it (a flap).'] : []),
     'Keep the head raised on pillows, also when sleeping, for the first days.',
     'Leave the head dressing on — it should be firm but not tight. Do not take it off yourself.',
     'The wound is checked at 5 to 7 days.',
     ...(has(a, REC, 'hair', 'Yes') ? ['Hair will not grow on the scar or a graft. Later, hair can be brought back by stretching the scalp (tissue expansion) or hair transplant. Meanwhile a wig, cap or head tie can cover it.'] : []),
-  ] });
+  ].map(x => T(x)) });
 
   if (cancer) {
-    sections.push({ title: 'Protect the scalp from the sun', lines: [
+    sections.push({ title: T('Protect the scalp from the sun'), lines: [
       'Wear a hat outdoors, every day.',
       'Stay in the shade when the sun is strong.',
       'Put sunscreen on the scalp and any bald skin.',
-    ] });
-    sections.push({ title: 'Check every month', lines: [
-      `Once a month, check ${your} whole scalp — ask a relative to look, or use a mirror and a phone photo.`,
+    ].map(x => T(x)) });
+    sections.push({ title: T('Check every month'), lines: [
+      kid ? 'Once a month, check your child\'s whole scalp — ask a relative to look, or use a mirror and a phone photo.' : 'Once a month, check your whole scalp — ask a relative to look, or use a mirror and a phone photo.',
       'Feel the neck, behind the ears and the back of the head for new lumps.',
       'Come to the clinic within days (not months) for any new lump, sore that does not heal, or change in the scar.',
-    ] });
+    ].map(x => T(x)) });
     const st = tumourStage(a, TUM)?.stageGroup ?? '';
-    sections.push({ title: 'Your clinic visits', lines: [/III|IV/.test(st) || risky(a)
+    sections.push({ title: T('Your clinic visits'), lines: [T(/III|IV/.test(st) || risky(a)
       ? 'Every 3 months for 2 years, then every 6 months until 5 years.'
-      : 'At 3 months, then every 6 to 12 months.'] });
-  } else sections.push({ title: 'Your clinic visits', lines: ['Come back for the wound check and the laboratory result as booked.'] });
+      : 'At 3 months, then every 6 to 12 months.')] });
+  } else sections.push({ title: T('Your clinic visits'), lines: [T('Come back for the wound check and the laboratory result as booked.')] });
 
-  sections.push({ title: 'Come back the same day if', lines: [
+  sections.push({ title: T('Come back the same day if'), lines: [
     'Bleeding that does not stop with firm pressure.',
     'Swelling under the dressing or flap, or the pain getting much worse.',
     'Fever, pus or a bad smell from the wound.',
     'Clear fluid leaking from the wound.',
     'Fits, weakness, confusion or a bad headache — go to the emergency department now.',
-  ] });
-  return { title: kid ? 'Your child\'s scalp lump: care and checks' : 'Your scalp lump: care and checks', sections };
+  ].map(x => T(x)) });
+  return finishHandout({ title: T(kid ? 'Your child\'s scalp lump: care and checks' : 'Your scalp lump: care and checks'), sections }, lang);
 }
 
 const REFS = [
@@ -225,7 +226,8 @@ export const SCALP_DEF: ConditionReviewDef = {
   }),
   nilByMouth: (a) => has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed'),
   bleedingRisk: (a) => em(a, 'Bleeding'),
-  handout: (a, age) => scalpTumourHandout(a, age),
+  handout: (a, age, lang) => scalpTumourHandout(a, age, lang),
+  handoutLangs: HANDOUT_LANGS,
   differentials: () => [
     { id: 'cyst', label: 'Benign lesion (pilar / epidermoid cyst, lipoma, pilomatrixoma, cylindroma)', clue: 'slow, smooth, mobile, no ulceration', test: 'Examination; excision with histology' },
     { id: 'scc_bcc', label: 'Keratinocyte cancer (cSCC / BCC)', clue: 'ulcer, rolled edge, crust, sun-damaged bald scalp', test: 'Biopsy', mustExclude: true },

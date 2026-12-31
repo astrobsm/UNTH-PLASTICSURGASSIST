@@ -8,7 +8,7 @@ import { useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2, Save, Send, ShieldCheck, Sparkles } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { generateMealPlan, NUTRITION_CONFIG, plannerOptionsFrom, type MealPlan, type NutritionAssessment, type PlanDay } from '../../clinical/nutrition';
-import { nutritionService, type MealPlanRecord, type NutritionAssessmentRecord } from '../../services/nutritionService';
+import { nutritionService, returnNoteOf, type MealPlanRecord, type NutritionAssessmentRecord } from '../../services/nutritionService';
 import { clean, Notice, Num, StatusBadge, Txt } from './fields';
 
 export const SLOT_LABEL: Record<string, string> = { breakfast: 'Breakfast', mid_morning: 'Mid-morning', lunch: 'Lunch', afternoon: 'Afternoon', dinner: 'Dinner', evening: 'Evening' };
@@ -69,7 +69,10 @@ export function MealPlanPanel({ patientId, assessment, plans, canApprove, canDra
       const cat = await nutritionService.catalog();
       if (!cat.recipes.length) { toast.error('No recipes yet — import WAFCT 2019 and apply the Enugu layer in the food database'); return; }
       const p = generateMealPlan(cat as any, opts);
-      setPlan(p); setFoodVersion(cat.food_data_version); setShown(null); setRec(null);
+      // A plan a signed condition review sent (solver.source) is amended in place, so the
+      // review's care plan shows the dietitian's version; any other plan starts a new record.
+      const keep = rec?.solver?.source === 'condition_review';
+      setPlan(p); setFoodVersion(cat.food_data_version); setShown(keep ? rec : null); if (!keep) setRec(null);
       toast[p.weekly.daysWithinTolerance === p.days.length ? 'success' : 'error'](`${p.weekly.daysWithinTolerance} of ${p.days.length} days within targets`);
     } catch (e) { toast.error(clean(e)); } finally { setBusy(null); }
   };
@@ -112,6 +115,12 @@ export function MealPlanPanel({ patientId, assessment, plans, canApprove, canDra
       </div>
       {plan && (
         <>
+          {returnNoteOf(shown) && (
+            <p className="text-sm text-orange-900 bg-orange-50 border border-orange-300 rounded p-2" data-testid="plan-return-note">
+              Sent back for changes by {returnNoteOf(shown)!.by_name || 'an approver'}: “{returnNoteOf(shown)!.reason}”. Change the plan, then submit it again.
+            </p>
+          )}
+          {shown?.solver?.source === 'condition_review' && <p className="text-xs text-gray-600">Sent by a signed condition review — changes made here show on that review's care plan.</p>}
           <div className="flex flex-wrap items-center gap-3 text-sm">
             {shown && <StatusBadge status={shown.status} />}
             {shown?.approved_by_name && <span className="text-xs text-gray-600">Approved by {shown.approved_by_name} ({shown.approved_by_role?.replace('_', ' ')}) {shown.approved_at ? new Date(shown.approved_at).toLocaleString() : ''}</span>}

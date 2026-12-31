@@ -16,7 +16,8 @@ export interface Calc<T = number> {
   source?: string;
 }
 
-export type WeightMethod = 'measured' | 'bed_scale' | 'hoist' | 'reported' | 'unavailable';
+/** knee_height_muac: a weight estimated from knee height + MUAC and saved as an estimate. */
+export type WeightMethod = 'measured' | 'bed_scale' | 'hoist' | 'reported' | 'unavailable' | 'knee_height_muac';
 export type AmputationSite = 'hand' | 'forearm_and_hand' | 'whole_arm' | 'foot' | 'below_knee' | 'whole_leg';
 export type Mobility = 'bedbound' | 'chair' | 'ambulatory';
 export type Stress = 'none' | 'minor_surgery' | 'major_surgery' | 'infection' | 'sepsis' | 'multiple_trauma' | 'burns';

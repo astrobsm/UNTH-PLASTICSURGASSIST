@@ -150,6 +150,8 @@ export interface TemplateData {
    * Kept beside the answers so a missing value is never stored as a number.
    */
   fieldStatus?: Record<string, 'na' | 'requested'>;
+  /** Per section: the eGFR the app last calculated from the creatinine (a different typed eGFR is the lab's; autoEgfr.ts). */
+  egfrCalculated?: Record<string, number>;
   /** Urgency chosen per requested test (by test name); routine when absent. */
   requestPriority?: Record<string, 'routine' | 'urgent'>;
   /** Lab orders created from the requested tests (test name → order id, or "queued"). */

@@ -1052,13 +1052,14 @@ class OCRService {
         }));
 
         let structuredData = backendResult.structured;
-        let aiConfidence = structuredData?.confidence || 0.8;
+        // 0 = not reported. It used to default to 0.8 (shown as "80%") when the reader gave none.
+        let aiConfidence = reportedConfidence(structuredData?.confidence);
         const aiProcessed = !!structuredData;
 
         // If no AI structured data, use rule-based fallback
         if (!structuredData) {
           structuredData = this.ruleBasedExtraction(processedText, detectedType as DocumentType);
-          aiConfidence = 0.5;
+          aiConfidence = 0; // rule-based extraction has no confidence; was an invented 0.5
         }
 
         // ── Safety net for vitals charts ────────────────────────────────────
@@ -1162,7 +1163,7 @@ class OCRService {
         const result = await response!.json();
         if (result.success && result.structured) {
           structuredData = result.structured;
-          aiConfidence = result.structured.confidence || 0.8;
+          aiConfidence = reportedConfidence(result.structured.confidence);
         }
       } else {
         const errData = await response!.json().catch(() => ({}));
@@ -1180,7 +1181,7 @@ class OCRService {
     // Step 4: If AI failed, use enhanced rule-based extraction
     if (!structuredData) {
       structuredData = this.ruleBasedExtraction(ocrResult.text, detectedType);
-      aiConfidence = 0.5;
+      aiConfidence = 0; // rule-based: no confidence (was an invented 0.5)
     }
 
     // Step 5: Always try to extract vital signs series from raw text
@@ -1776,6 +1777,13 @@ class OCRService {
       console.log('🛑 OCR worker terminated');
     }
   }
+}
+
+/** A confidence the reader actually reported (0-1, or 0-100 scaled down); 0 when it reported none. */
+export function reportedConfidence(v: unknown): number {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return n > 1 ? Math.min(n / 100, 1) : n;
 }
 
 // Extended result type for AI-enhanced processing

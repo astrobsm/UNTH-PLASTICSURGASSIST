@@ -39,6 +39,7 @@ import { FollowUpAssessment } from '../../services/burnExpertAIService';
 import { hasLegacyRandomBurnAnalysis, OLD_BURN_AI_PLACEHOLDER_LABEL } from '../../utils/burnAIPlaceholder';
 import { db } from '../../db/database';
 import { getCurrentUserName } from '../../utils/getCurrentUser';
+import BurnChartRandomBanner from './BurnChartRandomBanner';
 
 interface BurnMonitoringDashboardProps {
   patient: BurnPatient;
@@ -66,9 +67,15 @@ const BurnMonitoringDashboard: React.FC<BurnMonitoringDashboardProps> = ({ patie
     heartRate: 0,
     hasMalignancy: false,
     serumUrea: 0,
-    serumBicarbonate: 22,
-    serumGlucose: 5,
+    // Blank until typed: pre-filled "normal" bicarbonate 22 / glucose 5 used to
+    // score those criteria as not met when the clinician never entered them.
+    serumBicarbonate: 0,
+    serumGlucose: 0,
   });
+  // BSA detached: the charted TBSA (patient.tbsa is often absent on saved records).
+  const scortenBsa = Number(patient.tbsaAssessment?.totalTBSA ?? (patient as { tbsa?: number }).tbsa ?? 0);
+  const scortenComplete = scortenParams.heartRate > 0 && scortenParams.serumUrea > 0
+    && scortenParams.serumBicarbonate > 0 && scortenParams.serumGlucose > 0;
   const [scortenResult, setScortenResult] = useState<{ score: number; predictedMortality: string; breakdown: { criterion: string; value: string; met: boolean }[] } | null>(null);
 
   // Calculate hours since burn
@@ -338,6 +345,7 @@ const BurnMonitoringDashboard: React.FC<BurnMonitoringDashboardProps> = ({ patie
 
       {/* Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <BurnChartRandomBanner record={patient as never} />
         {activeTab === 'overview' && (
           <div className="space-y-6">
             {/* Quick Stats */}
@@ -586,7 +594,7 @@ const BurnMonitoringDashboard: React.FC<BurnMonitoringDashboardProps> = ({ patie
                       <div className="bg-white rounded-lg p-3 border border-purple-100">
                         <label className="block text-xs font-medium text-gray-600 mb-1">BSA Detached ≥ 10%</label>
                         <p className="text-sm font-medium text-gray-900">
-                          {patient.tbsa >= 10 ? '✅ Yes' : '❌ No'} — BSA: {patient.tbsa}%
+                          {scortenBsa >= 10 ? '✅ Yes' : '❌ No'} — BSA: {scortenBsa}%
                         </p>
                       </div>
                       <div className="bg-white rounded-lg p-3 border border-purple-100">
@@ -635,20 +643,24 @@ const BurnMonitoringDashboard: React.FC<BurnMonitoringDashboardProps> = ({ patie
                       </div>
                     </div>
 
+                    {!scortenComplete && (
+                      <p className="text-xs text-purple-800">Enter heart rate, urea, bicarbonate and glucose — nothing is assumed normal.</p>
+                    )}
                     <button
+                      disabled={!scortenComplete}
                       onClick={() => {
                         const result = burnCareService.calculateSCORTEN({
                           age: patient.age,
                           heartRate: scortenParams.heartRate,
                           hasMalignancy: scortenParams.hasMalignancy,
-                          bsaDetached: patient.tbsa,
+                          bsaDetached: scortenBsa,
                           serumUrea: scortenParams.serumUrea,
                           serumBicarbonate: scortenParams.serumBicarbonate,
                           serumGlucose: scortenParams.serumGlucose,
                         });
                         setScortenResult(result);
                       }}
-                      className="w-full py-2.5 bg-purple-700 text-white font-semibold rounded-lg hover:bg-purple-800 transition-colors"
+                      className="w-full py-2.5 bg-purple-700 text-white font-semibold rounded-lg hover:bg-purple-800 transition-colors disabled:opacity-50"
                     >
                       Calculate SCORTEN Score
                     </button>

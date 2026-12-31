@@ -1,4 +1,5 @@
 // Bulk Import Users API endpoint for Vercel serverless
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { query } from '../_lib/db.js';
 import { cors, authenticateRequest } from '../_lib/auth.js';
@@ -8,7 +9,7 @@ function generatePassword(length = 12) {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%';
   let password = '';
   for (let i = 0; i < length; i++) {
-    password += chars.charAt(Math.floor(Math.random() * chars.length));
+    password += chars.charAt(crypto.randomInt(0, chars.length));
   }
   return password;
 }
@@ -70,7 +71,7 @@ export default async function handler(req, res) {
         const existingUsername = await query("SELECT id FROM users WHERE username = $1 AND (app_id = 'psa' OR app_id IS NULL)", [username]);
         if (existingUsername.rows.length > 0) {
           // Append random numbers to make unique
-          username = `${username}${Math.floor(Math.random() * 1000)}`;
+          username = `${username}${crypto.randomInt(0, 1000)}`;
         }
 
         // Check if email already exists within this app

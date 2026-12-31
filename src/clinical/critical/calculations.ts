@@ -8,6 +8,7 @@
  */
 import { NUTRITION_CONFIG } from '../nutrition/config';
 import { adjustedBwOf, ibwOf } from '../nutrition/anthropometry';
+import { bedsideSchwartzExact, CREATININE_UMOL_PER_MGDL } from '../renal/egfr';
 
 const ok = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 const pos = (x: unknown): x is number => ok(x) && x > 0;
@@ -26,9 +27,12 @@ export function dosingWeight(actualKg: number | null | undefined, heightCm: numb
   return { kg: ibw, used: 'ideal' as const, ibw, adj: null, note: 'Ideal body weight used' };
 }
 
-/** Bedside Schwartz eGFR for children (mL/min/1.73 m²). */
-export const schwartz = (heightCm: number | null | undefined, creatUmol: number | null | undefined) =>
-  pos(heightCm) && pos(creatUmol) ? r((36.5 * heightCm) / creatUmol, 0) : null;
+/** Bedside Schwartz eGFR for children (mL/min/1.73 m²), rounded; the equation is clinical/renal/egfr.ts. */
+export const schwartz = (heightCm: number | null | undefined, creatUmol: number | null | undefined) => {
+  if (!pos(heightCm) || !pos(creatUmol)) return null;
+  const v = bedsideSchwartzExact(heightCm, creatUmol / CREATININE_UMOL_PER_MGDL);
+  return v == null ? null : r(v, 0);
+};
 
 /** KDIGO urine-output stage from hourly volumes (latest last), with the consecutive duration behind it. */
 export function akiUrineStage(hourlyMl: number[] | undefined, weightKg: number | null | undefined) {

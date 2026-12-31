@@ -964,7 +964,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
                     </div>
                   )}
                   <span className="text-sm text-gray-500">
-                    Confidence: {Math.round(result.aiConfidence * 100)}% | OCR: {Math.round(result.confidence * 100)}%
+                    Confidence: {result.aiConfidence > 0 ? `${Math.round(result.aiConfidence * 100)}%` : 'not reported'} | OCR: {Math.round(result.confidence * 100)}%
                   </span>
                 </div>
                 <button

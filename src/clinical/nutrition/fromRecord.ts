@@ -42,12 +42,14 @@ export function inputsFromMeasurements(ms: StoredMeasurement[]): Partial<Nutriti
     if (LAB_FIELD[kind]) (labs as any)[LAB_FIELD[kind]] = m.value;
     else if (BODY_FIELD[kind]) (i as any)[BODY_FIELD[kind]] = m.value;
   }
-  if (last.height) i.heightMeasured = last.height.method !== 'reported';
+  // An estimated height (knee height) is not a measured one: the engine re-derives it.
+  if (last.height) i.heightMeasured = last.height.method !== 'reported' && last.height.method !== 'knee_height';
   if (last.weight) {
     i.weightKg = last.weight.value;
-    i.weightMethod = (['measured', 'bed_scale', 'hoist', 'reported'].includes(String(last.weight.method)) ? last.weight.method : 'measured') as NutritionInputs['weightMethod'];
+    i.weightMethod = (['measured', 'bed_scale', 'hoist', 'reported', 'knee_height_muac'].includes(String(last.weight.method)) ? last.weight.method : 'measured') as NutritionInputs['weightMethod'];
   }
-  i.weightHistory = ms.filter(m => m.kind === 'weight').map(m => ({ date: m.measured_at, kg: m.value }));
+  // Weight change is never calculated from an estimated weight.
+  i.weightHistory = ms.filter(m => m.kind === 'weight' && m.method !== 'knee_height_muac').map(m => ({ date: m.measured_at, kg: m.value }));
   if (Object.keys(labs).length) i.labs = labs;
   return i;
 }

@@ -11,6 +11,7 @@
  * clinician remains responsible for the final prescription.
  */
 import React, { useMemo, useState } from 'react';
+import EgfrField from './clinical/EgfrField';
 import { Sheet } from './motion';
 import {
   X, Sparkles, AlertTriangle, AlertCircle, Info, Check, Plus, Search, Pill, ShieldAlert, Calculator,
@@ -82,6 +83,9 @@ export const PrescriptionRecommendationModal: React.FC<Props> = ({ open, onClose
   const [gestAge, setGestAge] = useState<string>('');
   const [lactating, setLactating] = useState<boolean>(!!seed?.lactating);
   const [gfr, setGfr] = useState<string>(seed?.gfr?.toString() ?? '');
+  // Creatinine (µmol/L) for the calculated eGFR; a seeded or typed eGFR is the lab's and wins.
+  const [creat, setCreat] = useState<number | null>(null);
+  const [gfrFromLab, setGfrFromLab] = useState<boolean>(seed?.gfr != null);
   const [hepatic, setHepatic] = useState<boolean>(!!seed?.hepaticImpairment);
   const [cardiac, setCardiac] = useState<boolean>(!!seed?.cardiacDisease);
 
@@ -284,9 +288,15 @@ export const PrescriptionRecommendationModal: React.FC<Props> = ({ open, onClose
               <section className="bg-gray-50 border border-gray-200 rounded-lg p-3">
                 <h3 className="text-sm font-semibold text-gray-800 mb-2">Organ function</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <div>
-                    <label className="block text-[11px] text-gray-600 mb-0.5">eGFR (ml/min/1.73m²)</label>
-                    <input type="number" value={gfr} onChange={(e) => setGfr(e.target.value)} className="w-full px-2 py-1 border border-gray-300 rounded text-sm" />
+                  <div className="sm:col-span-3">
+                    <EgfrField
+                      creatinine={creat} creatinineStoredUnit="µmol/L"
+                      labEgfr={gfrFromLab && gfr.trim() !== '' ? parseFloat(gfr) : null}
+                      ageYears={age.trim() !== '' && Number.isFinite(Number(age)) ? Number(age) : null}
+                      sex={sex} heightCm={height.trim() !== '' && Number(height) > 0 ? Number(height) : null}
+                      inputClassName="w-full px-2 py-1 border border-gray-300 rounded text-sm"
+                      onChange={(v) => { setCreat(v.creatinine ?? null); setGfr(v.egfr != null ? String(v.egfr) : ''); setGfrFromLab(v.egfrSource === 'lab'); }}
+                    />
                   </div>
                   <label className="inline-flex items-center gap-1.5 text-xs"><input type="checkbox" checked={hepatic} onChange={(e) => setHepatic(e.target.checked)} className="rounded" /> Hepatic impairment</label>
                   <label className="inline-flex items-center gap-1.5 text-xs"><input type="checkbox" checked={cardiac} onChange={(e) => setCardiac(e.target.checked)} className="rounded" /> Cardiac disease</label>

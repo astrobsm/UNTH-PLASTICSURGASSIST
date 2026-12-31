@@ -84,6 +84,7 @@ const S = {
   scribe: { name: 'AI Medical Scribe', href: '/ai-scribe', icon: Brain, description: 'Dictate the round or review; the notes are structured for you' },
   wardCensus: { name: 'Ward Census', href: '/ward-census', icon: ClipboardCheck, description: 'Send a census link to the ward doctors; review flagged beds' },
   wardList: { name: 'Ward Round List', href: '/ward-list', icon: ClipboardCheck, description: "Paste the unit's ward list; match it to admitted patients" },
+  woundTracker: { name: 'Wound Healing Tracker', href: '/wound-tracker', icon: Activity, description: 'Every active wound, worst first: area over time, 4-week and 12-week checks, growth and overdue measurements' },
   woundMonitor: { name: 'WoundProgress Monitor', href: '/wound-monitor', icon: Activity, description: 'Each wound over time: photo measurement, healing trend, care plan' },
   skinGrafts: { name: 'Skin Graft Monitoring', href: '/skin-grafts', icon: Activity, description: 'Graft take and donor site by photograph' },
   scarMonitor: { name: 'Scar & Keloid Monitor', href: '/scar-monitor', icon: Activity, description: 'Keloids and scars, worst first, with photo follow-up' },
@@ -101,6 +102,8 @@ const S = {
   preopWorkup: { name: 'Pre-Op Workup', href: '/preoperative-workup', icon: ClipboardCheck, description: 'Fit for theatre? Outstanding and stale (>7 days) labs, medicines, nutrition, images' },
   preSurgical: { name: 'Pre-Surgical Conference', href: '/pre-surgical-conference', icon: Presentation, description: "Present the patient's case before surgery" },
   procedures: { name: 'Procedures', href: '/procedures', icon: Scissors, description: 'Schedule and document operations: ASA, Caprini, operative notes' },
+  followUps: { name: 'Follow-up Tracker', href: '/follow-ups', icon: CalendarClock, description: 'Follow-ups missed, due today and this week; one-tap WhatsApp reminder you send yourself' },
+  consumablesCost: { name: 'Consumables Cost', href: '/consumables-cost', icon: ShoppingCart, description: "Suggested bill lines from a patient's theatre and prescription records; you price and check every line" },
   shopping: { name: 'Shopping List', href: '/shopping-list', icon: ShoppingCart, description: "Surgical consumables for a patient's operation: print or send" },
   tumourBoard: { name: 'Tumour Board', href: '/tumor-board', icon: Stethoscope, description: 'Skin cancer and sarcoma MDT: AJCC staging, plan, surveillance' },
 
@@ -112,6 +115,7 @@ const S = {
   topics: { name: 'Topic Management', href: '/topic-management', icon: ScrollText, description: 'Upload and schedule training topics' },
   research: { name: 'Research & Analytics', href: '/research', icon: FlaskConical, description: 'De-identified consult data: analyses, statistics, paper drafting' },
   referralReports: { name: 'Referral Reports', href: '/reports/referrals', icon: BarChart3, description: 'Referral volumes, priorities and response times' },
+  outcomeAudit: { name: 'Outcome Audit', href: '/outcome-audit', icon: BarChart3, description: 'Monthly activity, wound outcomes and complications; PDF and Excel, hospital numbers only' },
   governance: { name: 'Clinical Governance', href: '/clinical-governance', icon: Shield, description: 'Unit decisions and post-operative monitoring protocols' },
   auditLogs: { name: 'Audit Logs', href: '/audit-logs', icon: FileText, description: 'Who changed what, when' },
 } satisfies Record<string, MenuItem>;
@@ -140,7 +144,7 @@ export const MENU_HUBS: MenuHub[] = [
     purpose: 'The inpatient day in order: round the ward, act on wounds and results, keep every patient safe, and work toward discharge.',
     sections: [
       { title: 'The round', items: [S.wardRounds, S.scribe, S.consults, S.wardCensus, S.wardList] },
-      { title: 'Wounds, grafts & scars', items: [S.woundMonitor, S.skinGrafts, S.scarMonitor] },
+      { title: 'Wounds, grafts & scars', items: [S.woundMonitor, S.woundTracker, S.skinGrafts, S.scarMonitor] },
       { title: 'Inpatient care & safety', hint: 'Results, nutrition, the deteriorating patient', items: [S.labs, S.admissionScores, S.nutrition, S.criticalCare, S.transfusion, S.prescriptions, S.mdt, S.assistant] },
       { title: 'Toward discharge', hint: 'Plans, readiness checklist, the discharge itself and its documents', items: [S.pendingResults, S.plans, S.planTimeline, S.admitDischarge, S.paperwork, S.education] },
     ],
@@ -150,9 +154,9 @@ export const MENU_HUBS: MenuHub[] = [
     purpose: 'A busy clinic in order: see the patient, assess risk before booking surgery or admitting, and keep every plan and follow-up on track.',
     sections: [
       { title: 'Clinic day', items: [S.appointments, S.clinicCamera, S.scribe, S.clinicDuties, S.clinicLog] },
-      { title: 'Before surgery: risk assessment', hint: 'Every patient booked for theatre', items: [S.preopRisk, S.preopScores, S.preopWorkup, S.preSurgical, S.procedures, S.shopping] },
+      { title: 'Before surgery: risk assessment', hint: 'Every patient booked for theatre', items: [S.preopRisk, S.preopScores, S.preopWorkup, S.preSurgical, S.procedures, S.shopping, S.consumablesCost] },
       { title: 'Before admission: risk assessment', hint: 'Caprini, Braden and MUST at registration; falls and pressure risk on admission', items: [S.register, S.admissionScores, S.admitDischarge] },
-      { title: 'Plans & follow-up', items: [S.plans, S.planTimeline, S.labs, S.pendingResults, S.prescriptions, S.tumourBoard, S.education, S.assistant] },
+      { title: 'Plans & follow-up', items: [S.followUps, S.woundTracker, S.plans, S.planTimeline, S.labs, S.pendingResults, S.prescriptions, S.tumourBoard, S.education, S.assistant] },
     ],
   },
   {
@@ -161,7 +165,7 @@ export const MENU_HUBS: MenuHub[] = [
     sections: [
       { title: 'Department meetings', items: [S.deptMeetings, S.academic, S.tumourBoard, S.preSurgical, S.conference] },
       { title: 'Training', items: [S.training, S.trainingAdmin, S.hoTracking, S.topics] },
-      { title: 'Research & quality', items: [S.research, S.referralReports, S.governance, S.auditLogs] },
+      { title: 'Research & quality', items: [S.research, S.outcomeAudit, S.referralReports, S.governance, S.auditLogs] },
     ],
   },
 ];

@@ -81,7 +81,7 @@ describe('PatientNutritionPanel', () => {
     fireEvent.click(screen.getByText('Submit for approval'));
     await waitFor(() => expect(saveAssessment).toHaveBeenCalled());
     const body = saveAssessment.mock.calls[0][0];
-    expect(body.config_version).toBe('2.0.0'); // tibial-length stature added in 2.0.0
+    expect(body.config_version).toBe('2.1.0'); // tibial-length stature 2.0.0; knee-height estimate ages 2.1.0
     expect(body.result.bmi.value).toBe(17.3);
     expect(body.summary.must).toBe(2);
     expect(body.inputs.context.sex).toBe('Male');

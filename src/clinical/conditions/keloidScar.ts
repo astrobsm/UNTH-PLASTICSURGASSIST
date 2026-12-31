@@ -37,7 +37,8 @@ import { ans, has, multi, n, note, num, sel, text } from '../templates/common';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateQuestion, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import type { AgeProfile } from '../templates/paediatric';
-import type { ConditionHandout, ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef, HandoutLang } from './types';
+import { finishHandout, handoutT, HANDOUT_LANGS } from './handoutLanguages';
 // The Scar Monitor's own instruments (plain ES module, shared with the server).
 import { POSAS_PATIENT_ITEMS, VSS_ITEMS, scoreScale } from '../../../api/_lib/scarScales.js';
 import { refer, UNIT } from './referralUnits';
@@ -396,14 +397,15 @@ export const keloidPlan = (age: AgeProfile): PlanRule[] => {
   ];
 };
 
-// ── patient handout (plain words, English) ───────────────────────────────
+// ── patient handout (plain words; English, Igbo, Pidgin) ───────────────────────────────
 
-export function keloidHandout(a: Answers, age: AgeProfile): ConditionHandout | null {
+export function keloidHandout(a: Answers, age: AgeProfile, lang: HandoutLang = 'en'): ConditionHandout | null {
   if (!kind(a) || !site(a)) return null;
   const kid = age.under16;
-  const your = kid ? 'your child\'s' : 'your';
   const childBearing = age.ageYears == null || (age.ageYears >= 15 && age.ageYears <= 49);
   const sections: ConditionHandout['sections'] = [];
+  const T = handoutT(lang);
+  const push = (s: { title: string; lines: string[] }) => sections.push({ title: T(s.title), lines: s.lines.map(l => T(l)) });
   const about: string[] = [];
   if (keloidLike(a)) about.push(
     'A keloid is a scar that keeps growing beyond the edges of the original wound.',
@@ -417,17 +419,17 @@ export function keloidHandout(a: Answers, age: AgeProfile): ConditionHandout | n
   if (atypical(a).length) about.push('Before any treatment, we take a small piece of the lump (biopsy) to check it under the microscope.');
   if (discharge(a) || spreading(a)) about.push('The infection in the scar is treated first, before any injection or operation.');
   if (pregnant(a)) about.push('In pregnancy, keloid treatment is usually put off until after the baby is born.');
-  sections.push({ title: kid ? 'Your child\'s scar' : 'Your scar', lines: about });
+  push({ title: kid ? 'Your child\'s scar' : 'Your scar', lines: about });
   if (steroidInPlay(a)) {
     const inj = [
       'A steroid medicine is injected into the scar every 4 to 6 weeks. Come for every injection.',
       'The skin around it can become thinner or lighter. Tell us if you notice this.',
     ];
     if (darkSkin(a) && steroidPlan(a)) inj.push('On dark skin the injection can leave a lighter patch. This usually improves over months.');
-    if (!followUp(a)) inj.push(`Before the first injection you need some tests: a blood count, a fasting blood sugar and a skin test for TB (Mantoux)${female(a) && childBearing ? ', and a pregnancy test' : ''}.`);
+    if (!followUp(a)) inj.push(female(a) && childBearing ? 'Before the first injection you need some tests: a blood count, a fasting blood sugar and a skin test for TB (Mantoux), and a pregnancy test.' : 'Before the first injection you need some tests: a blood count, a fasting blood sugar and a skin test for TB (Mantoux).');
     if (hasDm(a)) inj.push('The injection raises blood sugar. Check your sugar in the days after each injection.');
     if (list(a, SCAR, 'symptoms').includes('Itch')) inj.push('The injection usually eases the itch within a few weeks.');
-    sections.push({ title: 'The injections', lines: inj });
+    push({ title: 'The injections', lines: inj });
   }
   if (excising(a)) {
     const op = ['Cutting out a keloid on its own is not enough — it usually comes back, often bigger. Extra treatment after the operation is needed.'];
@@ -435,7 +437,7 @@ export function keloidHandout(a: Answers, age: AgeProfile): ConditionHandout | n
     if (plan(a) === P_EXC_RT && !pregnant(a)) op.push('Radiotherapy must start within 1 to 3 days (24 to 72 hours) of the operation. Keep that appointment.');
     if (site(a) === 'Earlobe') op.push('Once the ear has healed, wear the pressure earring or clip for at least 12 hours a day, for 6 to 12 months.');
     if (has(a, HX, 'commitment', 'Uncertain (distance, cost, work)')) op.push('If the visits after the operation will be hard for you, tell us now so we can agree a plan you can keep.');
-    sections.push({ title: 'The operation', lines: op });
+    push({ title: 'The operation', lines: op });
   }
   const sp: string[] = [];
   if (hypertrophic(a)) sp.push(
@@ -445,7 +447,7 @@ export function keloidHandout(a: Answers, age: AgeProfile): ConditionHandout | n
     'If the scar is still raised or itchy after about 3 months, steroid injections can help.',
   );
   else if (keloidLike(a) && (plan(a) === P_CONSERVATIVE || excising(a))) sp.push('Once the skin has healed, put the silicone gel or sheet on the scar for most of the day, and use pressure where we show you, for at least 3 to 6 months.');
-  if (sp.length) sections.push({ title: 'Silicone and pressure', lines: [...sp, 'Silicone and pressure only work if you use them every day, for months.'] });
+  if (sp.length) push({ title: 'Silicone and pressure', lines: [...sp, 'Silicone and pressure only work if you use them every day, for months.'] });
   if (contracture(a)) {
     const c = [
       'A small operation can release the tight band (for example a Z-plasty, a flap or a skin graft).',
@@ -453,25 +455,25 @@ export function keloidHandout(a: Answers, age: AgeProfile): ConditionHandout | n
       'Wear the splint as shown, especially at night.',
     ];
     if (age.minor) c.push('In a growing child a tight scar across a joint can affect growth, so it is released early.');
-    sections.push({ title: 'The tight scar', lines: c });
+    push({ title: 'The tight scar', lines: c });
   }
-  if (acneKeloidalis(a)) sections.push({ title: 'The back of the neck', lines: ['Stop shaving the back of the neck close to the skin.', 'Use the treatment for the spots (folliculitis) as prescribed.'] });
-  if (!hypertrophic(a) && !contractureKind(a)) sections.push({ title: 'Prevent new keloids', lines: [
-    `${kid ? 'Your child should avoid' : 'Avoid'} new piercings, tattoos, tribal marks and any cuts that are not needed.`,
+  if (acneKeloidalis(a)) push({ title: 'The back of the neck', lines: ['Stop shaving the back of the neck close to the skin.', 'Use the treatment for the spots (folliculitis) as prescribed.'] });
+  if (!hypertrophic(a) && !contractureKind(a)) push({ title: 'Prevent new keloids', lines: [
+    kid ? 'Your child should avoid new piercings, tattoos, tribal marks and any cuts that are not needed.' : 'Avoid new piercings, tattoos, tribal marks and any cuts that are not needed.',
     'Treat acne early.',
     'Before any future operation, tell the surgeon about the keloid so they can plan to prevent a new one.',
   ] });
-  sections.push({ title: 'Your visits and what a return looks like', lines: [
+  push({ title: 'Your visits and what a return looks like', lines: [
     'Visits are every 4 to 6 weeks while you have injections, then every 3 months for at least 1 to 2 years.',
-    `A keloid coming back starts as a new firm, itchy lump in the scar. Come back early if you see one — small ones respond best to injection.`,
-    `Come back early also if ${your} scar grows quickly.`,
+    'A keloid coming back starts as a new firm, itchy lump in the scar. Come back early if you see one — small ones respond best to injection.',
+    kid ? 'Come back early also if your child\'s scar grows quickly.' : 'Come back early also if your scar grows quickly.',
   ] });
-  sections.push({ title: 'Come back the same day if', lines: [
+  push({ title: 'Come back the same day if', lines: [
     'Redness spreading around the scar, or fever.',
     'Pus or discharge from the scar.',
     'The scar bleeds or breaks open into a sore.',
   ] });
-  return { title: kid ? 'Your child\'s keloid or scar' : 'Looking after your keloid or scar', sections };
+  return finishHandout({ title: T(kid ? 'Your child\'s keloid or scar' : 'Looking after your keloid or scar'), sections }, lang);
 }
 
 // ── the condition ────────────────────────────────────────────────────────
@@ -543,7 +545,8 @@ export const KELOID_DEF: ConditionReviewDef = {
   }),
   nilByMouth: (a) => has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed'),
   bleedingRisk: (a) => list(a, PT, 'conditions').includes('Bleeding disorder or anticoagulant'),
-  handout: (a, age) => keloidHandout(a, age),
+  handout: (a, age, lang) => keloidHandout(a, age, lang),
+  handoutLangs: HANDOUT_LANGS,
   differentials: () => [
     { id: 'dfsp', label: 'Dermatofibrosarcoma protuberans (DFSP)', clue: 'no preceding injury, steady growth, firm purple-red nodules on the trunk, recurs after "keloid" excision', test: 'Incisional / punch biopsy with CD34 staining' },
     { id: 'scc', label: 'Squamous cell carcinoma (incl. Marjolin ulcer in an old burn scar)', clue: 'ulceration, bleeding, rolled edge, change in a long-standing scar', test: 'Edge biopsy for histology' },

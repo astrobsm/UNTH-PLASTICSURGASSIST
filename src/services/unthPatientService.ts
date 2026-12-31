@@ -703,7 +703,7 @@ Current clinical data has been documented above. For full AI analysis, please co
           medications: patientData.current_medications || ['Medications to be reviewed'],
           investigationsPending: patientData.investigations_pending || ['Full workup pending'],
           plan: patientData.management_plan || ['Treatment plan to be formulated'],
-          confidence: 50
+          confidence: 0 // no AI summary: no confidence (was an invented 50)
         };
       }
 
@@ -740,7 +740,7 @@ Current clinical data has been documented above. For full AI analysis, please co
         medications: parsedResponse.medications || ['Medications to be reviewed'],
         investigationsPending: parsedResponse.investigationsPending || ['Investigations pending'],
         plan: parsedResponse.plan || ['Management plan pending'],
-        confidence: parsedResponse.confidence || 75
+        confidence: Number(parsedResponse.confidence) || 0 // 0 = not stated (was an invented 75)
       };
     } catch (error) {
       console.error('AI summary generation error:', error);
@@ -766,7 +766,7 @@ Please review patient file for complete clinical details or retry AI summary gen
         medications: patientData.current_medications || ['Review required'],
         investigationsPending: ['Full clinical workup'],
         plan: ['Complete clinical assessment', 'Formulate treatment plan'],
-        confidence: 40
+        confidence: 0 // AI failed: no confidence (was an invented 40)
       };
     }
   }

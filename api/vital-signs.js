@@ -24,6 +24,37 @@ async function ensureTable() {
   `);
 }
 
+// Estimated weight / height (knee height + MUAC). These columns exist only once
+// the owner has run scripts/sql/2026-12-31_vital_signs_estimated_weight.sql;
+// until then the reading saves without them (never created from here).
+const ESTIMATE_COLUMNS = ['weight_method', 'height_cm', 'height_method', 'knee_height_cm', 'muac_cm', 'notes'];
+let estimateColumnsCache = null;
+async function estimateColumns() {
+  if (estimateColumnsCache) return estimateColumnsCache;
+  try {
+    const r = await query(
+      `SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'vital_signs' AND column_name = ANY($1)`,
+      [ESTIMATE_COLUMNS]);
+    const cols = r.rows.map(x => x.column_name);
+    // Not cached while absent, so a warm instance sees the columns once the SQL is run.
+    if (cols.length) estimateColumnsCache = cols;
+    return cols;
+  } catch { return []; }
+}
+
+/** Saves the estimate fields a reading carries into whichever of their columns exist. */
+export async function saveEstimateFields(id, body) {
+  const sent = ESTIMATE_COLUMNS.filter(c => body[c] !== undefined && body[c] !== null && body[c] !== '');
+  if (!sent.length) return null;
+  const have = new Set(await estimateColumns());
+  const cols = sent.filter(c => have.has(c));
+  if (!cols.length) return null;
+  const r = await query(
+    `UPDATE vital_signs SET ${cols.map((c, i) => `${c} = $${i + 1}`).join(', ')} WHERE id = $${cols.length + 1} RETURNING *`,
+    [...cols.map(c => body[c]), id]);
+  return r.rows[0] || null;
+}
+
 export default async function handler(req, res) {
   if (cors(req, res)) return;
 
@@ -60,7 +91,8 @@ export default async function handler(req, res) {
         [patient_id, hospital_number || null, val(temperature), val(pulse), val(bp_systolic), val(bp_diastolic), val(respiratory_rate), val(spo2), val(weight), recorded_by || null, date || new Date().toISOString()]
       );
       await auditClinical(auth.user, { action: 'create', entity: 'vital_signs', entityId: result.rows[0].id, patientId: patient_id });
-      return res.status(201).json({ vital: result.rows[0] });
+      const withEstimate = await saveEstimateFields(result.rows[0].id, req.body).catch(() => null);
+      return res.status(201).json({ vital: withEstimate || result.rows[0] });
     }
 
     if (req.method === 'PUT') {

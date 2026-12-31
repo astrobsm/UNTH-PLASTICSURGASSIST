@@ -24,6 +24,9 @@ import { useOnSelectedPatient, useSelectedPatient } from '../hooks/useSelectedPa
 import { WoundTrackingPanel } from '../components/wound/WoundTrackingPanel';
 
 import { NutritionSummaryCard } from '../components/nutrition/NutritionSummaryCard';
+import BurnChartReviewPanel from '../components/burnCare/BurnChartReviewPanel';
+import { REVIEW_ROLES } from '../utils/burnChartReview';
+import { useAuthStore } from '../store/authStore';
 interface BurnStats {
   activePatients: number;
   icuPatients: number;
@@ -41,6 +44,9 @@ const BurnCarePage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'icu' | 'critical'>('all');
   const [loading, setLoading] = useState(true);
+  // Charts that may hold the old photo step's random regions (consultants / admins).
+  const canReviewCharts = useAuthStore(s => REVIEW_ROLES.includes(String(s.user?.role || '')));
+  const [showChartReview, setShowChartReview] = useState(false);
   const [stats, setStats] = useState<BurnStats>({
     activePatients: 0,
     icuPatients: 0,
@@ -313,6 +319,18 @@ const BurnCarePage: React.FC = () => {
       />
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {canReviewCharts && (
+          <div className="mb-6">
+            <button
+              onClick={() => setShowChartReview(v => !v)}
+              className="flex items-center gap-2 px-4 py-2 rounded-lg border border-red-300 bg-red-50 text-red-800 text-sm font-medium hover:bg-red-100"
+            >
+              <AlertTriangle className="h-4 w-4" />
+              {showChartReview ? 'Hide charts to re-check' : 'Charts to re-check (old photo estimate)'}
+            </button>
+            {showChartReview && <div className="mt-3"><BurnChartReviewPanel /></div>}
+          </div>
+        )}
         {/* Search and Filter */}
         <div className="bg-white rounded-lg shadow-sm p-4 mb-6">
           <div className="flex flex-col md:flex-row gap-4">

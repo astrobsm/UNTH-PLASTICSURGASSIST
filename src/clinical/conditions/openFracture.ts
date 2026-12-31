@@ -14,7 +14,8 @@ import { ans, has, multi, n, note, num, sel, text } from '../templates/common';
 import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
-import type { ConditionHandout, ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef, HandoutLang } from './types';
+import { finishHandout, handoutT, HANDOUT_LANGS } from './handoutLanguages';
 import { refer, UNIT } from './referralUnits';
 
 export const OPEN_FRACTURE_ID = 'open_fracture';
@@ -183,11 +184,12 @@ const plan = (): PlanRule[] => [
   { domain: 'Follow-up and safety-netting', text: 'Fracture clinic and plastic surgery follow-up; watch for deep infection (pain, discharge, fever) and non-union', when: () => true },
 ];
 
-// ── patient handout (plain words, English) ───────────────────────────────
+// ── patient handout (plain words; English, Igbo, Pidgin) ───────────────────────────────
 
-export function openFractureHandout(a: Answers, age: AgeProfile): ConditionHandout | null {
+export function openFractureHandout(a: Answers, age: AgeProfile, lang: HandoutLang = 'en'): ConditionHandout | null {
   const b = bones(a);
   if (!b.length) return null;
+  const T = handoutT(lang);
   const kid = age.under16;
   const your = kid ? 'your child\'s' : 'your';
   const limb = lowerLimb(a) ? 'leg' : 'arm';
@@ -197,7 +199,7 @@ export function openFractureHandout(a: Answers, age: AgeProfile): ConditionHando
   const sections: ConditionHandout['sections'] = [];
 
   sections.push({ title: kid ? 'Your child\'s injury' : 'Your injury', lines: [
-    `An open fracture: the broken bone (${b.join(', ').toLowerCase()}) is open to the outside through a wound in the skin, so germs can reach the bone.`,
+    T('An open fracture: the broken bone ({bones}) is open to the outside through a wound in the skin, so germs can reach the bone.', { bones: b.map(x => T(x.toLowerCase())).join(', ') }),
     'It usually needs more than one operation: to clean the wound, to hold the bone still, and to cover the wound.',
     ...(cover === 'Split-skin graft' ? ['The wound will be covered with a thin layer of skin taken from another part of the body (a skin graft).'] : []),
     ...(['Local flap', 'Free flap', 'Fix and flap together (within 72 h)'].includes(cover) ? ['The wound will be covered with a flap — healthy skin and tissue moved over the bone with its own blood supply.'] : []),
@@ -238,7 +240,9 @@ export function openFractureHandout(a: Answers, age: AgeProfile): ConditionHando
     ...(lowerLimb(a) ? ['The calf swells or hurts, or chest pain or difficulty breathing (a possible blood clot).'] : []),
     'Heavy bleeding — press firmly on it and come at once.',
   ] });
-  return { title: kid ? 'Looking after your child\'s open fracture' : 'Looking after your open fracture', sections };
+  // Every title and line goes through T (keyed by its exact English); lines built
+  // from lists were translated above.
+  return finishHandout({ title: T(kid ? 'Looking after your child\'s open fracture' : 'Looking after your open fracture'), sections: sections.map(s => ({ title: T(s.title), lines: s.lines.map(l => T(l)) })) }, lang);
 }
 
 const REFS = [
@@ -288,7 +292,8 @@ export const OPEN_FRACTURE_DEF: ConditionReviewDef = {
   nilByMouth: (a) => has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed') || !['Done', 'Done — immediately (gross contamination / vascular)'].includes(ans(a, P, 'debride_time')),
   bleedingRisk: (a) => emergency(a).includes('Haemorrhagic shock') || emergency(a).includes('Other life-threatening injury (head, chest, abdomen, pelvis)'),
   vteFloor: (a) => (lowerLimb(a) ? { band: 'high', why: 'lower-limb fracture / immobilisation (NICE NG89)' } : null),
-  handout: (a, age) => openFractureHandout(a, age),
+  handout: (a, age, lang) => openFractureHandout(a, age, lang),
+  handoutLangs: HANDOUT_LANGS,
   differentials: () => [
     { id: 'compartment', label: 'Compartment syndrome (an open wound does not decompress it)', clue: 'pain out of proportion, pain on passive stretch, tense compartment, rising analgesia needs', test: 'Clinical; compartment pressure (ΔP < 30 mmHg) if unclear — fasciotomy', mustExclude: true },
     { referrals: refer(UNIT.vascular, 'emergency'), id: 'vascular', label: 'Arterial injury', clue: 'absent or asymmetric pulses, ABPI < 0.9, expanding haematoma, knee dislocation', test: 'Pulses, ABPI, CT angiogram; vascular surgery', mustExclude: true },

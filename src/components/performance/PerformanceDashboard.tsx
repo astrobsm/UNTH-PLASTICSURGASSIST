@@ -710,8 +710,8 @@ const PerformanceDashboard: React.FC<PerformanceDashboardProps> = ({ level, onBa
               </div>
               
               <p className="text-gray-600 text-sm mb-4">
-                Your sign-out request will be sent to your supervisor for approval. 
-                Please ensure all your documentation is complete.
+                The app does not send sign-out requests yet. Show this summary to your supervisor
+                and ask them to approve your sign-out directly. Please ensure all your documentation is complete.
               </p>
               
               <div className="flex gap-3">
@@ -723,13 +723,12 @@ const PerformanceDashboard: React.FC<PerformanceDashboardProps> = ({ level, onBa
                 </button>
                 <button
                   onClick={() => {
-                    // In production, this would send to API
-                    alert('Sign-out request submitted successfully! Your supervisor will review and approve.');
+                    // This used to announce "submitted successfully" while sending nothing.
                     setShowSignOutModal(false);
                   }}
                   className="flex-1 py-2 px-4 bg-green-500 hover:bg-green-600 text-white rounded-lg font-medium transition-colors"
                 >
-                  Submit Request
+                  OK
                 </button>
               </div>
             </div>

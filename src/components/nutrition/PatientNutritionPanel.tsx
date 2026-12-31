@@ -10,7 +10,7 @@ import { useAuthStore } from '../../store/authStore';
 import type { ReportMeta } from '../../clinical/nutrition/pdf';
 import toast from 'react-hot-toast';
 import { intakePctSeries, nitrogenSeries, patientStatus, type PatientContext } from '../../clinical/nutrition';
-import { nutritionService, type PatientNutrition } from '../../services/nutritionService';
+import { nutritionService, returnNoteOf, type PatientNutrition } from '../../services/nutritionService';
 import { AssessmentResultView } from './AssessmentResultView';
 import { clean, levelTone, StatusBadge } from './fields';
 import { IntakePanel } from './IntakePanel';
@@ -39,6 +39,7 @@ export function PatientNutritionPanel({ patientId, ctx: ctxProp, initialTab = 'o
   const status = useMemo(() => (rec ? patientStatus(rec as any, ctx) : null), [rec, ctx]);
   const activePlan = useMemo(() => rec?.meal_plans.find(p => p.status === 'approved') || null, [rec]);
   const pending = useMemo(() => [...(rec?.assessments || []), ...(rec?.meal_plans || [])].filter(r => r.status === 'pending_review'), [rec]);
+  const returned = useMemo(() => [...(rec?.assessments || []), ...(rec?.meal_plans || [])].filter(r => returnNoteOf(r as any)), [rec]);
 
   if (!rec || !status) return <div className="p-4"><Loader2 className="w-5 h-5 animate-spin" /></div>;
   const latest = status.latest as any;
@@ -110,6 +111,21 @@ export function PatientNutritionPanel({ patientId, ctx: ctxProp, initialTab = 'o
             <div className="text-sm font-medium mb-1">Monitoring schedule ({LEVEL[status.level] || status.level})</div>
             <table className="text-sm"><tbody>{status.schedule.map(s => <tr key={s.what}><td className="pr-4 text-gray-600">{s.what}</td><td>{s.when}</td></tr>)}</tbody></table>
           </div>
+          {!!returned.length && (
+            <div className="bg-orange-50 border border-orange-300 rounded-lg p-3 text-sm text-orange-900" data-testid="nutrition-returned">
+              <div className="font-medium mb-1">Sent back for changes</div>
+              {returned.map((r: any) => {
+                const n = returnNoteOf(r)!;
+                const isPlan = 'plan' in r;
+                return (
+                  <div key={`${r.id}-${isPlan ? 'p' : 'a'}`} className="flex items-start gap-2">
+                    <span>{isPlan ? 'Meal plan' : 'Assessment'} — {n.by_name || 'an approver'}: “{n.reason}”</span>
+                    <button onClick={() => setTab(isPlan ? 'plan' : 'assessment')} className="ml-auto text-xs underline shrink-0">Revise</button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
           {!!pending.length && (
             <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm">
               <div className="font-medium mb-1">Awaiting approval</div>
@@ -126,7 +142,7 @@ export function PatientNutritionPanel({ patientId, ctx: ctxProp, initialTab = 'o
       {tab === 'assessment' && (rec.can_draft
         ? <NutritionAssessmentForm patientId={patientId} ctx={ctx} measurements={rec.measurements} previous={latest} canApprove={rec.can_approve} canDraft={rec.can_draft} onSaved={() => { void load(); setTab('overview'); }} />
         : <p className="text-sm text-gray-600">Your role records measurements and the food chart; assessments are completed by doctors and dietitians.</p>)}
-      {tab === 'measurements' && <MeasurementsPanel patientId={patientId} measurements={rec.measurements} onChanged={load} patientLabel={[patientName || '', hospitalNumber || ''].join(' · ')} />}
+      {tab === 'measurements' && <MeasurementsPanel patientId={patientId} measurements={rec.measurements} onChanged={load} patientLabel={[patientName || '', hospitalNumber || ''].join(' · ')} ctx={ctx} />}
       {tab === 'intake' && <IntakePanel patientId={patientId} planRec={activePlan} intake={rec.intake} onSaved={load} />}
       {tab === 'plan' && <MealPlanPanel patientId={patientId} assessment={latest} plans={rec.meal_plans} canApprove={rec.can_approve} canDraft={rec.can_draft} onSaved={load} />}
       {tab === 'trends' && <NutritionTrends measurements={rec.measurements} intakePct={intakePctSeries(rec.intake, status.summary?.kcal ?? null)} nBalance={nitrogenSeries(rec.measurements, rec.intake)} />}

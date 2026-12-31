@@ -4,6 +4,7 @@
 //   GET  ?patient_id=                     -> measurements (incl. vitals weights + lab analytes), assessments, plans, intake, permissions
 //   GET  ?resource=worklist               -> latest assessment per patient + plans awaiting approval
 //   GET  ?resource=pending                -> assessments + plans pending_review, all patients (approvers / admins; Approvals page)
+//   GET  ?resource=review_plan&encounter_id= -> the meal plan a signed condition review sent, + the dietitian's response
 //   GET  ?resource=foods&q=               -> food search
 //   GET  ?resource=recipes | measures | sources | signoffs
 //   POST ?action=measurement              {patient_id, kind, value, method?, measured_at?, note?}
@@ -12,6 +13,7 @@
 //   POST ?action=save&kind=assessment|plan {id?, version?, patient_id, config_version, ...}
 //   POST ?action=submit|approve&kind=&id= {version}
 //   POST ?action=error&kind=&id=          {reason}
+//   POST ?action=return&kind=&id=         {version, reason} pending_review -> draft, author told (approvers; Approvals page)
 //   POST ?action=import_foods             {source:{code,name,version,licence,url}, rows:[...]}
 //   POST ?action=seed_wafct | seed_enugu  bundled WAFCT 2019 table; Enugu local layer (draft recipes, unverified measures)
 //   POST ?action=food&id=                 planning fields (portions, cost, availability, local names)
@@ -19,10 +21,14 @@
 //   POST ?action=sign_config              {version, note}
 import { cors, authenticateRequest } from './_lib/auth.js';
 import { auditClinical } from './_lib/clinicalRecords.js';
+import { query } from './_lib/db.js';
+import { notifyUsers } from './_lib/notify.js';
+import { notifyNutritionReturn } from './_lib/approvalQueue.js';
 import {
   ensureNutritionTables, patientRecord, addMeasurement, measurementInError, saveVersioned, transition, versionedInError, saveIntake,
   searchFoods, upsertFoods, seedWafct, seedEnugu, updateFoodPlanning, listRecipes, upsertRecipe, verifyRecipe, listMeasures, upsertMeasure, foodSources,
   configSignoffs, signConfig, worklist, pendingApprovals, canApprove, canRecord, canDraft, canAdminFoods, plannerCatalog,
+  returnForChanges, reviewMealPlan,
 } from './_lib/nutrition.js';
 import { MISSING_FROM_WAFCT, ENUGU_SEED_VERSION } from './_lib/data/enuguFoods.js';
 
@@ -55,6 +61,11 @@ export default async function handler(req, res) {
         if (!canApprove(user) && !['admin', 'super_admin'].includes(user?.role)) return res.status(200).json({ assessments: [], plans: [], ...permissions });
         return res.status(200).json({ ...(await pendingApprovals()), ...permissions });
       }
+      if (resource === 'review_plan') {
+        const enc = url.searchParams.get('encounter_id');
+        if (!enc) return res.status(400).json({ error: 'encounter_id is required' });
+        return res.status(200).json(await reviewMealPlan(enc));
+      }
       if (resource === 'foods') return res.status(200).json({ foods: await searchFoods(url.searchParams.get('q') || '', url.searchParams.get('limit')) });
       if (resource === 'recipes') return res.status(200).json({ recipes: await listRecipes() });
       if (resource === 'catalog') return res.status(200).json(await plannerCatalog());
@@ -85,19 +96,24 @@ export default async function handler(req, res) {
       return send(r);
     }
 
-    if (['save', 'submit', 'approve', 'error'].includes(action)) {
+    if (['save', 'submit', 'approve', 'error', 'return'].includes(action)) {
       if (!ENTITY[kind]) return res.status(400).json({ error: 'kind must be assessment or plan' });
-      if (action !== 'approve' && !canDraft(user)) return res.status(403).json({ error: 'Your role records intake and measurements only' });
+      if (!['approve', 'return'].includes(action) && !canDraft(user)) return res.status(403).json({ error: 'Your role records intake and measurements only' });
       let r;
       if (action === 'save') r = await saveVersioned(kind, body, user);
       else {
         if (!id) return res.status(400).json({ error: 'id is required' });
-        r = action === 'error' ? await versionedInError(kind, id, user, body.reason)
+        r = action === 'return' ? await returnForChanges(kind, id, body.version, user, body.reason)
+          : action === 'error' ? await versionedInError(kind, id, user, body.reason)
           : await transition(kind, id, body.version, user, action === 'approve' ? 'approved' : 'pending_review');
       }
       if (!r.error) {
         const auditAction = action === 'save' ? (r.status === 201 ? 'create' : 'update') : action === 'error' ? 'entered_in_error' : action;
-        await auditClinical(user, { action: auditAction, entity: ENTITY[kind], entityId: r.record.id, patientId: r.record.patient_id, detail: { config_version: r.record.config_version, status: r.record.status } });
+        await auditClinical(user, { action: auditAction, entity: ENTITY[kind], entityId: r.record.id, patientId: r.record.patient_id, detail: { config_version: r.record.config_version, status: r.record.status, ...(action === 'return' ? { reason: String(body.reason || '').slice(0, 200) } : {}) } });
+        if (action === 'return') {
+          const n = await notifyNutritionReturn(query, notifyUsers, { kind, record: r.record, user, reason: body.reason });
+          r = { ...r, notified: n.pushed, comment_id: n.comment_id };
+        }
       }
       return send(r);
     }

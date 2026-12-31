@@ -13,6 +13,7 @@ import type { StoredMeasurement } from '../../clinical/nutrition/fromRecord';
 import { nutritionService, type NutritionAssessmentRecord } from '../../services/nutritionService';
 import { AssessmentResultView } from './AssessmentResultView';
 import { Check, clean, Num, Section, Sel, StatusBadge, Txt } from './fields';
+import { estimateWeightFromKneeMuac, WEIGHT_ESTIMATE_LABEL } from '../../clinical/nutrition/anthropometry';
 
 const draftKey = (pid: string) => `nutrition-assessment-draft:${pid}`;
 const list = (s?: string) => (s || '').split(/[,;]+/).map(x => x.trim()).filter(Boolean);
@@ -115,6 +116,13 @@ export function NutritionAssessmentForm({ patientId, ctx, measurements, previous
 
       <Section title="Weight and body composition" hint="Weights, heights, MUAC, calf, grip and labs are taken from the Measurements tab, the vitals chart and lab orders.">
         <Sel label="Weight today" value={a.weightMethod === 'unavailable' ? 'unavailable' : undefined} options={[['unavailable', 'Cannot be weighed — estimate']]} onChange={v => set('weightMethod', v as any)} />
+        {a.weightMethod === 'unavailable' && (() => {
+          // Can't weigh: the engine's knee height + MUAC estimate (adults only), or why there is none.
+          const e = estimateWeightFromKneeMuac({ kneeHeightCm: inputs.kneeHeightCm, muacCm: inputs.muacCm, ageYears: inputs.ageYears, sex: inputs.sex });
+          return <p data-testid="assessment-weight-estimate" className="text-xs col-span-2 text-gray-600">
+            {e.value !== null ? <>Estimated weight <strong>{e.value} kg</strong> ({WEIGHT_ESTIMATE_LABEL}; {e.equation})</> : <>No estimate: {e.reason} Record knee height and MUAC on the Measurements tab.</>}
+          </p>;
+        })()}
         <Num label="Unplanned weight loss in 3–6 months (if no weight history)" unit="%" value={a.weightLossPct3to6m} onChange={v => set('weightLossPct3to6m', v)} />
         {!isChild && <Sel label="Oedema" value={a.oedema} options={[['none', 'None'], ['mild', 'Mild'], ['moderate', 'Moderate'], ['severe', 'Severe']]} onChange={v => set('oedema', v)} />}
         <Sel label="Ascites" value={a.ascites} options={[['none', 'None'], ['mild', 'Mild'], ['moderate', 'Moderate'], ['severe', 'Severe']]} onChange={v => set('ascites', v)} />

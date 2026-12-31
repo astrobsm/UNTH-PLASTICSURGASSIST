@@ -1,6 +1,7 @@
 /**
- * Igbo and Nigerian Pidgin versions of the patient handouts (leg ulcer,
- * diabetic foot ulcer, burns, cellulitis / abscess).
+ * Igbo and Nigerian Pidgin versions of the patient handouts — every condition
+ * review. The lines shared across handouts are here; each condition's own lines
+ * are in ./handoutRows/<condition>.ts.
  *
  * The handout functions keep ONE copy of the clinical logic: every line goes
  * through `handoutT(lang)`, keyed by its exact English wording, so the same
@@ -14,6 +15,7 @@
  * every translated handout prints the notice in HANDOUT_DRAFT_NOTICE.
  */
 import type { ConditionHandout, HandoutLang } from './types';
+import { CONDITION_ROWS } from './handoutRows';
 
 export const HANDOUT_LANGS: HandoutLang[] = ['en', 'ig', 'pcm'];
 export const HANDOUT_LANG_LABEL: Record<HandoutLang, string> = { en: 'English', ig: 'Igbo', pcm: 'Pidgin' };
@@ -496,10 +498,12 @@ const ROWS: [string, string, string][] = [
     'The eye don push come front, e dey pain when you move the eye, or you no dey see well or you dey see double.'],
 ];
 
-const TABLE: Record<string, { ig: string; pcm: string }> = Object.fromEntries(ROWS.map(([en, ig, pcm]) => [en, { ig, pcm }]));
+/** The shared rows above, then each condition's own rows (./handoutRows). */
+const ALL_ROWS: [string, string, string][] = [...ROWS, ...CONDITION_ROWS];
+const TABLE: Record<string, { ig: string; pcm: string }> = Object.fromEntries(ALL_ROWS.map(([en, ig, pcm]) => [en, { ig, pcm }]));
 
 /** Every English key that has a translation (for tests). */
-export const TRANSLATED_KEYS = new Set(ROWS.map(r => r[0]));
+export const TRANSLATED_KEYS = new Set(ALL_ROWS.map(r => r[0]));
 
 /**
  * The translator for one language: T(englishLineOrTemplate, vars?). English

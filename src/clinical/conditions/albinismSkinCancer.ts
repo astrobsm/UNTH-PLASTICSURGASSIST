@@ -14,7 +14,8 @@ import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import { highRisk, histology, stagingQuestions, tumourPlan, tumourResultSection, tumourStage } from './skinTumourShared';
-import type { ConditionHandout, ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef, HandoutLang } from './types';
+import { finishHandout, handoutT, HANDOUT_LANGS } from './handoutLanguages';
 import { refer, UNIT } from './referralUnits';
 
 export const ALB_ID = 'albinism_skin_cancer';
@@ -130,7 +131,7 @@ const plan = (age: AgeProfile): PlanRule[] => [
   { domain: 'Comorbidity and metabolic optimisation', text: 'Vitamin D: dietary sources or a supplement, as strict sun avoidance lowers it', when: () => true },
 ];
 
-// ── patient handout (plain words, English) ───────────────────────────────
+// ── patient handout (plain words; English, Igbo, Pidgin) ───────────────────────────────
 
 const SUN_WORDS: Record<string, string> = {
   'Wide-brimmed hat': 'a wide-brimmed hat',
@@ -140,56 +141,56 @@ const SUN_WORDS: Record<string, string> = {
   Sunglasses: 'sunglasses',
 };
 
-export function albinismHandout(a: Answers, age: AgeProfile): ConditionHandout | null {
+export function albinismHandout(a: Answers, age: AgeProfile, lang: HandoutLang = 'en'): ConditionHandout | null {
   const h = histology(a, TUM);
   if (!h) return null;
+  const T = handoutT(lang);
   const kid = age.under16;
-  const your = kid ? 'your child\'s' : 'your';
   const gaps = ans(a, PT, 'sun') ? sunGaps(a) : [];
   const sections: ConditionHandout['sections'] = [];
 
-  sections.push(tumourResultSection(a, TUM, risky(a), kid));
-  if (has(a, SKIN, 'ak', 'A few') || has(a, SKIN, 'ak', 'Many (field change)')) sections.push({ title: 'Sun-damaged skin', lines: [
+  sections.push(tumourResultSection(a, TUM, risky(a), kid, lang));
+  if (has(a, SKIN, 'ak', 'A few') || has(a, SKIN, 'ak', 'Many (field change)')) sections.push({ title: T('Sun-damaged skin'), lines: [
     'Rough, scaly patches are sun damage that can turn into cancer.',
     'They are treated by freezing or with a cream. Use the cream exactly as the clinic shows you.',
     'Show us any patch that gets thick, sore or keeps growing.',
-  ] });
-  if (has(a, SKIN, 'lip', 'Actinic cheilitis (crusted, scaly)')) sections.push({ title: 'The lips', lines: ['Use a lip balm with sunscreen every day.'] });
+  ].map(x => T(x)) });
+  if (has(a, SKIN, 'lip', 'Actinic cheilitis (crusted, scaly)')) sections.push({ title: T('The lips'), lines: [T('Use a lip balm with sunscreen every day.')] });
 
-  sections.push({ title: 'Protect the skin from the sun — every day', lines: [
-    'Wear a wide-brimmed hat, long sleeves and trousers outdoors.',
-    'Put sunscreen (SPF 30 or more — 50 is best) on all uncovered skin, including the ears and lips. Put it on again every 2 hours outdoors.',
-    'Stay in the shade between 10 am and 4 pm.',
-    'Wear sunglasses.',
-    kid ? 'Ask the school to let your child stay indoors or in the shade at break times.' : 'Work indoors or in the shade where you can.',
-    ...(gaps.length && gaps.length < 5 ? [`Not yet using: ${gaps.map(g => SUN_WORDS[g] || g).join(', ')} — please start.`] : []),
+  sections.push({ title: T('Protect the skin from the sun — every day'), lines: [
+    T('Wear a wide-brimmed hat, long sleeves and trousers outdoors.'),
+    T('Put sunscreen (SPF 30 or more — 50 is best) on all uncovered skin, including the ears and lips. Put it on again every 2 hours outdoors.'),
+    T('Stay in the shade between 10 am and 4 pm.'),
+    T('Wear sunglasses.'),
+    T(kid ? 'Ask the school to let your child stay indoors or in the shade at break times.' : 'Work indoors or in the shade where you can.'),
+    ...(gaps.length && gaps.length < 5 ? [T('Not yet using: {list} — please start.', { list: gaps.map(g => T(SUN_WORDS[g] || g)).join(', ') })] : []),
   ] });
 
-  sections.push({ title: 'Check the skin', lines: [
-    `Once a month, check ${your} whole skin with a mirror, or ask a relative — take phone photos to compare.`,
+  sections.push({ title: T('Check the skin'), lines: [
+    kid ? 'Once a month, check your child\'s whole skin with a mirror, or ask a relative — take phone photos to compare.' : 'Once a month, check your whole skin with a mirror, or ask a relative — take phone photos to compare.',
     'Look for a new lump, a sore that does not heal, a rough patch that grows, or a pink spot that bleeds.',
     'Skin checks at the clinic every 3 to 6 months, for life — sooner for anything new or changing.',
-  ] });
+  ].map(x => T(x)) });
 
-  if (!has(a, PT, 'vision', 'Low vision — aided (glasses / magnifiers)')) sections.push({ title: 'Eyes and vision', lines: [
+  if (!has(a, PT, 'vision', 'Low vision — aided (glasses / magnifiers)')) sections.push({ title: T('Eyes and vision'), lines: [
     'See the eye clinic (low-vision service) for glasses, tinted lenses and magnifiers.',
     'We can write a letter to the school or employer about seating, large print and other help.',
-  ] });
+  ].map(x => T(x)) });
 
-  sections.push({ title: 'Health and support', lines: [
+  sections.push({ title: T('Health and support'), lines: [
     'Vitamin D: eat foods like eggs, oily fish and fortified milk — keeping out of the sun can lower it. Ask whether a supplement is needed.',
     'An albinism association can help with free sunscreen, hats and support. Ask us for contacts.',
     ...(list(a, PT, 'social').some(x => /safety|Stigma/.test(x)) ? ['If you are afraid for your safety, tell us — the social worker can help.'] : []),
     ...(!age.under13 ? ['Albinism runs in families: each further child of the same parents has a 1 in 4 chance of albinism.'] : []),
-  ] });
+  ].map(x => T(x)) });
 
-  sections.push({ title: 'Come back the same day if', lines: [
+  sections.push({ title: T('Come back the same day if'), lines: [
     'A growth is bleeding and does not stop with firm pressure.',
     'A growth becomes smelly or weeping, with fever.',
-    `${kid ? 'Your child looks' : 'You feel'} very pale, weak or breathless.`,
+    kid ? 'Your child looks very pale, weak or breathless.' : 'You feel very pale, weak or breathless.',
     'A growth near the eye or ear is getting bigger or painful.',
-  ] });
-  return { title: kid ? 'Your child\'s skin: sun protection and skin checks' : 'Your skin: sun protection and skin checks', sections };
+  ].map(x => T(x)) });
+  return finishHandout({ title: T(kid ? 'Your child\'s skin: sun protection and skin checks' : 'Your skin: sun protection and skin checks'), sections }, lang);
 }
 
 const REFS = [
@@ -233,7 +234,8 @@ export const ALB_DEF: ConditionReviewDef = {
   nutrition: (a) => ({ stress: (lesions(a) ?? 0) >= 3 || risky(a) ? 'major_surgery' : 'minor_surgery' }),
   nilByMouth: (a) => has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed'),
   bleedingRisk: (a) => em(a, 'Bleeding'),
-  handout: (a, age) => albinismHandout(a, age),
+  handout: (a, age, lang) => albinismHandout(a, age, lang),
+  handoutLangs: HANDOUT_LANGS,
   differentials: () => [
     { id: 'scc', label: 'Cutaneous squamous cell carcinoma (most common in albinism)', clue: 'keratotic nodule or ulcer on sun-exposed skin, head and neck', test: 'Biopsy', mustExclude: true },
     { id: 'melanoma', label: 'Amelanotic melanoma', clue: 'pink / red nodule, fast growth, bleeding — melanoma in albinism is usually not pigmented', test: 'Excision biopsy (2 mm margin)', mustExclude: true },

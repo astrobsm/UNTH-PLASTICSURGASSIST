@@ -93,6 +93,8 @@ interface SyncState {
 const NON_QUEUEABLE_PREFIXES = [
   '/medical-team/backfill', '/medical-team/rebalance', '/medical-team/assign',
   '/call-duty-roster', '/clinical-governance', '/ai/', '/ocr/',
+  // A burn-chart review mark is a consultant's decision now; a queued replay would fake success.
+  '/burn-chart-review',
   // Versioned clerking saves: a stale replay would hit a 409; the draft lives on the device instead.
   '/clinical-encounters',
   // Starting a rotation must happen now, with the dates the trainee sees.

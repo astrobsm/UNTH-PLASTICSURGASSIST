@@ -132,6 +132,10 @@ const AdminTrainingPage = lazyWithRetry(() => import('./pages/AdminTrainingPage'
 const BulkAdmitPage = lazyWithRetry(() => import('./pages/BulkAdmitPage'));
 const WardCensusPage = lazyWithRetry(() => import('./pages/WardCensusPage'));
 const ApprovalsPage = lazyWithRetry(() => import('./pages/ApprovalsPage'));
+const WoundTrackerPage = lazyWithRetry(() => import('./pages/WoundTrackerPage'));
+const FollowUpTrackerPage = lazyWithRetry(() => import('./pages/FollowUpTrackerPage'));
+const OutcomeAuditPage = lazyWithRetry(() => import('./pages/OutcomeAuditPage'));
+const ConsumablesCostPage = lazyWithRetry(() => import('./pages/ConsumablesCostPage'));
 const WardListReconcilePage = lazyWithRetry(() => import('./pages/WardListReconcilePage'));
 const AcademicMeetingsPage = lazyWithRetry(() => import('./pages/AcademicMeetingsPage'));
 const ResearchAnalyticsPage = lazyWithRetry(() => import('./pages/ResearchAnalyticsPage'));
@@ -565,6 +569,10 @@ function App() {
               {/* Ward census: supervisors create and review; the shared link opens for any signed-in clinician. */}
               <Route path="/ward-census" element={<ProtectedRoute allowedRoles={ROUTE_ROLES['/ward-census']}><WardCensusPage /></ProtectedRoute>} />
               <Route path="/approvals" element={<ProtectedRoute allowedRoles={ROUTE_ROLES['/approvals']}><ApprovalsPage /></ProtectedRoute>} />
+              <Route path="/wound-tracker" element={<WoundTrackerPage />} />
+              <Route path="/follow-ups" element={<FollowUpTrackerPage />} />
+              <Route path="/outcome-audit" element={<ProtectedRoute allowedRoles={ROUTE_ROLES['/outcome-audit']}><OutcomeAuditPage /></ProtectedRoute>} />
+              <Route path="/consumables-cost" element={<ConsumablesCostPage />} />
               <Route path="/ward-list" element={<ProtectedRoute allowedRoles={ROUTE_ROLES['/ward-list']}><WardListReconcilePage /></ProtectedRoute>} />
               {/* Every signed-in user reads the academic meeting schedule. */}
               <Route path="/academic-meetings" element={<AcademicMeetingsPage />} />

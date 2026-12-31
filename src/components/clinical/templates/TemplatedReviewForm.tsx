@@ -44,6 +44,7 @@ import type { PdfMeta } from '../../../clinical/templates/pdf';
 import { isWoundReview } from '../../../clinical/wound/phaseProtocol';
 import { loadPdfLibrary } from '../../../utils/pdfUtils';
 import { DressingProtocolPanel } from './DressingProtocolPanel';
+import { applyAutoEgfr, egfrSourceOf } from '../../../clinical/templates/autoEgfr';
 
 export const TEMPLATE_KINDS: ReviewKind[] = REVIEW_KINDS.map(k => k.kind);
 export const isTemplateKind = (t: string): t is ReviewKind => (TEMPLATE_KINDS as string[]).includes(t);
@@ -343,7 +344,12 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
   function setAns(section: string, id: string, v: any) {
     setData(d => {
       if (!d) return d;
-      const next = { ...d, answers: { ...d.answers, [section]: { ...(d.answers[section] || {}), [id]: v } } };
+      let next = { ...d, answers: { ...d.answers, [section]: { ...(d.answers[section] || {}), [id]: v } } };
+      // eGFR fills from the creatinine (CKD-EPI 2021 / bedside Schwartz); a typed lab eGFR wins.
+      if ((id === 'creat' || id === 'egfr') && template) {
+        const qs = template.sections.find(x => x.id === section)?.questions.map(q => q.id) || [];
+        next = applyAutoEgfr(next, section, qs, { ageYears: ctx.ageYears ?? d.ageYears ?? null, sex: ctx.sex });
+      }
       // A result typed in replaces "Not available" / "Requested".
       const key = statusKey(section, id);
       if (valueClearsStatus(v) && d.fieldStatus?.[key]) {
@@ -353,6 +359,16 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
       return next;
     });
   }
+
+  /** The eGFR box says where its figure came from. */
+  const withEgfrHint = (sectionId: string, qs: Question[]): Question[] => {
+    if (!data || !qs.some(q => q.id === 'egfr') || !qs.some(q => q.id === 'creat')) return qs;
+    const src = egfrSourceOf(data, sectionId);
+    const hint = src === 'calculated' ? 'Calculated from the creatinine (CKD-EPI 2021; bedside Schwartz under 18). Type the lab’s eGFR to replace it.'
+      : src === 'lab' ? 'From lab (typed). Clear it to use the calculated eGFR.'
+        : 'Fills from the creatinine, age and sex (height under 18), or type the lab’s eGFR.';
+    return qs.map(q => (q.id === 'egfr' ? { ...q, hint } : q));
+  };
 
   function setStatus(keys: string[], s: 'na' | 'requested' | undefined) {
     setData(d => {
@@ -603,7 +619,7 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
                       <ScdMonitorLink patientId={patientId} answers={data.answers} readOnly={readOnly}
                         onFill={(m) => setData(d => (d ? { ...d, answers: { ...d.answers, measure: { ...(d.answers.measure || {}), ...m } } } : d))} />
                     )}
-                    <QuestionGrid questions={s.questions} answers={data.answers[s.id] || {}} onChange={(id, v) => setAns(s.id, id, v)} chipsFor={readOnly ? undefined : chipsFor(s.id)} unitFor={unitFor(s.id)} />
+                    <QuestionGrid questions={withEgfrHint(s.id, s.questions)} answers={data.answers[s.id] || {}} onChange={(id, v) => setAns(s.id, id, v)} chipsFor={readOnly ? undefined : chipsFor(s.id)} unitFor={unitFor(s.id)} />
                   </Section>
                 );
               })}

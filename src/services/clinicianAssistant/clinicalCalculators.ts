@@ -23,6 +23,7 @@ import { correctionPlan, type CorrectionPlan } from './engine/replacement';
 import { emptyPatient, type PatientContext, type Sex } from './engine/types';
 
 import { ckdEpi2021 } from './engine/modules/renal';
+import { estimateEgfr } from '../../clinical/renal/egfr';
 // ── Acid-base ────────────────────────────────────────────────────────────
 
 export const KPA_PER_MMHG = 0.1333;
@@ -143,6 +144,8 @@ export interface GfrInput {
   creatinineUmolL: number | null;
   ageYears: number | null;
   sex: Sex;
+  /** Needed under 18 (bedside Schwartz). */
+  heightCm?: number | null;
 }
 
 export interface GfrOutput {
@@ -163,10 +166,17 @@ export function egfrCkdEpi(input: GfrInput): GfrOutput {
     return { egfr: null, stage: '—', note: 'Creatinine, age and sex are required.' };
   }
 
-  // The engine's CKD-EPI 2021 — the one implementation in the app.
+  // The app's one eGFR (clinical/renal/egfr.ts): CKD-EPI 2021 from 18, bedside Schwartz under 18.
+  if (ageYears < 18) {
+    const est = estimateEgfr({ creatinine: creatinineUmolL, creatinineUnit: 'umol/L', ageYears, heightCm: input.heightCm ?? null });
+    if (est.value == null) {
+      return { egfr: null, stage: '—', note: 'CKD-EPI applies from age 18 — for a child the bedside Schwartz equation is used (0.413 × height cm ÷ creatinine mg/dL): enter the height.' };
+    }
+    return { egfr: Math.round(est.value), stage: 'Child — bedside Schwartz', note: `Bedside Schwartz (child).${est.note ? ` ${est.note}` : ''}` };
+  }
   const computed = ckdEpi2021(creatinineUmolL, ageYears, sex === 'female' ? 'female' : sex === 'male' ? 'male' : 'unspecified');
   if (computed == null) {
-    return { egfr: null, stage: '—', note: 'CKD-EPI applies from age 18 — for a child use the bedside Schwartz equation (36.5 × height cm ÷ creatinine µmol/L).' };
+    return { egfr: null, stage: '—', note: 'Sex is needed for CKD-EPI 2021 — record it to calculate (nothing is assumed).' };
   }
   const egfr = computed;
 

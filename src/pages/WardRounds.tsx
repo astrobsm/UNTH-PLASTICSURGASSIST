@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useRepeatsDue } from '../services/repeatsDueService';
+import { RepeatChips } from '../components/labs/PatientKeyTrends';
 import { Calendar, User, Activity, FileText, Plus, Search, TrendingUp, Clock, AlertCircle, ChevronDown, ChevronUp, Thermometer, Stethoscope, Pill, TestTube, Eye, ClipboardList, ArrowLeft, X, FileBarChart } from 'lucide-react';
 import WardRoundForm from '../components/WardRoundForm';
 import { wardRoundsService, WardRound, ROUND_TYPES } from '../services/wardRoundsService';
@@ -9,6 +11,7 @@ import { format, startOfDay, endOfDay } from 'date-fns';
 import { safeFormatDate } from '../utils/dateUtils';
 import { useSearchParams } from 'react-router-dom';
 import { ConsultantCommentSection } from '../components/ClinicalInteractionComponents';
+import { AbxStewardshipPanel } from '../components/stewardship/AbxStewardship';
 import { wardRoundSnapshot, wardRoundSubmitter } from '../utils/commentSnapshot';
 
 interface Patient {
@@ -54,6 +57,8 @@ export default function WardRounds() {
   const [generatingSummary, setGeneratingSummary] = useState(false);
 
   useEffect(() => { loadData(); }, []);
+  // Repeat tests requested from the results review, due or overdue (cleared by a newer result).
+  const repeatsDue = useRepeatsDue();
 
   const loadData = async () => {
     try {
@@ -394,6 +399,9 @@ export default function WardRounds() {
             <FileBarChart className="w-4 h-4" /> {generatingSummary ? 'Generating...' : 'Harmonised Summary'}
           </button>
         </div>
+
+        {/* Antibiotic stewardship: overdue reviews, prophylaxis beyond 24 h, culture-resistant drugs */}
+        <AbxStewardshipPanel patientId={selectedPatientId} compact />
 
         {/* Date range filter */}
         <div className="bg-white rounded-lg shadow p-4">
@@ -822,6 +830,9 @@ export default function WardRounds() {
                       </div>
                       {round.assessment_notes && (
                         <p className="mt-2 text-xs sm:text-sm text-gray-700 line-clamp-2">{round.assessment_notes}</p>
+                      )}
+                      {(repeatsDue.get(String(round.patient_id))?.length ?? 0) > 0 && (
+                        <div className="mt-2"><RepeatChips items={repeatsDue.get(String(round.patient_id))!} /></div>
                       )}
                     </div>
                     <div className="flex items-center gap-2 flex-shrink-0">

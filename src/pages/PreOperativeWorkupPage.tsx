@@ -36,6 +36,7 @@ import {
 import { useOnSelectedPatient } from '../hooks/useSelectedPatient';
 
 import { NutritionSummaryCard } from '../components/nutrition/NutritionSummaryCard';
+import { PatientPreopReadiness } from '../components/preop/PreopReadinessCard';
 /**
  * How old a laboratory result may be before theatre.
  *
@@ -262,6 +263,9 @@ export default function PreOperativeWorkupPage() {
                     <RefreshCw className="w-4 h-4" /> Refresh
                   </button>
                 </div>
+
+                {/* Pre-op readiness per booked operation (flags, never blocks) */}
+                {selected && <PatientPreopReadiness patientId={String(selected.id)} />}
 
                 {/* 1 — Patient details */}
                 <Section title="Patient details" icon={<User className="w-4 h-4" />}>

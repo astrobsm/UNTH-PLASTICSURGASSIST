@@ -36,7 +36,7 @@ import { RequestsBlock } from '../requests/RequestsBlock';
 import type { RequestItem, RequestableTest } from '../../clinical/templates/fieldRequests';
 
 import { NutritionSummaryCard } from '../nutrition/NutritionSummaryCard';
-import { ckdEpi2021 } from '../../services/clinicianAssistant/engine/modules/renal';
+import { egfrMissingText, estimateEgfr } from '../../clinical/renal/egfr';
 interface Patient {
   id: string;
   hospital_number: string;
@@ -1153,21 +1153,15 @@ const Step3Comorbidities: React.FC<{ formData: any; setFormData: any }> = ({ for
 
 // Step 4: Renal Status
 const Step4RenalStatus: React.FC<{ formData: any; setFormData: any }> = ({ formData, setFormData }) => {
-  // eGFR (CKD-EPI 2021, race-free) from the engine; this field is in mg/dL.
-  const calculateEGFR = (creatinine: number, age: number, gender: 'male' | 'female', _weight: number): number =>
-    creatinine > 0 && age > 0 ? ckdEpi2021(creatinine * 88.4, age, gender) ?? 0 : 0;
-
-  // Auto-calculate eGFR when creatinine, age, gender, or weight changes
+  // eGFR from the app's one implementation (clinical/renal/egfr.ts): CKD-EPI 2021
+  // from 18, bedside Schwartz under 18 (needs height); this creatinine is in mg/dL.
+  // A lab eGFR typed into the box wins (egfrSource 'lab') and is not recalculated.
+  const calc = estimateEgfr({ creatinine: formData.creatinine, creatinineUnit: 'mg/dL', ageYears: formData.age > 0 ? formData.age : null, sex: formData.gender, heightCm: formData.height });
   React.useEffect(() => {
-    if (!has(formData.creatinine)) {
-      if (formData.egfr !== null) setFormData((prev: any) => ({ ...prev, egfr: null }));
-    } else if (formData.creatinine > 0 && formData.age > 0 && formData.gender) {
-      const calculatedEGFR = calculateEGFR(formData.creatinine, formData.age, formData.gender, formData.weight);
-      if (calculatedEGFR !== formData.egfr) {
-        setFormData((prev: any) => ({ ...prev, egfr: calculatedEGFR }));
-      }
-    }
-  }, [formData.creatinine, formData.age, formData.gender, formData.weight]);
+    if (formData.egfrSource === 'lab') return;
+    const next = calc.value != null ? Math.round(calc.value) : null;
+    if (next !== (formData.egfr ?? null)) setFormData((prev: any) => ({ ...prev, egfr: next, egfrSource: next == null ? undefined : 'calculated' }));
+  }, [formData.creatinine, formData.age, formData.gender, formData.height, formData.egfrSource]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Calculate CKD Stage based on eGFR
   const getCKDStage = (egfr: number | null) => {
@@ -1245,15 +1239,22 @@ const Step4RenalStatus: React.FC<{ formData: any; setFormData: any }> = ({ formD
             <div className="relative">
               <input
                 type="number"
+                aria-label="eGFR"
                 value={formData.egfr ?? ''}
+                placeholder={formData.egfrSource !== 'lab' && calc.missing.length ? egfrMissingText(calc.missing) : ''}
+                onChange={(e) => {
+                  const t = e.target.value;
+                  setFormData((prev: any) => (t === '' ? { ...prev, egfr: null, egfrSource: undefined } : { ...prev, egfr: Number(t), egfrSource: 'lab' }));
+                }}
                 className="w-full border border-green-400 rounded-lg px-3 py-2 bg-green-50 font-semibold"
-                readOnly
               />
               <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs bg-green-600 text-white px-2 py-0.5 rounded">
-                Auto
+                {formData.egfrSource === 'lab' ? 'From lab' : 'Calculated'}
               </span>
             </div>
-            <p className="text-xs text-green-600 mt-1">✓ Calculated using CKD-EPI 2021</p>
+            {formData.egfrSource === 'lab'
+              ? <button type="button" className="text-xs text-blue-600 underline mt-1" onClick={() => setFormData((prev: any) => ({ ...prev, egfrSource: undefined, egfr: null }))}>Use calculated{calc.value != null ? ` (${Math.round(calc.value)})` : ''}</button>
+              : <p className="text-xs text-green-600 mt-1">{calc.method ? `✓ Calculated (${calc.method})` : `${egfrMissingText(calc.missing)} to calculate, or type the lab's eGFR`}</p>}
           </div>
         </div>
       </div>

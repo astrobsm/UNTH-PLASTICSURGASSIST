@@ -13,6 +13,9 @@ import {
 } from '../../clinical/prescribing/safety';
 import { checkAntimicrobialCombinations, type AntimicrobialWarning } from '../../clinical/prescribing/antimicrobialCombos';
 import { getScreen, saveScreen } from '../../services/prescribingScreenService';
+import { MIN_REASON, needsReason, resultFacts, resultFlags, resultOverrideText } from '../../clinical/prescribing/resultRules';
+import { usePatientResults } from '../../services/patientResultsService';
+import { ResultRxWarnings } from './ResultRxWarnings';
 
 export interface SafetyGateState {
   /** The screen is saved and every "avoid" has a reason: prescribing may go ahead. */
@@ -83,7 +86,15 @@ export function PrescribingSafetyPanel({ patientId, allergyText = '', comorbidit
     [medsKey, otherKey, ageYears], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const keyOf = (f: SafetyFinding) => `${f.medication} (${f.conditionLabel})`;
-  const ready = !!screen && !editing && avoid.every((f) => (overrides[keyOf(f)] || '').trim().length >= 5);
+  // Results-aware prescribing: each medicine against the latest results (warn; continue with a reason).
+  const res = usePatientResults(patientId);
+  const [resultReasons, setResultReasons] = React.useState<Record<string, string>>({});
+  const facts = React.useMemo(() => resultFacts(res.records, {
+    ageYears: res.patient?.ageYears ?? ageYears, sex: res.patient?.sex ?? null, heightCm: res.patient?.heightCm ?? null, surgeries: res.patient?.surgeries ?? [],
+  }), [res.records, res.patient, ageYears]);
+  const rFlags = React.useMemo(() => resultFlags(medications, facts), [medsKey, facts]); // eslint-disable-line react-hooks/exhaustive-deps
+  const resultsReady = rFlags.filter(needsReason).every((f) => (resultReasons[f.id] || '').trim().length >= MIN_REASON);
+  const ready = !!screen && !editing && resultsReady && avoid.every((f) => (overrides[keyOf(f)] || '').trim().length >= 5);
 
   const onChangeRef = React.useRef(onChange);
   onChangeRef.current = onChange;
@@ -93,13 +104,15 @@ export function PrescribingSafetyPanel({ patientId, allergyText = '', comorbidit
       const why = (overrides[keyOf(f)] || '').trim();
       if (why) byMed[f.medication] = [byMed[f.medication], `prescribed despite ${f.conditionLabel}: ${why}`].filter(Boolean).join('; ');
     }
+    const resultLines = resultOverrideText(rFlags, resultReasons);
+    for (const [m, line] of Object.entries(resultLines)) byMed[m] = [byMed[m], line].filter(Boolean).join('; ');
     onChangeRef.current({
       ready,
-      summary: screen ? screenSummary(screen, Object.fromEntries(avoid.map((f) => [keyOf(f), overrides[keyOf(f)] || '']))) : '',
+      summary: screen ? [screenSummary(screen, Object.fromEntries(avoid.map((f) => [keyOf(f), overrides[keyOf(f)] || '']))), ...Object.values(resultLines)].join(' ') : '',
       findings,
       overridesByMedication: byMed,
     });
-  }, [ready, screen, findings, overrides]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, screen, findings, overrides, rFlags, resultReasons]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggle = (id: ConditionId) => setDraft((d) => {
     let next = d.conditions.includes(id) ? d.conditions.filter((c) => c !== id) : [...d.conditions, id];
@@ -210,6 +223,8 @@ export function PrescribingSafetyPanel({ patientId, allergyText = '', comorbidit
       ) : medications.length > 0 ? (
         <p className="mt-2 flex items-center gap-1.5 text-xs text-emerald-800"><CheckCircle2 className="h-4 w-4" /> No conflicts with the safety screen for the medicines listed.</p>
       ) : null}
+      <ResultRxWarnings flags={rFlags} reasons={resultReasons} loading={res.loading && medications.length > 0}
+        onReason={(id, why) => setResultReasons((r) => ({ ...r, [id]: why }))} />
       {combos.length > 0 && (
         <div className="mt-3" aria-label="Antimicrobial combination check">
           <p className="text-xs font-semibold uppercase tracking-wide text-amber-900">Antimicrobial check — warnings, you may proceed</p>

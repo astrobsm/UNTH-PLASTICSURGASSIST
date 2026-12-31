@@ -264,6 +264,7 @@ export function GfrPanel({
 }: { ageYears: number; sex: Sex; onGfr?: (v: number | null) => void }) {
   const [creat, setCreat] = useState('');
   const [unit, setUnit] = useState<'umol' | 'mgdl'>('umol');
+  const [height, setHeight] = useState('');
 
   const umol = useMemo(() => {
     const n = numOrNull(creat);
@@ -272,8 +273,8 @@ export function GfrPanel({
   }, [creat, unit]);
 
   const r = useMemo(
-    () => egfrCkdEpi({ creatinineUmolL: umol, ageYears: ageYears || null, sex }),
-    [umol, ageYears, sex]
+    () => egfrCkdEpi({ creatinineUmolL: umol, ageYears: ageYears || null, sex, heightCm: numOrNull(height) }),
+    [umol, ageYears, sex, height]
   );
 
   useEffect(() => { onGfr?.(r.egfr); }, [r.egfr, onGfr]);
@@ -290,10 +291,15 @@ export function GfrPanel({
             </select>
           </div>
         </Field>
+        {ageYears > 0 && ageYears < 18 && (
+          <Field label="Height (cm), needed under 18">
+            <input type="number" value={height} onChange={e => setHeight(e.target.value)} className="input" />
+          </Field>
+        )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Stat label="eGFR (CKD-EPI 2021)" value={r.egfr ?? '—'} unit={r.egfr != null ? 'mL/min/1.73m²' : ''}
+        <Stat label={ageYears > 0 && ageYears < 18 ? 'eGFR (bedside Schwartz)' : 'eGFR (CKD-EPI 2021)'} value={r.egfr ?? '—'} unit={r.egfr != null ? 'mL/min/1.73m²' : ''}
           tone={r.egfr != null && r.egfr < 60 ? 'bg-amber-50 border-amber-300' : undefined} />
         <Stat label="CKD stage" value={r.stage} />
       </div>

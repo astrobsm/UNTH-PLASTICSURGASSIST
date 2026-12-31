@@ -9,6 +9,8 @@ const submit = vi.fn();
 const returnToAuthor = vi.fn();
 const nutritionPending = vi.fn();
 const scribePending = vi.fn();
+const nutritionReturn = vi.fn();
+const scribeApprove = vi.fn();
 const apiGet = vi.fn();
 const apiPut = vi.fn();
 
@@ -16,8 +18,8 @@ vi.mock('../services/clinicalEncounterService', async (orig) => ({
   ...(await orig<any>()),
   clinicalEncounterService: { pending: () => pending(), submit: (...a: any[]) => submit(...a), returnToAuthor: (...a: any[]) => returnToAuthor(...a) },
 }));
-vi.mock('../services/nutritionService', async (orig) => ({ ...(await orig<any>()), nutritionService: { pending: () => nutritionPending() } }));
-vi.mock('../services/scribe/scribePlanService', async (orig) => ({ ...(await orig<any>()), scribePlanService: { pending: () => scribePending() } }));
+vi.mock('../services/nutritionService', async (orig) => ({ ...(await orig<any>()), nutritionService: { pending: () => nutritionPending(), returnForChanges: (...a: any[]) => nutritionReturn(...a) } }));
+vi.mock('../services/scribe/scribePlanService', async (orig) => ({ ...(await orig<any>()), scribePlanService: { pending: () => scribePending(), approve: (...a: any[]) => scribeApprove(...a) } }));
 vi.mock('../services/apiClient', async (orig) => {
   const real = await orig<any>();
   return { ...real, apiClient: { ...real.apiClient, get: (...a: any[]) => apiGet(...a), put: (...a: any[]) => apiPut(...a) } };
@@ -40,7 +42,9 @@ const review = (x: any = {}) => ({
 
 beforeEach(() => {
   role = 'consultant';
-  for (const f of [pending, submit, returnToAuthor, nutritionPending, scribePending, apiGet, apiPut]) f.mockReset();
+  for (const f of [pending, submit, returnToAuthor, nutritionPending, scribePending, nutritionReturn, scribeApprove, apiGet, apiPut]) f.mockReset();
+  nutritionReturn.mockResolvedValue({ id: 11, status: 'draft' });
+  scribeApprove.mockResolvedValue({ plan: { id: 21, status: 'approved' }, treatment_plan_id: 9 });
   apiPut.mockResolvedValue({ success: true });
   pending.mockResolvedValue({ can_sign: true, reviews: [review()] });
   nutritionPending.mockResolvedValue({ can_approve: true, assessments: [{ kind: 'assessment', id: 11, version: 1, patient_id: 'p-2', created_by_name: 'Test Dietitian', created_at: hoursAgo(30), updated_at: hoursAgo(30), first_name: 'Bayo', last_name: 'Sample' }], plans: [] });
@@ -137,6 +141,53 @@ describe('/approvals', () => {
     renderPage();
     await waitFor(() => expect(screen.getByTestId('approval-discharge_summary:31')).toBeTruthy());
     expect(screen.queryByTestId('approve-discharge-31')).toBeNull();
+  });
+
+  it('sends a nutrition record back only with a reason of 3+ characters', async () => {
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('return-nutrition-assessment-11')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('return-nutrition-assessment-11'));
+    const send = screen.getByTestId('send-nutrition-return-assessment-11') as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    fireEvent.change(screen.getByTestId('nutrition-reason-assessment-11'), { target: { value: 'ab' } });
+    expect(send.disabled).toBe(true);
+    fireEvent.change(screen.getByTestId('nutrition-reason-assessment-11'), { target: { value: 'Recheck the weight' } });
+    expect(send.disabled).toBe(false);
+    fireEvent.click(send);
+    await waitFor(() => expect(nutritionReturn).toHaveBeenCalledWith('assessment', 11, 1, 'Recheck the weight'));
+    await waitFor(() => expect(screen.queryByTestId('approval-nutrition_assessment:11')).toBeNull());
+  });
+
+  it('edits a scribe plan in the queue, then approves the edited plan', async () => {
+    const line = (text: string) => ({ text });
+    scribePending.mockResolvedValue({ can_approve: true, plans: [{
+      id: 21, version: 2, patient_id: 'p-3', generated_by_name: 'Test Scribe', generated_at: hoursAgo(5), first_name: 'Chi', last_name: 'Example',
+      plan: { problems: [{ problem: 'Test ulcer', source: 'clerking', goals: [line('Clean wound')], investigations: [line('FBC'), line('Wound swab')], treatment: [line('Dressings')], monitoring: [], referrals: [] }],
+        comorbidities: [], general: [], carriedOver: [], dischargeCriteria: ['Healed'], followUp: ['Clinic 2 weeks'], cautions: [] },
+    }] });
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('edit-scribe-21')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('edit-scribe-21'));
+    expect(screen.getByText('Wound swab')).toBeTruthy();
+    // untick the second investigation, add an instruction
+    const boxes = screen.getByTestId('scribe-editor-21').querySelectorAll('input[type="checkbox"]');
+    fireEvent.click(boxes[2]);
+    fireEvent.change(screen.getByTestId('scribe-additions-21'), { target: { value: 'Book flap next week' } });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    fireEvent.click(screen.getByTestId('approve-edited-scribe-21'));
+    expect(confirm.mock.calls[0][0]).toMatch(/as edited here/);
+    await waitFor(() => expect(scribeApprove).toHaveBeenCalled());
+    const [id, sent] = scribeApprove.mock.calls[0];
+    expect(id).toBe(21);
+    expect(sent.problems[0].investigations.map((l: any) => l.text)).toEqual(['FBC']);
+    expect(sent.general.at(-1)).toEqual({ heading: 'Consultant instructions', items: [{ text: 'Book flap next week', why: 'Consultant instruction' }] });
+    await waitFor(() => expect(screen.queryByTestId('approval-scribe_plan:21')).toBeNull());
+  });
+
+  it('offers no in-queue editor when the queue row carries no plan', async () => {
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('approve-scribe-21')).toBeTruthy());
+    expect(screen.queryByTestId('edit-scribe-21')).toBeNull();
   });
 
   it('formats the wait', () => {

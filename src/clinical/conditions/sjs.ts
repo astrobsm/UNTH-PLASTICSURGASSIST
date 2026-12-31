@@ -13,7 +13,8 @@ import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import { burnCareService } from '../../services/burnCareService';
-import type { ConditionHandout, ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef, HandoutLang } from './types';
+import { finishHandout, handoutT, HANDOUT_LANGS } from './handoutLanguages';
 import { refer, UNIT } from './referralUnits';
 
 export const SJS_ID = 'sjs_ten';
@@ -174,14 +175,15 @@ const plan = (): PlanRule[] => [
   { referrals: refer(UNIT.dermatology), domain: 'Follow-up and safety-netting', text: 'Follow-up: dermatology at 2–6 weeks; ophthalmology if the eyes were involved; gynaecology / urology for genital involvement; watch for nail, dental, dry-eye and scarring problems', when: () => true },
 ];
 
-// ── patient handout (plain words, English) ───────────────────────────────
+// ── patient handout (plain words; English, Igbo, Pidgin) ───────────────────────────────
 
 /** The medicines named for the patient to avoid, in plain words. */
 const culpritWords = (c: string) => c === 'Herbal / traditional medicine' ? 'the herbal or traditional medicine that was taken' : c;
 
-export function sjsHandout(a: Answers, age: AgeProfile): ConditionHandout | null {
+export function sjsHandout(a: Answers, age: AgeProfile, lang: HandoutLang = 'en'): ConditionHandout | null {
   const c = sjsClass(a);
   if (!c) return null;
+  const T = handoutT(lang);
   const kid = age.under16;
   const cul = list(a, DRUG, 'culprit').filter(x => x !== 'Not identified yet');
   const m = mucosa(a);
@@ -194,7 +196,7 @@ export function sjsHandout(a: Answers, age: AgeProfile): ConditionHandout | null
 
   sections.push({ title: 'The medicine that caused it', lines: [
     ...(cul.length
-      ? [`The medicine we think caused it: ${cul.map(culpritWords).join(', ')}.`, `${kid ? 'Your child must NEVER take it again' : 'NEVER take it again'} — nor any medicine from the same family. Taking it again could cause the same reaction, or worse.`]
+      ? [T('The medicine we think caused it: {drugs}.', { drugs: cul.map(x => T(culpritWords(x))).join(', ') }), `${kid ? 'Your child must NEVER take it again' : 'NEVER take it again'} — nor any medicine from the same family. Taking it again could cause the same reaction, or worse.`]
       : ['The medicine that caused it has not been found yet.', 'Do not restart any of the medicines that were stopped until a doctor says it is safe.']),
     ...(sulfa(a) ? ['This includes co-trimoxazole (Septrin) and other "sulfa" medicines.'] : []),
     ...(conds(a).includes('HIV') ? ['Do not stop or change HIV medicines on your own. The HIV clinic will choose a safe replacement.'] : []),
@@ -240,7 +242,9 @@ export function sjsHandout(a: Answers, age: AgeProfile): ConditionHandout | null
     `${kid ? 'Your child cannot' : 'You cannot'} swallow, eat or drink.`,
     'Difficulty breathing — go to the emergency department now.',
   ] });
-  return { title: `After ${c === 'SJS' ? 'Stevens–Johnson syndrome' : c === 'TEN' ? 'toxic epidermal necrolysis' : 'SJS / TEN'}: ${kid ? 'caring for your child' : 'looking after yourself'}`, sections };
+  // Every title and line goes through T (keyed by its exact English); lines built
+  // from lists were translated above.
+  return finishHandout({ title: T(`After ${c === 'SJS' ? 'Stevens–Johnson syndrome' : c === 'TEN' ? 'toxic epidermal necrolysis' : 'SJS / TEN'}: ${kid ? 'caring for your child' : 'looking after yourself'}`), sections: sections.map(s => ({ title: T(s.title), lines: s.lines.map(l => T(l)) })) }, lang);
 }
 
 const REFS = [
@@ -298,7 +302,8 @@ export const SJS_DEF: ConditionReviewDef = {
   }),
   nilByMouth: (a) => has(a, CARE, 'feeding', 'Nil by mouth') || has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed'),
   bleedingRisk: () => false,
-  handout: (a, age) => sjsHandout(a, age),
+  handout: (a, age, lang) => sjsHandout(a, age, lang),
+  handoutLangs: HANDOUT_LANGS,
   differentials: (age) => [
     { id: 'ssss', label: 'Staphylococcal scalded skin syndrome', clue: age.minor ? 'young child, tender skin, NO mucosal involvement, superficial peeling, often after a skin or nose infection' : 'renal failure or immunosuppression, no mucosal involvement, superficial split', test: 'Skin biopsy or frozen section (split below the granular layer, not full-thickness necrosis); swab the source', mustExclude: true },
     { id: 'em', label: 'Erythema multiforme major (herpes / mycoplasma)', clue: 'typical raised three-zone targets on the limbs, under 10% detachment, recent cold sore', test: 'Clinical pattern; HSV PCR, mycoplasma serology' },

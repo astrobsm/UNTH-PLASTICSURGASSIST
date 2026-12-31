@@ -15,7 +15,8 @@ import { ans, has, multi, n, note, num, sel, text } from '../templates/common';
 import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
-import type { ConditionHandout, ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef, HandoutLang } from './types';
+import { finishHandout, handoutT, HANDOUT_LANGS } from './handoutLanguages';
 import { refer, UNIT } from './referralUnits';
 
 export const TENDON_UL_ID = 'tendon_ul';
@@ -250,14 +251,14 @@ const ulPlan = (age: AgeProfile): PlanRule[] => [
   ...sharedPlan(UL_P),
 ];
 
-// ── patient handouts (plain words, English) ──────────────────────────────
+// ── patient handouts (plain words; English, Igbo, Pidgin) ──────────────────────────────
 
 /** "You" for an adult; "your child" for a parent or carer of a child under 16. */
 const words = (age: AgeProfile) => (age.under16
   ? { you: 'your child', You: 'Your child', your: 'your child\'s', Your: 'Your child\'s', kid: true }
   : { you: 'you', You: 'You', your: 'your', Your: 'Your', kid: false });
 
-export function tendonUlHandout(a: Answers, age: AgeProfile): ConditionHandout | null {
+export function tendonUlHandout(a: Answers, age: AgeProfile, lang: HandoutLang = 'en'): ConditionHandout | null {
   const side = ans(a, WND, 'side');
   const ct = closedType(a);
   if (!side || (!ct && !ans(a, UL_T, 'system'))) return null;
@@ -265,18 +266,21 @@ export function tendonUlHandout(a: Answers, age: AgeProfile): ConditionHandout |
   const repaired = ulFlexor(a) || ulExtensor(a);
   const youngChild = age.ageYears !== null && age.ageYears < 10;
   const fingers = ulDigits(a).filter(d => !/Wrist/.test(d)).map(d => d.toLowerCase());
-  const where = fingers.length ? `${fingers.join(', ').replace(/, ([^,]*)$/, ' and $1')}${fingers.length === 1 && fingers[0] !== 'thumb' ? ' finger' : ''}` : 'hand';
   const sections: ConditionHandout['sections'] = [];
+  const T = handoutT(lang);
+  const push = (s: { title: string; lines: string[] }) => sections.push({ title: T(s.title), lines: s.lines.map(l => T(l)) });
 
+  const fw = fingers.map(f => T(f));
+  const where = !fw.length ? T('hand') : fw.length === 1 ? (fingers[0] !== 'thumb' ? T('{f} finger', { f: fw[0] }) : fw[0]) : T('{list} and {last}', { list: fw.slice(0, -1).join(', '), last: fw[fw.length - 1] });
   const what = /Mallet/.test(ct) ? 'the tendon that straightens the tip of the finger has torn (a mallet finger)'
     : ct === 'Jersey finger (FDP avulsion)' ? 'the tendon that bends the tip of the finger has pulled off the bone (a jersey finger)'
       : ct === 'Boutonnière (central slip)' ? 'the tendon over the middle joint of the finger has torn (a boutonnière injury)'
         : ct === 'Sagittal band rupture' ? 'the band that holds the tendon over the knuckle has torn'
           : /Attritional/.test(ct) ? 'a tendon has worn through and snapped'
             : ct ? 'a tendon has been injured'
-              : `${ulFlexor(a) && ulExtensor(a) ? 'tendons that bend and straighten' : ulFlexor(a) ? 'a tendon that bends' : 'a tendon that straightens'} the ${where} ${ulFlexor(a) && ulExtensor(a) ? 'were' : 'was'} cut`;
-  sections.push({ title: w.kid ? 'Your child\'s injury' : 'Your injury', lines: [
-    `In the ${String(side).toLowerCase()} hand, ${what}.`,
+              : T(ulFlexor(a) && ulExtensor(a) ? 'tendons that bend and straighten the {where} were cut' : ulFlexor(a) ? 'a tendon that bends the {where} was cut' : 'a tendon that straightens the {where} was cut', { where });
+  push({ title: w.kid ? 'Your child\'s injury' : 'Your injury', lines: [
+    T(side === 'Left' ? 'In the left hand, {what}.' : 'In the right hand, {what}.', { what: T(what) }),
     ...(ulNerve(a) ? ['A nerve was also hurt, so part of the finger may feel numb. The nerve is repaired at the same operation and recovers slowly.'] : []),
     'Tendons heal slowly. The repair is weak for the first weeks, so it must be protected.',
   ] });
@@ -293,18 +297,18 @@ export function tendonUlHandout(a: Answers, age: AgeProfile): ConditionHandout |
   if (ct === 'Sagittal band rupture') splint.push('Wear the special (yoke) splint for 6 weeks.');
   if (repaired && youngChild) splint.push('After the operation the hand is kept in a cast for about 4 weeks to protect the repair. Keep the cast on until the clinic takes it off.');
   else if (ulFlexor(a) && ulOperative(a)) splint.push(
-    `After the operation ${w.you} ${w.kid ? 'wears' : 'wear'} a splint on the back of the hand and wrist for 6 weeks — day and night.`,
+    w.kid ? 'After the operation your child wears a splint on the back of the hand and wrist for 6 weeks — day and night.' : 'After the operation you wear a splint on the back of the hand and wrist for 6 weeks — day and night.',
     'Gentle exercises start 3 to 5 days after the operation with the hand therapist. Do them exactly as shown — no more, no less.',
     'From 6 to 8 weeks: light use of the hand only.',
     'No heavy gripping or lifting until 12 weeks.',
   );
   if (!youngChild && ulExtensor(a) && isOpen(a)) splint.push(/Zone (IV|V|VI|VII) —/.test(extZone(a))
-    ? `${w.You} ${w.kid ? 'wears' : 'wear'} a small splint that lets the fingers move a little, and gentle exercises start early as the therapist shows.`
-    : `${w.You} ${w.kid ? 'wears' : 'wear'} a splint that keeps the injured joint straight for 6 weeks.`);
+    ? (w.kid ? 'Your child wears a small splint that lets the fingers move a little, and gentle exercises start early as the therapist shows.' : 'You wear a small splint that lets the fingers move a little, and gentle exercises start early as the therapist shows.')
+    : (w.kid ? 'Your child wears a splint that keeps the injured joint straight for 6 weeks.' : 'You wear a splint that keeps the injured joint straight for 6 weeks.'));
   if (has(a, UL_P, 'timing', 'Late — reconstruction (graft / transfer)') || ((days(a) ?? 0) > 21 && ulFlexor(a) && isOpen(a))) splint.push('Because the injury is more than a few weeks old, the tendon may need rebuilding (a graft or transfer). The surgeon will explain the options.');
-  if (splint.length) sections.push({ title: youngChild && repaired ? 'The cast' : 'The splint and the exercises', lines: splint });
+  if (splint.length) push({ title: youngChild && repaired ? 'The cast' : 'The splint and the exercises', lines: splint });
 
-  if (repaired || ct) sections.push({ title: 'Look after the hand', lines: [
+  if (repaired || ct) push({ title: 'Look after the hand', lines: [
     ...(repaired ? ['Keep the hand raised (in the high sling) for the first few days to keep the swelling down.', 'Move the shoulder and elbow every day so they do not get stiff.'] : []),
     ...(repaired || isOpen(a) ? ['Wound check at 5 to 7 days; stitches out at 10 to 14 days.'] : []),
     ...(has(a, UL_P, 'therapy', 'Not available — therapy by the surgical team') ? ['The surgical team will teach the exercises.'] : ['Go to every hand therapy session — the result depends on the exercises.']),
@@ -312,30 +316,30 @@ export function tendonUlHandout(a: Answers, age: AgeProfile): ConditionHandout |
     ...(diabetic(a) ? ['Keep the blood sugar under control — take the diabetes medicines every day.'] : []),
   ] });
 
-  sections.push({ title: 'Do not', lines: [
+  push({ title: 'Do not', lines: [
     'Do not take the splint off yourself, except as the therapist has shown you.',
     'Do not grip, lift, carry or push with this hand until the clinic says so.',
   ] });
 
-  if (repaired) sections.push({ title: w.kid ? 'School and play' : 'Work', lines: w.kid
+  if (repaired) push({ title: w.kid ? 'School and play' : 'Work', lines: w.kid
     ? ['Ask the clinic when your child can go back to sport and rough play.']
     : [
       'Light work: usually from 6 to 8 weeks.',
-      `Heavy work with the hands: usually from about 12 weeks${has(a, PT, 'demand', 'Heavy manual work') ? ' — plan the time off with your employer now' : ''}.`,
+      has(a, PT, 'demand', 'Heavy manual work') ? 'Heavy work with the hands: usually from about 12 weeks — plan the time off with your employer now.' : 'Heavy work with the hands: usually from about 12 weeks.',
     ] });
 
-  if (repaired || ct) sections.push({ title: 'Your clinic visits', lines: [
+  if (repaired || ct) push({ title: 'Your clinic visits', lines: [
     'Clinic with the hand therapist at 3, 6 and 12 weeks.',
     ...(repaired && ulOperative(a) ? ['Some people need a small second operation later to free a stiff tendon.'] : []),
   ] });
 
-  sections.push({ title: 'Come back the same day if', lines: [
-    `${w.You} suddenly cannot bend or straighten the finger any more (the repair may have snapped).`,
+  push({ title: 'Come back the same day if', lines: [
+    w.kid ? 'Your child suddenly cannot bend or straighten the finger any more (the repair may have snapped).' : 'You suddenly cannot bend or straighten the finger any more (the repair may have snapped).',
     'Fever, or redness spreading from the wound.',
     'Pain getting worse instead of better.',
     'The finger turns pale, blue or cold, or the cast or splint feels too tight.',
   ] });
-  return { title: w.kid ? 'Looking after your child\'s hand tendon injury' : 'Looking after your hand tendon injury', sections };
+  return finishHandout({ title: T(w.kid ? 'Looking after your child\'s hand tendon injury' : 'Looking after your hand tendon injury'), sections }, lang);
 }
 
 export const TENDON_UL_DEF: ConditionReviewDef = {
@@ -390,7 +394,8 @@ export const TENDON_UL_DEF: ConditionReviewDef = {
   nutrition: (a) => ({ diabetes: diabetic(a), ckd: ckd(a), stress: has(a, WND, 'infected', 'Pus / abscess / tenosynovitis') ? 'infection' : ulOperative(a) ? 'minor_surgery' : 'none', mobility: 'ambulatory' }),
   nilByMouth: (a) => has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed'),
   bleedingRisk: (a) => anticoagulated(a) || ulEmergency(a).includes('Uncontrolled bleeding'),
-  handout: (a, age) => tendonUlHandout(a, age),
+  handout: (a, age, lang) => tendonUlHandout(a, age, lang),
+  handoutLangs: HANDOUT_LANGS,
 };
 
 // ── lower limb ───────────────────────────────────────────────────────────
@@ -515,7 +520,7 @@ const llPlan: PlanRule[] = [
   ...sharedPlan(LL_P),
 ];
 
-export function tendonLlHandout(a: Answers, age: AgeProfile): ConditionHandout | null {
+export function tendonLlHandout(a: Answers, age: AgeProfile, lang: HandoutLang = 'en'): ConditionHandout | null {
   const side = ans(a, WND, 'side');
   const ct = closedType(a);
   const ts = llTendons(a);
@@ -523,12 +528,14 @@ export function tendonLlHandout(a: Answers, age: AgeProfile): ConditionHandout |
   const w = words(age);
   const leg = String(side).toLowerCase();
   const sections: ConditionHandout['sections'] = [];
+  const T = handoutT(lang);
+  const push = (s: { title: string; lines: string[] }) => sections.push({ title: T(s.title), lines: s.lines.map(l => T(l)) });
   const name = achilles(a) ? 'the Achilles tendon (the big tendon at the back of the ankle)'
     : tendon(a, 'Patellar tendon') ? 'the tendon below the kneecap'
       : tendon(a, 'Quadriceps tendon') ? 'the tendon above the kneecap'
-        : ts.length ? `a tendon in the ${leg} leg or foot` : 'a tendon in the leg';
-  sections.push({ title: w.kid ? 'Your child\'s injury' : 'Your injury', lines: [
-    `In the ${leg} leg, ${name} has ${isOpen(a) ? 'been cut' : 'torn'}.`,
+        : ts.length ? (leg === 'left' ? 'a tendon in the left leg or foot' : 'a tendon in the right leg or foot') : 'a tendon in the leg';
+  push({ title: w.kid ? 'Your child\'s injury' : 'Your injury', lines: [
+    T(leg === 'left' ? (isOpen(a) ? 'In the left leg, {name} has been cut.' : 'In the left leg, {name} has torn.') : (isOpen(a) ? 'In the right leg, {name} has been cut.' : 'In the right leg, {name} has torn.'), { name: T(name) }),
     ...(achilles(a) && closedAchilles(a) && (days(a) ?? 0) <= 14 ? ['It can heal in a special boot or with an operation — both work about as well. The doctor will help you choose.'] : []),
     'Tendons heal slowly. The repair must be protected for the first weeks.',
   ] });
@@ -547,10 +554,10 @@ export function tendonLlHandout(a: Answers, age: AgeProfile): ConditionHandout |
   const wb = ans(a, LL_P, 'wb');
   if (wb === 'Non-weight-bearing') device.push('For now, do not put any weight on this leg — use crutches.');
   else if (wb === 'Partial') device.push('For now, put only some weight on this leg — use crutches.');
-  if (device.length) sections.push({ title: 'The boot, cast or brace', lines: w.kid ? device.map(l => l.replace(/^You wear/, 'Your child wears')) : device });
+  if (device.length) push({ title: 'The boot, cast or brace', lines: w.kid ? device.map(l => l.replace(/^You wear/, 'Your child wears')) : device });
 
   const clot = llImmobilised(a) && !anticoagulated(a) && !w.kid;
-  sections.push({ title: 'Look after the leg', lines: [
+  push({ title: 'Look after the leg', lines: [
     ...(clot ? ['A leg in a cast or boot can form a blood clot. A daily injection to prevent clots is usually given until the leg is out of the cast or boot and walking fully.'] : []),
     ...(isOpen(a) || has(a, LL_P, 'management', 'Operative repair') ? ['Keep the wound clean and dry. Wound check at 2 weeks.'] : []),
     'Go to physiotherapy — the exercises bring back strength.',
@@ -560,15 +567,15 @@ export function tendonLlHandout(a: Answers, age: AgeProfile): ConditionHandout |
     ...(diabetic(a) ? ['Keep the blood sugar under control — take the diabetes medicines every day.'] : []),
   ] });
 
-  if (achilles(a)) sections.push({ title: w.kid ? 'Sport and play' : 'Getting back to sport', lines: ['Sport is usually possible again at 6 to 9 months. Ask the clinic first.'] });
-  sections.push({ title: 'Your clinic visits', lines: ['Clinic at 2, 6 and 12 weeks.'] });
-  sections.push({ title: 'Come back the same day if', lines: [
+  if (achilles(a)) push({ title: w.kid ? 'Sport and play' : 'Getting back to sport', lines: ['Sport is usually possible again at 6 to 9 months. Ask the clinic first.'] });
+  push({ title: 'Your clinic visits', lines: ['Clinic at 2, 6 and 12 weeks.'] });
+  push({ title: 'Come back the same day if', lines: [
     'The calf swells or hurts (a possible blood clot).',
     'Chest pain or difficulty breathing — go to the emergency department now.',
     'A sudden pop, or the foot can no longer push off (the tendon may have torn again).',
     'The wound opens, or there is fever or spreading redness.',
   ] });
-  return { title: w.kid ? 'Looking after your child\'s leg tendon injury' : 'Looking after your leg tendon injury', sections };
+  return finishHandout({ title: T(w.kid ? 'Looking after your child\'s leg tendon injury' : 'Looking after your leg tendon injury'), sections }, lang);
 }
 
 export const TENDON_LL_DEF: ConditionReviewDef = {
@@ -619,5 +626,6 @@ export const TENDON_LL_DEF: ConditionReviewDef = {
   nilByMouth: (a) => has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed'),
   bleedingRisk: (a) => anticoagulated(a) || llEmergency(a).includes('Uncontrolled bleeding'),
   vteFloor: (a) => (llImmobilised(a) && !anticoagulated(a) ? { band: 'high', why: 'lower-limb immobilisation (NICE NG89)' } : null),
-  handout: (a, age) => tendonLlHandout(a, age),
+  handout: (a, age, lang) => tendonLlHandout(a, age, lang),
+  handoutLangs: HANDOUT_LANGS,
 };

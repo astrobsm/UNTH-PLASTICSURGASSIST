@@ -68,11 +68,13 @@ export interface LabAIInterpretation {
   interpretation_text: string;
   clinical_significance: string;
   suggested_actions: string[];
-  risk_level: 'low' | 'moderate' | 'high' | 'critical';
+  /** not_stated: the reply gave none (it used to default to 'moderate'). */
+  risk_level: 'low' | 'moderate' | 'high' | 'critical' | 'not_stated';
   differential_diagnosis?: string[];
   follow_up_recommendations?: string[];
   generated_at: Date;
-  confidence_score: number;
+  /** Only when the reply stated one; it used to be a fixed 0.85 / 0.75. */
+  confidence_score?: number | null;
 }
 
 export interface LabTrend {
@@ -691,27 +693,27 @@ class LabService {
         const parsed = JSON.parse(aiResponse);
         interpretation = {
           id: `ai_interp_${Date.now()}`,
-          interpretation_text: parsed.interpretation_text || 'AI interpretation generated',
-          clinical_significance: parsed.clinical_significance || 'Clinical significance assessed',
-          suggested_actions: parsed.suggested_actions || [],
-          risk_level: parsed.risk_level || 'moderate',
+          interpretation_text: parsed.interpretation_text || '',
+          clinical_significance: parsed.clinical_significance || '',
+          suggested_actions: Array.isArray(parsed.suggested_actions) ? parsed.suggested_actions : [],
+          risk_level: ['low', 'moderate', 'high', 'critical'].includes(parsed.risk_level) ? parsed.risk_level : 'not_stated',
           differential_diagnosis: parsed.differential_diagnosis || [],
           follow_up_recommendations: parsed.follow_up_recommendations || [],
           generated_at: new Date(),
-          confidence_score: 0.85
+          confidence_score: null
         };
       } catch {
         // Fallback if JSON parsing fails
         interpretation = {
           id: `ai_interp_${Date.now()}`,
           interpretation_text: aiResponse,
-          clinical_significance: 'AI analysis completed',
-          suggested_actions: ['Review with clinician', 'Consider clinical correlation'],
-          risk_level: 'moderate',
+          clinical_significance: '',
+          suggested_actions: [],
+          risk_level: 'not_stated',
           differential_diagnosis: [],
-          follow_up_recommendations: ['Clinical correlation recommended'],
+          follow_up_recommendations: [],
           generated_at: new Date(),
-          confidence_score: 0.75
+          confidence_score: null
         };
       }
 

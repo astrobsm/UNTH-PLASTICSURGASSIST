@@ -275,12 +275,14 @@ async function startUnitReview(query, enc, unit, deliveredId, startDate) {
 async function saveMealPlan(query, enc, draft, user) {
   if (!draft || !draft.plan || !Array.isArray(draft.plan.days) || !draft.plan.days.length) return null;
   const existing = await query(
-    `SELECT id, status FROM nutrition_meal_plans WHERE patient_id = $1 AND solver->>'encounter_id' = $2 ORDER BY id DESC LIMIT 1`,
+    `SELECT id, status, solver FROM nutrition_meal_plans WHERE patient_id = $1 AND solver->>'encounter_id' = $2 ORDER BY id DESC LIMIT 1`,
     [String(enc.patient_id), String(enc.id)]);
   const solver = { ...(draft.solver && typeof draft.solver === 'object' ? draft.solver : {}), encounter_id: String(enc.id), source: REVIEW_REFERRALS_SOURCE };
   const row = existing.rows[0];
   if (row) {
-    if (['draft', 'pending_review'].includes(row.status)) {
+    // A plan the dietitian amended, or sent back for changes, is theirs now: a re-run never resets it to the review's draft.
+    const touched = !!(row.solver && (row.solver.amended_by_name || row.solver.review_return));
+    if (['draft', 'pending_review'].includes(row.status) && !touched) {
       await query(`UPDATE nutrition_meal_plans SET targets = $1, plan = $2, solver = $3, version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE id = $4`,
         [JSON.stringify(draft.targets || {}), JSON.stringify(draft.plan), JSON.stringify(solver), row.id]);
     }

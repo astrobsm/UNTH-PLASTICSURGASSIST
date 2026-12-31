@@ -290,7 +290,9 @@ export async function patientRecord(patientId) {
   await ensureRecordStatus('vital_signs').catch(() => {});
   const [meas, vit, labs, assessments, plans, intake] = await Promise.all([
     query(`SELECT * FROM nutrition_measurements WHERE patient_id = $1 AND status = 'active' ORDER BY measured_at`, [pid]),
-    query(`SELECT id, weight, COALESCE(date, created_at) AS measured_at, recorded_by FROM vital_signs
+    // weight_method via to_jsonb: read when the optional column exists, null before
+    // (scripts/sql/2026-12-31_vital_signs_estimated_weight.sql).
+    query(`SELECT id, weight, COALESCE(date, created_at) AS measured_at, recorded_by, to_jsonb(vital_signs) ->> 'weight_method' AS weight_method FROM vital_signs
             WHERE patient_id = $1 AND weight IS NOT NULL AND ${notInError()} ORDER BY 3`, [pid]).catch(() => ({ rows: [] })),
     query(`SELECT id, test_name, test_type, results, COALESCE(completed_at, updated_at, created_at) AS measured_at FROM lab_orders
             WHERE patient_id::text = $1 AND results IS NOT NULL ORDER BY 5`, [pid]).catch(() => ({ rows: [] })),
@@ -300,7 +302,7 @@ export async function patientRecord(patientId) {
   ]);
   const measurements = meas.rows.map(m => ({ ...m, value: Number(m.value), source: 'nutrition' }));
   for (const v of vit.rows) {
-    measurements.push({ id: `vs-${v.id}`, kind: 'weight', value: Number(v.weight), unit: 'kg', method: 'measured', measured_at: v.measured_at, source: 'vital_signs', entered_by_name: v.recorded_by });
+    measurements.push({ id: `vs-${v.id}`, kind: 'weight', value: Number(v.weight), unit: 'kg', method: v.weight_method === 'knee_height_muac' ? 'knee_height_muac' : 'measured', measured_at: v.measured_at, source: 'vital_signs', entered_by_name: v.recorded_by });
   }
   for (const o of labs.rows) {
     for (const a of parseLabAnalytes(o.results)) {
@@ -340,6 +342,31 @@ const VERSIONED = {
 };
 const MAX_BYTES = 768 * 1024;
 
+// A record sent back from the approval queue keeps the approver's note in its own
+// JSON (no new column): assessments in summary, meal plans in solver, under this
+// key. It is dropped when the author saves or resubmits the record.
+export const RETURN_KEY = 'review_return';
+export const RETURN_NOTE_COLUMN = { assessment: 'summary', plan: 'solver' };
+// Keys a meal plan's solver keeps across an edit: the condition review that sent it
+// (api/_lib/reviewReferrals.js) and who amended it before approval.
+const SOLVER_KEEP = ['encounter_id', 'source', 'amended_by_name', 'amended_by_role', 'amended_at'];
+const REVIEW_SOURCE = 'condition_review';
+
+/** The JSON a save stores: the client's value, minus a stale return note, plus the plan's review link. */
+export function mergeOnSave(kind, field, incoming, current, user) {
+  const out = { ...(incoming && typeof incoming === 'object' ? incoming : {}) };
+  delete out[RETURN_KEY];
+  if (kind === 'plan' && field === 'solver' && current && typeof current === 'object') {
+    for (const k of SOLVER_KEEP) if (current[k] !== undefined && out[k] === undefined) out[k] = current[k];
+    if (current.source === REVIEW_SOURCE && user && String(user.id ?? '') !== String(current.created_by_id ?? '')) {
+      out.amended_by_name = nameOf(user);
+      out.amended_by_role = user.role ?? null;
+      out.amended_at = new Date().toISOString();
+    }
+  }
+  return out;
+}
+
 export async function saveVersioned(kind, body, user) {
   await ensureNutritionTables();
   const V = VERSIONED[kind];
@@ -359,10 +386,11 @@ export async function saveVersioned(kind, body, user) {
   if (!cur) return { status: 404, error: 'Record not found' };
   if (!['draft', 'pending_review'].includes(cur.status)) return { status: 409, error: `An ${cur.status.replace('_', ' ')} record cannot be edited — start a new one`, current: cur };
   if (Number(body.version) !== cur.version) return { status: 409, error: 'Someone else changed this record — reload to see their version', current: cur };
+  const merged = V.fields.map((f, i) => mergeOnSave(kind, f, vals[i], f === 'solver' ? { ...(cur.solver || {}), created_by_id: cur.created_by } : cur[f], user));
   const sets = [...V.fields.map((f, i) => `${f} = $${i + 3}`), `config_version = $${V.fields.length + 3}`,
     ...V.extra.map((e, i) => `${e} = $${V.fields.length + 4 + i}`), 'version = version + 1', 'updated_at = CURRENT_TIMESTAMP'];
   const r = await query(`UPDATE ${V.table} SET ${sets.join(', ')} WHERE id = $1 AND version = $2 RETURNING *`,
-    [cur.id, cur.version, ...vals.map(v => JSON.stringify(v)), String(body.config_version), ...V.extra.map(e => body[e] ?? cur[e] ?? null)]);
+    [cur.id, cur.version, ...merged.map(v => JSON.stringify(v)), String(body.config_version), ...V.extra.map(e => body[e] ?? cur[e] ?? null)]);
   if (!r.rows[0]) return { status: 409, error: 'Someone else changed this record — reload to see their version' };
   return { status: 200, record: r.rows[0] };
 }
@@ -378,7 +406,8 @@ export async function transition(kind, id, version, user, to) {
   if (to === 'approved') {
     if (!canApprove(user)) return { status: 403, error: 'Only a dietitian, consultant or senior registrar can approve' };
     if (!['draft', 'pending_review'].includes(cur.status)) return { status: 409, error: `Already ${cur.status.replace('_', ' ')}` };
-    const r = await query(`UPDATE ${V.table} SET status = 'approved', approved_by = $2, approved_by_name = $3, approved_by_role = $4, approved_at = CURRENT_TIMESTAMP,
+    const rc = RETURN_NOTE_COLUMN[kind];
+    const r = await query(`UPDATE ${V.table} SET status = 'approved', ${rc} = COALESCE(${rc}, '{}'::jsonb) - '${RETURN_KEY}', approved_by = $2, approved_by_name = $3, approved_by_role = $4, approved_at = CURRENT_TIMESTAMP,
       version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING *`, [cur.id, user?.id ?? null, nameOf(user), user?.role ?? null]);
     if (kind === 'plan') {
       await query(`UPDATE nutrition_meal_plans SET status = 'superseded', superseded_by = $1, updated_at = CURRENT_TIMESTAMP
@@ -388,10 +417,56 @@ export async function transition(kind, id, version, user, to) {
   }
   if (to === 'pending_review') {
     if (cur.status !== 'draft') return { status: 409, error: `Already ${cur.status.replace('_', ' ')}` };
-    const r = await query(`UPDATE ${V.table} SET status = 'pending_review', version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING *`, [cur.id]);
+    const col = RETURN_NOTE_COLUMN[kind];
+    const r = await query(`UPDATE ${V.table} SET status = 'pending_review', ${col} = COALESCE(${col}, '{}'::jsonb) - '${RETURN_KEY}', version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING *`, [cur.id]);
     return { status: 200, record: r.rows[0] };
   }
   return { status: 400, error: 'Unknown transition' };
+}
+
+/**
+ * pending_review -> draft, with what needs changing (approvers only; owner, 31 Dec
+ * 2026). Uses the existing 'draft' status; the note goes in the record's JSON
+ * under RETURN_KEY: { reason, by_name, by_role, by_id, at }.
+ */
+export async function returnForChanges(kind, id, version, user, reason) {
+  await ensureNutritionTables();
+  const V = VERSIONED[kind];
+  if (!V) return { status: 400, error: 'Unknown record kind' };
+  const text = String(reason || '').trim();
+  if (text.length < 3) return { status: 400, error: 'Say what needs changing' };
+  if (!canApprove(user)) return { status: 403, error: 'Only a dietitian, consultant or senior registrar can send a record back' };
+  const cur = (await query(`SELECT * FROM ${V.table} WHERE id = $1`, [Number(id)])).rows[0];
+  if (!cur) return { status: 404, error: 'Record not found' };
+  if (Number(version) !== cur.version) return { status: 409, error: 'Someone else changed this record — reload first' };
+  if (cur.status !== 'pending_review') return { status: 409, error: `Already ${String(cur.status).replace('_', ' ')}` };
+  const note = { reason: text.slice(0, 1000), by_name: nameOf(user), by_role: user?.role ?? null, by_id: user?.id ?? null, at: new Date().toISOString() };
+  const col = RETURN_NOTE_COLUMN[kind];
+  const r = await query(
+    `UPDATE ${V.table} SET status = 'draft', ${col} = COALESCE(${col}, '{}'::jsonb) || jsonb_build_object('${RETURN_KEY}', $3::jsonb),
+       version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE id = $1 AND version = $2 AND status = 'pending_review' RETURNING *`,
+    [cur.id, cur.version, JSON.stringify(note)]);
+  if (!r.rows[0]) return { status: 409, error: 'Someone else changed this record — reload first' };
+  return { status: 200, record: r.rows[0], note };
+}
+
+/**
+ * The meal plan a signed condition review sent to the dietitians (its solver
+ * carries the review's encounter_id) and, when a later approved plan replaced
+ * it, that plan — for the dietitian's response on the review's care plan.
+ */
+export async function reviewMealPlan(encounterId) {
+  await ensureNutritionTables();
+  const cols = `id, patient_id, status, version, targets, plan, solver, created_by_name, created_at, updated_at,
+    approved_by_name, approved_by_role, approved_at, superseded_by, error_reason`;
+  const row = (await query(
+    `SELECT ${cols} FROM nutrition_meal_plans WHERE solver->>'encounter_id' = $1 ORDER BY id DESC LIMIT 1`, [String(encounterId)])).rows[0];
+  if (!row) return { plan: null, replaced_by: null };
+  let replaced = null;
+  if (row.status === 'superseded' && row.superseded_by) {
+    replaced = (await query(`SELECT ${cols} FROM nutrition_meal_plans WHERE id = $1`, [Number(row.superseded_by)])).rows[0] || null;
+  }
+  return { plan: row, replaced_by: replaced };
 }
 
 export async function versionedInError(kind, id, user, reason) {

@@ -43,6 +43,22 @@ export interface PendingNutritionItem {
   first_name?: string | null; last_name?: string | null; hospital_number?: string | null;
 }
 
+/** An approver's "request changes" note, kept in the record (summary / solver .review_return) while it is a draft again. */
+export interface ReturnNote { reason: string; by_name?: string | null; by_role?: string | null; at?: string | null }
+
+/** The meal plan a signed condition review sent to the dietitians, and the plan that later replaced it (if any). */
+export interface ReviewMealPlanRecord {
+  plan: (MealPlanRecord & { superseded_by?: number | null }) | null;
+  replaced_by: (MealPlanRecord & { superseded_by?: number | null }) | null;
+}
+
+/** The return note on a nutrition record, if it was sent back and not yet revised. */
+export function returnNoteOf(r: { status?: string; summary?: any; solver?: any } | null | undefined): ReturnNote | null {
+  if (!r || r.status !== 'draft') return null;
+  const n = (r.solver && r.solver.review_return) || (r.summary && r.summary.review_return);
+  return n && typeof n.reason === 'string' && n.reason.trim() ? n : null;
+}
+
 const BASE = '/nutrition';
 const arr = <T,>(x: any): T[] => (Array.isArray(x) ? x : []);
 
@@ -77,6 +93,15 @@ export const nutritionService = {
   },
   async submit(kind: 'assessment' | 'plan', id: number, version: number) { return (await apiClient.post<any>(`${BASE}?action=submit&kind=${kind}&id=${id}`, { version })).record; },
   async approve(kind: 'assessment' | 'plan', id: number, version: number) { return (await apiClient.post<any>(`${BASE}?action=approve&kind=${kind}&id=${id}`, { version })).record; },
+  /** Send a pending assessment / meal plan back to its author as a draft, with what needs changing (approvers only). */
+  async returnForChanges(kind: 'assessment' | 'plan', id: number, version: number, reason: string) {
+    return (await apiClient.post<any>(`${BASE}?action=return&kind=${kind}&id=${id}`, { version, reason })).record;
+  },
+  /** The meal plan a signed condition review sent to the dietitians, with their response. */
+  async reviewPlan(encounterId: number): Promise<ReviewMealPlanRecord> {
+    const r: any = await apiClient.get(`${BASE}?resource=review_plan&encounter_id=${encodeURIComponent(String(encounterId))}`, { freshRead: true });
+    return { plan: r?.plan ?? null, replaced_by: r?.replaced_by ?? null };
+  },
   async markInError(kind: 'assessment' | 'plan', id: number, reason: string) { return (await apiClient.post<any>(`${BASE}?action=error&kind=${kind}&id=${id}`, { reason })).record; },
 
   async foods(q = '', limit = 50) { return arr<any>((await apiClient.get<any>(`${BASE}?resource=foods&q=${encodeURIComponent(q)}&limit=${limit}`))?.foods); },

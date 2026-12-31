@@ -13,6 +13,8 @@ import { clean } from './fields';
 import { labSpecFor, type LabEntry } from '../../clinical/labUnits';
 import { LabValueInput } from '../clinical/LabValueInput';
 import { LabFillPanel, type LabFill, type LabFillField } from '../clinical/templates/LabFillPanel';
+import { KneeMuacEstimate, type KneeMuacResult } from '../vitals/KneeMuacEstimate';
+import { HEIGHT_ESTIMATE_LABEL, HEIGHT_ESTIMATE_METHOD, WEIGHT_ESTIMATE_LABEL, WEIGHT_ESTIMATE_METHOD } from '../../clinical/nutrition/anthropometry';
 
 const KINDS = MEASUREMENT_KINDS as Record<string, { unit: string; min: number; max: number; label: string; group: string }>;
 const SOURCE: Record<string, string> = { nutrition: 'Nutrition', vital_signs: 'Vitals chart', lab_orders: 'Lab order' };
@@ -21,9 +23,13 @@ const specOf = (kind: string) => (KINDS[kind]?.group === 'lab' ? labSpecFor({ id
 const FILL_FIELDS: LabFillField[] = Object.entries(KINDS).filter(([id]) => specOf(id))
   .map(([id, v]) => ({ section: 'nutrition', question: { id, label: v.label, type: 'number', unit: v.unit } }));
 const reported = (e?: LabEntry) => (e ? `reported as ${e.entered} ${e.unit}` : undefined);
+/** How a value was obtained, for the table ("est." for knee-height estimates). */
+const methodLabel = (m: string) => (m === WEIGHT_ESTIMATE_METHOD ? WEIGHT_ESTIMATE_LABEL : m === HEIGHT_ESTIMATE_METHOD ? HEIGHT_ESTIMATE_LABEL : m.replace('_', ' '));
 
-export function MeasurementsPanel({ patientId, measurements, onChanged, patientLabel }: {
+export function MeasurementsPanel({ patientId, measurements, onChanged, patientLabel, ctx }: {
   patientId: string; measurements: StoredMeasurement[]; onChanged: () => void;
+  /** Age and sex, for the knee height + MUAC estimate. */
+  ctx?: { ageYears?: number | null; sex?: string | null };
   /** "Name · hospital number", for the scanned report's identity check. */
   patientLabel?: string;
 }) {
@@ -75,6 +81,24 @@ export function MeasurementsPanel({ patientId, measurements, onChanged, patientL
     if (done) { toast.success(`${done} result${done === 1 ? '' : 's'} recorded`); onChanged(); }
     if (failed.length) toast.error(failed.join('; '));
   };
+  // "Can't weigh?": records the knee height and MUAC, then the estimated weight
+  // (method knee_height_muac) and height (method knee_height), each labelled "est.".
+  const latest = (kind: string) => [...measurements].reverse().find(m => m.kind === kind)?.value ?? null;
+  const useEstimate = async (e: KneeMuacResult) => {
+    const at = new Date(when).toISOString();
+    const rows = [
+      { kind: 'knee_height', value: e.kneeHeightCm, method: 'measured' },
+      ...(e.muacCm ? [{ kind: 'muac', value: e.muacCm, method: 'measured' }] : []),
+      ...(e.weightKg !== null ? [{ kind: 'weight', value: e.weightKg, method: WEIGHT_ESTIMATE_METHOD, note: e.note }] : []),
+      ...(e.heightCm !== null ? [{ kind: 'height', value: e.heightCm, method: HEIGHT_ESTIMATE_METHOD, note: e.note }] : []),
+    ];
+    setBusy(true);
+    try {
+      for (const r of rows) await nutritionService.addMeasurement({ patient_id: patientId, measured_at: at, ...r });
+      toast.success(`Recorded: ${[e.weightKg !== null ? `weight ${e.weightKg} kg (est.)` : '', e.heightCm !== null ? `height ${e.heightCm} cm (est.)` : ''].filter(Boolean).join(', ')}`);
+      onChanged();
+    } catch (err) { toast.error(clean(err)); } finally { setBusy(false); }
+  };
   const inError = async (m: StoredMeasurement) => {
     const reason = window.prompt('Reason this value was entered in error');
     if (!reason) return;
@@ -109,6 +133,10 @@ export function MeasurementsPanel({ patientId, measurements, onChanged, patientL
           <input type="datetime-local" value={when} onChange={e => setWhen(e.target.value)} className="mt-0.5 w-full border rounded px-2 py-1" /></label>
         <button disabled={busy} onClick={add} className="h-9 px-3 rounded bg-emerald-600 text-white text-sm flex items-center justify-center gap-1 disabled:opacity-50"><Plus className="w-4 h-4" />Record</button>
       </div>
+      {(kind === 'weight' || kind === 'height') && (
+        <KneeMuacEstimate ageYears={ctx?.ageYears} sex={ctx?.sex} testId="nutrition-estimate"
+          initialKneeHeightCm={latest('knee_height')} initialMuacCm={latest('muac')} onUse={e => { void useEstimate(e); }} />
+      )}
       {kind === 'grip' && <p className="text-xs text-gray-500">Record the best of three attempts with the dominant hand.</p>}
       {kind === 'uun' && <p className="text-xs text-gray-500">24-hour collection. Nitrogen balance is calculated for days with recorded protein intake.</p>}
       <div className="flex gap-2 text-xs">{(['all', 'body', 'lab'] as const).map(f => <button key={f} onClick={() => setFilter(f)} className={`px-2 py-0.5 rounded ${filter === f ? 'bg-emerald-600 text-white' : 'bg-gray-100'}`}>{f === 'all' ? 'All' : f === 'body' ? 'Body' : 'Laboratory'}</button>)}</div>
@@ -121,7 +149,7 @@ export function MeasurementsPanel({ patientId, measurements, onChanged, patientL
                 <td className="px-3 py-1.5 whitespace-nowrap">{new Date(m.measured_at).toLocaleString(undefined, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
                 <td className="px-3 py-1.5">{KINDS[m.kind]?.label || m.kind}</td>
                 <td className="px-3 py-1.5">{m.value} {m.unit}</td>
-                <td className="px-3 py-1.5 text-xs text-gray-600">{m.method ? `${String(m.method).replace('_', ' ')} · ` : ''}{SOURCE[m.source || 'nutrition']}</td>
+                <td className="px-3 py-1.5 text-xs text-gray-600">{m.method ? `${methodLabel(String(m.method))} · ` : ''}{SOURCE[m.source || 'nutrition']}</td>
                 <td className="px-3 py-1.5">{(m.source ?? 'nutrition') === 'nutrition' && <button onClick={() => inError(m)} title="Entered in error"><Trash2 className="w-4 h-4 text-red-500" /></button>}</td>
               </tr>
             ))}

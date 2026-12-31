@@ -6,6 +6,7 @@ import {
   MapPin, Droplet, Flame
 } from 'lucide-react';
 import { db } from '../db/database';
+import { labFlagText } from '../utils/labFlagText';
 import { patientService } from '../services/patientService';
 import { useOnSelectedPatient } from '../hooks/useSelectedPatient';
 import { nutritionService } from '../services/nutritionService';
@@ -224,8 +225,8 @@ const PatientSummariesPage: React.FC = () => {
         for (const r of all.filter(r => matchPid(r.patient_id))) {
           entries.push({ id: 'labres_' + r.id, date: safeDate(r.result_date), type: 'lab_result',
             title: 'Investigation Result: ' + ((r as any).test_name || 'Result'),
-            summary: 'Result: ' + ((r as any).result_value || (r as any).value || 'Pending') + ' ' + ((r as any).unit || '') + '. ' + (r.abnormal_flag ? '? ABNORMAL' : 'Within normal limits') + '. Ref range: ' + ((r as any).reference_range || 'N/A'),
-            details: { 'Investigation': (r as any).test_name, 'Result Value': (r as any).result_value || (r as any).value, 'Unit': (r as any).unit, 'Reference Range': (r as any).reference_range, 'Interpretation': r.abnormal_flag ? 'Abnormal' : 'Normal' },
+            summary: 'Result: ' + ((r as any).result_value || (r as any).value || 'Pending') + ' ' + ((r as any).unit || '') + '. ' + labFlagText(r.abnormal_flag) + '. Ref range: ' + ((r as any).reference_range || 'N/A'),
+            details: { 'Investigation': (r as any).test_name, 'Result Value': (r as any).result_value || (r as any).value, 'Unit': (r as any).unit, 'Reference Range': (r as any).reference_range, 'Flag': labFlagText(r.abnormal_flag) },
           });
         }
       } catch(e) { console.warn('lab_results:', e); }

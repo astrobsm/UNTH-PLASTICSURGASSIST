@@ -326,24 +326,11 @@ export const PatientTransferForm: React.FC<PatientTransferFormProps> = ({
 export const TransferHistory: React.FC<{ patientId: string }> = ({ patientId }) => {
   const [transfers, setTransfers] = useState<PatientTransfer[]>([]);
 
-  // In a real implementation, this would fetch from the database
+  // This used to show one invented transfer for EVERY patient (an appendicitis
+  // admission authorised by a named doctor in Jan 2024). No transfer history is
+  // read here yet, so it shows none rather than a made-up one.
   useEffect(() => {
-    // Mock data for demonstration
-    setTransfers([
-      {
-        id: '1',
-        patient_id: patientId,
-        from_ward: 'Emergency Ward',
-        to_ward: 'Surgical Ward 1',
-        transfer_type: 'emergency_admission',
-        reason: 'Acute appendicitis requiring surgical intervention',
-        authorized_by: 'Dr. C. D. Okafor',
-        transfer_date: new Date('2024-01-15T10:30:00'),
-        completion_date: new Date('2024-01-15T11:15:00'),
-        status: 'completed',
-        receiving_team: 'General Surgery Team'
-      }
-    ]);
+    setTransfers([]);
   }, [patientId]);
 
   const getStatusBadge = (status: string) => {

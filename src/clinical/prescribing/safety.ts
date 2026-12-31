@@ -76,18 +76,20 @@ const SULFONAMIDE_ANTIBACTERIALS = 'sulfamethoxazole|sulphamethoxazole|co-?trimo
 const NON_ANTIBIOTIC_SULFONAMIDES = 'furosemide|frusemide|lasix|hydrochlorothiazide|bendroflumethiazide|chlorthalidone|indapamide|acetazolamide|celecoxib|glibenclamide|gliclazide|glimepiride|glipizide|daonil|probenecid';
 const PENICILLINS = 'amoxicillin|amoxycillin|ampicillin|co-?amoxiclav|augmentin|flucloxacillin|cloxacillin|ampiclox|benzylpenicillin|penicillin|phenoxymethylpenicillin|piperacillin|tazocin|benzathine|procaine penicillin';
 const CEPHALOSPORINS_CARBAPENEMS = 'cef\\w*|ceph\\w*|rocephin|zinnat|meropenem|imipenem|ertapenem';
-const NSAIDS_NONSELECTIVE = 'ibuprofen|brufen|diclofenac|voltaren|cataflam|naproxen|ketorolac|piroxicam|feldene|meloxicam|indomethacin|indometacin|ketoprofen|mefenamic|ponstan|aceclofenac|nabumetone|aspirin|acetylsalicylic|nsaid';
-const COXIBS = 'celecoxib|celebrex|etoricoxib|arcoxia|parecoxib';
-const STEROIDS = 'prednisolone|prednisone|dexamethasone|hydrocortisone|methylprednisolone|triamcinolone|betamethasone';
+export const NSAIDS_NONSELECTIVE = 'ibuprofen|brufen|diclofenac|voltaren|cataflam|naproxen|ketorolac|piroxicam|feldene|meloxicam|indomethacin|indometacin|ketoprofen|mefenamic|ponstan|aceclofenac|nabumetone|aspirin|acetylsalicylic|nsaid';
+export const COXIBS = 'celecoxib|celebrex|etoricoxib|arcoxia|parecoxib';
+export const STEROIDS = 'prednisolone|prednisone|dexamethasone|hydrocortisone|methylprednisolone|triamcinolone|betamethasone';
 const ANTICOAGULANTS = 'warfarin|heparin|enoxaparin|clexane|dalteparin|tinzaparin|rivaroxaban|apixaban|dabigatran|clopidogrel|ticagrelor';
 const SSRIS = 'fluoxetine|sertraline|citalopram|escitalopram|paroxetine';
-const QUINOLONES = 'ciprofloxacin|levofloxacin|moxifloxacin|ofloxacin|norfloxacin|nalidixic';
-const AMINOGLYCOSIDES = 'gentamicin|amikacin|streptomycin|tobramycin|neomycin';
-const MACROLIDES = 'azithromycin|clarithromycin|erythromycin';
-const ACE_ARB = 'lisinopril|enalapril|captopril|ramipril|perindopril|losartan|valsartan|candesartan|irbesartan|telmisartan';
+export const QUINOLONES = 'ciprofloxacin|levofloxacin|moxifloxacin|ofloxacin|norfloxacin|nalidixic';
+export const AMINOGLYCOSIDES = 'gentamicin|amikacin|streptomycin|tobramycin|neomycin';
+export const MACROLIDES = 'azithromycin|clarithromycin|erythromycin';
+export const ACE_ARB = 'lisinopril|enalapril|captopril|ramipril|perindopril|losartan|valsartan|candesartan|irbesartan|telmisartan';
 const NONSELECTIVE_BB = 'propranolol|timolol|labetalol|carvedilol|sotalol|nadolol';
 const SELECTIVE_BB = 'atenolol|bisoprolol|metoprolol|nebivolol';
-const OPIOIDS = 'morphine|codeine|tramadol|pethidine|meperidine|oxycodone|dihydrocodeine|fentanyl|pentazocine';
+export const OPIOIDS = 'morphine|codeine|tramadol|pethidine|meperidine|oxycodone|dihydrocodeine|fentanyl|pentazocine';
+/** Drugs that prolong the QT interval (the long-QT rule and the results-aware low-potassium rule). */
+export const QT_DRUGS = 'ondansetron|haloperidol|chlorpromazine|amiodarone|methadone|quinine|chloroquine|domperidone|artemether|lumefantrine|coartem';
 
 const RULES: Rule[] = [
   // G6PD
@@ -136,7 +138,7 @@ const RULES: Rule[] = [
   { condition: 'myasthenia', level: 'avoid', drugs: W(`${AMINOGLYCOSIDES}|${QUINOLONES}|magnesium sulfate|magnesium sulphate|telithromycin`), reason: 'Worsens neuromuscular transmission — can precipitate myasthenic crisis' },
   { condition: 'myasthenia', level: 'caution', drugs: W(`${MACROLIDES}|${NONSELECTIVE_BB}|${SELECTIVE_BB}|${OPIOIDS}`), reason: 'May worsen weakness', advice: 'Monitor respiratory function and bulbar weakness.' },
   // QT
-  { condition: 'long_qt', level: 'caution', drugs: W(`${MACROLIDES}|${QUINOLONES}|ondansetron|haloperidol|chlorpromazine|amiodarone|methadone|quinine|chloroquine|domperidone|artemether|lumefantrine|coartem`), reason: 'Prolongs the QT interval', advice: 'ECG before and during; correct potassium and magnesium.' },
+  { condition: 'long_qt', level: 'caution', drugs: W(`${MACROLIDES}|${QUINOLONES}|${QT_DRUGS}`), reason: 'Prolongs the QT interval', advice: 'ECG before and during; correct potassium and magnesium.' },
 ];
 
 /**

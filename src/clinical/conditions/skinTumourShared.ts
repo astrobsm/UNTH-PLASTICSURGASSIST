@@ -8,6 +8,8 @@ import { ans, has, n, num, sel } from '../templates/common';
 import type { Answers, PlanRule, TemplateQuestion } from '../templates/types';
 import { computeStage, type StageResult, type TumorFamily } from '../../services/oncology/stagingEngine';
 import { refer, UNIT } from './referralUnits';
+import { handoutT } from './handoutLanguages';
+import type { HandoutLang } from './types';
 
 export const HISTOLOGY = [
   'Not yet biopsied', 'Squamous cell carcinoma', 'Basal cell carcinoma', 'Melanoma', 'Dermatofibrosarcoma protuberans', 'Other sarcoma',
@@ -126,7 +128,8 @@ const HISTOLOGY_WORDS: Record<string, string> = {
  * The result and treatment section shared by the scalp tumour and albinism
  * skin cancer handouts, built only from the histology, margins and nodes.
  */
-export function tumourResultSection(a: Answers, sec: string, risky: boolean, kid: boolean): { title: string; lines: string[] } {
+export function tumourResultSection(a: Answers, sec: string, risky: boolean, kid: boolean, lang: HandoutLang = 'en'): { title: string; lines: string[] } {
+  const T = handoutT(lang);
   const h = histology(a, sec);
   const lines: string[] = [];
   if (h === 'Not yet biopsied') lines.push(
@@ -135,7 +138,7 @@ export function tumourResultSection(a: Answers, sec: string, risky: boolean, kid
   );
   else if (h === 'Benign (cyst, lipoma, pilomatrixoma)') lines.push('The laboratory test shows it is NOT a cancer.');
   else if (h === 'Actinic keratosis / Bowen\'s (pre-malignant)') lines.push('The laboratory test shows sun damage that is not a cancer yet, but can turn into one — so it is treated.');
-  else lines.push(`The laboratory test shows ${HISTOLOGY_WORDS[h] || 'a skin growth'}.`);
+  else lines.push(T('The laboratory test shows {what}.', { what: T(HISTOLOGY_WORDS[h] || 'a skin growth') }));
   const margins = String(ans(a, sec, 'margins') || '');
   if (h !== 'Not yet biopsied' && h !== 'Benign (cyst, lipoma, pilomatrixoma)') {
     if (margins === 'Not excised yet') lines.push('It is removed with a rim of normal skin around it, so that all of it comes out.');
@@ -144,6 +147,7 @@ export function tumourResultSection(a: Answers, sec: string, risky: boolean, kid
     if (margins === 'Involved') lines.push('Some cells were left at the edge. A second operation (or radiotherapy) is needed to remove them.');
   }
   if (!has(a, sec, 'nodes', 'None palpable') && ans(a, sec, 'nodes')) lines.push('Lumps were felt in the glands (lymph nodes). Scans are needed, and the glands may need to be removed.');
-  if (risky || h === 'Melanoma' || (!has(a, sec, 'nodes', 'None palpable') && ans(a, sec, 'nodes'))) lines.push(`The skin cancer team will discuss ${kid ? 'your child\'s' : 'your'} treatment together before it starts.`);
-  return { title: 'The result and the treatment', lines };
+  if (risky || h === 'Melanoma' || (!has(a, sec, 'nodes', 'None palpable') && ans(a, sec, 'nodes'))) lines.push(kid ? 'The skin cancer team will discuss your child\'s treatment together before it starts.' : 'The skin cancer team will discuss your treatment together before it starts.');
+  // The histology line is already translated; T leaves a line it has no row for unchanged.
+  return { title: T('The result and the treatment'), lines: lines.map(x => T(x)) };
 }

@@ -6,7 +6,8 @@
  * approved or sent back here.
  * Each queue is shown only to those who can approve it (services/approvalsService).
  * Nutrition assessments, meal plans and scribe plans can also be approved here
- * (scribe plans rejected too); a "Turnaround" tab (admins, consultants) shows how
+ * (nutrition records sent back with a reason, scribe plans edited before approving
+ * or rejected); a "Turnaround" tab (admins, consultants) shows how
  * long approvals took.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -136,10 +137,10 @@ export default function ApprovalsPage() {
                     <DischargeApprovalActions summaryId={i.dischargeSummaryId} label={`${i.title} — ${i.patientName}`} preparedBy={i.submitter} onDone={() => remove(i.key)} />
                   )}
                   {i.nutrition && (
-                    <NutritionApprovalActions item={i.nutrition} label={`${i.title} — ${i.patientName}`} onDone={() => remove(i.key)} />
+                    <NutritionApprovalActions item={i.nutrition} label={`${i.title} — ${i.patientName}`} author={i.submitter} onDone={() => remove(i.key)} />
                   )}
                   {i.scribePlanId != null && (
-                    <ScribePlanApprovalActions planId={i.scribePlanId} label={`${i.title} — ${i.patientName}`} author={i.submitter} onDone={() => remove(i.key)} />
+                    <ScribePlanApprovalActions planId={i.scribePlanId} plan={i.scribePlan} label={`${i.title} — ${i.patientName}`} author={i.submitter} onDone={() => remove(i.key)} />
                   )}
                 </div>
                 <Link to={i.openHref} className="text-sm text-primary-700 hover:underline flex items-center gap-1 flex-shrink-0" data-testid={`open-${i.key}`}>

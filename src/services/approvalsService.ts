@@ -13,8 +13,9 @@
  *
  * Approving straight from the queue (unread, after a confirm): clinical reviews,
  * discharge summaries, nutrition assessments / meal plans (approvers only — admins
- * see that queue but cannot approve it) and scribe plans (approved unchanged; the
- * server falls back to the submitted plan when no edited plan is sent).
+ * see that queue but cannot approve it; approvers can also send them back with a
+ * reason: POST /nutrition?action=return) and scribe plans (approved unchanged, or
+ * edited in the queue first — the edited plan is sent with the approval).
  *
  *   badge        GET /clinical-encounters?approval_counts=1           (counts only)
  *   turnaround   GET /clinical-encounters?approval_turnaround=1&days= (admin / super_admin / consultant)
@@ -23,6 +24,7 @@ import { apiClient } from './apiClient';
 import { clinicalEncounterService, type PendingReview } from './clinicalEncounterService';
 import { nutritionService } from './nutritionService';
 import { scribePlanService } from './scribe/scribePlanService';
+import type { ScribePlan } from './scribe/scribePlan';
 
 export type ApprovalKind = 'review' | 'nutrition_assessment' | 'meal_plan' | 'scribe_plan' | 'discharge_summary';
 
@@ -55,6 +57,8 @@ export interface ApprovalItem {
   nutrition?: { kind: 'assessment' | 'plan'; id: number; version: number };
   /** Scribe plans only (the queue is shown only to those who may approve): approve / reject from the queue. */
   scribePlanId?: number;
+  /** Scribe plans only: the submitted plan, for "Edit then approve" in the queue. */
+  scribePlan?: ScribePlan;
 }
 
 export interface ApprovalQueues {
@@ -174,6 +178,7 @@ export async function loadApprovalQueues(opts: {
         title: `Treatment plan v${x.version}`, submitter: x.generated_by_name || null, submitterRole: null,
         waitingSince: x.generated_at || null, openHref: `/patients/${pid(x.patient_id)}?tab=summary`,
         ...(Number.isFinite(Number(x.id)) ? { scribePlanId: Number(x.id) } : {}),
+        ...(x.plan && Array.isArray((x.plan as any).problems) ? { scribePlan: x.plan } : {}),
       });
     }
   }).catch(() => { failed.push('scribe_plan'); });

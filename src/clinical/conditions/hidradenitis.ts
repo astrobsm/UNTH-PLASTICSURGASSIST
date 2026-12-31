@@ -13,7 +13,8 @@ import { ans, has, multi, n, num, sel, text } from '../templates/common';
 import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
-import type { ConditionHandout, ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef, HandoutLang } from './types';
+import { finishHandout, handoutT, HANDOUT_LANGS } from './handoutLanguages';
 import { refer, UNIT } from './referralUnits';
 
 export const HS_ID = 'hidradenitis';
@@ -339,11 +340,12 @@ const plan = (age: AgeProfile): PlanRule[] => {
   ];
 };
 
-// ── patient handout (plain words, English) ───────────────────────────────
+// ── patient handout (plain words; English, Igbo, Pidgin) ───────────────────────────────
 
-export function hsHandout(a: Answers, age: AgeProfile): ConditionHandout | null {
+export function hsHandout(a: Answers, age: AgeProfile, lang: HandoutLang = 'en'): ConditionHandout | null {
   const c = cat(a);
   if (!c) return null;
+  const T = handoutT(lang);
   const kid = age.under16;
   const step: 'tetra' | 'cr' | 'severe' = !failedHas(a, 'Tetracycline') && ok('tetracycline', a, age) ? 'tetra' : !failedHas(a, 'Clindamycin + rifampicin') ? 'cr' : 'severe';
   const severePath = c === 'severe' || (c === 'moderate' && step === 'severe');
@@ -396,7 +398,9 @@ export function hsHandout(a: Answers, age: AgeProfile): ConditionHandout | null 
     'A severe reaction to a medicine: a rash with blisters or peeling skin, swelling of the face or trouble breathing, yellow eyes, or bloody diarrhoea.',
     'Thoughts of harming yourself.',
   ] });
-  return { title: kid ? 'Your child\'s HS: a guide for parents' : 'Living with hidradenitis suppurativa (HS)', sections };
+  // Every title and line goes through T (keyed by its exact English); lines built
+  // from lists were translated above.
+  return finishHandout({ title: T(kid ? 'Your child\'s HS: a guide for parents' : 'Living with hidradenitis suppurativa (HS)'), sections: sections.map(s => ({ title: T(s.title), lines: s.lines.map(l => T(l)) })) }, lang);
 }
 
 const REFS = [
@@ -446,7 +450,8 @@ export const HS_DEF: ConditionReviewDef = {
   }),
   nilByMouth: (a) => has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed'),
   bleedingRisk: () => false,
-  handout: (a, age) => hsHandout(a, age),
+  handout: (a, age, lang) => hsHandout(a, age, lang),
+  handoutLangs: HANDOUT_LANGS,
   differentials: () => [
     { id: 'furuncle', label: 'Furunculosis / carbuncle', clue: 'single episode, hair-bearing skin anywhere, no tunnels or double comedones', test: 'Pattern over time; swab' },
     { id: 'tb', label: 'Cutaneous TB (scrofuloderma) / actinomycosis', clue: 'neck or unusual site, cold abscess, sulphur granules, chronic sinus', test: 'Biopsy with AFB stain, GeneXpert and culture', mustExclude: true },

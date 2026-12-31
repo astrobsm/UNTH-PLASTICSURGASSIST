@@ -16,7 +16,8 @@ import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import { CULPRITS } from './sjs';
-import type { ConditionHandout, ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef, HandoutLang } from './types';
+import { finishHandout, handoutT, HANDOUT_LANGS } from './handoutLanguages';
 import { refer, UNIT } from './referralUnits';
 
 export const DRUG_REACTION_ID = 'drug_reaction';
@@ -165,7 +166,7 @@ const plan = (): PlanRule[] => [
   { domain: 'Follow-up and safety-netting', text: 'Return the same day for blistering, sore eyes or mouth, fever, swelling of the face or tongue, or breathing difficulty', when: () => true },
 ];
 
-// ── patient handout (plain words, English) ───────────────────────────────
+// ── patient handout (plain words; English, Igbo, Pidgin) ───────────────────────────────
 
 const REACTION_WORDS: Record<string, string> = {
   'Morbilliform (maculopapular) exanthem': 'a widespread red, spotty rash caused by a medicine',
@@ -183,9 +184,10 @@ const REACTION_WORDS: Record<string, string> = {
   'Not yet clear': 'a skin reaction — the exact type is still being worked out',
 };
 
-export function drugReactionHandout(a: Answers, age: AgeProfile): ConditionHandout | null {
+export function drugReactionHandout(a: Answers, age: AgeProfile, lang: HandoutLang = 'en'): ConditionHandout | null {
   const t = type(a);
   if (!t) return null;
+  const T = handoutT(lang);
   const kid = age.under16;
   const cul = list(a, DRUG, 'culprit').filter(x => x !== 'Not identified yet').map(c => c === 'Herbal / traditional medicine' ? 'the herbal or traditional medicine that was taken' : c);
   const severe = t === 'SJS / TEN' || dressSuspect(a) || detaching(a);
@@ -194,13 +196,13 @@ export function drugReactionHandout(a: Answers, age: AgeProfile): ConditionHando
   const sections: ConditionHandout['sections'] = [];
 
   sections.push({ title: 'What happened', lines: [
-    `${kid ? 'Your child has' : 'You have'} ${REACTION_WORDS[t] || 'a reaction to a medicine'}.`,
+    T(kid ? 'Your child has {what}.' : 'You have {what}.', { what: T(REACTION_WORDS[t] || 'a reaction to a medicine') }),
     ...(anaphylaxis(a) ? ['This included a severe allergic reaction (anaphylaxis).'] : []),
     'It is not catching.',
   ] });
 
   sections.push({ title: 'The medicine to avoid', lines: [
-    ...(cul.length ? [`The medicine we think caused it: ${cul.join(', ')}.`] : ['The medicine that caused it has not been found yet. Do not restart any medicine that was stopped until a doctor says it is safe.']),
+    ...(cul.length ? [T('The medicine we think caused it: {drugs}.', { drugs: cul.map(x => T(x)).join(', ') })] : ['The medicine that caused it has not been found yet. Do not restart any medicine that was stopped until a doctor says it is safe.']),
     ...(essential
       ? ['The doctors decided this medicine is needed for now and are watching closely. Do not stop it or change it on your own.']
       : cul.length ? [`${kid ? 'Your child must not take it again' : 'Do not take it again'} — nor any medicine from the same family.`] : []),
@@ -236,7 +238,9 @@ export function drugReactionHandout(a: Answers, age: AgeProfile): ConditionHando
     'Swelling of the face, lips or tongue.',
     'Difficulty breathing — go to the emergency department now.',
   ] });
-  return { title: kid ? 'Your child\'s medicine reaction' : 'Your medicine reaction', sections };
+  // Every title and line goes through T (keyed by its exact English); lines built
+  // from lists were translated above.
+  return finishHandout({ title: T(kid ? 'Your child\'s medicine reaction' : 'Your medicine reaction'), sections: sections.map(s => ({ title: T(s.title), lines: s.lines.map(l => T(l)) })) }, lang);
 }
 
 const REFS = [
@@ -285,7 +289,8 @@ export const DRUG_REACTION_DEF: ConditionReviewDef = {
   }),
   nilByMouth: (a) => has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed'),
   bleedingRisk: (a) => type(a) === 'Warfarin / heparin skin necrosis',
-  handout: (a, age) => drugReactionHandout(a, age),
+  handout: (a, age, lang) => drugReactionHandout(a, age, lang),
+  handoutLangs: HANDOUT_LANGS,
   differentials: () => [
     { id: 'viral', label: 'Viral exanthem (measles, rubella, EBV with amoxicillin, HIV seroconversion)', clue: 'fever, coryza, conjunctivitis, contacts, rash from the face downward', test: 'Clinical; measles IgM, EBV / HIV tests' },
     { id: 'sjs', label: 'Early SJS / TEN', clue: 'painful dusky skin, atypical targets, mucosal erosions, Nikolsky positive', test: 'Mucosal examination and Nikolsky sign; skin biopsy', mustExclude: true },

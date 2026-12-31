@@ -19,7 +19,8 @@ import type { AgeProfile } from '../templates/paediatric';
 import type { Answers, FlagRule, PlanRule, ScoreDef, TemplateSection } from '../templates/types';
 import type { InfectionKind, PainSeverity } from '../prescribing/quickPacks';
 import { lrinecIn } from './handInfection';
-import type { ConditionHandout, ConditionReviewDef } from './types';
+import type { ConditionHandout, ConditionReviewDef, HandoutLang } from './types';
+import { finishHandout, handoutT, HANDOUT_LANGS } from './handoutLanguages';
 import { refer, UNIT } from './referralUnits';
 
 export const FOURNIER_ID = 'fournier';
@@ -221,10 +222,11 @@ const plan = (): PlanRule[] => [
   { referrals: refer(UNIT.urology), domain: 'Follow-up and safety-netting', text: 'After discharge: wound and stoma review, urology follow-up for stricture, plan stoma reversal once healed', when: (a) => debrided(a) },
 ];
 
-// ── patient handout (plain words, English) ───────────────────────────────
+// ── patient handout (plain words; English, Igbo, Pidgin) ───────────────────────────────
 
-export function fournierHandout(a: Answers): ConditionHandout | null {
+export function fournierHandout(a: Answers, lang: HandoutLang = 'en'): ConditionHandout | null {
   if (!areas(a).length) return null;
+  const T = handoutT(lang);
   const stoma = String(ans(a, P, 'stoma') || '');
   const wound = String(ans(a, P, 'wound') || '');
   const cover = String(ans(a, P, 'cover') || '');
@@ -271,7 +273,9 @@ export function fournierHandout(a: Answers): ConditionHandout | null {
     'Skin turning dusky, purple or black, or blisters.',
     'Pain much worse than before.',
   ] });
-  return { title: 'Fournier\'s gangrene: what to expect', sections };
+  // Every title and line goes through T (keyed by its exact English); lines built
+  // from lists were translated above.
+  return finishHandout({ title: T('Fournier\'s gangrene: what to expect'), sections: sections.map(s => ({ title: T(s.title), lines: s.lines.map(l => T(l)) })) }, lang);
 }
 
 const REFS = [
@@ -329,7 +333,8 @@ export const FOURNIER_DEF: ConditionReviewDef = {
   }),
   nilByMouth: (a) => has(a, 'nutrition', 'intake', 'Nil by mouth / tube fed') || notYetDebrided(a),
   bleedingRisk: () => false,
-  handout: (a) => fournierHandout(a),
+  handout: (a, _age, lang) => fournierHandout(a, lang),
+  handoutLangs: HANDOUT_LANGS,
   differentials: () => [
     { id: 'cellulitis', label: 'Scrotal / perineal cellulitis without necrosis', clue: 'well-demarcated erythema, no crepitus, no skin necrosis, improving on antibiotics', test: 'Serial examination every 4–6 h with the margin marked; low threshold for exploration' },
     { id: 'abscess', label: 'Simple perianal, ischiorectal or scrotal abscess', clue: 'localised fluctuant swelling, no spreading necrosis', test: 'Examination under anaesthetic; ultrasound' },

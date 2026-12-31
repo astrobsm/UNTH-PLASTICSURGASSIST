@@ -27,6 +27,7 @@ import { conditionDiagnosis } from '../../../clinical/templates/engine';
 import { HealingChart } from './HealingChart';
 import { useReviewMealPlan } from './useReviewMealPlan';
 import { ReviewReferralsCard } from './ReviewReferralsCard';
+import { DietitianResponseNote, useDietitianResponse } from './ReviewDietitianResponse';
 
 interface Props {
   def: ConditionReviewDef;
@@ -71,8 +72,11 @@ export function ConditionCarePlan({ def, data, patientId, patientMeta, ctx, user
   // review (data.mealPlanDraft), so the print, the dietitian letter and the plan
   // saved on signing are this plan (owner, 30 Dec 2026). ──
   const [showMeals, setShowMeals] = useState(true);
-  const { plan, error: planError, hasTargets } = useReviewMealPlan(`condition_review:${def.id}`, data, nut, readOnly, onChange);
+  const { plan: draftPlan, error: planError, hasTargets } = useReviewMealPlan(`condition_review:${def.id}`, data, nut, readOnly, onChange);
   const opts = hasTargets;
+  // After signing: the dietitian's response; once approved, the approved (possibly amended) plan replaces the draft here.
+  const dietitian = useDietitianResponse(encounter);
+  const plan = dietitian?.plan ?? draftPlan;
 
   const printMeals = async () => {
     if (!plan) return;
@@ -149,13 +153,14 @@ export function ConditionCarePlan({ def, data, patientId, patientMeta, ctx, user
           <>
             <p>Energy <b>{t.kcal.toLocaleString('en-GB')} kcal</b> · protein <b>{t.proteinG} g</b> a day{t.restrictions.length ? ` · ${t.restrictions.join('; ')}` : ''}</p>
             {nut.scope.signoff.length > 0 && <p className="text-xs text-amber-800">{nut.scope.signoff.join('; ')}</p>}
+            {dietitian && <DietitianResponseNote response={dietitian} />}
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => setShowMeals(s => !s)} className="text-xs px-2.5 py-1.5 rounded border border-emerald-300 text-emerald-800">{showMeals ? 'Hide' : 'Show'} the 7-day meal plan</button>
               {plan && <button type="button" onClick={printMeals} className="text-xs px-2.5 py-1.5 rounded border border-emerald-300 text-emerald-800">⬇ Print for the patient</button>}
             </div>
             {showMeals && (planError ? <p className="text-xs text-red-700">{planError}</p> : !opts ? <p className="text-xs text-gray-600">No food plan for this patient — see the nutrition targets.</p> : !plan ? <Loader2 className="w-5 h-5 animate-spin" /> : (
               <div className="space-y-2" data-testid="care-meal-plan">
-                <p className="text-xs text-gray-600">{plan.weekly.daysWithinTolerance}/{plan.days.length} days within targets · WAFCT 2019 values · a draft for discussion with the patient and dietitian.</p>
+                <p className="text-xs text-gray-600">{plan.weekly.daysWithinTolerance}/{plan.days.length} days within targets · WAFCT 2019 values · {dietitian?.plan ? 'the plan approved by the dietitian.' : 'a draft for discussion with the patient and dietitian.'}</p>
                 {plan.days.map(d => <DayCard key={d.day} d={d} igbo={false} />)}
               </div>
             ))}
@@ -166,7 +171,7 @@ export function ConditionCarePlan({ def, data, patientId, patientMeta, ctx, user
       </Card>
 
       <Card title="Referrals and MDT — consult letters (sent on signing)" testId="care-referrals-card">
-        <ReviewReferralsCard def={def} data={data} nut={nut} mealPlan={plan} fluidMl={hydration?.ml ?? null} patientMeta={patientMeta}
+        <ReviewReferralsCard def={def} data={data} nut={nut} mealPlan={draftPlan} fluidMl={hydration?.ml ?? null} patientMeta={patientMeta}
           userName={userName} readOnly={readOnly} onChange={onChange} encounter={encounter} />
       </Card>
 

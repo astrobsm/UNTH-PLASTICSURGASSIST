@@ -38,6 +38,7 @@ import { NUTRITION_CONFIG } from '../clinical/nutrition/config';
 import { bmiCalc, lossPct3to6m, muacBmiBand, weightOf } from '../clinical/nutrition/anthropometry';
 import { mustOf } from '../clinical/nutrition/screening';
 import { NutritionSummaryCard } from '../components/nutrition/NutritionSummaryCard';
+import { PreopReadinessBadge, PreopReadinessCard } from '../components/preop/PreopReadinessCard';
 import WardSelect from '../components/WardSelect';
 import EcgReadingFields from '../components/booking/EcgReadingFields';
 import { isPlaceholderEcgReading } from '../utils/ecgPlaceholder';
@@ -2726,6 +2727,7 @@ export default function BookingRegisterPage({ embedded = false }: { embedded?: b
                               {c.patient_name || c.patient?.full_name || 'Unknown'}
                               {c.is_emergency && <span className="ml-2 text-xs bg-red-100 text-red-700 px-1.5 rounded">EMERGENCY</span>}
                               {c.is_diabetic && <span className="ml-1 text-xs bg-yellow-100 text-yellow-700 px-1.5 rounded">DM</span>}
+                              <PreopReadinessBadge booking={c} />
                             </p>
                             <p className="text-xs text-gray-500">
                               {c.patient_age_at_booking ? c.patient_age_at_booking + 'yrs' : ''} &bull; {c.patient_gender || '-'} &bull; PT#: {c.hospital_number || '-'}
@@ -2748,6 +2750,8 @@ export default function BookingRegisterPage({ embedded = false }: { embedded?: b
                               <div><span className="text-gray-500 text-xs">Category</span><p className="font-medium">{CASE_CATEGORY_LABELS[c.case_category as CaseCategory] || c.case_category || '-'}</p></div>
                               <div><span className="text-gray-500 text-xs">Status</span><p className="font-medium capitalize">{c.status || '-'}</p></div>
                             </div>
+                            {/* Pre-op readiness: flags, never blocks */}
+                            <div className="pb-1"><PreopReadinessCard booking={c} /></div>
                           </div>
                         )}
                       </div>

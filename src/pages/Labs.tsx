@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { PatientKeyTrends } from '../components/labs/PatientKeyTrends';
 import { useLocation } from 'react-router-dom';
 import { format } from 'date-fns';
 import { 
@@ -1048,15 +1049,18 @@ const ResultsSection = ({ results, investigations, onRefresh, searchQuery }: any
               <div className="border-t pt-3">
                 <div className="flex items-center space-x-2 mb-2">
                   <Brain className="h-4 w-4 text-purple-600" />
-                  <span className="text-sm font-medium text-purple-600">Clinical Interpretation</span>
+                  <span className="text-sm font-medium text-purple-600">AI draft interpretation — check before acting</span>
+                  {/* Older saves carry an invented 'moderate' when the reply stated no risk. */}
                   <span className={`px-2 py-1 rounded-full text-xs font-medium ${getRiskLevelColor(result.ai_interpretation.risk_level)}`}>
-                    {result.ai_interpretation.risk_level.toUpperCase()}
+                    {result.ai_interpretation.risk_level && result.ai_interpretation.risk_level !== 'not_stated'
+                      ? String(result.ai_interpretation.risk_level).toUpperCase()
+                      : 'RISK NOT STATED'}
                   </span>
                 </div>
                 <p className="text-sm text-gray-700 mb-2">{result.ai_interpretation.interpretation_text}</p>
                 <p className="text-sm text-gray-600">{result.ai_interpretation.clinical_significance}</p>
                 
-                {result.ai_interpretation.suggested_actions.length > 0 && (
+                {(result.ai_interpretation.suggested_actions?.length ?? 0) > 0 && (
                   <div className="mt-2">
                     <span className="text-xs font-medium text-gray-500">Suggested Actions:</span>
                     <ul className="text-xs text-gray-600 ml-4">
@@ -1546,6 +1550,8 @@ const TrendsSection = ({ selectedPatient }: any) => {
         <TrendingUp className="h-6 w-6 text-green-600" />
         <h2 className="text-xl font-semibold text-gray-900">Lab Trends & Serial Tracking</h2>
       </div>
+
+      {selectedPatient && <div className="mb-6"><PatientKeyTrends patientId={String(selectedPatient)} /></div>}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
         <div>
@@ -2163,7 +2169,7 @@ const ResultDetailModal = ({ result, onClose }: { result: LabResult; onClose: ()
             <div className="border rounded-lg p-4">
               <div className="flex items-center space-x-2 mb-3">
                 <Brain className="h-5 w-5 text-purple-600" />
-                <h4 className="font-semibold text-gray-900">Clinical Interpretation</h4>
+                <h4 className="font-semibold text-gray-900">AI draft interpretation — check before acting</h4>
               </div>
               
               <div className="space-y-3">
@@ -2177,7 +2183,7 @@ const ResultDetailModal = ({ result, onClose }: { result: LabResult; onClose: ()
                   <p className="text-gray-900">{result.ai_interpretation.clinical_significance}</p>
                 </div>
 
-                {result.ai_interpretation.suggested_actions.length > 0 && (
+                {(result.ai_interpretation.suggested_actions?.length ?? 0) > 0 && (
                   <div>
                     <label className="block text-sm font-medium text-gray-500">Suggested Actions</label>
                     <ul className="list-disc list-inside text-gray-900">

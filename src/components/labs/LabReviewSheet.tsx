@@ -12,6 +12,8 @@ import { AlertTriangle, ClipboardCopy, Printer } from 'lucide-react';
 import { Sheet } from '../motion';
 import { LAB_REVIEW_DRAFT, PANEL_TITLE, labReviewText, reviewLabRows, type Correction, type LabRow, type PanelKey, type ReviewPatient, type ReviewedValue } from '../../clinical/labs/labReview';
 import { ROUTE_LABEL } from '../../services/clinicianAssistant/engine/replacement';
+import { ANALYTE_CONTEXT_CODES, PANEL_CONTEXT_CODES, type RepeatContext } from '../../clinical/labs/repeatRequests';
+import { RepeatHostContext, RepeatRequestButton, type RepeatHost } from './RepeatRequest';
 
 const STATUS_STYLE: Record<string, string> = {
   low: 'text-blue-700 font-semibold', high: 'text-red-700 font-semibold', normal: 'text-green-700', unknown: 'text-gray-400',
@@ -23,8 +25,9 @@ const URGENCY_STYLE: Record<Correction['urgency'], string> = {
 const rangeText = (low: number | null, high: number | null) =>
   low !== null && high !== null ? `${low}–${high}` : high !== null ? `< ${high}` : low !== null ? `> ${low}` : '';
 
-const List: React.FC<{ items: string[]; className?: string }> = ({ items, className }) =>
-  items.length ? <ul className={`list-disc pl-5 space-y-0.5 ${className || ''}`}>{items.map((x, i) => <li key={i}>{x}</li>)}</ul> : null;
+/** A list of review lines; with `repeat`, a line that asks for a repeat test gets "Request repeat". */
+const List: React.FC<{ items: string[]; className?: string; repeat?: RepeatContext }> = ({ items, className, repeat }) =>
+  items.length ? <ul className={`list-disc pl-5 space-y-0.5 ${className || ''}`}>{items.map((x, i) => <li key={i}>{x}{repeat && <RepeatRequestButton line={x} ctx={repeat} />}</li>)}</ul> : null;
 
 export const LabReviewSheet: React.FC<{
   rows: LabRow[];
@@ -32,8 +35,12 @@ export const LabReviewSheet: React.FC<{
   title?: string;
   /** When given and no weight is known, the latest recorded weight is fetched. */
   patientId?: string;
+  /** With patientId: review lines that ask for a repeat test offer "Request repeat" (printed form names the patient). */
+  patientName?: string;
+  hospitalNumber?: string;
+  requestedBy?: string;
   onClose: () => void;
-}> = ({ rows, patient, title, patientId, onClose }) => {
+}> = ({ rows, patient, title, patientId, patientName, hospitalNumber, requestedBy, onClose }) => {
   const [weight, setWeight] = useState(patient.weightKg ? String(patient.weightKg) : '');
   useEffect(() => {
     if (patient.weightKg || !patientId) return;
@@ -69,7 +76,14 @@ export const LabReviewSheet: React.FC<{
     catch { toast.error('Could not copy on this device'); }
   };
 
+  const repeatHost = useMemo<RepeatHost | null>(() => (patientId && patientName ? {
+    patientId, requestedBy: requestedBy || 'Unknown',
+    patient: { patientName, hospitalNumber, age: who.age ?? undefined, gender: who.sex ?? undefined },
+  } : null), [patientId, patientName, hospitalNumber, requestedBy, who.age, who.sex]);
+  const rp = (t: string, codes: string[]): RepeatContext => ({ title: t, contextCodes: codes });
+
   return (
+    <RepeatHostContext.Provider value={repeatHost}>
     <Sheet open onClose={onClose} size="4xl" title={title || 'Result review and correction plan'}>
       <div className="p-4 space-y-4 text-sm" data-testid="lab-review">
         {LAB_REVIEW_DRAFT ? (
@@ -150,9 +164,9 @@ export const LabReviewSheet: React.FC<{
                 </div>
                 <p className="text-xs text-gray-700">Measured {c.measured}. Target {c.target}.</p>
                 {c.calculation.length > 0 && <div className="bg-gray-50 border rounded p-2 font-mono text-[11px] space-y-0.5">{c.calculation.map((x, j) => <p key={j}>{x}</p>)}</div>}
-                <div><p className="text-xs font-semibold text-gray-700">Plan</p><List items={c.plan} /></div>
+                <div><p className="text-xs font-semibold text-gray-700">Plan</p><List items={c.plan} repeat={rp(c.title, ANALYTE_CONTEXT_CODES[c.key] ?? [])} /></div>
                 {c.limits.length > 0 && <div><p className="text-xs font-semibold text-red-700">Do not exceed</p><List items={c.limits} className="text-red-800" /></div>}
-                {c.monitoring.length > 0 && <div><p className="text-xs font-semibold text-gray-700">Monitor</p><List items={c.monitoring} /></div>}
+                {c.monitoring.length > 0 && <div><p className="text-xs font-semibold text-gray-700">Monitor</p><List items={c.monitoring} repeat={rp(c.title, ANALYTE_CONTEXT_CODES[c.key] ?? [])} /></div>}
                 {c.engine && (
                   <details className="text-xs">
                     <summary className="cursor-pointer text-indigo-700">Preparations, rates and access (drug engine)</summary>
@@ -178,20 +192,20 @@ export const LabReviewSheet: React.FC<{
             <h3 className="font-semibold text-gray-900">Full blood count — interpretation</h3>
             <List items={rv.fbc.pattern} />
             <p className="text-xs font-semibold text-gray-700 pt-1">Planned actions</p>
-            <List items={rv.fbc.actions} />
+            <List items={rv.fbc.actions} repeat={rp('Full blood count review', PANEL_CONTEXT_CODES.fbc)} />
           </section>
         )}
         {rv.renal && (
           <section className="border rounded-lg p-3 space-y-2">
             <h3 className="font-semibold text-gray-900">Electrolytes, urea and creatinine — interpretation</h3>
-            <List items={[...rv.renal.pattern, ...rv.renal.actions]} />
+            <List items={[...rv.renal.pattern, ...rv.renal.actions]} repeat={rp('Electrolytes, urea and creatinine review', PANEL_CONTEXT_CODES.eucr)} />
           </section>
         )}
         {rv.panels.map(p => (
           <section key={p.key} className="border rounded-lg p-3 space-y-2" data-testid={`panel-${p.key}`}>
             <h3 className="font-semibold text-gray-900">{p.title}</h3>
             <List items={p.pattern} />
-            {p.actions.length > 0 && <><p className="text-xs font-semibold text-gray-700 pt-1">Planned actions</p><List items={p.actions} /></>}
+            {p.actions.length > 0 && <><p className="text-xs font-semibold text-gray-700 pt-1">Planned actions</p><List items={p.actions} repeat={rp(p.title, PANEL_CONTEXT_CODES[p.key] ?? [])} /></>}
           </section>
         ))}
         {rv.findings.length > 0 && (
@@ -202,6 +216,7 @@ export const LabReviewSheet: React.FC<{
         )}
       </div>
     </Sheet>
+    </RepeatHostContext.Provider>
   );
 };
 

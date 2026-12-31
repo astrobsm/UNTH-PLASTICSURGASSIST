@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { patientService } from '../../services/patientService';
+import EgfrField from '../clinical/EgfrField';
 import { sanitizeTextForPDF } from '../../utils/pdfUtils';
 
 // Types
@@ -74,6 +75,8 @@ interface RenalAssessment {
   dialysis: boolean;
   lastCreatinine: string;
   lastEGFR: string;
+  /** 'lab' when typed from the lab report; 'calculated' when the app worked it out. */
+  lastEGFRSource?: 'lab' | 'calculated';
   notes: string;
 }
 
@@ -1151,30 +1154,18 @@ export const PreoperativePlanning: React.FC<PreoperativePlanningProps> = ({
                         <option value={5}>Stage 5</option>
                       </select>
                     </div>
-                    <div>
-                      <label className="block text-sm text-gray-600">Last Creatinine</label>
-                      <input
-                        type="text"
-                        value={clinicalAssessment.renal.lastCreatinine}
-                        onChange={(e) => setClinicalAssessment(prev => ({
+                    <div className="sm:col-span-2">
+                      {/* Creatinine + eGFR: calculated from the record (CKD-EPI 2021 / bedside Schwartz); a typed lab eGFR wins. */}
+                      <EgfrField
+                        creatinine={clinicalAssessment.renal.lastCreatinine.trim() === '' || !Number.isFinite(Number(clinicalAssessment.renal.lastCreatinine)) ? null : Number(clinicalAssessment.renal.lastCreatinine)}
+                        creatinineStoredUnit="µmol/L"
+                        labEgfr={clinicalAssessment.renal.lastEGFRSource !== 'calculated' && Number.isFinite(Number(clinicalAssessment.renal.lastEGFR)) && clinicalAssessment.renal.lastEGFR.trim() !== '' ? Number(clinicalAssessment.renal.lastEGFR) : null}
+                        ageYears={selectedPatient?.date_of_birth ? calculateAge(selectedPatient.date_of_birth) : null}
+                        sex={selectedPatient?.gender}
+                        onChange={(v) => setClinicalAssessment(prev => ({
                           ...prev,
-                          renal: { ...prev.renal, lastCreatinine: e.target.value }
+                          renal: { ...prev.renal, lastCreatinine: v.creatinine != null ? String(v.creatinine) : '', lastEGFR: v.egfr != null ? String(v.egfr) : '', lastEGFRSource: v.egfrSource },
                         }))}
-                        placeholder="μmol/L"
-                        className="w-full px-3 py-2 border rounded"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm text-gray-600">Last eGFR</label>
-                      <input
-                        type="text"
-                        value={clinicalAssessment.renal.lastEGFR}
-                        onChange={(e) => setClinicalAssessment(prev => ({
-                          ...prev,
-                          renal: { ...prev.renal, lastEGFR: e.target.value }
-                        }))}
-                        placeholder="mL/min/1.73m�"
-                        className="w-full px-3 py-2 border rounded"
                       />
                     </div>
                   </div>

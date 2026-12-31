@@ -12,6 +12,8 @@
 //   notifyDischargeDecision()   a discharge summary approved or sent back: push
 //                               to the doctor who prepared it; "sent back" also
 //                               lands in their "For your action" inbox.
+//   notifyNutritionReturn()     a nutrition assessment / meal plan sent back for
+//                               changes: routed comment + push to its author.
 //
 // Every query is read-only except the routed comment; a failure in one queue
 // never hides the others, and a notification failure never fails the approval.
@@ -178,6 +180,66 @@ export async function approvalTurnaround(query, days) {
     else if (Number(x.n) > 0) out.all = row(x);
   }
   return out;
+}
+
+// ── Nutrition record sent back → its author ─────────────────────────────────
+
+const NUTRITION_LABEL = { assessment: 'Nutrition assessment', plan: 'Meal plan' };
+
+/**
+ * Tell the author their nutrition assessment / meal plan was sent back for
+ * changes: a routed comment (their "For your action" card) and a push. Never
+ * throws: the return already happened.
+ */
+export async function notifyNutritionReturn(query, notify, { kind, record, user, reason }) {
+  const out = { pushed: false, comment_id: null };
+  try {
+    if (!record) return out;
+    const label = NUTRITION_LABEL[kind] || 'Nutrition record';
+    const author = record.created_by != null && String(record.created_by).trim() ? String(record.created_by) : null;
+    if (author && String(user?.id ?? '') === author) return out; // sent back their own record: nobody to tell
+    let patient = { name: null, hospital_number: null };
+    try {
+      const p = (await query(`SELECT first_name, last_name, hospital_number FROM patients WHERE id::text = $1`, [String(record.patient_id)])).rows[0];
+      if (p) patient = { name: [p.first_name, p.last_name].filter(Boolean).join(' ') || null, hospital_number: p.hospital_number || null };
+    } catch { /* the push still goes, without the name */ }
+    const text = String(reason || '').trim();
+    const by = user?.full_name || user?.name || 'An approver';
+    const who = patient.name ? ` for ${patient.name}` : '';
+    const url = `/patients/${encodeURIComponent(String(record.patient_id))}?section=nutrition`;
+    let recipients = author ? [author] : [];
+    try {
+      await ensureCommentTable(query);
+      const c = await insertRoutedComment(query, {
+        entity_type: kind === 'plan' ? 'meal_plan' : 'nutrition_assessment', entity_id: String(record.id),
+        comment: `${label} sent back for changes: ${text}`,
+        patient_id: String(record.patient_id), patient_name: patient.name, hospital_number: patient.hospital_number,
+        submitter_id: author, submitter_name: record.created_by_name || null,
+        item_label: label,
+        item_snapshot: {
+          kind: label,
+          at: record.created_at ? new Date(record.created_at).toISOString() : null,
+          by: record.created_by_name || null,
+          text: `Sent back for changes: ${text}`,
+        },
+      }, user);
+      out.comment_id = c.row.id;
+      if (c.route.recipients.length) recipients = c.route.recipients;
+    } catch (e) {
+      console.error('nutrition return comment not recorded:', e);
+    }
+    if (!recipients.length) return out;
+    const r = await notify(recipients, {
+      title: `${label} sent back${who}`,
+      body: `${by}: ${text.slice(0, 160)}`,
+      url, tag: `nutrition-returned-${kind}-${record.id}`,
+    });
+    out.pushed = (r?.sent || 0) > 0;
+    return out;
+  } catch (e) {
+    console.error('nutrition return notification failed:', e);
+    return out;
+  }
 }
 
 // ── Discharge summary decision → the doctor who prepared it ─────────────────

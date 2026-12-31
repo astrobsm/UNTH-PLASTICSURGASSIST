@@ -1,5 +1,6 @@
 // Diagnostic endpoint to check environment and connectivity
 import { query } from './_lib/db.js';
+import { requireRole } from './_lib/auth.js';
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -12,6 +13,12 @@ export default async function handler(req, res) {
 
   // Check for record count action using req.query (Vercel standard)
   const action = req.query?.action;
+
+  // Record counts and the MDT debug list name patients, so they are for admins only.
+  if (action === 'counts' || action === 'mdt') {
+    const { user } = requireRole(req, res, ['admin', 'super_admin']);
+    if (!user) return;
+  }
 
   if (action === 'counts') {
     return await getRecordCounts(res);

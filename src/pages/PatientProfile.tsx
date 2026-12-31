@@ -36,12 +36,17 @@ import type { PrescriptionItem } from '../services/prescriptionPrintService';
 import { savePrescriptionItems } from '../services/prescriptionSaveService';
 import { PatientGraftEpisodes } from '../components/graft/PatientGraftEpisodes';
 import { ScarMonitoringPanel } from '../components/scar/ScarMonitoringPanel';
+import PatientHealingTracker from '../components/trackers/PatientHealingTracker';
 import { PatientNutritionPanel } from '../components/nutrition/PatientNutritionPanel';
 import UnitSelect from '../components/UnitSelect';
 import { SPECIALTY_NAMES } from '../config/specialties';
 import { CONDITIONS } from '../clinical/conditions';
 import { ConditionReviewSection } from '../components/patient/ConditionReviewSection';
 import { LabReviewSheet } from '../components/labs/LabReviewSheet';
+import { PatientPreopReadiness } from '../components/preop/PreopReadinessCard';
+import { AbxStewardshipPanel } from '../components/stewardship/AbxStewardship';
+import { PatientKeyTrends } from '../components/labs/PatientKeyTrends';
+import { KneeMuacEstimate } from '../components/vitals/KneeMuacEstimate';
 import { hasReviewableTests, type LabRow, type ReviewPatient } from '../clinical/labs/labReview';
 import { LimbSalvageSection, LymphedemaSection, TumorBoardSection, ShoppingListSection, type ModulePatientRef } from '../components/patient/ModuleRecordSections';
 import {
@@ -431,7 +436,7 @@ export const PatientProfile: React.FC = () => {
       case 'shopping-list':
         return <ShoppingListSection patient={moduleRef} />;
       case 'vital-signs':
-        return <VitalSignsTab patientId={id!} hospitalNumber={hospitalNumber} patientName={patientName} userName={user?.name || 'Unknown'} />;
+        return <VitalSignsTab patientId={id!} hospitalNumber={hospitalNumber} patientName={patientName} userName={user?.name || 'Unknown'} ageYears={calculateAge(patient?.dob || patient?.date_of_birth)} sex={(patient as any)?.sex || patient?.gender || null} />;
       case 'investigations':
         return <InvestigationsTab patientId={id!} hospitalNumber={hospitalNumber} patientName={patientName} userName={user?.name || 'Unknown'}
           reviewPatient={{
@@ -447,6 +452,8 @@ export const PatientProfile: React.FC = () => {
         return <PatientGraftEpisodes patientId={id!} hospitalNumber={hospitalNumber} />;
       case 'prescriptions':
         return (
+          <>
+          <div className="mb-4"><AbxStewardshipPanel patientId={id!} /></div>
           <PrescriptionBuilder
             patient={{
               id: id,
@@ -467,6 +474,7 @@ export const PatientProfile: React.FC = () => {
             prescriber={{ name: user?.name || 'Unknown', role: user?.role?.replace(/_/g, ' ') }}
             onSave={savePrescription}
           />
+          </>
         );
       case 'mdt-care':
         return <MDTCareTab patientId={id!} patientName={patientName} hospitalNumber={hospitalNumber} userName={user?.name || 'Unknown'} mdtInfo={mdtInfo} onMdtInfoChange={loadMDTInfo} />;
@@ -478,6 +486,7 @@ export const PatientProfile: React.FC = () => {
         // rather than six unrelated snapshots.
         return (
           <Suspense fallback={<div className="h-32 bg-gray-50 rounded animate-pulse" />}>
+            <PatientHealingTracker patientId={patient?.id} />
             <PatientWoundMonitor patient={patient} />
           </Suspense>
         );
@@ -551,6 +560,7 @@ export const PatientProfile: React.FC = () => {
       return (
         <>
           <ClinicalOutcomesSummary patientId={id!} />
+          <PatientKeyTrends patientId={id!} compact />
           <PatientSummaryView patientId={id!} />
         </>
       );
@@ -561,6 +571,9 @@ export const PatientProfile: React.FC = () => {
     // than on "Tab content not found".
     return (
       <div className="space-y-6">
+        {/* Pre-op readiness for each upcoming booked operation (renders nothing when none) */}
+        <PatientPreopReadiness patientId={id!} />
+
         <StructuredEncountersPanel
           patientId={id!}
           patientLabel={`${patientName} · ${hospitalNumber}`}
@@ -1456,9 +1469,16 @@ interface VitalReading {
   spo2?: number;
   weight?: number;
   recorded_by?: string;
+  /** 'knee_height_muac' = estimated from knee height + MUAC (shown "est."); absent = measured. */
+  weight_method?: string;
+  height_cm?: number;
+  height_method?: string;
+  knee_height_cm?: number;
+  muac_cm?: number;
+  notes?: string;
 }
 
-const VitalSignsTab: React.FC<{ patientId: string; hospitalNumber: string; patientName: string; userName: string }> = ({ patientId, hospitalNumber, patientName, userName }) => {
+const VitalSignsTab: React.FC<{ patientId: string; hospitalNumber: string; patientName: string; userName: string; ageYears?: number | null; sex?: string | null }> = ({ patientId, hospitalNumber, patientName, userName, ageYears, sex }) => {
   const [vitals, setVitals] = useState<VitalReading[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -1563,7 +1583,7 @@ const VitalSignsTab: React.FC<{ patientId: string; hospitalNumber: string; patie
   };
 
   const saveBatchVitals = async () => {
-    const validRows = batchRows.filter(r => r.temperature || r.pulse || r.bp_systolic || r.spo2);
+    const validRows = batchRows.filter(r => r.temperature || r.pulse || r.bp_systolic || r.spo2 || r.weight);
     if (validRows.length === 0) return;
     setSaving(true);
     try {
@@ -1580,6 +1600,10 @@ const VitalSignsTab: React.FC<{ patientId: string; hospitalNumber: string; patie
           spo2: row.spo2,
           weight: row.weight,
           recorded_by: userName,
+          // Estimated weight/height: method + tape figures (columns per scripts/sql/2026-12-31_vital_signs_estimated_weight.sql).
+          ...(row.weight_method ? { weight_method: row.weight_method } : {}),
+          ...(row.height_cm ? { height_cm: row.height_cm, height_method: row.height_method } : {}),
+          ...(row.knee_height_cm ? { knee_height_cm: row.knee_height_cm, muac_cm: row.muac_cm, notes: row.notes } : {}),
         };
         try {
           const result = await apiClient.saveOrQueue('/vital-signs', { ...reading, patient_id: patientId, hospital_number: hospitalNumber });
@@ -2065,14 +2089,17 @@ const VitalSignsTab: React.FC<{ patientId: string; hospitalNumber: string; patie
                     <input type="number" value={row.respiratory_rate || ''} onChange={e => updateBatchRow(idx, 'respiratory_rate', parseInt(e.target.value) || undefined)} className="w-full px-2 py-1 border border-gray-300 rounded text-sm" placeholder="18" /></div>
                   <div><label className="block text-[10px] font-medium text-gray-500 mb-0.5">SpO2 (%)</label>
                     <input type="number" value={row.spo2 || ''} onChange={e => updateBatchRow(idx, 'spo2', parseInt(e.target.value) || undefined)} className="w-full px-2 py-1 border border-gray-300 rounded text-sm" placeholder="98" /></div>
-                  <div><label className="block text-[10px] font-medium text-gray-500 mb-0.5">Weight (kg)</label>
-                    <input type="number" step="0.1" value={row.weight || ''} onChange={e => updateBatchRow(idx, 'weight', parseFloat(e.target.value) || undefined)} className="w-full px-2 py-1 border border-gray-300 rounded text-sm" placeholder="70" /></div>
+                  <div><label className="block text-[10px] font-medium text-gray-500 mb-0.5">Weight (kg){row.weight_method === 'knee_height_muac' ? ' — est.' : ''}</label>
+                    <input type="number" step="0.1" value={row.weight || ''} onChange={e => { updateBatchRow(idx, 'weight', parseFloat(e.target.value) || undefined); if (row.weight_method) setBatchRows(prev => prev.map((r, i) => i === idx ? { ...r, weight_method: undefined, height_cm: undefined, height_method: undefined, knee_height_cm: undefined, muac_cm: undefined, notes: undefined } : r)); }} className="w-full px-2 py-1 border border-gray-300 rounded text-sm" placeholder="70" />
+                    {row.height_cm ? <p className="text-[10px] text-gray-500 mt-0.5">Height {row.height_cm} cm — est.</p> : null}
+                    <KneeMuacEstimate ageYears={ageYears} sex={sex} testId={`vitals-estimate-${idx}`}
+                      onUse={e => setBatchRows(prev => prev.map((r, i) => i === idx ? { ...r, ...(e.weightKg !== null ? { weight: e.weightKg, weight_method: 'knee_height_muac' } : {}), ...(e.heightCm !== null ? { height_cm: e.heightCm, height_method: 'knee_height' } : {}), knee_height_cm: e.kneeHeightCm, muac_cm: e.muacCm ?? undefined, notes: e.note } : r))} /></div>
                 </div>
               </div>
             ))}
             <div className="flex gap-2 pt-1">
               <button onClick={saveBatchVitals} disabled={saving} className="flex items-center gap-1 px-4 py-2 bg-green-600 text-white text-sm rounded-md hover:bg-green-700 disabled:opacity-50">
-                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Save {batchRows.filter(r => r.temperature || r.pulse || r.bp_systolic || r.spo2).length} Reading{batchRows.filter(r => r.temperature || r.pulse || r.bp_systolic || r.spo2).length !== 1 ? 's' : ''}
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Save {batchRows.filter(r => r.temperature || r.pulse || r.bp_systolic || r.spo2 || r.weight).length} Reading{batchRows.filter(r => r.temperature || r.pulse || r.bp_systolic || r.spo2 || r.weight).length !== 1 ? 's' : ''}
               </button>
               <button onClick={() => { setShowForm(false); setBatchRows([{ date: new Date().toISOString().slice(0, 16) }]); }} className="px-4 py-2 text-gray-600 text-sm hover:bg-gray-100 rounded-md">Cancel</button>
             </div>
@@ -2127,7 +2154,7 @@ const VitalSignsTab: React.FC<{ patientId: string; hospitalNumber: string; patie
                     <td className="text-center">{v.bp_systolic && v.bp_diastolic ? `${v.bp_systolic}/${v.bp_diastolic}` : '-'}</td>
                     <td className="text-center">{v.respiratory_rate || '-'}</td>
                     <td className="text-center">{v.spo2 ? `${v.spo2}%` : '-'}</td>
-                    <td className="text-center">{v.weight || '-'}</td>
+                    <td className="text-center">{v.weight || '-'}{v.weight && v.weight_method === 'knee_height_muac' ? <span className="text-[10px] text-amber-700" title={v.notes || 'Estimated from knee height + MUAC'}> est.</span> : null}</td>
                     <td className="text-xs text-gray-400">
                       {v.recorded_by ? (
                         <DocumenterLink
@@ -2528,7 +2555,7 @@ const InvestigationsTab: React.FC<{ patientId: string; hospitalNumber: string; p
 
       <ReadyScansBanner target="lab_upload" patient={{ name: patientName, hospitalNumber }} onReview={setConfirmLab} />
       {labReview && (
-        <LabReviewSheet rows={labReview.rows} title={labReview.title} patientId={patientId}
+        <LabReviewSheet rows={labReview.rows} title={labReview.title} patientId={patientId} patientName={patientName} hospitalNumber={hospitalNumber} requestedBy={userName}
           patient={reviewPatient || { age: null, sex: null, weightKg: null }} onClose={() => setLabReview(null)} />
       )}
       {confirmLab && (
@@ -2755,8 +2782,10 @@ const InvestigationsTab: React.FC<{ patientId: string; hospitalNumber: string; p
               </div>
             )
           ) : activeSection === 'trends' ? (
-            /* Investigation Trends with SVG Charts */
-            (() => {
+            <>
+            <div className="mb-4"><PatientKeyTrends patientId={patientId} /></div>
+            {/* Investigation Trends with SVG Charts */}
+            {(() => {
               const trendData: Record<string, { date: string; value: number; unit?: string; refRange?: string; abnormal?: boolean; flag?: string }[]> = {};
               const refRanges: Record<string, string> = {};
               const units: Record<string, string> = {};
@@ -2912,7 +2941,8 @@ const InvestigationsTab: React.FC<{ patientId: string; hospitalNumber: string; p
                   })}
                 </div>
               );
-            })()
+            })()}
+            </>
           ) : null}
         </div>
       </div>

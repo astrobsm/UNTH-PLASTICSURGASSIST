@@ -73,6 +73,8 @@ export const ROUTE_ROLES: Record<string, readonly string[]> = {
   '/research': [ROLES.admin, ROLES.superAdmin, ROLES.consultant, ROLES.seniorRegistrar, ROLES.registrar, ROLES.juniorRegistrar],
   // One queue of everything awaiting approval (owner, 30 Dec 2026).
   '/approvals': APPROVAL_ROLES,
+  // Outcome audit, hospital numbers only (api/trackers.js AUDIT_ROLES).
+  '/outcome-audit': [ROLES.consultant, ROLES.admin, ROLES.superAdmin],
 };
 
 /**
