@@ -10,6 +10,8 @@
 //   POST   /api/skin-grafts/analyse            derive the numbers for one photograph
 //   POST   /api/skin-grafts/plan               graft planning from a defect area
 //   PUT    /api/skin-grafts/alert              acknowledge an alert
+//   GET    /api/cron/donor-sites               Vercel Cron (CRON_SECRET): raise donor-site
+//                                              alerts (overdue review, steroid stop date…)
 //
 // The photographs themselves are not handled here. A graft site IS a row in
 // `wounds`, so capture, quality gating, calibration, segmentation, overlay
@@ -24,8 +26,9 @@ import {
   planGraft, closureFromBaseline, postoperativeDay, healingRate,
   classifyTrend, predictCompletion, assessComparability, deriveAlerts,
   donorSiteCycles, comparabilityChain,
-  overdueFollowUp,
+  overdueFollowUp, donorReviewSchedule, donorTimelineMarkers, donorSiteAlerts,
 } from './_lib/graftAnalysis.js';
+import { cronAuthorised } from './_lib/clinicalEncounters.js';
 import {
   recommendationsFor, GENERAL_HEALING_MEASURES,
 } from './_lib/woundRecommendations.js';
@@ -34,6 +37,20 @@ const WRITE_ROLES = ['admin', 'consultant', 'senior_registrar', 'registrar', 'ho
 
 export default async function handler(req, res) {
   if (cors(req, res)) return;
+
+  // Vercel Cron: no user token, the CRON_SECRET bearer instead.
+  {
+    const u = new URL(req.url, `http://${req.headers.host}`);
+    if (u.searchParams.get('sweep') === 'donor' || u.pathname.endsWith('/cron/donor-sites')) {
+      if (!cronAuthorised(req)) return res.status(401).json({ error: 'Unauthorised' });
+      try {
+        return res.status(200).json(await donorSweep());
+      } catch (e) {
+        console.error('donor sweep error:', e);
+        return res.status(500).json({ error: 'Internal server error' });
+      }
+    }
+  }
 
   const auth = authenticateRequest(req);
   if (!auth.authenticated) {
@@ -141,9 +158,18 @@ async function listEpisodes(params, res) {
  */
 async function getEpisode(id, res) {
   if (!id) return res.status(400).json({ error: 'episode id is required' });
+  const out = await loadEpisode(id);
+  if (!out) return res.status(404).json({ error: 'Episode not found' });
+  return res.status(200).json(out);
+}
 
+/**
+ * Builds the episode and raises any donor-site alert that is due (each once
+ * per site). Shared by the episode read and the daily sweep.
+ */
+async function loadEpisode(id) {
   const episode = (await query('SELECT * FROM skin_graft_episodes WHERE id = $1', [id])).rows[0];
-  if (!episode) return res.status(404).json({ error: 'Episode not found' });
+  if (!episode) return null;
 
   const sites = (await query(
     `SELECT s.*, w.label AS wound_label, w.anatomical_location AS wound_location,
@@ -160,13 +186,34 @@ async function getEpisode(id, res) {
   if (sites.some((s) => s.site_role !== 'recipient')) {
     try {
       donorReviews = (await query(
-        `SELECT id, data, signed_at, created_at FROM clinical_encounters
+        `SELECT id, data, signed_at, signed_by, signed_by_name, created_at FROM clinical_encounters
           WHERE patient_id = $1 AND encounter_type = 'condition_review' AND status = 'signed'
             AND data->>'procedureId' = 'donor_site'`,
         [String(episode.patient_id)],
       )).rows;
     } catch { donorReviews = []; }
   }
+
+  // Swabs and biopsies requested from a donor site review (their results
+  // must be read and acknowledged).
+  let donorOrders = [];
+  const donorSites = sites.filter((s) => s.site_role !== 'recipient');
+  if (donorSites.length) {
+    try {
+      donorOrders = (await query(
+        `SELECT id, test_name, ordered_at, completed_at FROM lab_orders
+          WHERE patient_id = $1 AND clinical_notes ILIKE 'Donor site review%'
+            AND (test_name ILIKE '%swab%' OR test_name ILIKE '%biopsy%')
+          ORDER BY ordered_at`,
+        [episode.patient_id],
+      )).rows;
+    } catch { donorOrders = []; }
+  }
+  // An order does not name the site: it belongs to the site of the latest
+  // signed donor review, else the episode's first donor site.
+  const latestLinked = donorReviewEvents(donorReviews, null, episode).filter((r) => r.siteId != null).pop();
+  const orderSiteId = latestLinked && donorSites.some((s) => String(s.id) === String(latestLinked.siteId))
+    ? String(latestLinked.siteId) : (donorSites[0] ? String(donorSites[0].id) : null);
 
   for (const site of sites) {
     site.series = await seriesFor(site, episode);
@@ -179,9 +226,19 @@ async function getEpisode(id, res) {
     site.rate = healingRate(points, num(site.baseline_area_cm2));
     site.trend = classifyTrend(points, { kind, baselineAreaCm2: donorBaseline });
     // Heal-peel-heal: cycles, breakdowns and the closed intervals (donor only).
+    const cyclePoints = site.series
+      .filter((p) => p.day != null && (p.closurePct != null || p.openAreaCm2 != null))
+      .map((p) => ({ day: p.day, pct: p.closurePct, openAreaCm2: p.openAreaCm2, scaleReliable: p.scaleReliable !== false }));
     site.donorCycles = kind === 'donor'
-      ? donorSiteCycles([...points, ...reviewFindingPoints(donorReviews, site, episode)], { baselineAreaCm2: donorBaseline })
+      ? donorSiteCycles([...cyclePoints, ...reviewFindingPoints(donorReviews, site, episode)], { baselineAreaCm2: donorBaseline })
       : null;
+    if (kind === 'donor') {
+      try {
+        await donorExtras(site, episode, donorReviews, String(site.id) === orderSiteId ? donorOrders : []);
+      } catch (e) {
+        console.warn('donor site extras:', e.message);
+      }
+    }
     // Both kinds get a projection now. A donor site closes by epithelializing;
     // a recipient bed closes as the unhealed part of the graft takes or is
     // covered by advancing epithelium. Either way the clinician wants to know
@@ -215,9 +272,65 @@ async function getEpisode(id, res) {
     `SELECT * FROM graft_alerts WHERE episode_id = $1 ORDER BY created_at DESC LIMIT 100`, [id],
   )).rows;
 
-  return res.status(200).json({
-    episode, sites, alerts, generalMeasures: GENERAL_HEALING_MEASURES,
+  return { episode, sites, alerts, generalMeasures: GENERAL_HEALING_MEASURES };
+}
+
+/**
+ * Donor site review schedule, curve markers and alerts (section 7). Alerts
+ * are deduplicated by site: stored only when the site has no open alert of
+ * the same code and has never had the same message (so a missed review makes
+ * one reminder, and an acknowledged alert does not come back).
+ */
+async function donorExtras(site, episode, donorReviews, orders) {
+  const events = donorReviewEvents(donorReviews, site, episode);
+  const latestReview = events[events.length - 1] || null;
+  const lastPhoto = site.series.length ? site.series[site.series.length - 1].capturedAt : null;
+  const seen = [lastPhoto, latestReview && latestReview.date].filter(Boolean)
+    .sort((a, b) => new Date(a) - new Date(b)).pop() || null;
+  const now = new Date().toISOString();
+
+  site.donorSchedule = episode.operation_date
+    ? donorReviewSchedule({ operationDate: episode.operation_date, cycles: site.donorCycles, lastSeenAt: seen, now })
+    : null;
+  const orderRows = orders.map((o) => ({
+    id: o.id,
+    test: o.test_name,
+    kind: /biopsy/i.test(o.test_name || '') ? 'biopsy' : 'swab',
+    day: postoperativeDay(episode.operation_date, o.ordered_at),
+    resultDay: o.completed_at ? postoperativeDay(episode.operation_date, o.completed_at) : null,
+    completedAt: o.completed_at,
+  }));
+  site.donorMarkers = donorTimelineMarkers({ cycles: site.donorCycles, reviews: events, orders: orderRows });
+
+  const found = donorSiteAlerts({
+    cycles: site.donorCycles, schedule: site.donorSchedule, latestReview, reviews: events,
+    results: orderRows.filter((o) => o.completedAt), now,
   });
+  for (const al of found) {
+    await query(
+      `INSERT INTO graft_alerts (episode_id, site_id, severity, code, message)
+       SELECT $1::int, $2::int, $3::varchar, $4::varchar, $5::text
+       WHERE NOT EXISTS (
+         SELECT 1 FROM graft_alerts
+          WHERE site_id = $2::int AND code = $4::varchar
+            AND (acknowledged_at IS NULL OR message = $5::text))`,
+      [episode.id, site.id, al.severity, al.code, al.message],
+    );
+  }
+}
+
+/** Daily: every active episode with a donor site, so time-based alerts are raised unopened. */
+async function donorSweep() {
+  const ids = (await query(
+    `SELECT DISTINCT e.id FROM skin_graft_episodes e
+       JOIN graft_sites s ON s.episode_id = e.id AND s.site_role = 'donor'
+      WHERE e.status = 'active' ORDER BY e.id LIMIT 500`,
+  )).rows.map((r) => r.id);
+  let done = 0;
+  for (const id of ids) {
+    try { await loadEpisode(id); done += 1; } catch (e) { console.warn('donor sweep episode', id, e.message); }
+  }
+  return { episodes: ids.length, swept: done };
 }
 
 /**
@@ -673,6 +786,39 @@ export function reviewFindingPoints(reviews, site, episode) {
     });
   }
   return out;
+}
+
+/**
+ * Signed donor site reviews as timeline events, oldest first. With a site,
+ * only the reviews linked to it; without one, every review with its siteId.
+ * Accepted treatment lines are the plan lines the clinician ticked.
+ */
+export function donorReviewEvents(reviews, site, episode) {
+  const out = [];
+  for (const r of reviews || []) {
+    const d = (r && r.data) || {};
+    const a = d.answers || {};
+    const t = a.ds_time || {};
+    const e = a.ds_exam || {};
+    const w = a.ds_work || {};
+    const siteId = t.graft_site_id == null ? null : String(t.graft_site_id);
+    if (site && siteId !== String(site.id)) continue;
+    const when = typeof e.exam_date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(e.exam_date) ? e.exam_date : (r.signed_at || r.created_at);
+    const date = when ? new Date(when).toISOString().slice(0, 10) : null;
+    const red = Array.isArray((a.ds_red || {}).emergency) ? a.ds_red.emergency.filter((x) => !/^None/.test(x)) : [];
+    out.push({
+      reviewId: r.id,
+      siteId,
+      date,
+      day: episode ? postoperativeDay(episode.operation_date, when) : null,
+      redFlags: red,
+      treatments: (Array.isArray(d.plan) ? d.plan : []).filter((l) => l && l.include && l.kind === 'treatment').map((l) => l.text),
+      steroidStop: typeof w.steroid_stop === 'string' ? w.steroid_stop : '',
+      biopsyTaken: typeof w.biopsy === 'string' && /^(Taken|Result)/.test(w.biopsy),
+      recordedBy: r.signed_by_name || null,
+    });
+  }
+  return out.sort((x, y) => String(x.date).localeCompare(String(y.date)));
 }
 
 export function donorBaselineArea(site, series) {

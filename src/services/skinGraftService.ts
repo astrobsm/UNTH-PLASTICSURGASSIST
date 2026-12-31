@@ -113,6 +113,28 @@ export interface GraftSite {
   recommendations: Recommendation[];
   /** Donor sites only: heal-peel-heal cycles (api/_lib/graftAnalysis.js donorSiteCycles). */
   donorCycles?: DonorCycles | null;
+  /** Donor sites only: when the next review is due (draft schedule). */
+  donorSchedule?: DonorSchedule | null;
+  /** Donor sites only: breakdowns, treatment changes, swabs, biopsies, results. */
+  donorMarkers?: DonorMarker[];
+}
+
+export interface DonorSchedule {
+  phase: 'open' | 'closed_fortnightly' | 'closed_monthly' | 'closed_final' | 'complete';
+  label: string;
+  nextDue: string | null;
+  overdue: boolean;
+  daysOverdue: number;
+  plan: string[];
+  draft: boolean;
+}
+
+export interface DonorMarker {
+  day: number;
+  kind: 'breakdown' | 'treatment' | 'swab' | 'biopsy' | 'result';
+  /** B1, B2… / T / S / Bx / R — printed on the curve, so colour is never the only cue. */
+  code: string;
+  label: string;
 }
 
 export interface DonorCycles {
@@ -120,11 +142,15 @@ export interface DonorCycles {
   closedNow: boolean;
   durable: boolean;
   breakdownCount: number;
-  breakdowns: { day: number; openPct: number | null; clinicianRecorded: boolean }[];
+  breakdowns: { day: number; openPct: number | null; clinicianRecorded: boolean; source?: 'clinician' | 'measured' }[];
   cycles: { cycle: number; startDay: number; closedDay: number | null; brokeDownDay: number | null; daysClosed: number | null; peakOpenPct: number | null }[];
   longestClosedDays: number | null;
   totalDaysOpen: number;
   closedIntervalTrend: 'lengthening' | 'shortening' | 'unchanged' | null;
+  /** Closed spells for shading the curve; ongoing = still closed now. */
+  closedPeriods?: { cycle: number; fromDay: number; toDay: number | null; ongoing: boolean }[];
+  /** Photographs whose area was not used because the scale was unreliable. */
+  ignoredForScale?: number;
   draft: boolean;
 }
 

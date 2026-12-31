@@ -708,7 +708,10 @@ async function recomputeWound(client, woundId) {
        assessment_count = $5,
        healing_status = $6,
        healing_velocity_cm2_per_week = $7,
-       status = COALESCE($8, status),
+       -- A healed wound whose latest photograph shows an open area again
+       -- (a donor site that broke down) returns to the active list; its
+       -- healed period stays in the assessment history.
+       status = COALESCE($8, CASE WHEN status = 'healed' AND $3::numeric > 0 THEN 'active' ELSE status END),
        updated_at = NOW()
      WHERE id = $1`,
     // Two visits minutes apart give a slope of thousands of cm2 a week, which

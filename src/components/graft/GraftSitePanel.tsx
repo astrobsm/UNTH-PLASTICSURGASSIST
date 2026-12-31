@@ -256,12 +256,23 @@ export function GraftSitePanel({ site, onCapture, onLockBaseline, className = ''
               series={site.series}
               prediction={site.prediction}
               label={closureLabel}
+              closedPeriods={isDonor ? site.donorCycles?.closedPeriods : undefined}
+              markers={isDonor ? site.donorMarkers : undefined}
             />
           </>
         )}
 
         {isDonor && site.donorCycles && site.donorCycles.breakdownCount > 0 && (
           <DonorCycleSummary c={site.donorCycles} />
+        )}
+
+        {isDonor && site.donorSchedule && <DonorScheduleNote s={site.donorSchedule} />}
+
+        {isDonor && (site.donorCycles?.ignoredForScale ?? 0) > 0 && (
+          <p className="text-xs text-gray-500" data-testid="donor-scale-ignored">
+            {site.donorCycles!.ignoredForScale} photograph{site.donorCycles!.ignoredForScale === 1 ? '' : 's'} with an unreliable scale:
+            the area is not used, but the photograph and the clinician's findings are kept.
+          </p>
         )}
 
         {site.trend?.reason && (
@@ -350,6 +361,26 @@ function Note({ tone, icon, children }: {
 }
 
 export default GraftSitePanel;
+
+/** Next donor site review (draft schedule). Overdue is said in words, not only colour. */
+function DonorScheduleNote({ s }: { s: import('../../services/skinGraftService').DonorSchedule }) {
+  if (!s.nextDue) {
+    return <p className="text-xs text-gray-600" data-testid="donor-schedule">Review schedule complete ({s.label}).</p>;
+  }
+  const due = new Date(`${s.nextDue}T00:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  return (
+    <div
+      className={`text-xs rounded-xl border p-3 ${s.overdue ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-gray-200 bg-gray-50 text-gray-700'}`}
+      data-testid="donor-schedule"
+    >
+      <p>
+        <span className="font-semibold">{s.overdue ? `Review OVERDUE by ${s.daysOverdue} day${s.daysOverdue === 1 ? '' : 's'}` : 'Next review'}:</span>{' '}
+        {due} · {s.label}.
+      </p>
+      <p className="text-[11px] mt-0.5 opacity-80">Weekly while open; every 2 weeks for 2 months after closure; monthly to 6 months; then at 12 months. Draft: awaiting consultant approval.</p>
+    </div>
+  );
+}
 
 /** Breakdowns and closed intervals of a donor site that has re-opened. Draft thresholds. */
 function DonorCycleSummary({ c }: { c: import('../../services/skinGraftService').DonorCycles }) {

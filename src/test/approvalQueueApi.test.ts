@@ -154,7 +154,8 @@ describe('wiring', () => {
 
   it('schedules the reminder daily at 06:00 UTC (07:00 WAT) with no unknown keys', () => {
     const v = JSON.parse(read('vercel.json'));
-    expect(v.crons).toEqual([{ path: '/api/cron/approval-reminder', schedule: '0 6 * * *' }]);
+    expect(v.crons).toContainEqual({ path: '/api/cron/approval-reminder', schedule: '0 6 * * *' });
+    for (const c of v.crons) expect(Object.keys(c).sort()).toEqual(['path', 'schedule']);
     expect(v.rewrites[0]).toEqual({ source: '/api/cron/approval-reminder', destination: '/api/clinical-encounters?action=approval_reminder' });
     expect(JSON.stringify(v)).not.toMatch(/"comment"/);
   });

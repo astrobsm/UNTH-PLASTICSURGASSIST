@@ -35,12 +35,20 @@
     {
       "path": "/api/cron/approval-reminder",
       "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/cron/donor-sites",
+      "schedule": "30 6 * * *"
     }
   ],
   "rewrites": [
     {
       "source": "/api/cron/approval-reminder",
       "destination": "/api/clinical-encounters?action=approval_reminder"
+    },
+    {
+      "source": "/api/cron/donor-sites",
+      "destination": "/api/skin-grafts?sweep=donor"
     },
     {
       "source": "/api/consults/process-incoming",

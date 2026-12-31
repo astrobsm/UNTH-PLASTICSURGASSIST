@@ -503,11 +503,8 @@ export function deriveAlerts({ siteRole, analysis, previousAnalysis, trend, pred
   }
 
   if (trend && trend.trend === 'cycling') {
-    alerts.push({
-      severity: 'urgent', code: 'donor_cycling',
-      message: `Recurrent breakdown of the donor site: ${trend.reason} `
-             + 'Two or more breakdowns: consider biopsy and a structured donor-site review.',
-    });
+    // Raised once per site by donorSiteAlerts (second breakdown: prompt for
+    // biopsy), not again with every photograph.
   } else if (trend && (trend.trend === 'deteriorating')) {
     alerts.push({
       severity: 'urgent', code: 'trend_deteriorating',
@@ -569,6 +566,12 @@ export const DONOR_SITE_THRESHOLDS = Object.freeze({
   biopsyOpenWeeks: { value: 6, basis: '[Judgement] Open 6 weeks or more (or 2 or more breakdowns, or earlier for a blister, pustule, nodule or atypical edge): biopsy.' },
   mdtOpenWeeks: { value: 8, basis: '[Judgement] Still open or cycling at about 8-12 weeks despite the right treatment: MDT review and consider regrafting.' },
   preventionAge: { value: 65, basis: '[Judgement] Aged 65 or more: flag for prevention at the next harvest.' },
+  // Phase 3 (owner's brief, section 7).
+  noImprovementDays: { value: 14, basis: '[Judgement] No smaller open area after 2 weeks of a treatment: review the treatment.' },
+  reviewSchedule: {
+    value: Object.freeze({ openEveryDays: 7, closedEveryDays: 14, closedFortnightlyMonths: 2, monthlyUntilMonths: 6, finalMonths: 12 }),
+    basis: '[Judgement] Review weekly while open; every 2 weeks for 2 months after closure; then monthly to 6 months; then at 12 months.',
+  },
 });
 
 /**
@@ -594,7 +597,16 @@ function openPctOf(p, baselineAreaCm2) {
  */
 export function donorSiteCycles(points, { baselineAreaCm2 = null } = {}) {
   const T = DONOR_SITE_THRESHOLDS;
-  const clean = (points || []).filter((p) => p && isNum(p.day)).slice().sort((a, b) => a.day - b.day);
+  // A photograph with an unreliable scale keeps its place and any clinician
+  // finding, but its measured area is not used (section 7).
+  let ignoredForScale = 0;
+  const clean = (points || []).filter((p) => p && isNum(p.day)).slice().sort((a, b) => a.day - b.day)
+    .map((p) => {
+      if (p.scaleReliable !== false || (!isNum(p.pct) && !isNum(p.openAreaCm2))) return p;
+      ignoredForScale += 1;
+      const { pct, openAreaCm2, ...rest } = p;
+      return { ...rest, measurementIgnored: true };
+    });
   const closedMaxOpen = 100 - T.closedPct.value;
 
   const cycles = [];
@@ -612,7 +624,10 @@ export function donorSiteCycles(points, { baselineAreaCm2 = null } = {}) {
         cur.brokeDownDay = p.day;
         cur.daysClosed = p.day - cur.closedDay;
         cycles.push(cur);
-        breakdowns.push({ day: p.day, openPct: op == null ? null : round2(op), clinicianRecorded: !!p.clinicianBreakdown });
+        breakdowns.push({
+          day: p.day, openPct: op == null ? null : round2(op), clinicianRecorded: !!p.clinicianBreakdown,
+          source: p.clinicianBreakdown ? 'clinician' : 'measured', reviewId: p.reviewId ?? null,
+        });
         cur = { cycle: cur.cycle + 1, startDay: p.day, closedDay: null, brokeDownDay: null, daysClosed: null, peakOpenPct: op == null ? null : round2(op) };
         closed = false;
         curStartIdx = i;
@@ -626,6 +641,7 @@ export function donorSiteCycles(points, { baselineAreaCm2 = null } = {}) {
     const nowClosed = !p.clinicianBreakdown && (!!p.clinicianClosed || (op != null && op <= closedMaxOpen));
     if (nowClosed) {
       cur.closedDay = p.day;
+      cur.closedSource = p.clinicianClosed ? 'clinician' : 'measured';
       closed = true;
       confirmations = p.clinicianClosed && p.noDressing ? [p.day] : [];
     }
@@ -652,6 +668,9 @@ export function donorSiteCycles(points, { baselineAreaCm2 = null } = {}) {
   }, 0);
 
   const breakdownCount = breakdowns.length;
+  const closedPeriods = cycles.filter((c) => c.closedDay != null).map((c) => ({
+    cycle: c.cycle, fromDay: c.closedDay, toDay: c.brokeDownDay, ongoing: c.brokeDownDay == null,
+  }));
   let state;
   if (!last) state = 'no_data';
   else if (durable) state = 'durably_healed';
@@ -672,7 +691,13 @@ export function donorSiteCycles(points, { baselineAreaCm2 = null } = {}) {
     longestClosedDays: closedIntervals.length ? Math.max(...closedIntervals) : null,
     totalDaysOpen,
     closedIntervalTrend,
-    points: clean,
+    points: clean.map((p) => {
+      const op = openPctOf(p, baselineAreaCm2);
+      return op == null ? p : { ...p, openPct: round2(op) };
+    }),
+    closedPeriods,
+    currentCycleStartDay: cur.startDay,
+    ignoredForScale,
     currentCyclePoints: clean.slice(curStartIdx).filter((p) => isNum(p.pct)).map((p) => ({ day: p.day, pct: p.pct })),
     draft: T.draft,
   };
@@ -695,6 +720,215 @@ export function comparabilityChain(rows) {
   });
 }
 
+
+// ---------------------------------------------------------------------------
+// Donor site Phase 3: review schedule, alerts and the timeline markers
+// ---------------------------------------------------------------------------
+
+const DAY_MS = 86400000;
+const isoDay = (t) => new Date(t).toISOString().slice(0, 10);
+const dayStart = (v) => {
+  const d = new Date(v);
+  return isNaN(d.getTime()) ? null : startOfDay(d);
+};
+function addMonthsUtc(t, months) {
+  const d = new Date(t);
+  const y = d.getUTCFullYear();
+  const m = d.getUTCMonth() + months;
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return Date.UTC(y, m, Math.min(d.getUTCDate(), last));
+}
+
+/**
+ * When the next donor-site review is due (section 7): weekly while open;
+ * every 2 weeks for 2 months after closure; then monthly to 6 months; then
+ * at 12 months. A breakdown starts the weekly reviews again.
+ *
+ * `lastSeenAt` is the latest photograph or signed review. Only the first due
+ * date after it is reported, so several missed reviews make ONE reminder.
+ */
+export function donorReviewSchedule({ operationDate, cycles, lastSeenAt = null, now }) {
+  const S = DONOR_SITE_THRESHOLDS.reviewSchedule.value;
+  const op = dayStart(operationDate);
+  const today = dayStart(now);
+  if (op == null || today == null) return null;
+  const seen = lastSeenAt ? dayStart(lastSeenAt) : null;
+  const closedNow = !!(cycles && cycles.closedNow);
+  const cur = cycles && cycles.cycles ? cycles.cycles[cycles.cycles.length - 1] : null;
+
+  let phase;
+  let nextDue = null;
+  let plan = [];
+  if (!closedNow) {
+    phase = 'open';
+    const from = seen != null ? Math.max(seen, op) : op;
+    nextDue = from + S.openEveryDays * DAY_MS;
+    plan = [nextDue];
+  } else {
+    const closedAt = op + cur.closedDay * DAY_MS;
+    const fortnightlyEnd = addMonthsUtc(closedAt, S.closedFortnightlyMonths);
+    for (let t = closedAt + S.closedEveryDays * DAY_MS; t <= fortnightlyEnd; t += S.closedEveryDays * DAY_MS) plan.push(t);
+    for (let m = S.closedFortnightlyMonths + 1; m <= S.monthlyUntilMonths; m += 1) plan.push(addMonthsUtc(closedAt, m));
+    plan.push(addMonthsUtc(closedAt, S.finalMonths));
+    const after = seen != null ? Math.max(seen, closedAt) : closedAt;
+    nextDue = plan.find((t) => t > after) ?? null;
+    phase = nextDue == null ? 'complete'
+      : nextDue <= fortnightlyEnd ? 'closed_fortnightly'
+      : nextDue <= addMonthsUtc(closedAt, S.monthlyUntilMonths) ? 'closed_monthly' : 'closed_final';
+  }
+  const daysOverdue = nextDue != null && today > nextDue ? Math.round((today - nextDue) / DAY_MS) : 0;
+  const LABEL = {
+    open: 'weekly while open',
+    closed_fortnightly: `every 2 weeks for ${S.closedFortnightlyMonths} months after closure`,
+    closed_monthly: `monthly to ${S.monthlyUntilMonths} months after closure`,
+    closed_final: `final review at ${S.finalMonths} months after closure`,
+    complete: `${S.finalMonths}-month review done`,
+  };
+  return {
+    phase,
+    label: LABEL[phase],
+    nextDue: nextDue == null ? null : isoDay(nextDue),
+    overdue: daysOverdue > 0,
+    daysOverdue,
+    plan: plan.map(isoDay),
+    draft: true,
+  };
+}
+
+/**
+ * Markers for the healing curve, on the same postoperative-day axis:
+ * breakdowns (B1, B2…), treatment changes (T), swabs (S), biopsies (Bx) and
+ * their results (R). Each has a letter as well as a colour.
+ *
+ * reviews: [{ day, treatments: [text], biopsyTaken? }] — signed donor site
+ * reviews for this site; a treatment change is a review whose accepted
+ * treatment lines differ from the review before. orders: [{ day, resultDay?,
+ * kind: 'swab'|'biopsy', test }].
+ */
+export function donorTimelineMarkers({ cycles, reviews = [], orders = [] }) {
+  const out = [];
+  ((cycles && cycles.breakdowns) || []).forEach((b, i) => {
+    out.push({
+      day: b.day, kind: 'breakdown', code: `B${i + 1}`,
+      label: `Breakdown ${i + 1}${b.source === 'clinician' ? ' (recorded by the clinician)' : b.openPct != null ? ` (${b.openPct}% open)` : ''}`,
+    });
+  });
+  for (const t of donorTreatmentChanges(reviews)) {
+    out.push({ day: t.day, kind: 'treatment', code: 'T', label: `Treatment ${t.first ? 'started' : 'changed'}: ${t.treatments.slice(0, 3).join('; ')}${t.treatments.length > 3 ? '…' : ''}` });
+  }
+  const hasBiopsyOrder = orders.some((o) => o.kind === 'biopsy');
+  for (const o of orders) {
+    if (!isNum(o.day)) continue;
+    out.push({ day: o.day, kind: o.kind, code: o.kind === 'biopsy' ? 'Bx' : 'S', label: `${o.kind === 'biopsy' ? 'Biopsy' : 'Swab'} sent: ${o.test}` });
+    if (isNum(o.resultDay)) out.push({ day: o.resultDay, kind: 'result', code: 'R', label: `Result back: ${o.test}` });
+  }
+  if (!hasBiopsyOrder) {
+    for (const r of reviews) {
+      if (r.biopsyTaken && isNum(r.day)) out.push({ day: r.day, kind: 'biopsy', code: 'Bx', label: 'Biopsy recorded on the review' });
+    }
+  }
+  return out.sort((a, b) => a.day - b.day);
+}
+
+/** Reviews whose accepted treatment lines differ from the review before. */
+export function donorTreatmentChanges(reviews) {
+  const sorted = (reviews || []).filter((r) => r && isNum(r.day)).slice().sort((a, b) => a.day - b.day);
+  const out = [];
+  let prevKey = '';
+  for (const r of sorted) {
+    const tx = (r.treatments || []).map((x) => String(x).trim()).filter(Boolean);
+    if (!tx.length) continue;
+    const key = tx.slice().sort().join('|');
+    if (key !== prevKey) out.push({ day: r.day, date: r.date || null, treatments: tx, first: prevKey === '' });
+    prevKey = key;
+  }
+  return out;
+}
+
+/**
+ * The donor-site alerts of section 7, each phrased so that the same event
+ * always gives the same message: the caller stores an alert only when that
+ * site has no open alert of the same code and has never had this exact
+ * message, so every alert is raised once per site (deduplicated by site).
+ *
+ *   red flag · breakdown · second breakdown (prompt for biopsy) · no
+ *   improvement after 2 weeks of a treatment · steroid stop date passed ·
+ *   overdue review photograph · swab or biopsy result not acknowledged
+ */
+export function donorSiteAlerts({
+  cycles, schedule = null, latestReview = null, reviews = [], results = [], now,
+}) {
+  const T = DONOR_SITE_THRESHOLDS;
+  const alerts = [];
+  const today = dayStart(now);
+
+  if (latestReview && (latestReview.redFlags || []).length) {
+    alerts.push({
+      severity: 'urgent', code: 'donor_red_flag',
+      message: `Red flag recorded on the donor site review of ${latestReview.date}: ${latestReview.redFlags.join('; ')}. Escalate the same day.`,
+    });
+  }
+
+  const bds = (cycles && cycles.breakdowns) || [];
+  if (bds.length >= T.cyclingBreakdowns.value) {
+    const b = bds[T.cyclingBreakdowns.value - 1];
+    alerts.push({
+      severity: 'urgent', code: 'donor_cycling',
+      message: `Second breakdown of the donor site (POD ${b.day}): recurrent breakdown (cycling). Consider biopsy (three specimens) and a structured donor site review.`,
+    });
+  }
+  if (bds.length) {
+    const b = bds[bds.length - 1];
+    alerts.push({
+      severity: 'warning', code: 'donor_breakdown',
+      message: `Donor site broke down again on POD ${b.day}`
+        + (b.source === 'clinician' ? ' (peel or blister recorded by the clinician).' : b.openPct != null ? ` (${b.openPct}% of the baseline area open).` : '.')
+        + ' The healed period is kept in the history.',
+    });
+  }
+
+  // No improvement after 2 weeks of a treatment: the open area is no smaller
+  // than when the latest treatment started.
+  const changes = donorTreatmentChanges(reviews);
+  const lastTx = changes[changes.length - 1];
+  if (lastTx && cycles && !cycles.closedNow && cycles.points && cycles.points.length) {
+    const measured = cycles.points.filter((p) => isNum(p.openPct));
+    const before = measured.filter((p) => p.day <= lastTx.day).pop() || measured.find((p) => p.day > lastTx.day);
+    const latest = measured[measured.length - 1];
+    if (before && latest && latest.day - lastTx.day >= T.noImprovementDays.value && latest.openPct >= before.openPct) {
+      alerts.push({
+        severity: 'warning', code: 'donor_no_improvement',
+        message: `No improvement ${latest.day - lastTx.day} days after the treatment started on POD ${lastTx.day}: `
+          + `${before.openPct}% open then, ${latest.openPct}% open on POD ${latest.day}. Review the treatment.`,
+      });
+    }
+  }
+
+  const stop = latestReview && /^\d{4}-\d{2}-\d{2}/.test(latestReview.steroidStop || '') ? dayStart(latestReview.steroidStop.slice(0, 10)) : null;
+  if (stop != null && today != null && today > stop) {
+    alerts.push({
+      severity: 'warning', code: 'donor_steroid_stop',
+      message: `Topical steroid stop date ${latestReview.steroidStop.slice(0, 10)} has passed: confirm it has been stopped and check the skin for thinning.`,
+    });
+  }
+
+  if (schedule && schedule.overdue) {
+    alerts.push({
+      severity: schedule.daysOverdue > 14 ? 'warning' : 'info', code: 'donor_review_overdue',
+      message: `Donor site review and photograph were due on ${schedule.nextDue} (${schedule.label}).`,
+    });
+  }
+
+  for (const r of results || []) {
+    if (!r || r.completedAt == null) continue;
+    alerts.push({
+      severity: 'warning', code: 'donor_result_unacknowledged',
+      message: `Result back for ${r.test} (order ${r.id}, ${String(r.completedAt).slice(0, 10)}): read it and acknowledge.`,
+    });
+  }
+  return alerts;
+}
+
 // ---------------------------------------------------------------------------
 
 function startOfDay(d) {
@@ -710,4 +944,5 @@ export default {
   fitTrajectory, healingRate, classifyTrend, predictCompletion,
   assessComparability, deriveAlerts, overdueFollowUp,
   DONOR_SITE_THRESHOLDS, donorSiteCycles, comparabilityChain,
+  donorReviewSchedule, donorTimelineMarkers, donorTreatmentChanges, donorSiteAlerts,
 };
