@@ -212,7 +212,7 @@ export function recommendationsFor(input) {
 
   // -- What to expect -------------------------------------------------------
 
-  if (prediction && prediction.ok && prediction.predictedDay != null && !prediction.alreadyComplete) {
+  if (prediction && prediction.ok && prediction.predictedDay != null && !prediction.alreadyComplete && !prediction.closedUnconfirmed) {
     const range = prediction.predictedRange
       ? ` (${prediction.predictedRange[0]}–${prediction.predictedRange[1]})`
       : '';

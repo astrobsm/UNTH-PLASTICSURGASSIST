@@ -58,7 +58,7 @@ export function DonorHealingCurve({ series, prediction, label, className = '' }:
   const path = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(p.day).toFixed(1)},${y(p.pct).toFixed(1)}`).join(' ');
 
   const last = points[points.length - 1];
-  const showPrediction = !!prediction?.ok && !prediction.alreadyComplete && prediction.predictedDay != null;
+  const showPrediction = !!prediction?.ok && !prediction.alreadyComplete && !prediction.closedUnconfirmed && prediction.predictedDay != null;
 
   return (
     <figure className={`bg-white border rounded-xl p-4 ${className}`}>
@@ -141,7 +141,9 @@ export function DonorHealingCurve({ series, prediction, label, className = '' }:
       {/* What the dashed line is, and what it is not. */}
       {prediction && (
         <p className="text-xs text-gray-500 mt-2 leading-5">
-          {prediction.ok && prediction.alreadyComplete ? (
+          {prediction.ok && prediction.closedUnconfirmed ? (
+            <>Closed on the most recent photograph; durability not yet confirmed.</>
+          ) : prediction.ok && prediction.alreadyComplete ? (
             <>Closed on the most recent photograph.</>
           ) : prediction.ok ? (
             <>

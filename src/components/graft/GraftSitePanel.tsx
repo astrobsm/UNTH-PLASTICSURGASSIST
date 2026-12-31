@@ -38,6 +38,8 @@ const TREND_STYLE: Record<string, { label: string; cls: string }> = {
   expected:      { label: 'On the expected trajectory',   cls: 'bg-green-100 text-green-800' },
   stable:        { label: 'Stable',               cls: 'bg-blue-100 text-blue-800' },
   delayed:       { label: 'Delayed',              cls: 'bg-amber-100 text-amber-800' },
+  cycling:       { label: 'Recurrent breakdown (cycling)', cls: 'bg-red-100 text-red-800' },
+  closed:        { label: 'Closed — durability not yet confirmed', cls: 'bg-blue-100 text-blue-800' },
   deteriorating: { label: 'Deteriorating',        cls: 'bg-red-100 text-red-800' },
   uncertain:     { label: 'Uncertain',            cls: 'bg-gray-100 text-gray-600' },
 };
@@ -258,6 +260,10 @@ export function GraftSitePanel({ site, onCapture, onLockBaseline, className = ''
           </>
         )}
 
+        {isDonor && site.donorCycles && site.donorCycles.breakdownCount > 0 && (
+          <DonorCycleSummary c={site.donorCycles} />
+        )}
+
         {site.trend?.reason && (
           <p className="text-xs text-gray-500">
             <Info className="w-3.5 h-3.5 inline mr-1 -mt-0.5" />
@@ -344,3 +350,25 @@ function Note({ tone, icon, children }: {
 }
 
 export default GraftSitePanel;
+
+/** Breakdowns and closed intervals of a donor site that has re-opened. Draft thresholds. */
+function DonorCycleSummary({ c }: { c: import('../../services/skinGraftService').DonorCycles }) {
+  const trendText = c.closedIntervalTrend === 'lengthening' ? 'closed spells are getting longer (better)'
+    : c.closedIntervalTrend === 'shortening' ? 'closed spells are getting shorter (worse)'
+    : c.closedIntervalTrend === 'unchanged' ? 'closed spells are about the same length' : null;
+  return (
+    <div className="text-xs rounded-xl border border-red-200 bg-red-50 text-red-900 p-3 space-y-1" data-testid="donor-cycle-summary">
+      <p className="font-semibold">
+        {c.breakdownCount >= 2 ? 'Recurrent breakdown (cycling)' : 'Broke down after closing'}: {c.breakdownCount} breakdown{c.breakdownCount === 1 ? '' : 's'}
+        {' '}(POD {c.breakdowns.map(b => `${b.day}${b.clinicianRecorded ? ' (recorded peel/blister)' : ''}`).join(', ')})
+      </p>
+      <p>
+        Closed spells: {c.cycles.filter(x => x.daysClosed != null).map(x => `${x.daysClosed} d`).join(', ') || 'none'}
+        {c.longestClosedDays != null ? ` · longest ${c.longestClosedDays} d` : ''} · total days open {c.totalDaysOpen}
+        {trendText ? ` · ${trendText}` : ''}.
+      </p>
+      <p>Peak open area per cycle: {c.cycles.map(x => x.peakOpenPct == null ? '—' : `${x.peakOpenPct}%`).join(', ')}. No completion date is projected while a site is cycling.</p>
+      {c.draft && <p className="italic">Draft: awaiting consultant approval.</p>}
+    </div>
+  );
+}

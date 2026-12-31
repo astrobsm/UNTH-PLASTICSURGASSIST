@@ -58,7 +58,7 @@ export interface SeriesPoint {
 }
 
 export interface Trend {
-  trend: 'improving' | 'stable' | 'deteriorating' | 'expected' | 'accelerated' | 'delayed' | 'uncertain';
+  trend: 'improving' | 'stable' | 'deteriorating' | 'expected' | 'accelerated' | 'delayed' | 'uncertain' | 'cycling' | 'closed';
   reason: string;
 }
 
@@ -68,6 +68,10 @@ export interface Prediction {
   isValidatedModel?: boolean;
   reason?: string;
   alreadyComplete?: boolean;
+  /** Donor site closed on the latest photograph; durability not yet confirmed. */
+  closedUnconfirmed?: boolean;
+  /** Donor site breaking down and re-closing: no projection is made. */
+  cycling?: boolean;
   currentDay?: number;
   currentPct?: number;
   predictedDay?: number;
@@ -107,6 +111,21 @@ export interface GraftSite {
   prediction: Prediction | null;
   overdue: { severity: string; message: string; days: number } | null;
   recommendations: Recommendation[];
+  /** Donor sites only: heal-peel-heal cycles (api/_lib/graftAnalysis.js donorSiteCycles). */
+  donorCycles?: DonorCycles | null;
+}
+
+export interface DonorCycles {
+  state: 'no_data' | 'expected' | 'delayed' | 'non_healing' | 'closed_unconfirmed' | 'durably_healed' | 'breakdown' | 'cycling';
+  closedNow: boolean;
+  durable: boolean;
+  breakdownCount: number;
+  breakdowns: { day: number; openPct: number | null; clinicianRecorded: boolean }[];
+  cycles: { cycle: number; startDay: number; closedDay: number | null; brokeDownDay: number | null; daysClosed: number | null; peakOpenPct: number | null }[];
+  longestClosedDays: number | null;
+  totalDaysOpen: number;
+  closedIntervalTrend: 'lengthening' | 'shortening' | 'unchanged' | null;
+  draft: boolean;
 }
 
 export interface GraftAlert {

@@ -219,10 +219,43 @@ export function healingRate(points, baselineAreaCm2) {
  * Deliberately conservative: anything with too few points, or a fit the line
  * does not describe, is 'uncertain' rather than a guess dressed as a finding.
  */
-export function classifyTrend(points, { kind = 'donor' } = {}) {
+export function classifyTrend(points, { kind = 'donor', baselineAreaCm2 = null } = {}) {
+  if (kind !== 'recipient') {
+    // A donor site that closes and breaks down again is not one trajectory.
+    // One straight line through every cycle read the heal-peel-heal pattern
+    // as 'uncertain'; it is recognised here instead, and only the current
+    // cycle is fitted.
+    const cyc = donorSiteCycles(points, { baselineAreaCm2 });
+    if (cyc.breakdownCount >= DONOR_SITE_THRESHOLDS.cyclingBreakdowns.value) {
+      return {
+        trend: 'cycling',
+        reason: `Recurrent breakdown: closed and broke down ${cyc.breakdownCount} times `
+              + `(POD ${cyc.breakdowns.map((b) => b.day).join(', ')}). `
+              + 'Look for the cause; no healing line is fitted across cycles.',
+      };
+    }
+    if (cyc.breakdownCount === 1) {
+      const bd = cyc.breakdowns[0].day;
+      if (cyc.closedNow) {
+        return { trend: 'closed', reason: `Broke down once on POD ${bd} and has closed again; durability not yet confirmed.` };
+      }
+      const since = cyc.currentCyclePoints;
+      const f = fitTrajectory(since);
+      if (!f.ok) return { trend: 'uncertain', reason: `Broke down on POD ${bd}; too few photographs since to judge the new cycle.` };
+      return classifyFromFit(f, kind, `Broke down on POD ${bd}. Since then: `);
+    }
+  }
   const fit = fitTrajectory(points);
   if (!fit.ok) return { trend: 'uncertain', reason: fit.reason };
+  return classifyFromFit(fit, kind, '');
+}
 
+function classifyFromFit(fit, kind, prefix) {
+  const r = classifyFromFitInner(fit, kind);
+  return prefix ? { ...r, reason: prefix + r.reason } : r;
+}
+
+function classifyFromFitInner(fit, kind) {
   // A line that explains little of the variation is not a trend.
   if (fit.r2 != null && fit.r2 < 0.3 && fit.n >= 4) {
     return { trend: 'uncertain', reason: 'The measurements do not follow a consistent trajectory.' };
@@ -276,7 +309,26 @@ function t95(df) {
  * finite crossing), there are too few points, or the interval is so wide as to
  * be useless.
  */
-export function predictCompletion(points, { targetPct = 100, maxHorizonDays = 120 } = {}) {
+export function predictCompletion(points, { targetPct = 100, maxHorizonDays = 120, kind = null, baselineAreaCm2 = null } = {}) {
+  if (kind === 'donor') {
+    const cyc = donorSiteCycles(points, { baselineAreaCm2 });
+    if (cyc.breakdownCount >= DONOR_SITE_THRESHOLDS.cyclingBreakdowns.value) {
+      return {
+        ok: false, method: 'linear-extrapolation', cycling: true,
+        reason: 'The site is breaking down and re-closing, so no completion date is projected while it is cycling.',
+      };
+    }
+    const last = cyc.points[cyc.points.length - 1];
+    if (cyc.closedNow && last) {
+      return {
+        ok: true, method: 'linear-extrapolation', closedUnconfirmed: true,
+        currentPct: isNum(last.pct) ? round2(last.pct) : undefined, currentDay: last.day,
+        reason: 'Closed on the most recent photograph; durability not yet confirmed.',
+      };
+    }
+    // Only the current cycle is fitted: a breakdown restarts the line.
+    if (cyc.breakdownCount > 0) points = cyc.currentCyclePoints;
+  }
   const fit = fitTrajectory(points);
   if (!fit.ok) {
     return { ok: false, method: 'linear-extrapolation', reason: fit.reason };
@@ -450,7 +502,13 @@ export function deriveAlerts({ siteRole, analysis, previousAnalysis, trend, pred
     });
   }
 
-  if (trend && (trend.trend === 'deteriorating')) {
+  if (trend && trend.trend === 'cycling') {
+    alerts.push({
+      severity: 'urgent', code: 'donor_cycling',
+      message: `Recurrent breakdown of the donor site: ${trend.reason} `
+             + 'Two or more breakdowns: consider biopsy and a structured donor-site review.',
+    });
+  } else if (trend && (trend.trend === 'deteriorating')) {
     alerts.push({
       severity: 'urgent', code: 'trend_deteriorating',
       message: `Automated trend analysis for the ${site}: ${trend.reason} Clinical review recommended.`,
@@ -490,6 +548,150 @@ export function overdueFollowUp(lastCaptureDate, now, expectedIntervalDays = 7) 
 }
 
 // ---------------------------------------------------------------------------
+// Donor sites that close and break down again (heal-peel-heal)
+// ---------------------------------------------------------------------------
+
+/**
+ * Every donor-site threshold, in one place so the unit can change them.
+ * Tags follow src/clinical/scdUlcer/rules.ts: [Donor] evidence from donor
+ * sites, [General] borrowed from other wounds, [Judgement] expert opinion.
+ * DRAFT: awaiting consultant approval.
+ */
+export const DONOR_SITE_THRESHOLDS = Object.freeze({
+  draft: true,
+  expectedHealingDay: { value: 21, basis: '[Donor] Expected donor-site healing about 7-21 days (Romanelli 2019 consensus).' },
+  nonHealingDay: { value: 28, basis: '[Judgement] Open at day 28 or later is non-healing.' },
+  closedPct: { value: 95, basis: '[Judgement] 95% or more closed counts as closed (durability unconfirmed).' },
+  breakdownOpenPct: { value: 5, basis: '[Judgement] After closure, an open area above 5% of baseline is a breakdown; a clinician-recorded peel or blister is a breakdown at any size.' },
+  durableConfirmDaysApart: { value: 14, basis: '[Judgement] Durably healed = clinician confirms closed, no dressing needed, at two reviews at least 14 days apart.' },
+  cyclingBreakdowns: { value: 2, basis: '[Judgement] Two or more breakdowns = recurrent breakdown (cycling).' },
+});
+
+/**
+ * Open area as a percentage of the site's baseline. The baseline is the
+ * recorded harvest area when there is one, else the first measured open area
+ * (owner's choice, 31 Dec 2026) — resolved by the caller and passed in.
+ * Without an area, the closure percentage stands in (100 - closed %).
+ */
+function openPctOf(p, baselineAreaCm2) {
+  if (isNum(baselineAreaCm2) && baselineAreaCm2 > 0 && isNum(p.openAreaCm2)) {
+    return (p.openAreaCm2 / baselineAreaCm2) * 100;
+  }
+  return isNum(p.pct) ? 100 - p.pct : null;
+}
+
+/**
+ * Walk a donor site's photographs and clinician findings in date order and
+ * split them into healing cycles.
+ *
+ * Points: { day, pct?, openAreaCm2?, clinicianBreakdown?, clinicianClosed?,
+ * noDressing? }. Nothing is ever deleted: a breakdown closes the current cycle
+ * and opens the next, so every healed period stays in the history.
+ */
+export function donorSiteCycles(points, { baselineAreaCm2 = null } = {}) {
+  const T = DONOR_SITE_THRESHOLDS;
+  const clean = (points || []).filter((p) => p && isNum(p.day)).slice().sort((a, b) => a.day - b.day);
+  const closedMaxOpen = 100 - T.closedPct.value;
+
+  const cycles = [];
+  const breakdowns = [];
+  let cur = { cycle: 1, startDay: 0, closedDay: null, brokeDownDay: null, daysClosed: null, peakOpenPct: null };
+  let closed = false;
+  let curStartIdx = 0;
+  let confirmations = [];
+
+  clean.forEach((p, i) => {
+    const op = openPctOf(p, baselineAreaCm2);
+    if (closed) {
+      const reopened = !!p.clinicianBreakdown || (op != null && op > T.breakdownOpenPct.value);
+      if (reopened) {
+        cur.brokeDownDay = p.day;
+        cur.daysClosed = p.day - cur.closedDay;
+        cycles.push(cur);
+        breakdowns.push({ day: p.day, openPct: op == null ? null : round2(op), clinicianRecorded: !!p.clinicianBreakdown });
+        cur = { cycle: cur.cycle + 1, startDay: p.day, closedDay: null, brokeDownDay: null, daysClosed: null, peakOpenPct: op == null ? null : round2(op) };
+        closed = false;
+        curStartIdx = i;
+        confirmations = [];
+        return;
+      }
+      if (p.clinicianClosed && p.noDressing) confirmations.push(p.day);
+      return;
+    }
+    if (op != null) cur.peakOpenPct = cur.peakOpenPct == null ? round2(op) : Math.max(cur.peakOpenPct, round2(op));
+    const nowClosed = !p.clinicianBreakdown && (!!p.clinicianClosed || (op != null && op <= closedMaxOpen));
+    if (nowClosed) {
+      cur.closedDay = p.day;
+      closed = true;
+      confirmations = p.clinicianClosed && p.noDressing ? [p.day] : [];
+    }
+  });
+
+  const last = clean[clean.length - 1] || null;
+  if (closed && last) cur.daysClosed = last.day - cur.closedDay;
+  cycles.push(cur);
+
+  const durable = closed && confirmations.length >= 2
+    && confirmations[confirmations.length - 1] - confirmations[0] >= T.durableConfirmDaysApart.value;
+
+  const closedIntervals = cycles.filter((c) => c.daysClosed != null).map((c) => c.daysClosed);
+  const finished = cycles.filter((c) => c.brokeDownDay != null).map((c) => c.daysClosed);
+  let closedIntervalTrend = null;
+  if (finished.length >= 2) {
+    const a = finished[0];
+    const b = finished[finished.length - 1];
+    closedIntervalTrend = b > a ? 'lengthening' : b < a ? 'shortening' : 'unchanged';
+  }
+  const totalDaysOpen = cycles.reduce((s, c) => {
+    const end = c.closedDay != null ? c.closedDay : (last ? last.day : c.startDay);
+    return s + Math.max(0, end - c.startDay);
+  }, 0);
+
+  const breakdownCount = breakdowns.length;
+  let state;
+  if (!last) state = 'no_data';
+  else if (durable) state = 'durably_healed';
+  else if (breakdownCount >= T.cyclingBreakdowns.value) state = 'cycling';
+  else if (closed) state = 'closed_unconfirmed';
+  else if (breakdownCount === 1) state = 'breakdown';
+  else if (last.day >= T.nonHealingDay.value) state = 'non_healing';
+  else if (last.day > T.expectedHealingDay.value) state = 'delayed';
+  else state = 'expected';
+
+  return {
+    state,
+    closedNow: closed,
+    durable,
+    breakdownCount,
+    breakdowns,
+    cycles,
+    longestClosedDays: closedIntervals.length ? Math.max(...closedIntervals) : null,
+    totalDaysOpen,
+    closedIntervalTrend,
+    points: clean,
+    currentCyclePoints: clean.slice(curStartIdx).filter((p) => isNum(p.pct)).map((p) => ({ day: p.day, pct: p.pct })),
+    draft: T.draft,
+  };
+}
+
+/**
+ * Comparability of every photograph against the one before it, in date order.
+ * Used when an older photograph is added later: the photographs after it now
+ * have a different predecessor, so their comparison is redone.
+ */
+export function comparabilityChain(rows) {
+  const sorted = (rows || []).slice().sort((a, b) => new Date(a.assessedAt) - new Date(b.assessedAt));
+  return sorted.map((r, i) => {
+    const prev = i > 0 ? sorted[i - 1] : null;
+    const c = assessComparability(
+      { scaleReliable: !!r.scaleReliable, imageQualityScore: r.imageQualityScore, pixelsPerCm: null },
+      prev ? { scaleReliable: !!prev.scaleReliable, imageQualityScore: prev.imageQualityScore, pixelsPerCm: null } : null,
+    );
+    return { id: r.id, comparable: c.comparable, reason: c.reason };
+  });
+}
+
+// ---------------------------------------------------------------------------
 
 function startOfDay(d) {
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
@@ -503,4 +705,5 @@ export default {
   meshExpansionFactor, planGraft, closureFromBaseline, postoperativeDay,
   fitTrajectory, healingRate, classifyTrend, predictCompletion,
   assessComparability, deriveAlerts, overdueFollowUp,
+  DONOR_SITE_THRESHOLDS, donorSiteCycles, comparabilityChain,
 };

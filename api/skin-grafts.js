@@ -23,6 +23,7 @@ import { cors, authenticateRequest } from './_lib/auth.js';
 import {
   planGraft, closureFromBaseline, postoperativeDay, healingRate,
   classifyTrend, predictCompletion, assessComparability, deriveAlerts,
+  donorSiteCycles, comparabilityChain,
   overdueFollowUp,
 } from './_lib/graftAnalysis.js';
 import {
@@ -157,16 +158,19 @@ async function getEpisode(id, res) {
     site.series = await seriesFor(site, episode);
     const points = site.series
       .filter((p) => p.closurePct != null && p.day != null)
-      .map((p) => ({ day: p.day, pct: p.closurePct }));
+      .map((p) => ({ day: p.day, pct: p.closurePct, openAreaCm2: p.openAreaCm2 }));
 
     const kind = site.site_role === 'recipient' ? 'recipient' : 'donor';
+    const donorBaseline = kind === 'donor' ? donorBaselineArea(site, site.series) : null;
     site.rate = healingRate(points, num(site.baseline_area_cm2));
-    site.trend = classifyTrend(points, { kind });
+    site.trend = classifyTrend(points, { kind, baselineAreaCm2: donorBaseline });
+    // Heal-peel-heal: cycles, breakdowns and the closed intervals (donor only).
+    site.donorCycles = kind === 'donor' ? donorSiteCycles(points, { baselineAreaCm2: donorBaseline }) : null;
     // Both kinds get a projection now. A donor site closes by epithelializing;
     // a recipient bed closes as the unhealed part of the graft takes or is
     // covered by advancing epithelium. Either way the clinician wants to know
     // when this wound will be finished with.
-    site.prediction = predictCompletion(points);
+    site.prediction = predictCompletion(points, { kind, baselineAreaCm2: donorBaseline });
 
     const last = site.series[site.series.length - 1];
     site.overdue = last ? overdueFollowUp(last.capturedAt, new Date().toISOString()) : null;
@@ -479,17 +483,26 @@ async function analyseAssessment(body, user, res) {
      a.model_name, a.model_version, num(a.ai_confidence)],
   )).rows[0];
 
+  // A photograph older than ones already measured (an old photo picked from
+  // the record): the photographs after it now follow a different one, so
+  // their comparison is redone. Trend and cycles are worked out afresh below
+  // and on every read, so they need nothing stored.
+  await recomputeLaterComparability(site, a);
+
   // The trend, over everything recorded so far including this photograph.
   const points = (await query(
-    `SELECT postoperative_day AS day, areal_take_pct AS pct
+    `SELECT postoperative_day AS day, areal_take_pct AS pct, open_area_cm2 AS open
      FROM graft_site_analyses
      WHERE site_id = $1 AND postoperative_day IS NOT NULL AND areal_take_pct IS NOT NULL
      ORDER BY postoperative_day`, [site.id],
-  )).rows.map((r) => ({ day: Number(r.day), pct: Number(r.pct) }));
+  )).rows.map((r) => ({ day: Number(r.day), pct: Number(r.pct), openAreaCm2: num(r.open) }));
 
   const kind = site.site_role === 'recipient' ? 'recipient' : 'donor';
-  const trend = classifyTrend(points, { kind });
-  const prediction = kind === 'donor' ? predictCompletion(points) : null;
+  const donorBaseline = kind === 'donor'
+    ? donorBaselineArea(site, points.map((p) => ({ openAreaCm2: p.openAreaCm2 })))
+    : null;
+  const trend = classifyTrend(points, { kind, baselineAreaCm2: donorBaseline });
+  const prediction = kind === 'donor' ? predictCompletion(points, { kind, baselineAreaCm2: donorBaseline }) : null;
 
   const alerts = deriveAlerts({
     siteRole: site.site_role,
@@ -603,5 +616,48 @@ async function audit(user, action, details) {
   } catch (e) {
     // An unrecorded audit line must not fail the clinical action it describes.
     console.warn('skin-graft audit:', e.message);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Donor-site helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * The area a donor site's breakdown is measured against: the recorded harvest
+ * area when there is one, else the first measured open area (owner's choice,
+ * 31 Dec 2026). The locked photographic baseline stands in for "first
+ * measured" when it exists, because it was taken from the earliest photograph.
+ */
+export function donorBaselineArea(site, series) {
+  const harvest = num(site && site.defect_area_cm2);
+  if (harvest != null && harvest > 0) return harvest;
+  const locked = num(site && site.baseline_area_cm2);
+  if (locked != null && locked > 0) return locked;
+  const first = (series || []).find((p) => num(p && p.openAreaCm2) != null && num(p.openAreaCm2) > 0);
+  return first ? num(first.openAreaCm2) : null;
+}
+
+/** Redo the comparison of every photograph of this site taken after `a`. */
+async function recomputeLaterComparability(site, a) {
+  const rows = (await query(
+    `SELECT id, assessed_at, scale_reliable, image_quality_score
+     FROM wound_assessments WHERE wound_id = $1`, [site.wound_id],
+  )).rows;
+  const after = new Date(a.assessed_at).getTime();
+  const later = rows.filter((r) => new Date(r.assessed_at).getTime() > after);
+  if (!later.length) return;
+  const chain = comparabilityChain(rows.map((r) => ({
+    id: r.id, assessedAt: r.assessed_at, scaleReliable: r.scale_reliable,
+    imageQualityScore: num(r.image_quality_score),
+  })));
+  const laterIds = new Set(later.map((r) => r.id));
+  for (const c of chain) {
+    if (!laterIds.has(c.id)) continue;
+    await query(
+      `UPDATE graft_site_analyses SET comparable = $1, comparability_reason = $2
+       WHERE site_id = $3 AND assessment_id = $4`,
+      [c.comparable, c.reason, site.id, c.id],
+    );
   }
 }

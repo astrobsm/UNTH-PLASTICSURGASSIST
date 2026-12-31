@@ -26,6 +26,7 @@ import { aiWoundMeasurement, type WoundProgressEntry } from '../services/aiWound
 import type { ImageQualityReport } from '../services/woundImageQuality';
 import { putLocalImage } from '../services/woundImageStore';
 import { refFromImageUrl } from '../services/woundImageSync';
+import { assessmentDateFor, todayInputValue } from '../utils/photoAssessmentDate';
 import { submitCapture } from '../services/captureQueue';
 import { CAPTURE_WAITING_MESSAGE, PendingCapturesBanner } from '../components/captures/PendingCapturesBanner';
 import toast from 'react-hot-toast';
@@ -929,6 +930,13 @@ export const CaptureAssessmentModal: React.FC<{
   const [chosen, setChosen] = useState<PickedPhoto | null>(null);
   const [pickingPhoto, setPickingPhoto] = useState(false);
   const photo = initialPhoto ?? (chosen ? { file: chosen.file, capturedAt: chosen.capturedAt } : null);
+  // An existing photograph with no recorded date is never given today's date:
+  // the clinician enters it (owner's choice, 31 Dec 2026).
+  const photoDated = initialPhoto
+    ? { capturedAt: initialPhoto.capturedAt || null, dateKnown: !!initialPhoto.capturedAt }
+    : chosen ? { capturedAt: chosen.capturedAt, dateKnown: chosen.dateKnown } : null;
+  const photoNoDate = !!photoDated && !photoDated.dateKnown;
+  const [takenOn, setTakenOn] = useState('');
   /** From "Trace the margin" / "Guided capture": the trace, its photographs and their scale. */
   const [marginTrace, setMarginTrace] = useState<SavedTrace | null>(null);
   const [tracePhotos, setTracePhotos] = useState<WoundPhotoMeta[]>([]);
@@ -1169,6 +1177,8 @@ export const CaptureAssessmentModal: React.FC<{
       setError('A wound area greater than zero is required. If the photograph could not be measured, enter the dimensions manually.');
       return;
     }
+    const when = assessmentDateFor(photoDated, takenOn);
+    if ('reason' in when) { setError(when.reason); return; }
     setSaving(true);
     setError('');
     try {
@@ -1238,7 +1248,7 @@ export const CaptureAssessmentModal: React.FC<{
         model_name: marginTrace ? 'clinician-trace' : 'on-device-cv',
         model_version: PIPELINE_VERSION,
         preprocessing_version: PIPELINE_VERSION,
-        assessed_at: photo?.capturedAt || new Date().toISOString(),
+        assessed_at: when.iso,
       };
 
       // Kept on the device and sent step by step: the assessment, then the
@@ -1370,7 +1380,7 @@ export const CaptureAssessmentModal: React.FC<{
             </button>
             {chosen && (
               <span className="text-xs text-gray-600" data-testid="chosen-photo-note">
-                Measuring the photo {chosen.dateKnown ? `taken ${new Date(chosen.capturedAt).toLocaleString()}; the assessment keeps that date` : 'with no recorded date; today\'s date will be used'}.
+                Measuring the photo {chosen.dateKnown ? `taken ${new Date(chosen.capturedAt).toLocaleString()}; the assessment keeps that date` : 'with no recorded date; enter the date it was taken below'}.
                 {' '}<button type="button" className="text-teal-700 underline" onClick={() => { setChosen(null); setMarginTrace(null); setTracePhotos([]); setOverlayUrl(null); setM({}); }}>Clear</button>
               </span>
             )}
@@ -1598,10 +1608,18 @@ export const CaptureAssessmentModal: React.FC<{
 
       <BedsideAssessmentFields value={m} onChange={patch => setM(prev => ({ ...prev, ...patch }))} />
 
+      {photoNoDate && (
+        <label className="block mt-3 p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-900">
+          <span className="font-medium">This photograph has no recorded date.</span> Enter the date it was taken; the healing chart is plotted from it.
+          <input type="date" required max={todayInputValue()} value={takenOn} onChange={e => setTakenOn(e.target.value)}
+            data-testid="monitor-photo-date" className="mt-2 block w-full sm:w-56 px-3 py-2 rounded-lg border border-amber-300 bg-white" />
+        </label>
+      )}
+
       {error && <p className="text-sm text-red-600 mt-2">{error}</p>}
       <div className="flex gap-2 pt-3">
         <button onClick={onClose} className="flex-1 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm font-medium">Cancel</button>
-        <button onClick={save} disabled={saving} className="flex-1 py-2 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white rounded-lg text-sm font-medium flex items-center justify-center gap-2">
+        <button onClick={save} disabled={saving || (photoNoDate && !takenOn)} className="flex-1 py-2 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white rounded-lg text-sm font-medium flex items-center justify-center gap-2">
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null} Save assessment
         </button>
       </div>

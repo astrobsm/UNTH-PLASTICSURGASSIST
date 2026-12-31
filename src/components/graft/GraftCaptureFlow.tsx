@@ -42,6 +42,8 @@ import { RegionTracer, type TraceResult } from '../wound/RegionTracer';
 import { LAYER_META, measureLayeredTrace } from '../../services/tracedRegions';
 import { measurementAtScale, type PixelMeasurements, type Point as PxPoint } from '../../services/manualScale';
 import { ChoosePatientPhoto, type PickedPhoto } from '../photos/ChoosePatientPhoto';
+import { assessmentDateFor, todayInputValue } from '../../utils/photoAssessmentDate';
+import { refFromImageUrl } from '../../services/woundImageSync';
 
 const PIPELINE_VERSION = '2026.08-cv1';
 
@@ -94,6 +96,9 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
   const isDonor = site.site_role === 'donor';
   // A photograph picked from the record keeps its own time and location on the copies made here.
   const pickedRef = useRef<PickedPhoto | null>(null);
+  // A picked photograph with no recorded date: the clinician must enter it.
+  const [pickedNoDate, setPickedNoDate] = useState(false);
+  const [takenOn, setTakenOn] = useState('');
   const pickedStamp = () => {
     const p = pickedRef.current;
     return p ? { capturedAt: p.capturedAt, bodySite: p.bodySite, place: p.place, latitude: p.latitude, longitude: p.longitude, accuracyM: p.accuracyM } : {};
@@ -275,12 +280,15 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
     const blob: Blob = await new Promise((resolve) =>
       canvas.toBlob((b) => resolve(b as Blob), 'image/jpeg', 0.92));
     pickedRef.current = null;
+    setPickedNoDate(false);
     setPreviewUrl(URL.createObjectURL(blob));
     await analyse(blob, canvas.width, canvas.height, imageData);
   }, [analyse]);
 
   const fromFile = useCallback(async (file: File, picked?: PickedPhoto | null) => {
     pickedRef.current = picked ?? null;
+    setPickedNoDate(!!picked && !picked.dateKnown);
+    setTakenOn('');
     const bitmap = await createImageBitmap(file);
     const canvas = document.createElement('canvas');
     canvas.width = bitmap.width;
@@ -343,6 +351,10 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
 
   const save = async () => {
     if (!measurement || stage === 'saving') return;
+    // The assessment is dated when the photograph was taken, never "today" for
+    // an old photograph — the postoperative day is counted from this date.
+    const when = assessmentDateFor(pickedRef.current, takenOn);
+    if ('reason' in when) { setError(when.reason); return; }
     setStage('saving');
     setError('');
     try {
@@ -376,7 +388,7 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
         model_name: 'on-device-cv',
         model_version: PIPELINE_VERSION,
         preprocessing_version: PIPELINE_VERSION,
-        assessed_at: new Date().toISOString(),
+        assessed_at: when.iso,
       };
 
       // Kept on the device and sent step by step: the assessment, then its
@@ -530,6 +542,8 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
                 />
               </label>
               <ChoosePatientPhoto patientId={patientId} disabled={stage === 'analysing'}
+                woundId={Number(site.wound_id)}
+                measuredRefs={(site.series || []).map((p) => refFromImageUrl(p.imageUrl)).filter((r): r is string => !!r)}
                 onPick={(p) => fromFile(p.file, p)}
                 className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-teal-300 font-medium text-teal-800 hover:bg-teal-50 disabled:opacity-50" />
             </div>
@@ -707,6 +721,16 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
               calculated from this area once it is saved.
             </p>
 
+            {pickedNoDate && (
+              <label className="block p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-900">
+                <span className="font-medium">This photograph has no recorded date.</span> Enter the date it was taken —
+                the postoperative day is counted from it.
+                <input type="date" required max={todayInputValue()} value={takenOn}
+                  onChange={(e) => setTakenOn(e.target.value)} data-testid="graft-photo-date"
+                  className="mt-2 block w-full sm:w-56 px-3 py-2 rounded-lg border border-amber-300 bg-white" />
+              </label>
+            )}
+
             {error && (
               <div role="alert" className="flex items-start gap-2 p-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800">
                 <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" /> <span>{error}</span>
@@ -722,7 +746,7 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
               </button>
               <button
                 onClick={() => void save()}
-                disabled={stage === 'saving'}
+                disabled={stage === 'saving' || (pickedNoDate && !takenOn)}
                 className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-teal-600 text-white font-semibold hover:bg-teal-700 disabled:opacity-60"
               >
                 {stage === 'saving' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}

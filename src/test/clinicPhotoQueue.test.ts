@@ -85,7 +85,12 @@ describe('the monitor wiring', () => {
   it('the assessment keeps the clinic photo\'s time, and the photo opens in the tracer', () => {
     // A clinic photo wins over a photo picked from the patient's photos.
     expect(page).toMatch(/const photo = initialPhoto \?\?/);
-    expect(page).toMatch(/assessed_at: photo\?\.capturedAt \|\| new Date\(\)\.toISOString\(\)/);
+    // The clinic photo's own time is kept; with no recorded time the clinician
+    // must enter the date (never today's date by assumption, owner 31 Dec 2026).
+    expect(page).toMatch(/capturedAt: initialPhoto\.capturedAt \|\| null, dateKnown: !!initialPhoto\.capturedAt/);
+    expect(page).toMatch(/assessmentDateFor\(photoDated, takenOn\)/);
+    expect(page).toMatch(/assessed_at: when\.iso/);
+    expect(page).not.toMatch(/assessed_at: photo\?\.capturedAt \|\| new Date\(\)/);
     expect(page).toMatch(/initialFile=\{photo\?\.file \?\? null\}/);
     expect(page).toMatch(/await finishPhoto\(measuring\.photo\.id\)/);
   });
