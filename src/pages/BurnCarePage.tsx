@@ -60,7 +60,9 @@ const BurnCarePage: React.FC = () => {
   // wound-progress panel below follows whoever the module is showing.
   const { patient: trackedPatient } = useSelectedPatient();
   useOnSelectedPatient((p) => {
-    const existing = patients.find(bp => String(bp.patientId || (bp as any).patient_id) === String(p.id));
+    // Charts saved before 31 Dec 2026 hold the hospital number in patientId.
+    const existing = patients.find(bp => String(bp.patientId || (bp as any).patient_id) === String(p.id))
+      || patients.find(bp => !!p.hospital_number && String(bp.hospitalNumber || bp.patientId || '') === String(p.hospital_number));
     if (existing) {
       setSelectedPatient(existing);
       setPendingAdmissionPatient(null);
@@ -117,7 +119,7 @@ const BurnCarePage: React.FC = () => {
   };
 
   const filteredPatients = patients.filter(patient => {
-    const matchesSearch = (patient.patientId || '').toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesSearch = (patient.hospitalNumber || patient.patientId || '').toLowerCase().includes(searchTerm.toLowerCase());
     const matchesFilter = 
       filterStatus === 'all' ||
       (filterStatus === 'active' && patient.status === 'active') ||
@@ -142,6 +144,7 @@ const BurnCarePage: React.FC = () => {
       const burnRecord = {
         ...newPatient,
         patient_id: newPatient.patientId,
+        hospital_number: newPatient.hospitalNumber || '',
         admission_date: newPatient.admissionDate || new Date(),
         tbsa_percentage: newPatient.tbsaAssessment?.totalTBSA || 0,
         mechanism: newPatient.mechanism || '',
@@ -403,7 +406,7 @@ const BurnCarePage: React.FC = () => {
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-semibold text-gray-900">{patient.patientId}</span>
+                          <span className="font-semibold text-gray-900">{patient.hospitalNumber || patient.patientId}</span>
                           {getSeverityBadge(patient)}
                         </div>
                         <div className="flex items-center gap-4 text-sm text-gray-500 mt-1">

@@ -1,6 +1,7 @@
 // Sync API endpoint for offline data synchronization
 import { query, getPool } from '../_lib/db.js';
 import { cors, authenticateRequest } from '../_lib/auth.js';
+import { resolveBurnPatientLink, strictIntId } from '../_lib/burnPatientLink.js';
 import { ensureDetoxColumns, DETOX_TABLES } from '../_lib/detoxSchema.js';
 import { ensureLymphedemaColumns, LYMPHEDEMA_TABLES } from '../_lib/lymphedemaSchema.js';
 import { ensureModuleColumns, MODULE_COLUMNS } from '../_lib/moduleColumns.js';
@@ -767,6 +768,17 @@ async function handlePush(data, user, res) {
             }
           }
 
+          if (resolvedEntityType === 'burn_patients') {
+            const linked = await resolveBurnPatientLink(snakePayload, async (hn) => {
+              const r = await query(
+                'SELECT id FROM patients WHERE UPPER(TRIM(hospital_number)) = UPPER(TRIM($1)) LIMIT 2',
+                [hn]
+              );
+              return r.rows.map(row => row.id);
+            });
+            Object.assign(snakePayload, linked);
+          }
+
           // Coerce patient_id to integer for tables with INTEGER REFERENCES patients(id)
           const integerPatientIdTables = [
             'dvt_assessments', 'pressure_sore_assessments', 'nutritional_assessments',
@@ -777,8 +789,10 @@ async function handlePush(data, user, res) {
             'progress_notes', 'sjs_assessments'
           ];
           if (integerPatientIdTables.includes(resolvedEntityType) && snakePayload.patient_id) {
-            const parsed = parseInt(snakePayload.patient_id, 10);
-            if (!isNaN(parsed)) {
+            // Whole numbers only: parseInt read "2024/015" (or a uuid starting
+            // with digits) as a different patient's id.
+            const parsed = strictIntId(snakePayload.patient_id);
+            if (parsed !== null) {
               snakePayload.patient_id = parsed;
             }
           }

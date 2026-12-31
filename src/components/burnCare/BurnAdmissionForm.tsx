@@ -121,7 +121,9 @@ const BurnAdmissionForm: React.FC<BurnAdmissionFormProps> = ({ onComplete, onCan
   const [showPatientSelector, setShowPatientSelector] = useState(!seedPatient);
   
   // Step 1: Patient Info
-  const [patientId, setPatientId] = useState(seedPatient?.hospital_number || '');
+  // Shown only. The chart is linked by the chosen patient's database id; the
+  // hospital number used to be saved as the id, which sync read as another patient.
+  const [hospitalNumber, setHospitalNumber] = useState(seedPatient?.hospital_number || '');
   const [age, setAge] = useState<number>(30);
   const [weight, setWeight] = useState<number>(70);
   const [gender, setGender] = useState<'male' | 'female'>(
@@ -151,7 +153,7 @@ const BurnAdmissionForm: React.FC<BurnAdmissionFormProps> = ({ onComplete, onCan
     if (!initialPatient) return;
     setSelectedPatient(initialPatient);
     setShowPatientSelector(false);
-    setPatientId(initialPatient.hospital_number || '');
+    setHospitalNumber(initialPatient.hospital_number || '');
     if (initialPatient.gender) {
       setGender(initialPatient.gender.toLowerCase() === 'female' ? 'female' : 'male');
     }
@@ -187,7 +189,7 @@ const BurnAdmissionForm: React.FC<BurnAdmissionFormProps> = ({ onComplete, onCan
 
   const handlePatientSelect = (patient: Patient) => {
     setSelectedPatient(patient);
-    setPatientId(patient.hospital_number);
+    setHospitalNumber(patient.hospital_number);
     setShowPatientSelector(false);
     
     // Pre-fill gender if patient has it
@@ -316,7 +318,8 @@ const BurnAdmissionForm: React.FC<BurnAdmissionFormProps> = ({ onComplete, onCan
   const handleSubmit = () => {
     const patient: BurnPatient = {
       id: uuidv4(),
-      patientId,
+      patientId: String(selectedPatient?.id ?? ''),
+      hospitalNumber,
       admissionDate: new Date(admissionDate),
       timeOfBurn: new Date(timeOfBurn),
       mechanism,
@@ -403,16 +406,21 @@ const BurnAdmissionForm: React.FC<BurnAdmissionFormProps> = ({ onComplete, onCan
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Patient ID / Hospital Number *
+                  Hospital number *
                 </label>
                 <input
                   type="text"
-                  value={patientId}
-                  onChange={(e) => setPatientId(e.target.value)}
+                  value={hospitalNumber}
+                  data-testid="burn-hospital-number"
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
-                  placeholder="Enter patient ID"
-                  readOnly={!!selectedPatient}
+                  placeholder="Choose the patient above"
+                  readOnly
                 />
+                {!selectedPatient && (
+                  <p className="mt-1 text-xs text-amber-700" data-testid="burn-choose-patient">
+                    Choose the patient from the list first — a burn chart must belong to a registered patient.
+                  </p>
+                )}
               </div>
 
               <div>
@@ -1075,7 +1083,7 @@ const BurnAdmissionForm: React.FC<BurnAdmissionFormProps> = ({ onComplete, onCan
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 sm:gap-x-8 gap-y-2 text-sm">
                 <div className="flex justify-between">
                   <span className="text-gray-600">Patient ID:</span>
-                  <span className="font-medium">{patientId}</span>
+                  <span className="font-medium">{hospitalNumber}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-600">Age/Gender:</span>
@@ -1133,7 +1141,7 @@ const BurnAdmissionForm: React.FC<BurnAdmissionFormProps> = ({ onComplete, onCan
   const isStepValid = (): boolean => {
     switch (currentStep) {
       case 1:
-        return patientId.trim() !== '' && age > 0 && weight > 0;
+        return !!selectedPatient && age > 0 && weight > 0;
       case 2:
         return true;
       case 3:

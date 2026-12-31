@@ -3,6 +3,7 @@ import { query } from './_lib/db.js';
 import { ensureRecordStatus, markEnteredInError, notInError, reasonFrom, auditClinical } from './_lib/clinicalRecords.js';
 
 import { cors, authenticateRequest } from './_lib/auth.js';
+import { canEditPrescription } from './_lib/prescriptionRoles.js';
 import { idempotent, rememberResponse } from './_lib/idempotency.js';
 
 async function ensureTable() {
@@ -55,11 +56,17 @@ export default async function handler(req, res) {
         return await createPrescription(req.body, auth.user, req, res);
       case 'PUT':
       case 'PATCH':
+        if (!canEditPrescription(auth.user)) {
+          return res.status(403).json({ error: 'Only a doctor or an administrator can change a prescription' });
+        }
         if (!prescriptionId) {
           return res.status(400).json({ error: 'Prescription ID required' });
         }
         return await updatePrescription(prescriptionId, req.body, res);
       case 'DELETE':
+        if (!canEditPrescription(auth.user)) {
+          return res.status(403).json({ error: 'Only a doctor or an administrator can withdraw a prescription' });
+        }
         if (!prescriptionId) {
           return res.status(400).json({ error: 'Prescription ID required' });
         }

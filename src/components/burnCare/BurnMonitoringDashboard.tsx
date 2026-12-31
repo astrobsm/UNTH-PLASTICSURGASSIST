@@ -283,7 +283,7 @@ const BurnMonitoringDashboard: React.FC<BurnMonitoringDashboardProps> = ({ patie
                 <ArrowLeft className="h-6 w-6" />
               </button>
               <div>
-                <h1 className="text-xl font-bold">{patient.patientId}</h1>
+                <h1 className="text-xl font-bold">{patient.hospitalNumber || patient.patientId}</h1>
                 <p className="text-orange-100 text-sm">
                   {patient.age}y {patient.gender} • {patient.weight}kg • 
                   {patient.tbsaAssessment.totalTBSA}% TBSA {patient.mechanism} burn
@@ -1205,7 +1205,7 @@ const BurnMonitoringDashboard: React.FC<BurnMonitoringDashboardProps> = ({ patie
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-0 sm:p-4">
           <BurnFollowUpAssessment
             burnPatientId={patient.id}
-            patientName={patient.patientId}
+            patientName={patient.hospitalNumber || patient.patientId}
             injuryDate={patient.timeOfBurn}
             initialTBSA={patient.tbsaAssessment.totalTBSA}
             fullThicknessTBSA={burnCareService.calculateTBSALundBrowder(

@@ -17,7 +17,9 @@ import { assessSepsis, meanArterialPressure } from './clinicianAssistant/calcula
 
 export interface BurnPatient {
   id: string;
+  /** The patient's database id (patients.id). Charts saved before 31 Dec 2026 hold the hospital number here. */
   patientId: string;
+  hospitalNumber?: string;
   admissionDate: Date;
   timeOfBurn: Date;
   mechanism: BurnMechanism;
