@@ -397,7 +397,7 @@ export function buildPlan(t: ClinicalTemplate, a: Answers, previous: PlanLine[] 
     const old = prev.get(id);
     if (!on) { if (old?.edited) out.push(old); return; }
     out.push(old ? { ...old, text: old.edited ? old.text : txt, priority: r.priority ?? old.priority } :
-      { id, domain: r.domain, text: txt, kind: r.kind || (r.domain === 'Investigations' ? 'investigation' : 'treatment'), priority: r.priority, why: r.why, source: 'template', include: true });
+      { id, domain: r.domain, text: txt, kind: r.kind || (r.domain === 'Investigations' ? 'investigation' : 'treatment'), priority: r.priority, why: r.why, source: 'template', include: !r.optIn, ...(r.optIn ? { accept: true } : {}) });
   });
   for (const l of previous) if (l.source === 'clinician') out.push(l);
   return out.sort((x, y) => PLAN_DOMAINS.indexOf(x.domain) - PLAN_DOMAINS.indexOf(y.domain));

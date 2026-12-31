@@ -17,6 +17,8 @@ export interface ReviewRequest {
   /** The fields that asked for it (printed in the form's "For" column). */
   fields: string[];
   orderId?: string | number;
+  /** Printed with the test (e.g. a biopsy's specimen checklist). */
+  checklist?: string[];
 }
 
 export interface CreateResult {
@@ -34,7 +36,7 @@ export async function createReviewRequests(patientId: string, requests: ReviewRe
     try {
       const res: any = await apiClient.saveOrQueue('/lab-orders', {
         patient_id: patientId, test_type: r.category, test_name: r.test, priority: r.priority, status: 'pending',
-        clinical_notes: [`${source}: ${r.fields.join(', ')}`, note?.trim()].filter(Boolean).join(' — '),
+        clinical_notes: [`${source}: ${r.fields.join(', ')}`, ...(r.checklist || []), note?.trim()].filter(Boolean).join(' — '),
       });
       orders[r.test] = res?._queued ? 'queued' : (res?.labOrder?.id ?? res?.id ?? 'created');
     } catch (e: any) {
@@ -61,7 +63,7 @@ export async function printReviewRequestForm(patient: RequestFormPatient, reques
     patientGender: patient.gender,
     diagnosis: patient.diagnosis || '',
     investigations: [],
-    requestRows: requests.map(r => ({ name: r.test, type: r.type === 'imaging' ? 'Imaging' : 'Lab', priority: r.priority, note: r.fields.join(', ') })),
+    requestRows: requests.map(r => ({ name: r.test, type: r.type === 'imaging' ? 'Imaging' : 'Lab', priority: r.priority, note: [r.fields.join(', '), ...(r.checklist?.length ? ['SPECIMEN CHECKLIST:', ...r.checklist] : [])].join(' ') })),
     requestedBy: opts.requestedBy,
     requestDate: new Date(),
     clinicalIndication: opts.note?.trim() || undefined,

@@ -95,6 +95,11 @@ export interface PlanRule {
   when?: (a: Answers) => boolean;
   /** The units this line refers the patient to (consult letters on signing). */
   referrals?: PlanReferral[];
+  /**
+   * A treatment-ladder line: proposed UNTICKED, so the clinician accepts,
+   * edits or rejects it line by line (donor site review, owner's brief 6.3).
+   */
+  optIn?: boolean;
 }
 
 /** A plan line in the saved encounter: proposed by a rule or added by hand, editable, and kept only when included. */
@@ -109,6 +114,8 @@ export interface PlanLine {
   include: boolean;
   /** The clinician changed the wording — keep it even if the answers change. */
   edited?: boolean;
+  /** Proposed unticked: the clinician must accept it (PlanRule.optIn). */
+  accept?: boolean;
 }
 
 export interface ClinicalTemplate {

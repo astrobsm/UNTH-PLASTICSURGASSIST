@@ -15,6 +15,7 @@
 import type { Question } from '../clerking/types';
 import { isVisible } from '../clerking/engine';
 import type { ClinicalTemplate, TemplateData } from './types';
+import { SPECIMEN_CHECKLIST } from '../donorSite/rules';
 
 export type FieldStatus = 'na' | 'requested';
 export type RequestType = 'lab' | 'imaging';
@@ -25,6 +26,8 @@ export interface RequestableTest {
   /** lab_orders.test_type (labService LabCategory). */
   category: string;
   type: RequestType;
+  /** Printed with the test on the request form (e.g. a biopsy's specimen checklist). */
+  checklist?: string[];
 }
 
 const lab = (test: string, category = 'biochemistry'): RequestableTest => ({ test, category, type: 'lab' });
@@ -89,6 +92,8 @@ export const SELECT_TESTS: Record<string, RequestableTest> = {
   'us|Ultrasound of the tendon': img('Ultrasound of the injured tendon'),
   'us|Ultrasound of the hand': img('Ultrasound of the hand (collection / flexor sheath)'),
   'culture|Pus / tissue culture': lab('Pus / tissue culture (M/C/S)', 'microbiology'),
+  // Donor site review: one request, three specimens, the checklist printed with it.
+  'biopsy|Donor site biopsy (3 specimens)': { ...lab('Donor site biopsy — 3 specimens (H&E / PAS, immunofluorescence, culture)', 'histopathology'), checklist: SPECIMEN_CHECKLIST },
 };
 
 /**
@@ -98,7 +103,7 @@ export const SELECT_TESTS: Record<string, RequestableTest> = {
 const NOT_A_MEASUREMENT = new Set([
   'admissions', 'age_mo', 'age_wk', 'age_y', 'baseline_area', 'crises', 'days', 'distance', 'duration_mo', 'duration_wk',
   'fu_weeks', 'hours', 'injections', 'margin', 'n_ulcers', 'next_weeks', 'npwt_pressure', 'pack_years', 'pod', 'prev_area', 'prev_ulcers',
-  'resection_est', 'standing', 'usual_fluid', 'weeks', 'weeks_since_first', 'lrinec',
+  'resection_est', 'standing', 'usual_fluid', 'weeks', 'weeks_since_first', 'lrinec', 'day', 'open_wk', 'n_breakdowns',
 ]);
 
 const answered = (v: any) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && v.length === 0);

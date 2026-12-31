@@ -21,6 +21,10 @@ import { clinicalEncounterService, localDraft, type ClinicalEncounter } from '..
 import { QuestionGrid, Section } from '../clerking/fields';
 import { WoundPhotoMeasure } from './WoundPhotoMeasure';
 import { ScdMonitorLink } from './ScdMonitorLink';
+import { DonorSiteLink } from './DonorSiteLink';
+import { DonorSitePanel } from './DonorSitePanel';
+import { DONOR_SITE_ID } from '../../../clinical/conditions/donorSite';
+import { DONOR_BASIS_LEGEND, DONOR_DRAFT } from '../../../clinical/donorSite/rules';
 import { BASIS_LEGEND, SCD_ULCER_ID } from '../../../clinical/templates/scdUlcerReview';
 import type { Question } from '../../../clinical/clerking/types';
 import {
@@ -209,7 +213,7 @@ const PlanEditor: React.FC<{ plan: PlanLine[]; onChange: (p: PlanLine[]) => void
             <ul className="divide-y divide-gray-100">
               {ls.map(l => (
                 <li key={l.id} className={`px-3 py-2 flex items-start gap-2 ${l.include ? '' : 'opacity-50'}`}>
-                  <input type="checkbox" className="mt-1.5" checked={l.include} disabled={readOnly} aria-label="Include in plan" onChange={e => set(l.id, { include: e.target.checked })} />
+                  <input type="checkbox" className="mt-1.5" checked={l.include} disabled={readOnly} aria-label={l.accept ? 'Accept this line' : 'Include in plan'} onChange={e => set(l.id, { include: e.target.checked })} />
                   <div className="flex-1 min-w-0">
                     <textarea rows={1} disabled={readOnly} value={l.text} onChange={e => set(l.id, { text: e.target.value, edited: true })}
                       className="w-full text-sm border-0 border-b border-transparent focus:border-green-400 focus:ring-0 p-0 resize-y bg-transparent" />
@@ -218,6 +222,7 @@ const PlanEditor: React.FC<{ plan: PlanLine[]; onChange: (p: PlanLine[]) => void
                       {l.kind === 'investigation' && <span className="mr-1">🔬 investigation</span>}
                       {l.source === 'clinician' ? 'added by clinician' : showWhy ? l.why || '' : ''}
                       {l.edited && l.source === 'template' && ' · edited'}
+                      {l.accept && !l.include && <span className="ml-1 text-amber-700">· tick to accept</span>}
                     </span>
                   </div>
                   {!readOnly && (
@@ -450,7 +455,7 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
   const diagnosis = () => String((template && data ? conditionDiagnosis(template, data.answers) : null) || data?.answers?.indication?.diagnosis || data?.answers?.wound_hx?.aetiology || template?.title || '');
   const conditionDef = template?.kind === 'condition_review' && template.procedureId ? CONDITION_BY_ID[template.procedureId] : undefined;
   const workingDx = useMemo(() => (template && data ? conditionDiagnosis(template, data.answers) : null), [template, data?.answers]);
-  const toReview = (items: RequestItem[]) => items.map(i => ({ test: i.test, category: i.category, type: i.type, priority: i.priority, fields: i.fields, orderId: i.orderId }));
+  const toReview = (items: RequestItem[]) => items.map(i => ({ test: i.test, category: i.category, type: i.type, priority: i.priority, fields: i.fields, orderId: i.orderId, ...(i.checklist ? { checklist: i.checklist } : {}) }));
 
   const printRequests = async (items: RequestItem[] = requests) => {
     if (!items.length) return;
@@ -619,10 +624,16 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
                       <ScdMonitorLink patientId={patientId} answers={data.answers} readOnly={readOnly}
                         onFill={(m) => setData(d => (d ? { ...d, answers: { ...d.answers, measure: { ...(d.answers.measure || {}), ...m } } } : d))} />
                     )}
+                    {s.id === 'ds_time' && template.procedureId === DONOR_SITE_ID && (
+                      <DonorSiteLink patientId={patientId} answers={data.answers} readOnly={readOnly}
+                        onFill={(m) => setData(d => (d ? { ...d, answers: { ...d.answers, ds_time: { ...(d.answers.ds_time || {}), ...m } } } : d))} />
+                    )}
                     <QuestionGrid questions={withEgfrHint(s.id, s.questions)} answers={data.answers[s.id] || {}} onChange={(id, v) => setAns(s.id, id, v)} chipsFor={readOnly ? undefined : chipsFor(s.id)} unitFor={unitFor(s.id)} />
                   </Section>
                 );
               })}
+
+              {template.procedureId === DONOR_SITE_ID && <DonorSitePanel answers={data.answers} ageYears={data.ageYears ?? ctx.ageYears ?? null} />}
 
               {flags.length > 0 && (
                 <div className="rounded-xl border border-red-300 bg-red-50 p-3">
@@ -673,6 +684,7 @@ export const TemplatedReviewForm: React.FC<Props> = ({ patientId, patientLabel, 
                 badge={<span className="text-[11px] px-2 py-0.5 rounded-full bg-green-100 text-green-800">{data.plan.filter(l => l.include).length} items</span>}>
                 <PlanEditor plan={data.plan} onChange={plan => setData(d => (d ? { ...d, plan } : d))} readOnly={readOnly} />
                 {template.procedureId === SCD_ULCER_ID && <p className="text-[11px] text-gray-500">{BASIS_LEGEND}. Draft for clinician review — the clinician examines, decides and signs.</p>}
+                {template.procedureId === DONOR_SITE_ID && <p className="text-[11px] text-gray-500">{DONOR_BASIS_LEGEND}. {DONOR_DRAFT}. Treatment-ladder lines start unticked: tick to accept, edit the wording, or leave unticked to reject.</p>}
                 <textarea rows={2} className="w-full rounded-lg border border-gray-300 px-2.5 py-2 text-sm" placeholder="Additional notes (optional)"
                   value={data.notes || ''} onChange={e => setData(d => (d ? { ...d, notes: e.target.value || undefined } : d))} />
               </Section>

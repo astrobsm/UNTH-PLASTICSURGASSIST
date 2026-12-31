@@ -154,6 +154,20 @@ async function getEpisode(id, res) {
     [id],
   )).rows;
 
+  // Signed donor site reviews: a clinician-recorded peel / blister, or
+  // "closed, no dressing needed", joins that site's heal-peel-heal cycles.
+  let donorReviews = [];
+  if (sites.some((s) => s.site_role !== 'recipient')) {
+    try {
+      donorReviews = (await query(
+        `SELECT id, data, signed_at, created_at FROM clinical_encounters
+          WHERE patient_id = $1 AND encounter_type = 'condition_review' AND status = 'signed'
+            AND data->>'procedureId' = 'donor_site'`,
+        [String(episode.patient_id)],
+      )).rows;
+    } catch { donorReviews = []; }
+  }
+
   for (const site of sites) {
     site.series = await seriesFor(site, episode);
     const points = site.series
@@ -165,7 +179,9 @@ async function getEpisode(id, res) {
     site.rate = healingRate(points, num(site.baseline_area_cm2));
     site.trend = classifyTrend(points, { kind, baselineAreaCm2: donorBaseline });
     // Heal-peel-heal: cycles, breakdowns and the closed intervals (donor only).
-    site.donorCycles = kind === 'donor' ? donorSiteCycles(points, { baselineAreaCm2: donorBaseline }) : null;
+    site.donorCycles = kind === 'donor'
+      ? donorSiteCycles([...points, ...reviewFindingPoints(donorReviews, site, episode)], { baselineAreaCm2: donorBaseline })
+      : null;
     // Both kinds get a projection now. A donor site closes by epithelializing;
     // a recipient bed closes as the unhealed part of the graft takes or is
     // covered by advancing epithelium. Either way the clinician wants to know
@@ -629,6 +645,36 @@ async function audit(user, action, details) {
  * 31 Dec 2026). The locked photographic baseline stands in for "first
  * measured" when it exists, because it was taken from the earliest photograph.
  */
+/**
+ * Points for donorSiteCycles from signed donor site reviews linked to this
+ * site (answers.ds_time.graft_site_id): a peel or blister recorded by a
+ * clinician is a breakdown at any size; "closed" with "no dressing needed"
+ * is a durability confirmation. Dated by the examination date, else the
+ * signing date.
+ */
+export function reviewFindingPoints(reviews, site, episode) {
+  const out = [];
+  for (const r of reviews || []) {
+    const a = (r && r.data && r.data.answers) || {};
+    const t = a.ds_time || {};
+    const e = a.ds_exam || {};
+    if (t.graft_site_id == null || String(t.graft_site_id) !== String(site.id)) continue;
+    const when = typeof e.exam_date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(e.exam_date) ? e.exam_date : (r.signed_at || r.created_at);
+    const day = postoperativeDay(episode.operation_date, when);
+    if (day == null) continue;
+    const breakdown = e.peel_today === 'Yes';
+    const closed = !breakdown && e.closed === 'Yes \u2014 closed today';
+    if (!breakdown && !closed) continue;
+    out.push({
+      day,
+      ...(breakdown ? { clinicianBreakdown: true } : {}),
+      ...(closed ? { clinicianClosed: true, noDressing: e.dressing_needed === 'No \u2014 no dressing needed' } : {}),
+      reviewId: r.id,
+    });
+  }
+  return out;
+}
+
 export function donorBaselineArea(site, series) {
   const harvest = num(site && site.defect_area_cm2);
   if (harvest != null && harvest > 0) return harvest;

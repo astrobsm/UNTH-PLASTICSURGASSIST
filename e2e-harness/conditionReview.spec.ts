@@ -417,3 +417,59 @@ test('burns, cellulitis, lymphoedema and keloid reviews open from the picker wit
   }
   expect(errors).toEqual([]);
 });
+
+test('donor site review (360 px): a nodule at day 40 asks for an urgent biopsy; the steroid stays blocked until every exclusion and both dates are recorded', async ({ page }) => {
+  await page.route(/\/api\/(?!_lib\/)/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/e2e-harness/condition-review.html?new');
+  await page.getByTestId('pick-condition-donor_site').click();
+  await expect(page.getByRole('heading', { name: /Donor site review/ })).toBeVisible();
+  const chip = (t: string) => page.locator('button', { hasText: new RegExp(`^${t.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`) }).first();
+
+  // Day 40, a nodule: the urgent biopsy prompt, with the three specimens.
+  await page.getByRole('spinbutton', { name: /^Days since the harvest/ }).fill('40');
+  await chip('Nodule or rolled edge').click();
+  const biopsy = page.getByTestId('donor-biopsy-prompt');
+  await expect(biopsy).toContainText('URGENT biopsy');
+  await expect(biopsy).toContainText('NEVER formalin');
+  await expect(page.getByText(/Nodule or rolled edge on the donor site: URGENT biopsy/).first()).toBeAttached();
+  await expect(page.getByTestId('donor-differential')).not.toContainText('%');
+
+  // Hypergranulation: the steroid is blocked until all five exclusions and both dates.
+  await chip('Raised, moist, red overgrown granulation').click();
+  const gate = page.getByTestId('donor-steroid-gate');
+  await expect(gate).toContainText('BLOCKED');
+  const exclusions = [/^Bacterial infection/, /^Mycobacterial infection/, /^Fungal infection/, /^Herpes/, /^Malignancy \(SCC/];
+  for (const [i, re] of exclusions.entries()) {
+    await page.getByLabel(re).selectOption('Excluded');
+    await expect(gate).toContainText('BLOCKED');
+    if (i < exclusions.length - 1) await expect(gate).toContainText('not recorded as excluded');
+  }
+  await expect(gate).not.toContainText('not recorded as excluded');
+  await expect(gate).toContainText('No stop date');
+  await page.getByLabel(/^Topical steroid: stop date/).fill('2027-01-07');
+  await expect(gate).toContainText('BLOCKED');
+  await page.getByLabel(/^Topical steroid: review date/).fill('2027-01-05');
+  await expect(gate).toContainText('allowed');
+  await expect(gate).toContainText('skin thinning');
+
+  // The steroid line is proposed unticked: the clinician accepts it.
+  const lines = page.locator('li:has(textarea)');
+  const idx = await lines.evaluateAll(ls => ls.findIndex(li => /course of topical corticosteroid —/.test((li.querySelector('textarea') as HTMLTextAreaElement).value)));
+  expect(idx).toBeGreaterThanOrEqual(0);
+  const line = lines.nth(idx);
+  await line.scrollIntoViewIfNeeded();
+  const accept = line.getByRole('checkbox', { name: 'Accept this line' });
+  await expect(accept).not.toBeChecked();
+  await accept.check();
+  await expect(accept).toBeChecked();
+
+  // Draft until the owner signs it off, and nothing spills sideways at 360 px.
+  await expect(page.getByTestId('donor-site-panel')).toContainText('Draft: awaiting consultant approval');
+  const overflow = await page.getByTestId('review-fields').evaluate(el => el.scrollWidth - el.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  if (process.env.SHOTS) await page.getByTestId('donor-site-panel').screenshot({ path: `${process.env.SHOTS}/donor-site-panel-360.png` });
+  expect(errors).toEqual([]);
+});

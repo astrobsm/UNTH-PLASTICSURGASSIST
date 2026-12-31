@@ -14,7 +14,7 @@ test('request tests from the review fields, create them and print the request fo
     }
     return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
   });
-  await page.route(/\/api\/(?!lab-orders)/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await page.route(/\/api\/(?!lab-orders|_lib\/)/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/e2e-harness/clinical-review.html?age=30');
   await page.getByTestId('pick-scd-ulcer').click();

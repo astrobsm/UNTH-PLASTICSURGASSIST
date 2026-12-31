@@ -18,6 +18,7 @@ import { ROWS as congenitalHand } from './congenitalHand';
 import { ROWS as spinaBifida } from './spinaBifida';
 import { ROWS as vaginalAtresia } from './vaginalAtresia';
 import { ROWS as skinTumour } from './skinTumour';
+import { ROWS as donorSite } from './donorSite';
 
 export const CONDITION_ROWS: [string, string, string][] = [
   ...pressure,
@@ -36,4 +37,5 @@ export const CONDITION_ROWS: [string, string, string][] = [
   ...spinaBifida,
   ...vaginalAtresia,
   ...skinTumour,
+  ...donorSite,
 ];

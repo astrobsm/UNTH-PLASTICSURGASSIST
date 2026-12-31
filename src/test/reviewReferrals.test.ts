@@ -50,7 +50,7 @@ describe('referral markers on the plan rules', () => {
     expect(bad).toEqual([]);
   });
 
-  it('every plan line that refers to a named unit carries a referral marker (sweep over all 22 reviews)', () => {
+  it('every plan line that refers to a named unit carries a referral marker (sweep over all 23 reviews)', () => {
     const missing = new Set<string>();
     for (const d of CONDITIONS) for (const age of AGES) {
       const t = buildTemplate('condition_review', d.id, { ageYears: age });

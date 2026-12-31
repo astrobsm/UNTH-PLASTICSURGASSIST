@@ -17,7 +17,7 @@ for (const device of [{ name: 'desktop', viewport: { width: 1280, height: 800 } 
       const u = r.request().url();
       r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(/timeline/.test(u) ? TIMELINE : WOUNDS) });
     });
-    await page.route(/\/api\/(?!wounds)/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+    await page.route(/\/api\/(?!wounds|_lib\/)/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
     await page.setViewportSize(device.viewport);
     await page.goto('/e2e-harness/clinical-review.html');
     await page.getByTestId('pick-scd-ulcer').click();

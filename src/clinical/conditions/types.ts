@@ -132,4 +132,4 @@ export interface ConditionDecision {
 }
 
 /** Shown with every condition review until a consultant confirms the content. */
-export const SIGNOFF = 'Draft from international guidelines — content confirmed by the owner 30 Dec 2026. Suggestions only: the clinician examines, decides and signs.';
+export const SIGNOFF = 'Draft: awaiting consultant approval. Drafted from published evidence and the owner\'s brief, not yet confirmed. Suggestions only: the clinician examines, decides and signs.';

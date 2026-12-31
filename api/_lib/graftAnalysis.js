@@ -565,6 +565,10 @@ export const DONOR_SITE_THRESHOLDS = Object.freeze({
   breakdownOpenPct: { value: 5, basis: '[Judgement] After closure, an open area above 5% of baseline is a breakdown; a clinician-recorded peel or blister is a breakdown at any size.' },
   durableConfirmDaysApart: { value: 14, basis: '[Judgement] Durably healed = clinician confirms closed, no dressing needed, at two reviews at least 14 days apart.' },
   cyclingBreakdowns: { value: 2, basis: '[Judgement] Two or more breakdowns = recurrent breakdown (cycling).' },
+  // Used by the donor site condition review (src/clinical/donorSite/rules.ts). Owner's brief, 31 Dec 2026.
+  biopsyOpenWeeks: { value: 6, basis: '[Judgement] Open 6 weeks or more (or 2 or more breakdowns, or earlier for a blister, pustule, nodule or atypical edge): biopsy.' },
+  mdtOpenWeeks: { value: 8, basis: '[Judgement] Still open or cycling at about 8-12 weeks despite the right treatment: MDT review and consider regrafting.' },
+  preventionAge: { value: 65, basis: '[Judgement] Aged 65 or more: flag for prevention at the next harvest.' },
 });
 
 /**

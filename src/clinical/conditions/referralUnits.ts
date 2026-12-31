@@ -48,6 +48,7 @@ export const UNIT = {
   dietetics: 'Dietetics and Nutrition',
   woundNursing: 'Wound Care and Stoma Nursing',
   infectious: 'Infectious Diseases',
+  histopathology: 'Histopathology',
 } as const;
 
 export const DIETETICS_UNIT = UNIT.dietetics;
