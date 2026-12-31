@@ -84,7 +84,7 @@ export function MeasurementsPanel({ patientId, measurements, onChanged, patientL
   // "Can't weigh?": records the knee height and MUAC, then the estimated weight
   // (method knee_height_muac) and height (method knee_height), each labelled "est.".
   const latest = (kind: string) => [...measurements].reverse().find(m => m.kind === kind)?.value ?? null;
-  const useEstimate = async (e: KneeMuacResult) => {
+  const applyEstimate = async (e: KneeMuacResult) => {
     const at = new Date(when).toISOString();
     const rows = [
       { kind: 'knee_height', value: e.kneeHeightCm, method: 'measured' },
@@ -135,7 +135,7 @@ export function MeasurementsPanel({ patientId, measurements, onChanged, patientL
       </div>
       {(kind === 'weight' || kind === 'height') && (
         <KneeMuacEstimate ageYears={ctx?.ageYears} sex={ctx?.sex} testId="nutrition-estimate"
-          initialKneeHeightCm={latest('knee_height')} initialMuacCm={latest('muac')} onUse={e => { void useEstimate(e); }} />
+          initialKneeHeightCm={latest('knee_height')} initialMuacCm={latest('muac')} onUse={e => { void applyEstimate(e); }} />
       )}
       {kind === 'grip' && <p className="text-xs text-gray-500">Record the best of three attempts with the dominant hand.</p>}
       {kind === 'uun' && <p className="text-xs text-gray-500">24-hour collection. Nitrogen balance is calculated for days with recorded protein intake.</p>}

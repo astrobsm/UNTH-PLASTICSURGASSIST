@@ -119,6 +119,22 @@ export interface GraftSite {
   donorSchedule?: DonorSchedule | null;
   /** Donor sites only: breakdowns, treatment changes, swabs, biopsies, results. */
   donorMarkers?: DonorMarker[];
+  /** Donor sites only: the latest signed donor site review linked to this site. */
+  donorLatestReview?: DonorReviewEvent | null;
+}
+
+export interface DonorReviewEvent {
+  reviewId: number;
+  date: string | null;
+  day: number | null;
+  redFlags: string[];
+  treatments: string[];
+  steroidStop: string;
+  biopsyTaken: boolean;
+  histology?: string;
+  dif?: string;
+  patch?: string;
+  recordedBy: string | null;
 }
 
 export interface DonorSchedule {
@@ -145,7 +161,7 @@ export interface DonorCycles {
   durable: boolean;
   breakdownCount: number;
   breakdowns: { day: number; openPct: number | null; clinicianRecorded: boolean; source?: 'clinician' | 'measured' }[];
-  cycles: { cycle: number; startDay: number; closedDay: number | null; brokeDownDay: number | null; daysClosed: number | null; peakOpenPct: number | null }[];
+  cycles: { cycle: number; startDay: number; closedDay: number | null; closedSource?: 'clinician' | 'measured'; brokeDownDay: number | null; daysClosed: number | null; peakOpenPct: number | null }[];
   longestClosedDays: number | null;
   totalDaysOpen: number;
   closedIntervalTrend: 'lengthening' | 'shortening' | 'unchanged' | null;

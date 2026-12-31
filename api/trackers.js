@@ -10,6 +10,10 @@
 //                                                monthly activity, wound outcomes, complications —
 //                                                HOSPITAL NUMBERS ONLY (api/_lib/outcomeAudit.js);
 //                                                consultants and administrators
+//   GET /api/trackers?view=donor_audit&from=YYYY-MM&to=YYYY-MM
+//                                                donor sites per month, % healed by day 21, % with a
+//                                                breakdown, causes found — counts only (api/_lib/donorAudit.js);
+//                                                consultants and administrators
 //   GET /api/trackers?view=consumables[&patientId=&days=]
 //                                                without patientId: patients with recent theatre /
 //                                                shopping-list records; with it: the recorded
@@ -19,6 +23,8 @@
 import { query } from './_lib/db.js';
 import { cors, authenticateRequest } from './_lib/auth.js';
 import { buildOutcomeAudit } from './_lib/outcomeAudit.js';
+import { buildDonorAudit } from './_lib/donorAudit.js';
+import { reviewFindingPoints, donorReviewEvents, donorBaselineArea } from './skin-grafts.js';
 
 export const AUDIT_ROLES = ['consultant', 'admin', 'super_admin'];
 
@@ -49,6 +55,12 @@ export default async function handler(req, res) {
       const period = auditPeriod(url.searchParams);
       if (!period) return res.status(400).json({ error: 'from and to must be YYYY-MM, from before to, at most 24 months' });
       return res.status(200).json(await auditView(period));
+    }
+    if (view === 'donor_audit') {
+      if (!AUDIT_ROLES.includes(auth.user?.role)) return res.status(403).json({ error: 'The donor site audit is for consultants and administrators' });
+      const period = auditPeriod(url.searchParams);
+      if (!period) return res.status(400).json({ error: 'from and to must be YYYY-MM, from before to, at most 24 months' });
+      return res.status(200).json(await donorAuditView(period));
     }
     if (view === 'consumables') return res.status(200).json(await consumablesView(url.searchParams));
     return res.status(400).json({ error: 'view must be wounds, followups, audit or consumables' });
@@ -166,6 +178,58 @@ export function auditPeriod(sp) {
   if ((ty - fy) * 12 + (tm - fm) > 23) return null;
   const end = tm === 12 ? `${ty + 1}-01-01` : `${ty}-${String(tm + 1).padStart(2, '0')}-01`;
   return { from, to, start: `${from}-01`, end };
+}
+
+/** The months of a period, 'YYYY-MM', in order. */
+export function monthsOf(period) {
+  const out = [];
+  let [y, m] = period.from.split('-').map(Number);
+  const [ty, tm] = period.to.split('-').map(Number);
+  while (y < ty || (y === ty && m <= tm)) {
+    out.push(`${y}-${String(m).padStart(2, '0')}`);
+    m += 1; if (m > 12) { m = 1; y += 1; }
+  }
+  return out;
+}
+
+async function donorAuditView(period) {
+  const missing = [];
+  // Counts only: no name, hospital number or photograph is selected.
+  const siteRows = await firstOk([
+    `SELECT s.id, s.defect_area_cm2, s.baseline_area_cm2, e.operation_date, e.patient_id
+       FROM graft_sites s JOIN skin_graft_episodes e ON e.id = s.episode_id
+      WHERE s.site_role = 'donor' AND e.operation_date >= $1 AND e.operation_date < $2`,
+  ], [period.start, period.end], 'donor sites', missing);
+  const ids = siteRows.map((r) => r.id);
+  const pointRows = ids.length ? await firstOk([
+    `SELECT g.site_id, g.postoperative_day AS day, g.areal_take_pct AS pct, g.open_area_cm2 AS open, a.scale_reliable
+       FROM graft_site_analyses g JOIN wound_assessments a ON a.id = g.assessment_id
+      WHERE g.site_id = ANY($1::int[]) AND g.postoperative_day IS NOT NULL`,
+  ], [ids], 'donor photographs', missing) : [];
+  const patientIds = [...new Set(siteRows.map((r) => String(r.patient_id)))];
+  const reviewRows = patientIds.length ? await firstOk([
+    `SELECT id, patient_id, data, signed_at, signed_by_name, created_at FROM clinical_encounters
+      WHERE encounter_type = 'condition_review' AND status = 'signed'
+        AND data->>'procedureId' = 'donor_site' AND patient_id = ANY($1::text[])`,
+  ], [patientIds], 'donor site reviews', missing) : [];
+
+  const num = (v) => (v == null || v === '' ? null : Number(v));
+  const sites = [];
+  const reviews = [];
+  for (const s of siteRows) {
+    const episode = { operation_date: s.operation_date };
+    const series = pointRows.filter((p) => p.site_id === s.id)
+      .map((p) => ({ day: Number(p.day), pct: num(p.pct), openAreaCm2: num(p.open), scaleReliable: p.scale_reliable !== false }));
+    const mine = reviewRows.filter((r) => String(r.patient_id) === String(s.patient_id));
+    sites.push({
+      siteId: s.id,
+      operationDate: s.operation_date ? new Date(s.operation_date).toISOString().slice(0, 10) : null,
+      baselineAreaCm2: donorBaselineArea(s, series),
+      points: [...series, ...reviewFindingPoints(mine, s, episode)],
+    });
+    for (const ev of donorReviewEvents(mine, s, episode)) reviews.push({ siteId: s.id, date: ev.date, histology: ev.histology, dif: ev.dif, patch: ev.patch });
+  }
+  return { ...buildDonorAudit({ sites, reviews, months: monthsOf(period) }), period, unavailable: missing };
 }
 
 async function auditView(period) {

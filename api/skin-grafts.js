@@ -170,6 +170,11 @@ async function getEpisode(id, res) {
 async function loadEpisode(id) {
   const episode = (await query('SELECT * FROM skin_graft_episodes WHERE id = $1', [id])).rows[0];
   if (!episode) return null;
+  // For the printed outputs (case note, letters): the record's own name and number.
+  try {
+    const p = (await query('SELECT full_name, hospital_number, gender, date_of_birth FROM patients WHERE id = $1', [episode.patient_id])).rows[0];
+    if (p) Object.assign(episode, { patient_name: p.full_name, hospital_number: p.hospital_number, patient_gender: p.gender, patient_dob: p.date_of_birth });
+  } catch { /* outputs print with blanks for the name */ }
 
   const sites = (await query(
     `SELECT s.*, w.label AS wound_label, w.anatomical_location AS wound_location,
@@ -300,6 +305,8 @@ async function donorExtras(site, episode, donorReviews, orders) {
     resultDay: o.completed_at ? postoperativeDay(episode.operation_date, o.completed_at) : null,
     completedAt: o.completed_at,
   }));
+  // The latest signed review, for the case note and the dermatology letter.
+  site.donorLatestReview = latestReview;
   site.donorMarkers = donorTimelineMarkers({ cycles: site.donorCycles, reviews: events, orders: orderRows });
 
   const found = donorSiteAlerts({
@@ -817,6 +824,10 @@ export function donorReviewEvents(reviews, site, episode) {
       treatments: (Array.isArray(d.plan) ? d.plan : []).filter((l) => l && l.include && l.kind === 'treatment').map((l) => l.text),
       steroidStop: typeof w.steroid_stop === 'string' ? w.steroid_stop : '',
       biopsyTaken: typeof w.biopsy === 'string' && /^(Taken|Result)/.test(w.biopsy),
+      // Results recorded on the review (for the letter and the unit audit).
+      histology: typeof w.histology === 'string' ? w.histology : '',
+      dif: typeof w.dif === 'string' ? w.dif : '',
+      patch: typeof w.patch === 'string' ? w.patch : '',
       recordedBy: r.signed_by_name || null,
     });
   }

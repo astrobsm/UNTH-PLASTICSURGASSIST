@@ -37,3 +37,28 @@ for (const width of [360, 1280]) {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 }
+
+test('outputs: one-page case note, dermatology letter with photographs, biopsy asks first (360 px)', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 900 });
+  await open(page);
+  const out = page.getByTestId('donor-outputs');
+  await expect(out).toBeVisible();
+  const [note] = await Promise.all([page.waitForEvent('download'), page.getByTestId('donor-case-note').click()]);
+  expect(note.suggestedFilename()).toMatch(/^Donor_site_case_note_TEST_0001_\d{4}-\d{2}-\d{2}\.pdf$/);
+
+  await page.getByTestId('donor-letter-toggle').click();
+  const letter = page.getByLabel('Letter to dermatology');
+  await expect(letter).toHaveValue(/Our question: is there a dermatological cause/);
+  await expect(letter).toHaveValue(/has closed and broken down again 4 times/);
+  await expect(letter).toHaveValue(/Photographs enclosed:/);
+  const [pdf] = await Promise.all([page.waitForEvent('download'), page.getByTestId('donor-letter-pdf').click()]);
+  expect(pdf.suggestedFilename()).toMatch(/^Referral_Dermatology_TEST_0001/);
+
+  // Nothing is requested until the clinician confirms.
+  await page.getByTestId('donor-biopsy').click();
+  await expect(page.getByTestId('donor-biopsy-confirm')).toContainText('Send a biopsy request to the lab and print the form?');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByTestId('donor-biopsy')).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});

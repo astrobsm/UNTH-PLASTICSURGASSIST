@@ -75,6 +75,11 @@ export async function loadOutcomeAudit(from: string, to: string): Promise<any> {
   return apiClient.get(`/trackers?view=audit&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { freshRead: true });
 }
 
+/** Donor sites per month, % healed by day 21, % with a breakdown, causes found (counts only). */
+export async function loadDonorAudit(from: string, to: string): Promise<any> {
+  return apiClient.get(`/trackers?view=donor_audit&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { freshRead: true });
+}
+
 export interface ConsumablesData {
   patient: { id: number; name: string; hospital_number: string } | null;
   items: RecordedItem[];

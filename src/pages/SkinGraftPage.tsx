@@ -314,6 +314,7 @@ function EpisodeView({ id }: { id: string }) {
         {[...recipients, ...donors].map((s) => (
           <div key={s.id} className="space-y-3">
             <GraftSitePanel site={s} onLockBaseline={lockBaseline} onCapture={setCapturing}
+              episode={episode} openAlerts={open.filter((a) => a.site_id === s.id).map((a) => a.message)}
               patientId={episode?.patient_id} reviewContext={{ graft: episode?.graft_type ? String(episode.graft_type).replace(/_/g, ' ') : null }} />
             {(s.recommendations?.length ?? 0) > 0 && (
               <HealingRecommendations

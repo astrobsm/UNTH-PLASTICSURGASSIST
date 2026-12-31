@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BarChart3, Download, FileSpreadsheet, FileText, Loader2, RefreshCw } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { loadOutcomeAudit } from '../services/trackersService';
+import { loadDonorAudit, loadOutcomeAudit } from '../services/trackersService';
 
 const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 const LABEL: Record<string, string> = {
@@ -23,9 +23,13 @@ export default function OutcomeAuditPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [donor, setDonor] = useState<any>(null);
+  const [donorError, setDonorError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setLoading(true); setError(null);
+    setLoading(true); setError(null); setDonorError(null);
+    // The donor site audit is separate, so one failing does not hide the other.
+    loadDonorAudit(from, to).then(setDonor).catch((e: any) => { setDonor(null); setDonorError(e?.message || 'Could not build the donor site audit.'); });
     try { setReport(await loadOutcomeAudit(from, to)); } catch (e: any) {
       setError(e?.message || 'Could not build the audit.');
     } finally { setLoading(false); }
@@ -129,6 +133,52 @@ export default function OutcomeAuditPage() {
           </details>
         </>
       )}
+
+      {donorError && <p className="text-sm text-red-700">{donorError}</p>}
+      {donor && <DonorAuditSection d={donor} />}
     </div>
+  );
+}
+
+/** Donor sites (owner's brief, Phase 5): counts only, no names or numbers. */
+function DonorAuditSection({ d }: { d: any }) {
+  const pct = (v: number | null) => (v == null ? '—' : `${v}%`);
+  return (
+    <section className="bg-white rounded border p-3 space-y-2" data-testid="donor-audit">
+      <h2 className="font-semibold text-sm">Skin graft donor sites</h2>
+      {d.draft && <p className="text-xs rounded border border-amber-300 bg-amber-50 text-amber-900 px-2 py-1">{d.draft}</p>}
+      <div className="overflow-x-auto">
+        <table className="min-w-full text-sm" data-testid="donor-audit-table">
+          <thead className="bg-gray-50 text-xs text-gray-600">
+            <tr>{['Month', 'Donor sites', 'Measured', 'Healed by day 21', 'With a breakdown', 'Cycling (2+)'].map(h => <th key={h} className="px-2 py-1 text-left">{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {[...d.months, { month: 'Total', ...d.totals }].map((r: any) => (
+              <tr key={r.month} className={r.month === 'Total' ? 'font-semibold border-t' : 'border-t'}>
+                <td className="px-2 py-1">{r.month}</td>
+                <td className="px-2 py-1">{r.sites}</td>
+                <td className="px-2 py-1">{r.measured}</td>
+                <td className="px-2 py-1">{r.healedByDay21} ({pct(r.healedByDay21Pct)})</td>
+                <td className="px-2 py-1">{r.withBreakdown} ({pct(r.withBreakdownPct)})</td>
+                <td className="px-2 py-1">{r.cycling}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <h3 className="text-xs font-semibold text-gray-700">Causes found (sites that broke down or were not closed by day 21)</h3>
+        {d.causes.length === 0 ? <p className="text-xs text-gray-500">None in the period.</p> : (
+          <ul className="text-xs text-gray-700" data-testid="donor-audit-causes">
+            {d.causes.map((c: any) => <li key={c.cause}>{c.cause}: {c.n}</li>)}
+          </ul>
+        )}
+      </div>
+      {d.unavailable?.length > 0 && <p className="text-xs text-gray-500">Could not read: {d.unavailable.join(', ')}.</p>}
+      <details className="text-xs">
+        <summary className="cursor-pointer font-semibold">What is counted (draft definitions)</summary>
+        <dl className="mt-1 space-y-1">{Object.entries(d.definitions).map(([k, v]: any) => <div key={k}><dt className="font-medium inline">{k}: </dt><dd className="inline">{v}</dd></div>)}</dl>
+      </details>
+    </section>
   );
 }

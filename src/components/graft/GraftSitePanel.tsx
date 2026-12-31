@@ -19,6 +19,8 @@ import {
 import type { GraftSite, SeriesPoint } from '../../services/skinGraftService';
 import { DonorHealingCurve } from './DonorHealingCurve';
 import { PhotoSideBySide } from './PhotoSideBySide';
+import { DonorSiteOutputs } from './DonorSiteOutputs';
+import type { GraftEpisode } from '../../services/skinGraftService';
 import { StoredWoundImage } from '../wound/StoredWoundImage';
 import { ClaudeWoundReviewButton } from '../wound/ClaudeWoundReview';
 import type { WoundReviewContext } from '../../services/woundAiReviewService';
@@ -31,6 +33,10 @@ interface Props {
   /** For "Claude review" of the site's photographs. */
   patientId?: string | number | null;
   reviewContext?: WoundReviewContext;
+  /** The episode (patient name, harvest date): enables the donor site outputs. */
+  episode?: GraftEpisode | null;
+  /** This site's unacknowledged alert messages, for the case note. */
+  openAlerts?: string[];
 }
 
 const TREND_STYLE: Record<string, { label: string; cls: string }> = {
@@ -45,7 +51,7 @@ const TREND_STYLE: Record<string, { label: string; cls: string }> = {
   uncertain:     { label: 'Uncertain',            cls: 'bg-gray-100 text-gray-600' },
 };
 
-export function GraftSitePanel({ site, onCapture, onLockBaseline, className = '', patientId, reviewContext }: Props) {
+export function GraftSitePanel({ site, onCapture, onLockBaseline, className = '', patientId, reviewContext, episode = null, openAlerts = [] }: Props) {
   const [showAll, setShowAll] = useState(false);
 
   const isDonor = site.site_role === 'donor';
@@ -288,6 +294,8 @@ export function GraftSitePanel({ site, onCapture, onLockBaseline, className = ''
         )}
 
         {site.series.filter((p) => p.imageUrl).length >= 2 && <PhotoSideBySide series={site.series} />}
+
+        {isDonor && episode && <DonorSiteOutputs site={site} episode={episode} openAlerts={openAlerts} />}
 
         {/* §40 — every photograph, as a series. */}
         {site.series.length > 1 && (

@@ -21,7 +21,7 @@ const num = (v: unknown, d = 2) => (v == null || v === '' || !Number.isFinite(Nu
 const byDate = (list: WoundAssessment[]) => [...list].sort((a, b) => new Date(a.assessed_at || 0).getTime() - new Date(b.assessed_at || 0).getTime());
 
 /** A stored photograph as a JPEG data URL (null if it cannot be loaded here). */
-async function photoDataUrl(stored?: string | null): Promise<{ data: string; w: number; h: number } | null> {
+export async function photoDataUrl(stored?: string | null): Promise<{ data: string; w: number; h: number } | null> {
   if (!stored) return null;
   try {
     const ref = refFromStoredUrl(stored);

@@ -11,6 +11,7 @@ import {
   donorSiteCycles, donorReviewSchedule, donorTimelineMarkers, classifyTrend, predictCompletion,
 } from '../api/_lib/graftAnalysis.js';
 
+localStorage.setItem('auth_token', 'test-token');
 const OP = '2026-01-01';
 const DAYS = [14, 21, 35, 49, 63, 84, 105, 126, 150, 175];
 const PCTS = [60, 95, 100, 82, 98, 80, 97, 83, 96, 85];
@@ -49,5 +50,8 @@ const site: any = {
 };
 
 createRoot(document.getElementById('harness')!).render(
-  <div className="p-3 max-w-3xl mx-auto"><GraftSitePanel site={site} /></div>,
+  <div className="p-3 max-w-3xl mx-auto">
+    <GraftSitePanel site={site} episode={{ id: 1, patient_id: 7, operation_date: OP, status: 'active', patient_name: 'Test Patient Fictional', hospital_number: 'TEST-0001' }}
+      openAlerts={['Second breakdown of the donor site (POD 84)']} />
+  </div>,
 );
