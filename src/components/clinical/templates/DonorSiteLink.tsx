@@ -13,9 +13,15 @@
  *    and "clinician confirms closed / no dressing" answers join that site's
  *    cycles on the server (api/skin-grafts.js).
  */
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Activity, Loader2 } from 'lucide-react';
+import { Activity, Camera, Image as ImageIcon, Loader2, Upload } from 'lucide-react';
+import { ChoosePatientPhoto, type PickedPhoto } from '../../photos/ChoosePatientPhoto';
+import { refFromImageUrl } from '../../../services/woundImageSync';
+
+// The capture flow carries the measuring pipeline: loaded only when used.
+const GraftCaptureFlow = lazy(() => import('../../graft/GraftCaptureFlow'));
+const TILE = 'flex min-h-[48px] items-center justify-center gap-1.5 rounded-lg border-2 border-indigo-300 bg-white px-2 py-2 text-xs font-semibold text-indigo-800 hover:bg-indigo-50 text-center';
 import { skinGraftService, type DonorCycles, type GraftEpisode, type GraftSite } from '../../../services/skinGraftService';
 
 const DAY = 86400000;
@@ -81,6 +87,10 @@ export const DonorSiteLink: React.FC<{
   const [episodeId, setEpisodeId] = useState<string>(t.graft_episode_id != null ? String(t.graft_episode_id) : '');
   const [detail, setDetail] = useState<{ episode: GraftEpisode; sites: GraftSite[] } | null>(null);
   const [busy, setBusy] = useState(false);
+  // Photographing the linked donor site from the review.
+  const [capture, setCapture] = useState<null | { initial?: { file: File; picked?: PickedPhoto | null } }>(null);
+  const [reload, setReload] = useState(0);
+  const uploadRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     skinGraftService.episodesFor(patientId).then(r => setEpisodes(Array.isArray(r?.episodes) ? r.episodes : [])).catch(() => setEpisodes([]));
@@ -93,7 +103,7 @@ export const DonorSiteLink: React.FC<{
       .then(r => setDetail(r?.episode ? { episode: r.episode, sites: (r.sites || []).filter(s => s.site_role === 'donor') } : null))
       .catch(() => setDetail(null))
       .finally(() => setBusy(false));
-  }, [episodeId]);
+  }, [episodeId, reload]);
 
   const site = detail?.sites.find(s => String(s.id) === String(t.graft_site_id)) || null;
   const c = site?.donorCycles || null;
@@ -141,6 +151,35 @@ export const DonorSiteLink: React.FC<{
           <p>Closed spells: {c.cycles.filter(x => x.daysClosed != null).map(x => `${x.daysClosed} d`).join(', ') || 'none'}{c.longestClosedDays != null ? ` · longest ${c.longestClosedDays} d` : ''} · total days open {c.totalDaysOpen}</p>
           {c.draft && <p className="italic text-gray-600">Draft thresholds: awaiting consultant approval.</p>}
         </div>
+      )}
+      {!readOnly && site && (
+        <div className="space-y-1" data-testid="donor-photo-choices">
+          <p className="text-xs font-semibold text-indigo-900">Photograph this donor site</p>
+          <div className="grid grid-cols-3 gap-1.5">
+            <button type="button" className={TILE} onClick={() => setCapture({})} data-testid="donor-take-photo">
+              <Camera className="w-4 h-4 shrink-0" /> Take photo
+            </button>
+            <button type="button" className={TILE} onClick={() => uploadRef.current?.click()} data-testid="donor-upload-photo">
+              <Upload className="w-4 h-4 shrink-0" /> Upload
+            </button>
+            <ChoosePatientPhoto patientId={patientId} woundId={Number(site.wound_id)} className={TILE} testId="donor-patient-photo"
+              preferBodySite={site.anatomical_location || site.site_label || null}
+              measuredRefs={(site.series || []).map(p => refFromImageUrl(p.imageUrl)).filter((r): r is string => !!r)}
+              onPick={(p) => setCapture({ initial: { file: p.file, picked: p } })}>
+              <ImageIcon className="w-4 h-4 shrink-0" /> Patient&apos;s photos
+            </ChoosePatientPhoto>
+          </div>
+          <input ref={uploadRef} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden
+            onChange={e => { const f = e.target.files?.[0]; if (f) setCapture({ initial: { file: f } }); e.target.value = ''; }} />
+          <p className="text-[11px] text-indigo-800">Measured on the donor site&apos;s timeline (quality check, scale, your tracing). Saved photos update the cycles above.</p>
+        </div>
+      )}
+      {capture && site && (
+        <Suspense fallback={<Loader2 className="w-4 h-4 animate-spin text-indigo-600" />}>
+          <GraftCaptureFlow site={site} patientId={patientId} initial={capture.initial ?? null}
+            onClose={() => setCapture(null)}
+            onSaved={() => { setReload(n => n + 1); toast.success('Photograph saved to the donor site'); }} />
+        </Suspense>
       )}
       {!readOnly && days != null && Number(t.day) !== days && (
         <button type="button" onClick={() => onFill({ day: days })} className="text-xs px-2.5 py-1 rounded border border-indigo-300 text-indigo-800 bg-white" data-testid="donor-days-from-date">

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import type { GraftSite, SeriesPoint } from '../../services/skinGraftService';
 import { DonorHealingCurve } from './DonorHealingCurve';
+import { PhotoSideBySide } from './PhotoSideBySide';
 import { StoredWoundImage } from '../wound/StoredWoundImage';
 import { ClaudeWoundReviewButton } from '../wound/ClaudeWoundReview';
 import type { WoundReviewContext } from '../../services/woundAiReviewService';
@@ -285,6 +286,8 @@ export function GraftSitePanel({ site, onCapture, onLockBaseline, className = ''
         {site.overdue && (
           <Note tone="amber" icon={<AlertTriangle className="w-4 h-4" />}>{site.overdue.message}</Note>
         )}
+
+        {site.series.filter((p) => p.imageUrl).length >= 2 && <PhotoSideBySide series={site.series} />}
 
         {/* §40 — every photograph, as a series. */}
         {site.series.length > 1 && (

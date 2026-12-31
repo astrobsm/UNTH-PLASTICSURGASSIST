@@ -22,6 +22,14 @@ const series = DAYS.map((day, i) => ({
   viabilityPct: null, epithelializedPct: null, comparable: true, comparabilityReason: null, composition: null,
   tissueSource: 'none', exceededBaseline: false,
 }));
+// Two calibrated photographs of different sizes and scales, for side by side.
+const pic = (w: number, h: number, colour: string) => {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d')!; g.fillStyle = '#e8c4a8'; g.fillRect(0, 0, w, h); g.fillStyle = colour; g.fillRect(w / 4, h / 4, w / 2, h / 2);
+  return c.toDataURL('image/png');
+};
+Object.assign(series[0], { imageUrl: pic(400, 300, '#b91c1c'), pixelsPerCm: 20 });  // 20 cm wide
+Object.assign(series[9], { imageUrl: pic(800, 600, '#9a3412'), pixelsPerCm: 80 });  // 10 cm wide
 const pts = series.map((p) => ({ day: p.day, pct: p.closurePct }));
 const cycles = donorSiteCycles(pts);
 const site: any = {

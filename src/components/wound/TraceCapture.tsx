@@ -6,7 +6,7 @@
  * patches drawn — is stored as the overlay so the measurement can be checked.
  */
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { Camera, CheckCircle2, Loader2, Pencil, Printer, Upload } from 'lucide-react';
+import { Camera, CheckCircle2, Image as ImageIcon, Loader2, Pencil, Printer, Upload } from 'lucide-react';
 import { putLocalImage } from '../../services/woundImageStore';
 import { assessImageQuality, qualitySummary, type ImageQualityReport } from '../../services/woundImageQuality';
 import type { MarginTraceOutput } from './MarginTracer';
@@ -55,7 +55,9 @@ export const TraceCapture: React.FC<{
   bodySite?: string | null;
   /** Offer "From the patient's photos" beside Take / Upload. */
   pickFromRecord?: boolean;
-}> = ({ woundId, patientId, guided, saved, onApplied, initialFile, initialTakenAt, initialWhere, bodySite, pickFromRecord }) => {
+  /** The screen's own patient-photo picker, offered as a third equal choice. */
+  onUsePatientPhoto?: () => void;
+}> = ({ woundId, patientId, guided, saved, onApplied, initialFile, initialTakenAt, initialWhere, bodySite, pickFromRecord, onUsePatientPhoto }) => {
   const [where, setWhere] = useState<LocationDraft>(() => initialLocation(bodySite));
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
@@ -140,7 +142,7 @@ export const TraceCapture: React.FC<{
       <input ref={galleryRef} type="file" accept="image/*" className="hidden"
         onChange={e => { const f = e.target.files?.[0]; if (f) load(f); e.target.value = ''; }} />
       <PhotoLocationFields value={where} onChange={setWhere} />
-      <div className="grid grid-cols-2 gap-2">
+      <div className={`grid ${onUsePatientPhoto ? 'grid-cols-3' : 'grid-cols-2'} gap-2`}>
         <button type="button" onClick={() => cameraRef.current?.click()} disabled={busy || (guided && !allChecked)}
           className="py-5 border-2 border-dashed border-teal-300 rounded-xl text-teal-700 hover:bg-teal-50 flex flex-col items-center gap-1.5 disabled:opacity-50">
           {busy ? <Loader2 className="w-6 h-6 animate-spin" /> : <Camera className="w-6 h-6" />}
@@ -150,6 +152,12 @@ export const TraceCapture: React.FC<{
           className="py-5 border-2 border-dashed border-teal-300 rounded-xl text-teal-700 hover:bg-teal-50 flex flex-col items-center gap-1.5 disabled:opacity-50">
           <Upload className="w-6 h-6" /><span className="text-sm font-medium">Upload from device</span>
         </button>
+        {onUsePatientPhoto && (
+          <button type="button" onClick={onUsePatientPhoto} disabled={busy || (guided && !allChecked)} data-testid="use-patient-photo"
+            className="py-5 px-1 border-2 border-dashed border-teal-300 rounded-xl text-teal-700 hover:bg-teal-50 flex flex-col items-center gap-1.5 text-center disabled:opacity-50">
+            <ImageIcon className="w-6 h-6" /><span className="text-sm font-medium">Use one of the patient&apos;s photos</span>
+          </button>
+        )}
       </div>
       {pickFromRecord && (
         <ChoosePatientPhoto patientId={patientId} disabled={busy || (guided && !allChecked)}

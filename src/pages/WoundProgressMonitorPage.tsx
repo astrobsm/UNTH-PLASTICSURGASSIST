@@ -1364,6 +1364,7 @@ export const CaptureAssessmentModal: React.FC<{
       {!initialPhoto && mode !== 'manual' && wound.patient_id != null && (
         pickingPhoto ? (
           <PatientPhotoPicker patientId={wound.patient_id} woundId={wound.id != null ? Number(wound.id) : null} measuredRefs={measuredRefs}
+            preferBodySite={wound.anatomical_location ?? null}
             onClose={() => setPickingPhoto(false)}
             onPick={(p) => {
               setPickingPhoto(false);
@@ -1372,11 +1373,13 @@ export const CaptureAssessmentModal: React.FC<{
               setMarginTrace(null); setTracePhotos([]); setOverlayUrl(null); setM({});
               if (mode === 'auto') analyzePhoto(p.file, p.capturedAt);
             }} />
-        ) : (
+        ) : chosen && (
+          // Before a photo is chosen, "Use one of the patient's photos" is the
+          // third tile beside Take photo and Upload (owner's brief, section 8).
           <div className="mb-4 flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => setPickingPhoto(true)} data-testid="use-patient-photo"
+            <button type="button" onClick={() => setPickingPhoto(true)} data-testid="change-patient-photo"
               className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-teal-300 bg-white px-3 text-sm font-medium text-teal-700 hover:bg-teal-50">
-              <ImageIcon className="w-4 h-4" /> {chosen ? 'Choose a different photo' : "Use one of the patient's photos"}
+              <ImageIcon className="w-4 h-4" /> Choose a different photo
             </button>
             {chosen && (
               <span className="text-xs text-gray-600" data-testid="chosen-photo-note">
@@ -1395,6 +1398,7 @@ export const CaptureAssessmentModal: React.FC<{
             patientId={wound.patient_id != null ? Number(wound.patient_id) : null}
             onApplied={applyMarginTrace}
             bodySite={wound.anatomical_location ?? null}
+            onUsePatientPhoto={!initialPhoto && !chosen && wound.patient_id != null ? () => setPickingPhoto(true) : undefined}
             initialFile={photo?.file ?? null} initialTakenAt={photo?.capturedAt ?? null}
             initialWhere={!initialPhoto && chosen ? chosen : null} />
           {overlayUrl && marginTrace && (
@@ -1425,7 +1429,7 @@ export const CaptureAssessmentModal: React.FC<{
               {analyzing ? 'Analysing…' : initialPhoto ? 'Measure the clinic photo' : 'Measure the chosen photo'}
             </button>
           )}
-          <div className="grid grid-cols-2 gap-2">
+          <div className={`grid ${!initialPhoto && !chosen && wound.patient_id != null ? 'grid-cols-3' : 'grid-cols-2'} gap-2`}>
             <button
               onClick={() => fileRef.current?.click()} disabled={analyzing}
               className="py-6 border-2 border-dashed border-teal-300 rounded-xl text-teal-700 hover:bg-teal-50 flex flex-col items-center gap-2 disabled:opacity-60"
@@ -1442,6 +1446,14 @@ export const CaptureAssessmentModal: React.FC<{
               <span className="text-sm font-medium">Upload from device</span>
               <span className="text-xs text-gray-500">Choose an existing photo</span>
             </button>
+            {!initialPhoto && !chosen && wound.patient_id != null && (
+              <button type="button" onClick={() => setPickingPhoto(true)} disabled={analyzing} data-testid="use-patient-photo"
+                className="py-6 px-1 border-2 border-dashed border-teal-300 rounded-xl text-teal-700 hover:bg-teal-50 flex flex-col items-center gap-2 text-center disabled:opacity-60">
+                <ImageIcon className="w-6 h-6" />
+                <span className="text-sm font-medium">Use one of the patient&apos;s photos</span>
+                <span className="text-xs text-gray-500">Already on the record</span>
+              </button>
+            )}
           </div>
 
           <p className="text-xs text-gray-500 mt-2">

@@ -79,6 +79,38 @@ export async function listPatientPhotos(patientId: number | string): Promise<{ p
   return { photos: [...byRef.values()].sort((a, b) => t(b) - t(a)), remoteOk };
 }
 
+// Words in a site label that say nothing about the body part.
+const SITE_STOP = new Set(['left', 'right', 'both', 'midline', 'donor', 'site', 'recipient', 'wound', 'graft', 'anterior', 'posterior',
+  'lateral', 'medial', 'upper', 'lower', 'proximal', 'distal', 'the', 'and', 'with', 'area', 'region', 'aspect', 'side']);
+
+/** The body-part words of a site label: "Left thigh donor site" -> ["thigh"]. */
+export function bodySiteWords(label: string | null | undefined): string[] {
+  return String(label || '').toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 3 && !SITE_STOP.has(w));
+}
+
+/** The photograph is labelled with the same body part (its body site, else its caption). */
+export function sameBodySite(p: Pick<PatientPhoto, 'bodySite' | 'caption'>, label: string | null | undefined): boolean {
+  const want = bodySiteWords(label);
+  if (!want.length) return false;
+  const have = new Set(bodySiteWords(`${p.bodySite || ''} ${p.caption || ''}`));
+  return want.some((w) => have.has(w) || have.has(w.replace(/s$/, '')) || have.has(`${w}s`));
+}
+
+/**
+ * Photographs of the same body part first (owner's brief, section 8); the rest
+ * stay, in their own order (newest first) after them.
+ */
+export function orderForBodySite<T extends Pick<PatientPhoto, 'bodySite' | 'caption'>>(photos: T[], label: string | null | undefined): T[] {
+  if (!bodySiteWords(label).length) return photos;
+  return [...photos.filter((p) => sameBodySite(p, label)), ...photos.filter((p) => !sameBodySite(p, label))];
+}
+
+/** Oldest first, undated last: the order "Build the history" measures them in. */
+export function oldestFirst<T extends { capturedAt: string | null; dateKnown?: boolean }>(photos: T[]): T[] {
+  const t = (p: T) => (p.capturedAt && p.dateKnown !== false ? new Date(p.capturedAt).getTime() : Infinity);
+  return [...photos].sort((a, b) => t(a) - t(b));
+}
+
 /** Already measured for this wound: picking it again would add the same visit twice. */
 export const measuredForWound = (p: PatientPhoto, woundId: number | null | undefined) =>
   woundId != null && p.woundId === Number(woundId) && p.assessmentId != null;

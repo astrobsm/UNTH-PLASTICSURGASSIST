@@ -7,7 +7,7 @@
  * same way the gallery does: the local copy first, the server otherwise.
  * Anything that is already a real URL (blob:, data:, http) is used as is.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { ImageOff, Loader2 } from 'lucide-react';
 import { resolveWoundImageUrl } from '../../services/woundImageSync';
 
@@ -19,7 +19,12 @@ export function refFromStoredUrl(stored?: string | null): string | null {
   return stored.startsWith('/') ? null : stored;
 }
 
-export function StoredWoundImage({ src, alt, className }: { src?: string | null; alt: string; className?: string }) {
+export function StoredWoundImage({ src, alt, className, style, onLoad }: {
+  src?: string | null; alt: string; className?: string;
+  style?: CSSProperties;
+  /** The photograph's natural size, once loaded. */
+  onLoad?: (size: { width: number; height: number }) => void;
+}) {
   const [url, setUrl] = useState<string | null>(null);
   const [state, setState] = useState<'loading' | 'ok' | 'missing'>('loading');
 
@@ -45,5 +50,8 @@ export function StoredWoundImage({ src, alt, className }: { src?: string | null;
       </div>
     );
   }
-  return <img src={url} alt={alt} className={className} loading="lazy" />;
+  return (
+    <img src={url} alt={alt} className={className} style={style} loading="lazy"
+      onLoad={onLoad ? (e) => onLoad({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight }) : undefined} />
+  );
 }

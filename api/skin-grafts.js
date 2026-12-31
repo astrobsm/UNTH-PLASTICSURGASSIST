@@ -343,7 +343,7 @@ async function donorSweep() {
 async function seriesFor(site, episode) {
   const rows = (await query(
     `SELECT a.id AS assessment_id, a.assessed_at, a.area_cm2, a.image_url, a.overlay_url,
-            a.image_quality_score, a.scale_reliable, a.calibration_type,
+            a.image_quality_score, a.scale_reliable, a.calibration_type, a.pixels_per_cm,
             a.ai_confidence, a.model_name, a.model_version,
             g.id AS analysis_id, g.postoperative_day, g.measured_area_cm2,
             g.areal_take_pct, g.open_area_cm2, g.viability_pct, g.epithelialized_pct,
@@ -373,6 +373,8 @@ async function seriesFor(site, episode) {
     imageQualityScore: num(r.image_quality_score),
     scaleReliable: r.scale_reliable,
     calibrationType: r.calibration_type,
+    // For showing two photographs side by side at the same scale.
+    pixelsPerCm: num(r.pixels_per_cm),
     confidence: num(r.ai_confidence),
     modelName: r.model_name,
     modelVersion: r.model_version,

@@ -28,7 +28,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import {
   Camera, X, Loader2, CheckCircle2, AlertTriangle, RefreshCw, Ruler,
-  Upload, Save, ShieldAlert, Info, Pencil,
+  Upload, Save, ShieldAlert, Info, Pencil, History, Image as ImageIcon,
 } from 'lucide-react';
 import { aiWoundMeasurement } from '../../services/aiWoundMeasurement';
 import { assessImageQuality, type ImageQualityReport } from '../../services/woundImageQuality';
@@ -44,6 +44,7 @@ import { measurementAtScale, type PixelMeasurements, type Point as PxPoint } fro
 import { ChoosePatientPhoto, type PickedPhoto } from '../photos/ChoosePatientPhoto';
 import { assessmentDateFor, todayInputValue } from '../../utils/photoAssessmentDate';
 import { refFromImageUrl } from '../../services/woundImageSync';
+import { areaFieldsFor } from '../../utils/graftAreaFields';
 
 const PIPELINE_VERSION = '2026.08-cv1';
 
@@ -57,13 +58,27 @@ interface Props {
   patientId: number | string;
   onClose: () => void;
   onSaved: () => void;
+  /** Start from this photograph (Upload or a patient's photo chosen elsewhere, e.g. the donor site review). */
+  initial?: { file: File; picked?: PickedPhoto | null } | null;
+  /** "Build the history": measure these one after another, oldest first. */
+  queue?: PickedPhoto[];
 }
 
 type Stage = 'capture' | 'analysing' | 'review' | 'tracing' | 'scale' | 'saving';
 
-export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
-  const [stage, setStage] = useState<Stage>('capture');
+const TILE = 'flex min-h-[56px] items-center justify-center gap-2 rounded-xl border-2 border-teal-300 bg-white px-3 py-3 text-sm font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-50';
+
+export function GraftCaptureFlow({ site, patientId, onClose, onSaved, initial = null, queue: startQueue }: Props) {
+  const [stage, setStage] = useState<Stage>(initial || startQueue?.length ? 'analysing' : 'capture');
   const [error, setError] = useState('');
+  // "Build the history": the photographs still to measure, and how many in all.
+  const [queue, setQueue] = useState<PickedPhoto[]>(() => (startQueue || []).slice(1));
+  const [historyTotal, setHistoryTotal] = useState(startQueue?.length || 0);
+  const [historyDone, setHistoryDone] = useState(0);
+  const noCamera = !!initial || !!startQueue?.length;
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const bodySite = site.anatomical_location || site.site_label || null;
+  const measuredRefs = (site.series || []).map((p) => refFromImageUrl(p.imageUrl)).filter((r): r is string => !!r);
 
   // Live preview
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -114,6 +129,8 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
 
   useEffect(() => {
     let cancelled = false;
+    // Started from a chosen photograph: no live camera unless asked for.
+    if (noCamera) { setLiveUnavailable('Live camera off: measuring a chosen photograph.'); return () => { cancelled = true; }; }
     (async () => {
       if (!navigator.mediaDevices?.getUserMedia) {
         setLiveUnavailable('This browser does not offer a live camera.');
@@ -142,7 +159,7 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
       }
     })();
     return () => { cancelled = true; stopCamera(); };
-  }, [stopCamera]);
+  }, [stopCamera, noCamera]);
 
   // The <video> only exists once liveReady is true, so the stream cannot be
   // attached where it is obtained — the ref is still null there, and the
@@ -300,6 +317,40 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
     await analyse(file, canvas.width, canvas.height, ctx.getImageData(0, 0, canvas.width, canvas.height));
   }, [analyse]);
 
+  // Clear one photograph's results before the next.
+  const resetForNext = () => {
+    setMeasurement(null); setTrace(null); setOverlayUrl(''); setQuality(null); setError('');
+    imageRefRef.current = null; overlayRefRef.current = null; pixelRef.current = null;
+  };
+
+  /** The next photograph of "Build the history", or close when there is none. */
+  const nextInHistory = (counted: boolean) => {
+    if (counted) setHistoryDone((n) => n + 1);
+    const [next, ...rest] = queue;
+    if (!next) { onClose(); return; }
+    setQueue(rest);
+    resetForNext();
+    void fromFile(next.file, next);
+  };
+
+  const startHistory = (photos: PickedPhoto[]) => {
+    if (!photos.length) return;
+    stopCamera();
+    setHistoryTotal(photos.length); setHistoryDone(0);
+    setQueue(photos.slice(1));
+    resetForNext();
+    void fromFile(photos[0].file, photos[0]);
+  };
+
+  // Opened with a photograph already chosen, or a history to build.
+  const startedRef = useRef(false);
+  useEffect(() => {
+    if (startedRef.current) return;
+    startedRef.current = true;
+    const first = initial || (startQueue && startQueue[0] ? { file: startQueue[0].file, picked: startQueue[0] } : null);
+    if (first) void fromFile(first.file, first.picked ?? null);
+  }, [initial, startQueue, fromFile]);
+
   /**
    * The clinician drew along the ruler or marker. Every figure is re-measured
    * from the pipeline's pixels at that scale, the overlay is redrawn so its
@@ -358,15 +409,14 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
     setStage('saving');
     setError('');
     try {
+      const { visualOnly, ...areaFields } = areaFieldsFor(measurement, trace);
       const assessment = {
         wound_id: Number(site.wound_id),
         patient_id: Number(patientId),
         image_url: imageRefRef.current ? `/wound-images?ref=${imageRefRef.current}` : undefined,
         overlay_url: overlayRefRef.current ? `/wound-images?ref=${overlayRefRef.current}` : undefined,
-        area_cm2: measurement.areaCm2,
-        perimeter_cm: measurement.perimeterCm,
-        length_cm: measurement.lengthCm,
-        width_cm: measurement.widthCm,
+        ...areaFields,
+        notes: visualOnly ? 'Visual record: no scale in the photograph, so no area was measured.' : undefined,
         // Tissue percentages, where the clinician traced them. These columns
         // have existed since the wound module shipped and nothing has ever
         // been allowed to fill them: the colour classifier behind the obvious
@@ -381,8 +431,8 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
         ai_confidence: measurement.confidence,
         calibration_type: measurement.calibrationType,
         scale_reliable: measurement.scaleReliable,
-        contour_cm: measurement.contourCm as never,
-        ai_contour_cm: measurement.contourCm as never,
+        contour_cm: (visualOnly ? undefined : measurement.contourCm) as never,
+        ai_contour_cm: (visualOnly ? undefined : measurement.contourCm) as never,
         image_quality_score: quality?.score,
         image_quality_flags: quality?.flags as never,
         model_name: 'on-device-cv',
@@ -403,7 +453,7 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
         woundId: Number(site.wound_id),
         graft: {
           siteId: site.id,
-          pixelsPerCm: trace?.pixelsPerCm ?? measurement.pixelsPerCm,
+          pixelsPerCm: visualOnly ? undefined : (trace?.pixelsPerCm ?? measurement.pixelsPerCm),
           tracedTotalAreaCm2: trace?.totalAreaCm2,
           tracedRawAreaCm2: trace?.rawAreaCm2,
           tracedHealedPct: trace?.healedPct,
@@ -412,6 +462,7 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
       if (!sent) toast(CAPTURE_WAITING_MESSAGE, { icon: '💾', duration: 7000 });
 
       onSaved();
+      if (historyTotal > 0) { nextInHistory(true); return; }
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save the assessment.');
@@ -442,6 +493,18 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
             <X className="w-5 h-5 text-gray-400" />
           </button>
         </header>
+
+        {historyTotal > 0 && (
+          <div className="px-4 py-2 bg-indigo-50 border-b border-indigo-200 text-sm text-indigo-900 flex flex-wrap items-center gap-2" data-testid="history-banner">
+            <span className="font-semibold">Building the history: photograph {Math.min(historyDone + 1, historyTotal)} of {historyTotal}</span>
+            <span className="text-xs">({historyDone} saved) · each keeps its own date</span>
+            {stage !== 'saving' && stage !== 'analysing' && (
+              <button type="button" onClick={() => nextInHistory(false)} className="ml-auto text-xs underline" data-testid="history-skip">
+                {queue.length ? 'Skip this photograph' : 'Skip and finish'}
+              </button>
+            )}
+          </div>
+        )}
 
         {/* ---- capture ---- */}
         {(stage === 'capture' || stage === 'analysing') && (
@@ -522,31 +585,56 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
               </div>
             )}
 
-            <div className="flex flex-wrap gap-2">
-              {liveReady && (
-                <button
-                  onClick={() => void shoot()}
-                  disabled={!canShoot || stage === 'analysing'}
-                  className="flex-1 min-w-[10rem] flex items-center justify-center gap-2 py-3 rounded-xl bg-teal-600 text-white font-semibold hover:bg-teal-700 disabled:opacity-50"
-                  title={canShoot ? undefined : 'The photograph would be refused by the quality gate'}
-                >
-                  <Camera className="w-4 h-4" /> Capture
-                </button>
-              )}
-              <label className={`${liveReady ? '' : 'flex-1'} flex items-center justify-center gap-2 px-4 py-3 rounded-xl border font-medium text-gray-700 hover:bg-gray-50 cursor-pointer`}>
-                <Upload className="w-4 h-4" />
-                {liveReady ? 'Use device camera' : 'Take or choose a photograph'}
+            {/* Three equal choices (owner's brief, section 8). */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" data-testid="photo-choices">
+              <button
+                type="button"
+                onClick={() => (liveReady ? void shoot() : cameraInputRef.current?.click())}
+                disabled={stage === 'analysing' || (liveReady && !canShoot)}
+                data-testid="choice-take"
+                className={TILE}
+                title={liveReady && !canShoot ? 'The photograph would be refused by the quality gate' : undefined}
+              >
+                <Camera className="w-5 h-5" /> Take photo
+              </button>
+              <input
+                ref={cameraInputRef}
+                type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden
+                onChange={(e) => { const f = e.target.files?.[0]; if (f) void fromFile(f); e.target.value = ''; }}
+              />
+              {/* No capture attribute: on a phone this opens the gallery, not the camera. */}
+              <label className={`${TILE} cursor-pointer`} data-testid="choice-upload">
+                <Upload className="w-5 h-5" /> Upload
                 <input
-                  type="file" accept="image/*" capture="environment" className="sr-only"
+                  type="file" accept="image/*" className="sr-only"
                   onChange={(e) => { const f = e.target.files?.[0]; if (f) void fromFile(f); e.target.value = ''; }}
                 />
               </label>
               <ChoosePatientPhoto patientId={patientId} disabled={stage === 'analysing'}
                 woundId={Number(site.wound_id)}
-                measuredRefs={(site.series || []).map((p) => refFromImageUrl(p.imageUrl)).filter((r): r is string => !!r)}
+                measuredRefs={measuredRefs}
+                preferBodySite={bodySite}
                 onPick={(p) => fromFile(p.file, p)}
-                className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-teal-300 font-medium text-teal-800 hover:bg-teal-50 disabled:opacity-50" />
+                className={TILE} testId="choice-patient-photo">
+                <ImageIcon className="w-5 h-5" /> Use one of the patient&apos;s photos
+              </ChoosePatientPhoto>
             </div>
+            {liveReady && (
+              <button type="button" onClick={() => cameraInputRef.current?.click()} className="text-xs text-teal-700 underline">
+                Use the device camera app instead
+              </button>
+            )}
+            {historyTotal === 0 && (
+              <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3 text-xs text-indigo-900 space-y-1.5">
+                <p><span className="font-semibold">Build the history:</span> choose several old photographs of this site and measure them one after another, to reconstruct the last months.</p>
+                <ChoosePatientPhoto patientId={patientId} disabled={stage === 'analysing'} multiple
+                  woundId={Number(site.wound_id)} measuredRefs={measuredRefs} preferBodySite={bodySite}
+                  onPick={() => {}} onPickMany={startHistory} testId="choice-build-history"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-indigo-300 bg-white px-3 text-sm font-medium text-indigo-800 hover:bg-indigo-50 disabled:opacity-50">
+                  <History className="w-4 h-4" /> Choose photographs to measure
+                </ChoosePatientPhoto>
+              </div>
+            )}
 
             {liveReady && !canShoot && (
               <p className="text-xs text-gray-500">
@@ -737,6 +825,12 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
               </div>
             )}
 
+            {areaFieldsFor(measurement, trace).visualOnly && (
+              <p className="text-xs text-amber-800" data-testid="visual-record-note">
+                No scale: saving now keeps the photograph and its date as a visual record with no area. Set the scale above to measure it.
+              </p>
+            )}
+
             <div className="flex gap-2">
               <button
                 onClick={() => { setStage('capture'); setMeasurement(null); setError(''); }}
@@ -750,7 +844,7 @@ export function GraftCaptureFlow({ site, patientId, onClose, onSaved }: Props) {
                 className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-teal-600 text-white font-semibold hover:bg-teal-700 disabled:opacity-60"
               >
                 {stage === 'saving' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                {stage === 'saving' ? 'Saving…' : 'Accept and save'}
+                {stage === 'saving' ? 'Saving…' : areaFieldsFor(measurement, trace).visualOnly ? 'Save as a visual record (no area)' : 'Accept and save'}
               </button>
             </div>
           </div>

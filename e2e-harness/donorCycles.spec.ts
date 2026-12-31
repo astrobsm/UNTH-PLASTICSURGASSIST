@@ -24,6 +24,12 @@ for (const width of [360, 1280]) {
     await expect(events).toContainText('Bx POD 127');
     await expect(page.getByTestId('donor-schedule')).toContainText('Review OVERDUE by 8 days');
     await expect(page.getByTestId('donor-schedule')).toContainText('weekly while open');
+    // Side by side at the same scale: the 20 cm photo is twice as wide on screen as the 10 cm one.
+    const sbs = page.getByTestId('photo-side-by-side');
+    await expect(page.getByTestId('compare-scale-note')).toHaveText(/Same scale/);
+    const wl = (await sbs.getByTestId('compare-left').locator('img').boundingBox())!.width;
+    const wr = (await sbs.getByTestId('compare-right').locator('img').boundingBox())!.width;
+    expect(Math.abs(wl / wr - 2)).toBeLessThan(0.05);
     // No projected completion while cycling.
     await expect(page.getByText(/Projected complete/)).toHaveCount(0);
     // The page itself does not scroll sideways (the chart scrolls inside its own box).

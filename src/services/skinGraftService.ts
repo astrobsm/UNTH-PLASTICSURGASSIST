@@ -29,6 +29,8 @@ export interface GraftEpisode {
 
 export interface SeriesPoint {
   assessmentId: number;
+  /** Scale of the stored photograph (pixels per cm), when it was calibrated. */
+  pixelsPerCm?: number | null;
   analysisId?: number | null;
   capturedAt: string;
   day: number | null;
